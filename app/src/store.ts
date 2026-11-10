@@ -1,0 +1,222 @@
+// Estado da app: espelho do servidor (via WebSocket) + estado de interface.
+import { useRef, useSyncExternalStore } from 'react';
+import type { Agent, Artifact, EngineInfo, Item, Live, Profile, Proposal, Routine, ServerEvent, Team, Thread } from '../../shared/types.ts';
+
+export type Panel = 'chat' | 'sheet' | 'files' | 'routines' | 'context' | 'shown';
+
+export interface UiState {
+  focus: string | null;          // agente em foco no mapa
+  panel: Panel | null;           // painel aberto no palco (ao lado da coluna)
+  chatOpen: boolean;
+  thread: Record<string, string | null>; // conversa aberta por agente
+  stage: { artifactId: string } | null;
+  palette: boolean;
+  inbox: boolean;
+  settings: boolean;
+  newAgent: { teamId: string | null } | null;
+  recipient: string | null;      // destinatário do compositor do mapa
+  seen: Record<string, true>;    // artefactos já vistos
+}
+
+export interface State {
+  connected: boolean;
+  loaded: boolean;
+  profile: Profile;
+  teams: Team[];
+  agents: Agent[];
+  threads: Thread[];
+  artifacts: Artifact[];
+  proposals: Proposal[];
+  routines: Routine[];
+  live: Record<string, Live>;
+  engines: EngineInfo[];
+  host: { platform: string; home: string; version: string };
+  items: Record<string, Item[]>;
+  handoffs: { id: number; from: string; to: string; at: number }[];
+  ui: UiState;
+}
+
+let state: State = {
+  connected: false, loaded: false,
+  profile: { name: '', onboarded: false, createdAt: 0 },
+  teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [], live: {}, engines: [],
+  host: { platform: '', home: '', version: '' },
+  items: {}, handoffs: [],
+  ui: { focus: null, panel: null, chatOpen: false, thread: {}, stage: null, palette: false, inbox: false, settings: false, newAgent: null, recipient: null, seen: loadSeen() },
+};
+
+function loadSeen(): Record<string, true> {
+  try { return JSON.parse(localStorage.getItem('clipy.seen') || '{}'); } catch { return {}; }
+}
+
+const subs = new Set<() => void>();
+export const getState = () => state;
+export function setState(fn: (s: State) => Partial<State>) {
+  state = { ...state, ...fn(state) };
+  for (const s of subs) s();
+}
+export function setUi(patch: Partial<UiState> | ((u: UiState) => Partial<UiState>)) {
+  setState((s) => ({ ui: { ...s.ui, ...(typeof patch === 'function' ? patch(s.ui) : patch) } }));
+}
+const subscribe = (cb: () => void) => { subs.add(cb); return () => { subs.delete(cb); }; };
+
+function shallowEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
+  const ka = Object.keys(a), kb = Object.keys(b);
+  return ka.length === kb.length && ka.every((k) => Object.is((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+}
+
+/** Seleciona parte do estado; resultados iguais (comparação rasa) não re-renderizam. */
+export function useStore<T>(sel: (s: State) => T): T {
+  const cache = useRef<{ v: T } | null>(null);
+  const get = () => {
+    const v = sel(state);
+    if (cache.current && shallowEqual(cache.current.v, v)) return cache.current.v;
+    cache.current = { v };
+    return v;
+  };
+  return useSyncExternalStore(subscribe, get);
+}
+
+// ── API ──────────────────────────────────────────────────────────────────
+export async function api<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
+  const r = await fetch(path, {
+    method,
+    headers: method === 'GET' ? {} : { 'Content-Type': 'application/json', 'X-Clipy': '1' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((data as { error?: string }).error || `Erro ${r.status}`);
+  return data as T;
+}
+
+const upsert = <T extends { id: string }>(list: T[], x: T) => {
+  const i = list.findIndex((y) => y.id === x.id);
+  if (i < 0) return [...list, x];
+  const next = list.slice();
+  next[i] = x;
+  return next;
+};
+
+let handoffSeq = 0;
+function onEvent(e: ServerEvent) {
+  switch (e.type) {
+    case 'snapshot': {
+      const d = e.data;
+      const first = !state.loaded;
+      setState(() => ({ ...d, loaded: true }));
+      if (first) openFromHash();
+      break;
+    }
+    case 'agent': setState((s) => ({ agents: upsert(s.agents, e.agent) })); break;
+    case 'agent:removed': setState((s) => ({ agents: s.agents.filter((a) => a.id !== e.id), ui: s.ui.focus === e.id ? { ...s.ui, focus: null, panel: null } : s.ui })); break;
+    case 'team': setState((s) => ({ teams: upsert(s.teams, e.team) })); break;
+    case 'team:removed': setState((s) => ({ teams: s.teams.filter((t) => t.id !== e.id) })); break;
+    case 'thread': setState((s) => ({ threads: e.thread.archived ? s.threads.filter((t) => t.id !== e.thread.id) : upsert(s.threads, e.thread) })); break;
+    case 'item': setState((s) => {
+      const list = s.items[e.threadId];
+      if (!list) return {};
+      return { items: { ...s.items, [e.threadId]: upsert(list, e.item) } };
+    }); break;
+    case 'live': setState((s) => ({ live: { ...s.live, [e.agentId]: e.live } })); notifyLive(e.agentId, e.live); break;
+    case 'artifact': setState((s) => ({ artifacts: upsert(s.artifacts, e.artifact) })); break;
+    case 'proposal': setState((s) => ({ proposals: upsert(s.proposals, e.proposal) })); break;
+    case 'routine': setState((s) => ({ routines: upsert(s.routines, e.routine) })); break;
+    case 'routine:removed': setState((s) => ({ routines: s.routines.filter((r) => r.id !== e.id) })); break;
+    case 'profile': setState(() => ({ profile: e.profile })); break;
+    case 'engines': setState(() => ({ engines: e.engines })); break;
+    case 'handoff': {
+      const h = { id: ++handoffSeq, from: e.from, to: e.to, at: Date.now() };
+      setState((s) => ({ handoffs: [...s.handoffs.filter((x) => Date.now() - x.at < 4000), h] }));
+      break;
+    }
+  }
+}
+
+// notificações do sistema quando a janela não está em foco
+const prevState: Record<string, string> = {};
+function notifyLive(agentId: string, l: Live) {
+  const before = prevState[agentId];
+  prevState[agentId] = l.state;
+  if (before === l.state || document.hasFocus() || typeof Notification === 'undefined') return;
+  const a = state.agents.find((x) => x.id === agentId);
+  if (!a) return;
+  const body = l.state === 'ask' ? `${a.name} precisa de ti.` : l.state === 'happy' && before === 'work' || before === 'talk' && l.state === 'happy' ? `${a.name} terminou.` : l.state === 'stalled' ? `${a.name} parou com um erro.` : null;
+  if (!body) return;
+  const show = () => { const n = new Notification('Clipy', { body, silent: l.state !== 'ask' }); n.onclick = () => { window.focus(); openAgent(agentId); }; };
+  if (Notification.permission === 'granted') show();
+  else if (Notification.permission !== 'denied') void Notification.requestPermission().then((p) => p === 'granted' && show());
+}
+
+let ws: WebSocket | null = null;
+let retry = 0;
+export function connect() {
+  const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+  ws = new WebSocket(url);
+  ws.onopen = () => { retry = 0; setState(() => ({ connected: true })); refetchOpenThreads(); };
+  ws.onmessage = (m) => { try { onEvent(JSON.parse(m.data)); } catch (err) { console.error(err); } };
+  ws.onclose = () => {
+    setState(() => ({ connected: false }));
+    setTimeout(connect, Math.min(5000, 400 * 2 ** retry++));
+  };
+}
+
+function refetchOpenThreads() {
+  for (const tid of Object.keys(state.items)) void loadThread(tid, true);
+}
+
+export async function loadThread(threadId: string, force = false) {
+  if (state.items[threadId] && !force) return;
+  const items = await api<Item[]>('GET', `/api/threads/${threadId}/items`);
+  setState((s) => ({ items: { ...s.items, [threadId]: items } }));
+}
+
+// ── Ações de interface ───────────────────────────────────────────────────
+export function openAgent(agentId: string, panel: Panel | null = null) {
+  const threads = state.threads.filter((t) => t.agentId === agentId).sort((a, b) => b.updatedAt - a.updatedAt);
+  const current = state.ui.thread[agentId] !== undefined ? state.ui.thread[agentId] : threads[0]?.id ?? null;
+  if (current) void loadThread(current);
+  setUi((u) => ({ focus: agentId, chatOpen: true, panel, stage: null, recipient: agentId, thread: { ...u.thread, [agentId]: current }, palette: false, inbox: false }));
+}
+
+export function closeFocus() {
+  setUi({ focus: null, panel: null, stage: null, chatOpen: false });
+}
+
+export function setThread(agentId: string, threadId: string | null) {
+  if (threadId) void loadThread(threadId);
+  setUi((u) => ({ thread: { ...u.thread, [agentId]: threadId } }));
+}
+
+export async function sendMessage(agentId: string, text: string, files: string[] = []) {
+  const threadId = state.ui.thread[agentId] ?? null;
+  const r = await api<{ threadId: string }>('POST', '/api/send', { agentId, threadId, text, files });
+  if (r.threadId !== threadId) {
+    setState((s) => ({ items: { ...s.items, [r.threadId]: s.items[r.threadId] || [] } }));
+    setUi((u) => ({ thread: { ...u.thread, [agentId]: r.threadId } }));
+    void loadThread(r.threadId, true);
+  }
+  return r.threadId;
+}
+
+export function showArtifact(artifactId: string) {
+  const a = state.artifacts.find((x) => x.id === artifactId);
+  if (!a) return;
+  const seen = { ...state.ui.seen, [artifactId]: true as const };
+  try { localStorage.setItem('clipy.seen', JSON.stringify(seen)); } catch { /* sem storage */ }
+  if (state.ui.focus !== a.agentId) openAgent(a.agentId);
+  setUi({ stage: { artifactId }, panel: null, seen });
+}
+
+/** Links diretos: #agent=<id>[&panel=sheet] ou #artifact=<id> (notificações, capturas). */
+function openFromHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const art = h.get('artifact');
+  const ag = h.get('agent');
+  if (art) setTimeout(() => showArtifact(art), 50);
+  else if (ag) setTimeout(() => openAgent(ag, (h.get('panel') as Panel) || null), 50);
+}
+
+export const agentById =(id: string | null | undefined) => state.agents.find((a) => a.id === id);

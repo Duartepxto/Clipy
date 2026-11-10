@@ -1,0 +1,143 @@
+import { useEffect, useState } from 'react';
+import { ContextPanel, FilesPanel, RoutinesPanel, ShownPanel } from './agent/Panels.tsx';
+import { Sheet } from './agent/Sheet.tsx';
+import { isDesktop, isMac } from './bridge.ts';
+import { ChatColumn } from './chat/Chat.tsx';
+import { MapView } from './map/MapView.tsx';
+import { NewAgent } from './overlays/NewAgent.tsx';
+import { Onboarding } from './overlays/Onboarding.tsx';
+import { Inbox, Palette, Settings } from './overlays/Overlays.tsx';
+import { Stage } from './stage/Stage.tsx';
+import { Face } from './ui/Face.tsx';
+import { Icon } from './ui/Icon.tsx';
+import { closeFocus, getState, openAgent, sendMessage, setUi, useStore } from './store.ts';
+
+const COL_W = 420;
+
+export function App() {
+  const loaded = useStore((s) => s.loaded);
+  const connected = useStore((s) => s.connected);
+  const onboarded = useStore((s) => s.profile.onboarded);
+  const ui = useStore((s) => s.ui);
+  const agents = useStore((s) => s.agents);
+  const artifacts = useStore((s) => s.artifacts);
+  const live = useStore((s) => s.live);
+  const focus = agents.find((a) => a.id === ui.focus) || null;
+  const [narrow, setNarrow] = useState(window.innerWidth < 900);
+
+  useEffect(() => {
+    const r = () => setNarrow(window.innerWidth < 900);
+    window.addEventListener('resize', r);
+    return () => window.removeEventListener('resize', r);
+  }, []);
+
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setUi((u) => ({ palette: !u.palette })); }
+      else if (mod && e.key.toLowerCase() === 'n') { e.preventDefault(); setUi({ newAgent: { teamId: null } }); }
+      else if (e.key === 'Escape') {
+        const u = getState().ui;
+        if (u.palette) setUi({ palette: false });
+        else if (u.inbox) setUi({ inbox: false });
+        else if (u.newAgent) setUi({ newAgent: null });
+        else if (u.settings) setUi({ settings: false });
+        else if (u.stage) setUi({ stage: null });
+        else if (u.panel) setUi({ panel: null });
+        else if (u.focus) closeFocus();
+      }
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, []);
+
+  if (!loaded) return <div className="boot"><Face shape="clip" color="#f1e7d0" size={120} state={connected ? 'work' : 'sleep'} /><span>{connected ? 'A carregar…' : 'A ligar ao Clipy…'}</span></div>;
+  if (!onboarded) return <><TitleBar title="Bem-vindo" /><Onboarding /></>;
+
+  const column = ui.newAgent ? <NewAgent teamId={ui.newAgent.teamId} />
+    : ui.settings ? <Settings />
+    : focus && ui.chatOpen ? <ChatColumn agent={focus} />
+    : null;
+  const colW = column ? (narrow ? window.innerWidth : COL_W) : 0;
+  const art = ui.stage ? artifacts.find((a) => a.id === ui.stage!.artifactId) : null;
+  const artAgent = art ? agents.find((a) => a.id === art.agentId) : null;
+  const pending = Object.values(live).reduce((n, l) => n + (l.pending || 0), 0);
+  const title = focus ? focus.name : ui.newAgent ? 'Novo agente' : 'Mapa da equipa';
+
+  let stage: React.ReactNode = null;
+  if (art && artAgent) stage = <Stage artifact={art} agent={artAgent} />;
+  else if (focus && ui.panel === 'sheet') stage = <Sheet agent={focus} />;
+  else if (focus && ui.panel === 'files') stage = <FilesPanel agent={focus} />;
+  else if (focus && ui.panel === 'routines') stage = <RoutinesPanel agent={focus} />;
+  else if (focus && ui.panel === 'context') stage = <ContextPanel agent={focus} />;
+  else if (focus && ui.panel === 'shown') stage = <ShownPanel agent={focus} />;
+
+  return (
+    <div className="app">
+      <TitleBar title={title} pending={pending} />
+      <main className="main">
+        <MapView rightInset={narrow ? 0 : colW} />
+        {stage && <div className="stage-slot" style={{ right: narrow ? 0 : colW }}>{stage}</div>}
+        {!focus && !ui.newAgent && !ui.settings && <MapComposer />}
+        {column && <div className="column-slot" style={{ width: colW }}>{column}</div>}
+        {!connected && <div className="offline">Ligação ao Clipy perdida — a tentar outra vez…</div>}
+      </main>
+      {ui.palette && <Palette />}
+      {ui.inbox && <Inbox />}
+    </div>
+  );
+}
+
+function TitleBar({ title, pending = 0 }: { title: string; pending?: number }) {
+  const ui = useStore((s) => s.ui);
+  const onboarded = useStore((s) => s.profile.onboarded);
+  return (
+    <header className={`titlebar ${isDesktop ? 'desktop' : ''} ${isMac ? 'mac' : 'win'}`}>
+      <div className="tb-left">{!isMac || !isDesktop ? <span className="tb-brand"><img src="./favicon.svg" alt="" width={18} />clipy</span> : null}</div>
+      <div className="tb-crumb">clipy<span>—</span><b>{title}</b></div>
+      {onboarded && (
+        <div className="tb-right">
+          <button onClick={() => setUi({ newAgent: { teamId: null }, settings: false })}><Icon name="plus" size={13} stroke={2} />Novo</button>
+          <button onClick={() => setUi({ palette: true })}><Icon name="search" size={13} stroke={2} />Procurar<kbd>{isMac ? '⌘K' : 'Ctrl K'}</kbd></button>
+          <i className="tb-sep" />
+          <button className={`icon bell ${ui.inbox ? 'on' : ''}`} title="Precisa de ti" onClick={() => setUi((u) => ({ inbox: !u.inbox }))}><Icon name="bell" size={15} />{pending > 0 && <em>{pending}</em>}</button>
+          <button className={`icon ${ui.settings ? 'on' : ''}`} title="Definições" onClick={() => setUi((u) => ({ settings: !u.settings, newAgent: null }))}><Icon name="gear" size={15} /></button>
+        </div>
+      )}
+    </header>
+  );
+}
+
+function MapComposer() {
+  const agents = useStore((s) => s.agents);
+  const recipientId = useStore((s) => s.ui.recipient);
+  const recipient = agents.find((a) => a.id === recipientId) || agents.find((a) => a.central) || agents[0];
+  const [text, setText] = useState('');
+  const [pick, setPick] = useState(false);
+  if (!recipient) return null;
+  const send = async () => {
+    const t = text.trim();
+    if (!t) return;
+    setText('');
+    setUi((u) => ({ thread: { ...u.thread, [recipient.id]: null } }));
+    openAgent(recipient.id);
+    setUi((u) => ({ thread: { ...u.thread, [recipient.id]: null } }));
+    await sendMessage(recipient.id, t);
+  };
+  return (
+    <div className="map-composer" onPointerDown={(e) => e.stopPropagation()}>
+      <button className="recipient" onClick={() => setPick((v) => !v)} style={{ color: recipient.color }}>
+        <Face shape={recipient.shape} color={recipient.color} size={24} paused />{recipient.name}<Icon name="chevDown" size={12} />
+      </button>
+      <input value={text} placeholder={`Pede ao ${recipient.name} qualquer coisa…`} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void send()} />
+      <button className="send-btn" disabled={!text.trim()} onClick={() => void send()} aria-label="Enviar"><Icon name="arrowUp" size={16} stroke={2.2} /></button>
+      {pick && (
+        <div className="recipient-list" onMouseLeave={() => setPick(false)}>
+          {agents.map((a) => (
+            <button key={a.id} onClick={() => { setUi({ recipient: a.id }); setPick(false); }}><Face shape={a.shape} color={a.color} size={24} paused /><b style={{ color: a.color }}>{a.name}</b><span>{a.role}</span></button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

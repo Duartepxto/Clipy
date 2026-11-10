@@ -1,0 +1,40 @@
+// Ponte para o Electron (preload). No browser cai para alternativas simples.
+interface DesktopBridge {
+  platform: string;
+  pickFolder(defaultPath?: string): Promise<string | null>;
+  pickFiles(): Promise<string[]>;
+  openPath(p: string): Promise<void>;
+  openExternal(url: string): Promise<void>;
+  revealPath(p: string): Promise<void>;
+}
+
+declare global { interface Window { clipy?: DesktopBridge } }
+
+export const desktop = window.clipy;
+export const isDesktop = !!desktop;
+export const isMac = (desktop?.platform || navigator.platform).toLowerCase().startsWith('mac') || desktop?.platform === 'darwin';
+
+export async function pickFolder(current?: string): Promise<string | null> {
+  if (desktop) return desktop.pickFolder(current);
+  const p = window.prompt('Caminho completo da pasta:', current || '');
+  return p?.trim() || null;
+}
+
+export async function pickFiles(): Promise<string[]> {
+  if (desktop) return desktop.pickFiles();
+  const p = window.prompt('Caminho completo do ficheiro a anexar:');
+  return p?.trim() ? [p.trim()] : [];
+}
+
+export function openExternal(url: string) {
+  if (desktop) void desktop.openExternal(url);
+  else window.open(url, '_blank', 'noopener');
+}
+
+export function revealPath(p: string) {
+  if (desktop) void desktop.revealPath(p);
+}
+
+export function openPath(p: string) {
+  if (desktop) void desktop.openPath(p);
+}
