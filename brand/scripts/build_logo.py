@@ -70,6 +70,116 @@ def flat_clip(color=CLIP, eye=EYE, scale=1.0, tx=0.0, ty=0.0, wire=WIRE + 1.5, e
     )
 
 
+# ── Clipe em partículas (o mesmo motor visual da app) ─────────────────────
+GEOM = [  # eixo do arame: ('line', p0, p1) | ('arc', centro, raio, a0, a1)
+    ("line", (-27, 190), (-27, 0)),
+    ("arc", (0, 0), 27, math.pi, 2 * math.pi),
+    ("line", (27, 0), (27, 250)),
+    ("arc", (-7.5, 250), 34.5, 0, math.pi),
+    ("line", (-42, 250), (-42, 0)),
+    ("arc", (0, 0), 42, math.pi, 2 * math.pi),
+    ("line", (42, 0), (42, 165)),
+]
+LIGHT = (-0.5, -0.6, 0.62)
+STEEL_DARK, STEEL_LIGHT = (92, 95, 101), (255, 253, 248)
+
+
+def _norm(v):
+    m = math.sqrt(sum(a * a for a in v))
+    return tuple(a / m for a in v)
+
+
+def particle_clip(scale=1.0, tx=0.0, ty=0.0, rot=0.0, eyes=True, dust=True, dot=1.7, seed=7, look=(1.6, 1.2)):
+    """Clipe Gem feito de partículas: um tubo de pontos iluminados de cima
+    à esquerda, pontos soltos a desfazer-se nas bordas, olhos em pontos."""
+    import random
+    rnd = random.Random(seed)
+    L = _norm(LIGHT)
+    Hh = _norm((L[0], L[1], L[2] + 1))
+    r = WIRE / 2
+    pts = []  # (x, y, z, brilho)
+    for seg in GEOM:
+        if seg[0] == "line":
+            (x0, y0), (x1, y1) = seg[1], seg[2]
+            n = int(math.hypot(x1 - x0, y1 - y0) / 1.9)
+            samples = [((x0 + (x1 - x0) * i / n), (y0 + (y1 - y0) * i / n), (x1 - x0), (y1 - y0)) for i in range(n)]
+        else:
+            (cx, cy), rad, a0, a1 = seg[1], seg[2], seg[3], seg[4]
+            n = int(abs(a1 - a0) * rad / 1.9)
+            samples = []
+            for i in range(n):
+                a = a0 + (a1 - a0) * i / n
+                samples.append((cx + math.cos(a) * rad, cy + math.sin(a) * rad, -math.sin(a) * (a1 - a0), math.cos(a) * (a1 - a0)))
+        for j, (x, y, dx, dy) in enumerate(samples):
+            m = math.hypot(dx, dy) or 1
+            tx_, ty_ = dx / m, dy / m
+            nx, ny = -ty_, tx_
+            for k in range(9):
+                a = k / 9 * 2 * math.pi + j * 2.39996
+                c, s = math.cos(a), math.sin(a)
+                N = (nx * c, ny * c, s)
+                lit = max(0.0, N[0] * L[0] + N[1] * L[1] + N[2] * L[2])
+                spec = max(0.0, N[0] * Hh[0] + N[1] * Hh[1] + N[2] * Hh[2]) ** 22
+                rim = (1 - abs(N[2])) ** 3
+                b = 0.2 + 0.68 * lit + 0.8 * spec + 0.25 * rim
+                px, py, pz = x + nx * r * c, y + ny * r * c, r * s
+                if rnd.random() > 0.8:  # algumas partículas soltam-se do arame
+                    w = r * (0.4 + rnd.random() * 1.1)
+                    px += (rnd.random() - 0.5) * 2 * w + nx * c * w
+                    py += (rnd.random() - 0.5) * 2 * w + ny * c * w
+                    b *= 0.6
+                pts.append((px, py, pz, b))
+    pts.sort(key=lambda p: p[2])
+    levels = 7
+    groups = [[] for _ in range(levels)]
+    for px, py, pz, b in pts:
+        if pz < -r * 0.55:
+            continue  # parte de trás do arame, tapada
+        lv = max(0, min(levels - 1, int(b * levels)))
+        s = dot * (0.8 + 0.25 * (pz / r + 1) / 2)
+        groups[lv].append(f"M{px - s / 2:.1f} {py - s / 2:.1f}h{s:.2f}v{s:.2f}h{-s:.2f}z")
+    body = ""
+    for lv, g in enumerate(groups):
+        if not g:
+            continue
+        t = lv / (levels - 1)
+        col = tuple(round(STEEL_DARK[i] + (STEEL_LIGHT[i] - STEEL_DARK[i]) * t) for i in range(3))
+        body += f'<path fill="rgb{col}" d="{"".join(g)}"/>'
+    if dust:
+        d = []
+        for _ in range(70):
+            a = rnd.random() * 2 * math.pi
+            rr = 60 + rnd.random() * 70
+            x, y = math.cos(a) * rr * 0.75, CY + math.sin(a) * rr * 1.9
+            s = 0.8 + rnd.random() * 1.8
+            d.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{s:.1f}" height="{s:.1f}" fill="#f1e7d0" fill-opacity="{0.08 + rnd.random() * 0.35:.2f}"/>')
+        body = "".join(d) + body
+    if eyes:
+        step = 1.55
+        sclera, pupil, shine = [], [], []
+        for ex in (-9.5, 9.5):
+            ey = 36
+            gy = -12.0
+            while gy <= 12:
+                gx = -9.0
+                while gx <= 9:
+                    if (gx / 8.2) ** 2 + (gy / 11.2) ** 2 <= 1:
+                        X, Y = ex + gx, ey + gy
+                        dpx, dpy = X - (ex + 2.2 + look[0]), Y - (ey + 2 + look[1])
+                        dsh = math.hypot(X - (ex + 3.6 + look[0]), Y - (ey + 0.4 + look[1]))
+                        cell = f"M{X - 0.65:.1f} {Y - 0.65:.1f}h1.3v1.3h-1.3z"
+                        if dsh < 1.5:
+                            shine.append(cell)
+                        elif math.hypot(dpx, dpy) < 4.4:
+                            pupil.append(cell)
+                        else:
+                            sclera.append(cell)
+                    gx += step
+                gy += step
+        body += f'<path fill="#fbf8f1" d="{"".join(sclera)}"/><path fill="#15130f" d="{"".join(pupil)}"/><path fill="#fff" d="{"".join(shine)}"/>'
+    return f'<g transform="translate({tx} {ty}) rotate({rot}) scale({scale}) translate({-CX} {-CY})">{body}</g>'
+
+
 def real_clip(uid: str, scale=1.0, tx=0.0, ty=0.0, rot=0.0, eyes=True, shadow=True):
     """Versão real: arame de aço com luz de cima à esquerda."""
     w = WIRE
@@ -146,8 +256,9 @@ def main():
     wm, ww, asc, xh, desc = wordmark_paths()
 
     # Símbolo isolado: real, plano claro e plano escuro
+    (OUT / "clipy-mark.svg").write_text(svg(200, 200, particle_clip(0.56, 100, 100, dot=1.8), "Clipy"), encoding="utf-8")
     d, b = real_clip("m", scale=0.56, tx=100, ty=100, rot=0)
-    (OUT / "clipy-mark.svg").write_text(svg(200, 200, b, "Clipy", d), encoding="utf-8")
+    (OUT / "clipy-mark-solid.svg").write_text(svg(200, 200, b, "Clipy", d), encoding="utf-8")
     (OUT / "clipy-mark-flat.svg").write_text(svg(200, 200, flat_clip(CLIP, INK, 0.56, 100, 100), "Clipy"), encoding="utf-8")
     (OUT / "clipy-mark-ink.svg").write_text(svg(200, 200, flat_clip(INK, CREAM, 0.56, 100, 100), "Clipy"), encoding="utf-8")
 
@@ -166,8 +277,7 @@ def main():
     Hl = asc + desc + pad * 2
     base = asc + pad
     cx, cy = pad + mw / 2, pad + (asc + desc * 0.6) / 2
-    d, b = real_clip("l", ms, cx, cy, rot=-10, shadow=False)
-    body = b + f'<path transform="translate({pad + mw + gap} {base})" d="{wm}" fill="{CREAM}"/>'
+    body = particle_clip(ms, cx, cy, rot=-10, dust=False, dot=2.2) + f'<path transform="translate({pad + mw + gap} {base})" d="{wm}" fill="{CREAM}"/>'
     (OUT / "clipy-lockup.svg").write_text(svg(round(Wl), round(Hl), body, "Clipy", d), encoding="utf-8")
     body = flat_clip(INK, "#ffffff", ms, cx, cy, rot=-10) + f'<path transform="translate({pad + mw + gap} {base})" d="{wm}" fill="{INK}"/>'
     (OUT / "clipy-lockup-ink.svg").write_text(svg(round(Wl), round(Hl), body, "Clipy"), encoding="utf-8")
@@ -176,10 +286,9 @@ def main():
     def app_icon(inset: float, shadow: bool):
         shape = squircle(1024, inset)
         k = (1024 - 2 * inset) / 1024
-        d, clip = real_clip("i", 2.35 * k, 520, 500, rot=-16)
+        clip = particle_clip(2.35 * k, 520, 500, rot=-16, dot=1.6)
         defs = (
-            d
-            + '<radialGradient id="g" cx="50%" cy="45%" r="62%">'
+            '<radialGradient id="g" cx="50%" cy="45%" r="62%">'
             f'<stop offset="0" stop-color="{AMBER}" stop-opacity=".22"/>'
             f'<stop offset=".6" stop-color="{AMBER}" stop-opacity=".04"/>'
             f'<stop offset="1" stop-color="{AMBER}" stop-opacity="0"/></radialGradient>'
