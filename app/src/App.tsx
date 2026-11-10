@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { RoutinesPanel } from './agent/Panels.tsx';
-import { ActivityTabsPanel, AppsTabsPanel, ApprovalsPanel, ComputerPanel, EnginePanel, MemoryPanel, ProfileTabsPanel } from './agent/SystemPanels.tsx';
+import { FilesPanel, RoutinesPanel } from './agent/Panels.tsx';
+import { EditorPanel, PhonePanel, TermPanel } from './agent/Tools.tsx';
+import { ActivityTabsPanel, AppsTabsPanel, ApprovalsPanel, BrowserPanel, ComputerPanel, EnginePanel, MemoryPanel, ProfileTabsPanel } from './agent/SystemPanels.tsx';
 import { isDesktop, isMac } from './bridge.ts';
 import { ChatColumn } from './chat/Chat.tsx';
 import { ChannelColumn, NewChannel } from './chat/Channel.tsx';
@@ -16,7 +17,7 @@ import { Stage } from './stage/Stage.tsx';
 import { Face } from './ui/Face.tsx';
 import { Opening } from './overlays/Opening.tsx';
 import { Icon } from './ui/Icon.tsx';
-import { closeFocus, colMax, getState, openAgent, sendMessage, setColW, setUi, useStore } from './store.ts';
+import { closeFocus, colMax, getState, openAgent, sendMessage, setColW, setUi, showArtifact, useStore } from './store.ts';
 
 export function App() {
   const loaded = useStore((s) => s.loaded);
@@ -111,7 +112,7 @@ export function App() {
   else if (art && artAgent) stage = <Stage artifact={art} agent={artAgent} />;
   else if (focus && ui.panel) {
     const P = { profile: ProfileTabsPanel, engine: EnginePanel, computer: ComputerPanel, apps: AppsTabsPanel, approvals: ApprovalsPanel, routines: RoutinesPanel,
-      memory: MemoryPanel, activity: ActivityTabsPanel, me: MePanel, keys: KeysPanel }[ui.panel as string] as ((p: { agent: typeof focus }) => React.ReactElement) | undefined;
+      memory: MemoryPanel, activity: ActivityTabsPanel, me: MePanel, keys: KeysPanel, files: FilesPanel, editor: EditorPanel, term: TermPanel, browser: BrowserPanel, phone: PhonePanel }[ui.panel as string] as ((p: { agent: typeof focus }) => React.ReactElement) | undefined;
     if (P) stage = <P key={ui.panel} agent={focus} />;
   }
 
@@ -132,6 +133,7 @@ export function App() {
         )}
         {!connected && <div className="offline">Ligação ao Clipy perdida — a tentar outra vez…</div>}
       </main>
+      <LookBanner />
       {ui.palette && <Palette />}
       {ui.inbox && <Inbox />}
       {tour && <Tour onEnd={() => setTour(false)} />}
@@ -156,6 +158,21 @@ function TitleBar({ title, pending = 0 }: { title: string; pending?: number }) {
         </div>
       )}
     </header>
+  );
+}
+
+function LookBanner() {
+  const id = useStore((s) => s.ui.look);
+  const art = useStore((s) => s.artifacts.find((a) => a.id === id));
+  const agent = useStore((s) => s.agents.find((a) => a.id === art?.agentId));
+  if (!art || !agent) return null;
+  return (
+    <div className="look" role="alert">
+      <span className="look-dot" style={{ background: agent.color }} />
+      <div className="look-t"><b>{agent.name} quer que vejas isto</b><span>{art.note || art.title}</span></div>
+      <button className="btn sm primary" onClick={() => showArtifact(art.id)}>Ver</button>
+      <button className="icon-btn" aria-label="Dispensar" onClick={() => setUi({ look: null })}><Icon name="x" size={14} /></button>
+    </div>
   );
 }
 

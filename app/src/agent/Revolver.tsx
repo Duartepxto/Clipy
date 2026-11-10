@@ -24,7 +24,7 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export function focusLayout(mapW: number, h: number, panelOpen: boolean) {
   const full = clamp((h - 150) / 2.15, 140, 215);
   if (!panelOpen) return { R: full, x: mapW / 2, panelLeft: 0, wide: true, labels: mapW >= 640 };
-  if (mapW >= 1180) { const R = Math.min(full, 165); const x = R + 150; return { R, x, panelLeft: x + R + 170, wide: true, labels: true }; }
+  if (mapW >= 1180) { const R = Math.min(full, 165); const x = R + 215; return { R, x, panelLeft: x + R + 185, wide: true, labels: true }; }
   if (mapW >= 820) { const R = Math.min(full, 160); const x = Math.max(R + 64, Math.min(mapW * 0.28, 320)); return { R, x, panelLeft: x + R + 52, wide: true, labels: false }; }
   return { R: full, x: mapW / 2, panelLeft: 0, wide: false, labels: false };
 }
@@ -74,15 +74,22 @@ export function Revolver({ agent, at, R, labels }: { agent: Agent; at: { x: numb
   const [rot, setRot] = useState(-sel * step);
   const [dragging, setDragging] = useState(false);
   const [settled, setSettled] = useState(false);
+  const [spinS, setSpin] = useState(0.9);
   const rotRef = useRef(rot);
   rotRef.current = rot;
   useEffect(() => {
     if (dragging) return;
     const target = -sel * step;
     const k = Math.round((rotRef.current - target) / 360);
-    setRot(target + 360 * k);
+    let next = target + 360 * k;
+    const d = next - rotRef.current;
+    // saltos grandes: uma volta extra no sentido do movimento, para se ver a girar
+    const steps = Math.round(Math.abs(d) / step);
+    if (steps >= 2) next += Math.sign(d) * 360;
+    setSpin(steps === 0 ? 0.5 : Math.min(1.9, 0.75 + steps * 0.2 + (steps >= 2 ? 0.35 : 0)));
+    setRot(next);
     setSettled(false);
-    const t = setTimeout(() => setSettled(true), 1100);
+    const t = setTimeout(() => setSettled(true), 900 + steps * 150);
     return () => clearTimeout(t);
   }, [sel, step, dragging]);
 
@@ -146,7 +153,7 @@ export function Revolver({ agent, at, R, labels }: { agent: Agent; at: { x: numb
   const showText = labels && settled && !dragging;
 
   return (
-    <div ref={root} className={`rev ${dragging ? 'dragging' : ''}`} data-tour="ring" style={{ left: at.x, top: at.y }} onWheel={onWheel}>
+    <div ref={root} className={`rev ${dragging ? 'dragging' : ''}`} data-tour="ring" style={{ left: at.x, top: at.y, ["--spin" as string]: `${spinS}s` }} onWheel={onWheel}>
       <svg className="rev-track" width={2 * R + 150} height={2 * R + 150} viewBox={`${-R - 75} ${-R - 75} ${2 * R + 150} ${2 * R + 150}`}>
         <g className="rev-dashring"><circle r={R} fill="none" stroke="var(--c-line-strong)" strokeOpacity=".6" strokeWidth="1" strokeDasharray="2 9" /></g>
         <circle r={R} fill="none" stroke="transparent" strokeWidth="100" pointerEvents="stroke" style={{ cursor: dragging ? 'grabbing' : 'grab' }}

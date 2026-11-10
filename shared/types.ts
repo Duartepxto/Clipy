@@ -13,7 +13,9 @@ export type SystemKey =
   | 'profile' | 'engine' | 'memory' | 'skills' | 'voice' | 'usage' | 'threads'
   | 'computer' | 'browser' | 'apps' | 'approvals' | 'routines' | 'shown' | 'activity' | 'history'
   // definições gerais: vivem no Clipy, o agente central
-  | 'me' | 'keys' | 'phone' | 'data' | 'about';
+  | 'me' | 'keys' | 'phone' | 'data' | 'about'
+  // ferramentas do topo
+  | 'files' | 'editor' | 'term';
 
 /** Servidor MCP extra dado a um agente ("Apps"). */
 export type McpServer =
@@ -105,6 +107,8 @@ export interface Artifact {
   path?: string;
   url?: string;
   mime?: string;
+  /** o agente pede-te para veres isto agora */
+  look?: boolean;
   createdAt: number;
 }
 

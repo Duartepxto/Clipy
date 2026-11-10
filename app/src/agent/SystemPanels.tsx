@@ -79,7 +79,7 @@ export function EnginePanel({ agent }: { agent: Agent }) {
 }
 
 // ── Comandos que o agente correu ──
-function CommandsList({ agent }: { agent: Agent }) {
+export function CommandsList({ agent }: { agent: Agent }) {
   const act = useActivity(agent);
   const cmds = (act || []).filter((a) => a.item.kind === 'tool' && a.item.category === 'run').reverse();
   return (

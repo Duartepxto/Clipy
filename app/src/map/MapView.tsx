@@ -4,6 +4,7 @@ import { Face } from '../ui/Face.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { api, closeFocus, getState, openAgent, openChannel, setUi, showArtifact, useStore } from '../store.ts';
 import { focusLayout, Revolver } from '../agent/Revolver.tsx';
+import { Dock } from '../agent/Tools.tsx';
 import { Sky } from '../ui/Sky.tsx';
 import { FlowsCanvas } from './FlowsCanvas.tsx';
 import { bounds, layout, line } from './layout.ts';
@@ -31,13 +32,14 @@ export function MapView({ rightInset }: { rightInset: number }) {
   const [drag, setDrag] = useState<Record<string, { x: number; y: number }>>({});
   const [legend, setLegend] = useState(false);
   // o anel só aparece quando a câmara acaba de chegar ao agente
-  const [animating, setAnimating] = useState(false);
+  // (só na chegada a um agente; depois o anel fica sempre, mesmo que a câmara se mexa)
+  const [arrived, setArrived] = useState(false);
   useEffect(() => {
-    if (!animate) return;
-    setAnimating(true);
-    const t = setTimeout(() => setAnimating(false), 650);
+    setArrived(false);
+    if (!ui.focus) return;
+    const t = setTimeout(() => setArrived(true), 650);
     return () => clearTimeout(t);
-  }, [cam, animate]);
+  }, [ui.focus]);
   const portrait = size.w < 720;
   const { nodes, spots, links } = useMemo(() => layout(agents, teams, portrait), [agents, teams, portrait]);
   const posAgent = (id: string) => drag[id] || nodes.get(id) || { x: 0, y: 0 };
@@ -275,7 +277,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
 
       </div>
       <FlowsCanvas flows={flows} cam={cam} size={size} pos={(id) => (nodes.has(id) || drag[id] || chPos[id] ? pos(id) : null)} colorOf={(id) => agents.find((a) => a.id === id)?.color || '#fff'} hotLinks={hotLinks} />
-      {focus && !portrait && !animating && (
+      {focus && !portrait && arrived && (
         <Revolver
           agent={focus}
           at={{ x: size.w / 2 + cam.x + pos(focus.id).x * cam.k, y: size.h / 2 + cam.y + pos(focus.id).y * cam.k }}
@@ -284,6 +286,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
         />
       )}
 
+      {focus && <Dock agent={focus} x={size.w / 2 + cam.x + pos(focus.id).x * cam.k} />}
       {focus && <button className="back-link map-back" onPointerDown={(e) => e.stopPropagation()} onClick={closeFocus}><Icon name="back" size={14} /> Mapa da equipa <kbd>esc</kbd></button>}
       <div className="map-ctl" onPointerDown={(e) => e.stopPropagation()}>
         <button onClick={() => setLegend((v) => !v)} className={legend ? 'on' : ''}><Icon name="info" size={14} /> Legenda</button>

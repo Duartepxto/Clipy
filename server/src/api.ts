@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dirname, isAbsolute, join } from 'node:path';
 import { homedir, platform } from 'node:os';
+import { execFile } from 'node:child_process';
 import type { Agent, Channel, Item, Routine, Settings, Snapshot, Team } from '../../shared/types.ts';
 import { createChannel, postToChannel, removeChannel } from './channels.ts';
 import { bus } from './bus.ts';
@@ -264,6 +265,36 @@ on('GET', '/api/agents/:id/file', (_q, res, [aid], url) => {
   if (!f) throw new HttpError(404, 'ficheiro não encontrado');
   json(res, f);
 });
+on('PUT', '/api/agents/:id/file', async (req, res, [aid]) => {
+  const a = needAgent(aid);
+  const b = await body(req);
+  const rel = String(b.path || '');
+  const f = rel ? safeJoin(a.cwd, rel) : null;
+  if (!f) throw new HttpError(403, 'fora da pasta do agente');
+  if (/(^|[\/])(\.env(\..*)?|id_rsa.*|.*\.pem|.*\.key|credentials.*)$/i.test(f)) throw new HttpError(403, 'ficheiro de credenciais');
+  mkdirSync(dirname(f), { recursive: true });
+  writeAtomic(f, String(b.text ?? '').slice(0, 2_000_000));
+  logActivity({ kind: 'agent', text: `Editaste ${rel} (${a.name})` });
+  json(res, { ok: true });
+});
+
+// ── Telemóvel: ecrã de um emulador/telemóvel Android ligado por adb ──
+const adb = (args: string[]) => new Promise<Buffer>((ok, bad) => {
+  execFile('adb', args, { timeout: 6000, maxBuffer: 24 * 1024 * 1024, encoding: 'buffer' }, (e, out) => (e ? bad(e) : ok(out)));
+});
+on('GET', '/api/phone', async (_q, res) => {
+  try {
+    const out = (await adb(['devices'])).toString('utf8').split(String.fromCharCode(10)).slice(1).map((l) => l.trim().split(/\s+/)).filter((p) => p[1] === 'device');
+    json(res, { adb: true, devices: out.map((p) => p[0]) });
+  } catch { json(res, { adb: false, devices: [] }); }
+});
+on('GET', '/api/phone/screen', async (_q, res) => {
+  try {
+    const png = await adb(['exec-out', 'screencap', '-p']);
+    res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store', 'Content-Length': png.length }).end(png);
+  } catch { throw new HttpError(404, 'sem telemóvel ligado'); }
+});
+
 on('GET', '/api/agents/:id/raw/*', (_q, res, [aid, rel]) => {
   const a = needAgent(aid);
   const f = safeJoin(a.cwd, decodeURIComponent(rel));

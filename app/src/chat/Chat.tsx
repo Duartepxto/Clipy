@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Agent, Item } from '../../../shared/types.ts';
-import { pickFiles } from '../bridge.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon } from '../ui/Icon.tsx';
-import { api, closeFocus, loadThread, sendMessage, setColW, setThread, setUi, useStore } from '../store.ts';
+import { closeFocus, loadThread, sendMessage, setColW, setThread, useStore } from '../store.ts';
+import { Composer } from './Composer.tsx';
 import { Approval, ArtifactCard, AssistantText, group, Handoff, Notice, ProposalCard, Thinking, ToolGroup, TurnMeta, UserMsg } from './Items.tsx';
 
 const EMPTY: Item[] = [];
@@ -111,67 +111,4 @@ function ago(t: number) {
   if (s < 3600) return `há ${Math.floor(s / 60)} min`;
   if (s < 86400) return `há ${Math.floor(s / 3600)} h`;
   return new Date(t).toLocaleDateString();
-}
-
-export function Composer({ agent, threadId, running }: { agent: Agent; threadId: string | null; running: boolean }) {
-  const [text, setText] = useState('');
-  const [files, setFiles] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const ta = useRef<HTMLTextAreaElement>(null);
-  const engines = useStore((s) => s.engines);
-  const eng = engines.find((e) => e.id === agent.engine);
-  const sendKey = useStore((s) => s.settings.sendKey);
-  const model = eng?.models.find((m) => m.id === agent.model)?.name.replace(/\s*\(.*\)/, '') || agent.model;
-
-  useLayoutEffect(() => {
-    const el = ta.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = Math.min(220, el.scrollHeight) + 'px';
-  }, [text]);
-  useEffect(() => { ta.current?.focus(); }, [agent.id, threadId]);
-
-  const submit = async () => {
-    const t = text.trim();
-    if (!t || busy) return;
-    setBusy(true); setErr(null);
-    try {
-      await sendMessage(agent.id, t, files);
-      setText(''); setFiles([]);
-    } catch (e) { setErr((e as Error).message); }
-    finally { setBusy(false); }
-  };
-
-  return (
-    <div className="composer-wrap">
-      {err && <div className="composer-err">{err}</div>}
-      <div className="composer">
-        {files.length > 0 && (
-          <div className="composer-files">
-            {files.map((f) => <span key={f} className="chip">{f.split(/[\\/]/).pop()}<button onClick={() => setFiles((x) => x.filter((y) => y !== f))} aria-label="Remover"><Icon name="x" size={11} /></button></span>)}
-          </div>
-        )}
-        <textarea
-          ref={ta}
-          rows={1}
-          value={text}
-          placeholder={running ? `Escreve para ${agent.name} — fica na fila…` : `Responde a ${agent.name}…`}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
-            const send = sendKey === 'enter' ? !e.shiftKey : e.ctrlKey || e.metaKey;
-            if (send) { e.preventDefault(); void submit(); }
-          }}
-        />
-        <div className="composer-bar">
-          <button className="icon-btn" title="Anexar ficheiros" onClick={async () => { const f = await pickFiles(); if (f.length) setFiles((x) => [...new Set([...x, ...f])]); }}><Icon name="attach" size={16} /></button>
-          <button className="model-chip" title="Mudar na ficha do agente" onClick={() => setUi({ panel: 'engine', stage: null })}>{eng?.name || agent.engine} · {model}</button>
-          <span className="grow" />
-          {running && <button className="stop-btn" title="Parar" onClick={() => threadId && void api('POST', `/api/threads/${threadId}/stop`)}><Icon name="stop" size={12} stroke={2.4} /></button>}
-          <button className="send-btn" disabled={!text.trim() || busy} onClick={() => void submit()} aria-label="Enviar"><Icon name="arrowUp" size={16} stroke={2.2} /></button>
-        </div>
-      </div>
-    </div>
-  );
 }

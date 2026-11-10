@@ -32,12 +32,14 @@ const tools: Tool[] = [
         url: { type: 'string', description: 'URL http(s) a mostrar' },
         screen: { type: 'boolean', description: 'true para mostrar o ecrã do computador ao vivo' },
         note: { type: 'string', description: 'Uma frase a explicar o que é' },
+        look: { type: 'boolean', description: 'true para PEDIRES ao utilizador que veja isto agora (aparece-lhe um aviso e abre-se sozinho se estiver contigo). Usa quando precisas mesmo que ele olhe.' },
       },
       required: ['title'],
     },
     run(a, ctx) {
       const agent = findAgent(ctx.agentId)!;
       const art: Artifact = { id: id('a_'), agentId: ctx.agentId, threadId: ctx.threadId, title: String(a.title || 'Sem título').slice(0, 80), note: a.note ? String(a.note).slice(0, 300) : undefined, kind: 'file', createdAt: now() };
+      if (a.look) art.look = true;
       if (a.screen) art.kind = 'screen';
       else if (a.url) {
         if (!/^https?:\/\//i.test(a.url)) throw new Error('O URL tem de começar por http:// ou https://');
@@ -51,7 +53,7 @@ const tools: Tool[] = [
       save();
       bus.emit({ type: 'artifact', artifact: art });
       addItem(ctx.threadId, { kind: 'artifact', artifactId: art.id });
-      return `Mostrei "${art.title}" ao utilizador.`;
+      return art.look ? `Pedi ao utilizador que veja "${art.title}".` : `Mostrei "${art.title}" ao utilizador.`;
     },
   },
   {

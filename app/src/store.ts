@@ -9,6 +9,7 @@ export interface Flow { id: number; path: string[]; color: string; at: number; k
 
 export interface UiState {
   colW: number;                 // largura da coluna do chat
+  look: string | null;          // artefacto que um agente pediu para veres
   newChannel: boolean;
   channel: string | null;       // canal aberto na coluna
   settingsTab: string;          // separador das definições
@@ -56,7 +57,7 @@ let state: State = {
   teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [], channels: [], settings: DEFAULT_CLIENT_SETTINGS, live: {}, engines: [],
   host: { platform: '', home: '', version: '' },
   items: {}, flows: [],
-  ui: { colW: loadColW(), newChannel: false, channel: null, settingsTab: 'perfil', focus: null, panel: null, chatOpen: false, thread: {}, stage: null, palette: false, inbox: false, settings: false, newAgent: null, recipient: null, seen: loadSeen() },
+  ui: { colW: loadColW(), look: null, newChannel: false, channel: null, settingsTab: 'perfil', focus: null, panel: null, chatOpen: false, thread: {}, stage: null, palette: false, inbox: false, settings: false, newAgent: null, recipient: null, seen: loadSeen() },
 };
 
 const COL_MIN = 340;
@@ -192,7 +193,12 @@ function onEvent(e: ServerEvent) {
       break;
     }
     case 'live': setState((s) => ({ live: { ...s.live, [e.agentId]: e.live } })); notifyLive(e.agentId, e.live); break;
-    case 'artifact': setState((s) => ({ artifacts: upsert(s.artifacts, e.artifact) })); break;
+    case 'artifact': {
+      const fresh = !state.artifacts.some((x) => x.id === e.artifact.id);
+      setState((s) => ({ artifacts: upsert(s.artifacts, e.artifact) }));
+      if (fresh && e.artifact.look) lookAt(e.artifact);
+      break;
+    }
     case 'proposal': setState((s) => ({ proposals: upsert(s.proposals, e.proposal) })); break;
     case 'routine': setState((s) => ({ routines: upsert(s.routines, e.routine) })); break;
     case 'routine:removed': setState((s) => ({ routines: s.routines.filter((r) => r.id !== e.id) })); break;
@@ -224,6 +230,17 @@ function notifyLive(agentId: string, l: Live) {
   const show = () => { const n = new Notification('Clipy', { body, silent: l.state !== 'ask' }); n.onclick = () => { window.focus(); openAgent(agentId); }; };
   if (Notification.permission === 'granted') show();
   else if (Notification.permission !== 'denied') void Notification.requestPermission().then((p) => p === 'granted' && show());
+}
+
+/** O agente pede que vejas algo: abre logo se estás com ele, senão avisa. */
+function lookAt(art: { id: string; agentId: string; title: string }) {
+  const a = state.agents.find((x) => x.id === art.agentId);
+  if (state.ui.focus === art.agentId && document.hasFocus()) { showArtifact(art.id); return; }
+  setUi({ look: art.id });
+  if (state.settings.sounds) chime();
+  if (document.hasFocus() || !state.settings.notifications || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  const n = new Notification('Clipy', { body: `${a?.name || 'Um agente'} quer que vejas: ${art.title}` });
+  n.onclick = () => { window.focus(); showArtifact(art.id); };
 }
 
 /** Som suave (WebAudio, sem ficheiros) para quando um agente precisa de ti. */
@@ -304,7 +321,7 @@ export function showArtifact(artifactId: string) {
   const seen = { ...state.ui.seen, [artifactId]: true as const };
   try { localStorage.setItem('clipy.seen', JSON.stringify(seen)); } catch { /* sem storage */ }
   if (state.ui.focus !== a.agentId) openAgent(a.agentId);
-  setUi({ stage: { artifactId }, panel: null, seen });
+  setUi({ stage: { artifactId }, panel: null, seen, look: null });
 }
 
 /** Links diretos: #agent=<id>[&panel=sheet] ou #artifact=<id> (notificações, capturas). */
