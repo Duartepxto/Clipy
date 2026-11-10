@@ -57,13 +57,13 @@ async function reply(ch: Channel, agentId: string, hop: number) {
     `[Canal #${ch.name} — membros: ${others}${others ? ' e tu' : 'só tu'}]\n` +
     `Mensagens recentes:\n${transcript(ch)}\n\n` +
     `Responde como ${a.name}, no canal, de forma curta. Se precisares de um colega, menciona-o com @Nome e ele responde a seguir. Se não tens nada útil a acrescentar, responde só "—".`;
-  bus.emit({ type: 'handoff', from: ch.id, to: agentId });
+  bus.emit({ type: 'handoff', from: ch.id, to: agentId, text: `#${ch.name}` });
   const thread = send(agentId, prompt, { threadId: tid || null, origin: { kind: 'agent', agentId: ch.id }, from: `#${ch.name}` });
   if (!tid) { tid = thread.id; agentThread.set(key, tid); thread.title = `#${ch.name}`; save(); }
   const text = (await waitTurn(thread.id)).trim();
   if (!text || text === '—' || text === '-') return;
   addItem(ch.threadId, { kind: 'text', text, from: agentId });
-  bus.emit({ type: 'handoff', from: agentId, to: ch.id });
+  bus.emit({ type: 'handoff', from: agentId, to: ch.id, text: text.replace(/\s+/g, ' ').slice(0, 80) });
   if (hop < MAX_HOPS) for (const next of responders(ch, text, agentId)) void reply(ch, next, hop + 1);
 }
 

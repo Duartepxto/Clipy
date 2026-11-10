@@ -2,8 +2,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Agent, FaceState } from '../../../shared/types.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon } from '../ui/Icon.tsx';
-import { api, closeFocus, openAgent, setUi, showArtifact, useStore } from '../store.ts';
+import { api, closeFocus, openAgent, openChannel, setUi, showArtifact, useStore } from '../store.ts';
 import { SystemsRing } from '../agent/SystemsRing.tsx';
+import { Sky } from '../ui/Sky.tsx';
+import { FlowsCanvas } from './FlowsCanvas.tsx';
 import { bounds, layout, line } from './layout.ts';
 
 const STATE_TEXT: Record<FaceState, string> = {
@@ -20,6 +22,8 @@ export function MapView({ rightInset }: { rightInset: number }) {
   const ui = useStore((s) => s.ui);
   const artifacts = useStore((s) => s.artifacts);
   const flows = useStore((s) => s.flows);
+  const theme = useStore((s) => s.settings.theme);
+  const reduceMotion = useStore((s) => s.settings.reduceMotion);
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [cam, setCam] = useState<Cam>({ x: 0, y: 0, k: 0.8 });
@@ -36,7 +40,25 @@ export function MapView({ rightInset }: { rightInset: number }) {
   }, [cam, animate]);
   const portrait = size.w < 720;
   const { nodes, spots, links } = useMemo(() => layout(agents, teams, portrait), [agents, teams, portrait]);
-  const pos = (id: string) => drag[id] || nodes.get(id) || { x: 0, y: 0 };
+  const posAgent = (id: string) => drag[id] || nodes.get(id) || { x: 0, y: 0 };
+  const channels = useStore((s) => s.channels);
+  // cada canal fica no meio dos seus membros, afastado dos agentes
+  const chPos: Record<string, { x: number; y: number }> = {};
+  const taken: { x: number; y: number }[] = [];
+  for (const c of channels) {
+    const ms = c.memberIds.filter((m) => nodes.has(m) || drag[m]);
+    if (ms.length < 2) continue;
+    let x = ms.reduce((a, m) => a + posAgent(m).x, 0) / ms.length, y = ms.reduce((a, m) => a + posAgent(m).y, 0) / ms.length;
+    for (let tries = 0; tries < 12; tries++) {
+      const hit = [...nodes.values(), ...taken].some((n) => Math.hypot(n.x - x, n.y - y) < 110);
+      if (!hit) break;
+      const ang = (tries * 2.4) + c.createdAt % 6;
+      x += Math.cos(ang) * 60; y += Math.sin(ang) * 60;
+    }
+    chPos[c.id] = { x, y };
+    taken.push({ x, y });
+  }
+  const pos = (id: string) => chPos[id] || posAgent(id);
   const focus = ui.focus ? agents.find((a) => a.id === ui.focus) : null;
   const mapW = size.w - rightInset;
 
@@ -101,17 +123,47 @@ export function MapView({ rightInset }: { rightInset: number }) {
       } else openAgent(g.id);
     } else if (!g.moved && ui.focus) closeFocus();
   };
+  // roda do rato e pinça (Ctrl) aproximam; dois dedos no trackpad movem o mapa
   const onWheel = (e: React.WheelEvent) => {
-    const rect = ref.current!.getBoundingClientRect();
-    const mx = e.clientX - rect.left - size.w / 2, my = e.clientY - rect.top - size.h / 2;
-    const k2 = Math.max(0.35, Math.min(2.2, cam.k * Math.exp(-e.deltaY * 0.0015)));
+    const mouseWheel = e.deltaMode === 1 || (e.deltaX === 0 && Math.abs(e.deltaY) >= 90 && Number.isInteger(e.deltaY));
     setAnimate(false);
-    setCam({ k: k2, x: mx - ((mx - cam.x) * k2) / cam.k, y: my - ((my - cam.y) * k2) / cam.k });
+    if (e.ctrlKey || e.metaKey || mouseWheel) {
+      const rect = ref.current!.getBoundingClientRect();
+      const mx = e.clientX - rect.left - size.w / 2, my = e.clientY - rect.top - size.h / 2;
+      const speed = e.ctrlKey ? 0.01 : 0.0015;
+      setCam((c) => {
+        const k2 = Math.max(0.3, Math.min(2.4, c.k * Math.exp(-e.deltaY * speed)));
+        return { k: k2, x: mx - ((mx - c.x) * k2) / c.k, y: my - ((my - c.y) * k2) / c.k };
+      });
+    } else setCam((c) => ({ ...c, x: c.x - e.deltaX, y: c.y - e.deltaY }));
   };
+
+  // teclado: setas movem, + − aproximam, 0 enquadra tudo
+  const kb = useRef({ fit: () => {}, zoomBy: (_f: number) => {}, pan: (_dx: number, _dy: number) => {} });
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.closest('input, textarea, select, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
+      const step = e.shiftKey ? 240 : 90;
+      if (e.key === 'ArrowLeft') kb.current.pan(step, 0);
+      else if (e.key === 'ArrowRight') kb.current.pan(-step, 0);
+      else if (e.key === 'ArrowUp') kb.current.pan(0, step);
+      else if (e.key === 'ArrowDown') kb.current.pan(0, -step);
+      else if (e.key === '+' || e.key === '=') kb.current.zoomBy(1.2);
+      else if (e.key === '-' || e.key === '_') kb.current.zoomBy(1 / 1.2);
+      else if (e.key === '0') kb.current.fit();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, []);
   const zoomBy = (f: number) => { setAnimate(true); setCam((c) => ({ ...c, k: Math.max(0.35, Math.min(2.2, c.k * f)), x: c.x * f, y: c.y * f })); };
 
+  kb.current = { fit, zoomBy, pan: (dx, dy) => { setAnimate(true); setCam((c) => ({ ...c, x: c.x + dx, y: c.y + dy })); } };
   const worldTf = `translate(${size.w / 2 + cam.x}px, ${size.h / 2 + cam.y}px) scale(${cam.k})`;
   const running = (id: string) => (live[id]?.runningThreads.length || 0) > 0;
+  const hotLinks = links.filter((l) => running(l.to) || running(l.from)).map((l) => (running(l.to) ? { from: l.from, to: l.to } : { from: l.to, to: l.from }));
   const latestUnseen = (a: Agent) => artifacts.filter((x) => x.agentId === a.id && !ui.seen[x.id]).sort((x, y) => y.createdAt - x.createdAt)[0];
 
   return (
@@ -121,8 +173,11 @@ export function MapView({ rightInset }: { rightInset: number }) {
       onPointerDown={(e) => onDown(e)}
       onPointerMove={onMove}
       onPointerUp={onUp}
+      onPointerCancel={onUp}
+      onDoubleClick={(e) => { if (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains('map-grid') || (e.target as HTMLElement).classList.contains('sky')) fit(); }}
       onWheel={onWheel}
     >
+      <Sky theme={theme} still={reduceMotion} />
       <div className="map-grid" style={{ backgroundPosition: `${size.w / 2 + cam.x}px ${size.h / 2 + cam.y}px`, backgroundSize: `${120 * cam.k}px ${120 * cam.k}px, ${120 * cam.k}px ${120 * cam.k}px, ${24 * cam.k}px ${24 * cam.k}px, ${24 * cam.k}px ${24 * cam.k}px` }} />
       <div className="world" style={{ transform: worldTf, transition: animate ? 'transform .85s cubic-bezier(.2,.8,.2,1)' : 'none' }}>
         <svg className="links" width="1" height="1">
@@ -140,49 +195,32 @@ export function MapView({ rightInset }: { rightInset: number }) {
           {links.map((l) => {
             const d = line(pos(l.from), pos(l.to));
             const hot = running(l.to) || running(l.from);
-            const dim = focus && focus.id !== l.to && focus.id !== l.from;
             return (
               <g key={l.from + l.to} opacity={focus ? 0.06 : 1} style={{ transition: 'opacity .5s' }}>
                 <path d={d} fill="none" stroke={`url(#g-${l.from}-${l.to})`} strokeWidth={hot ? 1.6 : 1} />
-                {hot && [0, 1].map((i) => (
-                  <circle key={i} r="2.4" fill={agents.find((x) => x.id === l.to)?.color} className="pulse">
-                    <animateMotion dur="2.4s" begin={`${i * 1.2}s`} repeatCount="indefinite" path={d} keyPoints={running(l.to) ? '0;1' : '1;0'} keyTimes="0;1" calcMode="linear" />
-                  </circle>
-                ))}
               </g>
             );
           })}
-          {flows.map((f) => {
-            // um pacote de partículas percorre a cadeia; cada agente que o recebe pulsa
-            const pts = f.path.map((id) => pos(id));
-            const seg = pts.slice(1).map((p, i) => Math.hypot(p.x - pts[i].x, p.y - pts[i].y));
-            const total = seg.reduce((a, b) => a + b, 0) || 1;
-            const dur = Math.min(2.2, 0.45 + total / 520);
-            const d = line(...pts);
-            let acc = 0;
-            return (
-              <g key={f.id}>
-                {Array.from({ length: 7 }, (_, i) => (
-                  <circle key={i} r={i === 0 ? 3.6 : 2.6 - i * 0.25} fill={f.color} opacity={i === 0 ? 1 : 0.75 - i * 0.08} className="packet">
-                    <animateMotion dur={`${dur}s`} begin={`${i * 0.05}s`} fill="freeze" path={d} keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".45 0 .25 1" />
-                    <animate attributeName="opacity" from={i === 0 ? 1 : 0.7} to="0" begin={`${dur + i * 0.05}s`} dur=".25s" fill="freeze" />
-                  </circle>
-                ))}
-                {pts.slice(1).map((p, i) => {
-                  acc += seg[i];
-                  const at = (acc / total) * dur;
-                  return (
-                    <circle key={`r${i}`} cx={p.x} cy={p.y} r="20" fill="none" stroke={f.color} strokeWidth="2" opacity="0">
-                      <animate attributeName="r" from="26" to="86" begin={`${at}s`} dur=".9s" fill="freeze" />
-                      <animate attributeName="opacity" values="0;.85;0" keyTimes="0;.15;1" begin={`${at}s`} dur=".9s" fill="freeze" />
-                      <animate attributeName="stroke-width" from="3" to=".5" begin={`${at}s`} dur=".9s" fill="freeze" />
-                    </circle>
-                  );
-                })}
-              </g>
-            );
-          })}
+          {channels.map((c) => chPos[c.id] && c.memberIds.map((m) => (
+            <path key={c.id + m} d={line(chPos[c.id], pos(m))} fill="none" stroke={agents.find((a) => a.id === m)?.color || '#888'} strokeOpacity={focus ? 0.04 : 0.45} strokeWidth="1" strokeDasharray="2 6" strokeLinecap="round" />
+          )))}
         </svg>
+
+        {channels.map((c) => {
+          const p = chPos[c.id];
+          if (!p) return null;
+          const cols = c.memberIds.map((m) => agents.find((a) => a.id === m)?.color).filter(Boolean) as string[];
+          const step = 360 / Math.max(1, cols.length);
+          const busy = c.memberIds.some((m) => running(m));
+          return (
+            <button key={c.id} className={`chan ${busy ? 'busy' : ''} ${ui.channel === c.id ? 'on' : ''}`} style={{ left: p.x, top: p.y, opacity: focus ? 0.08 : 1, pointerEvents: focus ? 'none' : undefined }}
+              onPointerDown={(e) => e.stopPropagation()} onClick={() => openChannel(c.id)} aria-label={`Canal ${c.name}`}>
+              <span className="chan-ring" style={{ background: `conic-gradient(${cols.map((col, i) => `${col} ${i * step}deg ${(i + 1) * step - 6}deg, transparent ${(i + 1) * step - 6}deg ${(i + 1) * step}deg`).join(',')})` }} />
+              <span className="chan-core">#</span>
+              <span className="chan-name">{c.name}</span>
+            </button>
+          );
+        })}
 
         {spots.map((s, si) => {
           const t = teams.find((x) => x.id === s.id)!;
@@ -233,6 +271,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
         })}
 
       </div>
+      <FlowsCanvas flows={flows} cam={cam} size={size} pos={(id) => (nodes.has(id) || drag[id] || chPos[id] ? pos(id) : null)} colorOf={(id) => agents.find((a) => a.id === id)?.color || '#fff'} hotLinks={hotLinks} />
       {focus && !portrait && !animating && (
         <SystemsRing
           agent={focus}

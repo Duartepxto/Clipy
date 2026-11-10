@@ -86,11 +86,11 @@ const tools: Tool[] = [
       const from = findAgent(ctx.agentId)!;
       const thread = createThread(target.id, String(a.message), { kind: 'agent', agentId: from.id });
       addItem(ctx.threadId, { kind: 'handoff', fromAgentId: from.id, toAgentId: target.id, text: String(a.message), threadId: thread.id });
-      bus.emit({ type: 'handoff', from: from.id, to: target.id });
+      bus.emit({ type: 'handoff', from: from.id, to: target.id, text: String(a.message).slice(0, 80) });
       send(target.id, String(a.message), { threadId: thread.id, from: from.name });
       if (a.wait === false) return `Pedi a ${target.name}. A resposta vai aparecer na conversa dele.`;
       const reply = await waitTurn(thread.id);
-      bus.emit({ type: 'handoff', from: target.id, to: from.id });
+      bus.emit({ type: 'handoff', from: target.id, to: from.id, text: reply.replace(/\s+/g, ' ').slice(0, 80) });
       return `${target.name} respondeu:\n\n${reply || '(sem texto)'}`;
     },
   },
