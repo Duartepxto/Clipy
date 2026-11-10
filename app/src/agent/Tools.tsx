@@ -29,7 +29,7 @@ export function Dock({ agent, x }: { agent: Agent; x: number }) {
     setUi((u) => ({ panel: u.panel === t.key ? null : (t.key as SystemKey), stage: null, chatOpen: true }));
   };
   return (
-    <div className="dock" style={{ left: x }} onPointerDown={(e) => e.stopPropagation()} role="toolbar" aria-label="Ferramentas">
+    <div className="dock" style={{ left: Math.max(x, 262) }} onPointerDown={(e) => e.stopPropagation()} role="toolbar" aria-label="Ferramentas">
       {TOOLS.map((t, i) => (
         <button key={t.key} className={`dock-btn ${panel === t.key ? 'on' : ''} ${t.key === 'screen' && busy ? 'busy' : ''}`} style={{ animationDelay: `${0.25 + i * 0.05}s` }} onClick={() => void go(t)} aria-label={t.hint}>
           <Icon name={t.icon} size={16} />

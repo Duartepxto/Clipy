@@ -21,7 +21,7 @@ const APPROVAL: { id: ApprovalLevel; name: string; long: string }[] = [
 
 const SECTIONS = ['Quem é', 'Com que pensa', 'Onde trabalha', 'O que te pergunta', 'Quando trabalha sozinho'];
 
-export function Sheet({ agent }: { agent: Agent }) {
+export function Sheet({ agent, compact = false }: { agent: Agent; compact?: boolean }) {
   const teams = useStore((s) => s.teams);
   const engines = useStore((s) => s.engines);
   const routines = useStore((s) => s.routines.filter((r) => r.agentId === agent.id));
@@ -58,7 +58,7 @@ export function Sheet({ agent }: { agent: Agent }) {
     <section className="sheet">
       <div className="sheet-hero" style={{ ['--tint' as string]: agent.color + '22' }}>
         <span className="sheet-tag">FICHA DO AGENTE</span>
-        <Face shape={agent.shape} color={agent.color} size={200} state={live?.state || 'idle'} chief={isChief} />
+        <Face shape={agent.shape} color={agent.color} size={compact ? 96 : 200} state={live?.state || 'idle'} chief={isChief} />
         <h2>{agent.name}</h2>
         <p>{agent.tagline || agent.role}</p>
         <div className="sheet-pills">

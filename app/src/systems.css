@@ -82,7 +82,8 @@
 .rev-badge { position: absolute; right: -2px; top: -2px; width: 11px; height: 11px; border-radius: 50%; background: var(--c-amber); box-shadow: 0 0 0 2px var(--c-night); }
 /* texto da câmara: nome, valor e estado, do lado de fora do círculo */
 .rev-label { position: absolute; display: flex; flex-direction: column; gap: 1px; width: max-content; max-width: 158px; opacity: 0; transition: opacity .35s; pointer-events: none; text-align: left; color: var(--c-text-2); }
-.rev-label.show { opacity: 1; }
+.rev-label.show, .rev-chip:hover .rev-label, .rev-chip:focus-visible .rev-label { opacity: 1; }
+.rev-chip:hover .rev-label, .rev-chip:focus-visible .rev-label { z-index: 6; padding: 6px 9px; margin: -6px -9px; border-radius: 10px; background: color-mix(in srgb, var(--c-card) 94%, transparent); border: 1px solid var(--c-line-strong); box-shadow: 0 8px 24px rgba(0,0,0,.4); }
 .rev-label b { font-size: 13px; font-weight: 650; color: var(--c-text); line-height: 1.2; }
 .rev-label i { font-style: normal; font-size: 11.5px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rev-label u { text-decoration: none; font: 400 10.5px var(--f-mono); color: var(--c-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -130,7 +131,14 @@
 .embed .panel-head .icon-btn[aria-label="Fechar"] { display: none; }
 .embed .panel-head:not(:has(.btn, .switch)) { display: none; }
 .embed .panel-head { height: 44px; background: none; }
-.embed .sheet .sheet-hero { border-top-left-radius: 0; }
+.embed .sheet { flex-direction: column; overflow-y: auto; container-type: inline-size; }
+.embed .sheet-hero { width: 100%; max-width: none; min-width: 0; min-height: 0; flex-direction: row; justify-content: flex-start; gap: 4px 16px; padding: 18px 20px; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--c-surface-2); text-align: left; }
+.embed .sheet-hero canvas, .embed .sheet-hero > :is(div, svg):first-of-type { }
+.embed .sheet-hero .sheet-tag, .embed .sheet-hero .sheet-index { display: none; }
+.embed .sheet-hero h2 { font-size: 24px; }
+.embed .sheet-hero > p { text-align: left; max-width: none; flex-basis: 100%; }
+.embed .sheet-hero .sheet-pills { margin: 0; justify-content: flex-start; }
+.embed .sheet-body { overflow: visible; padding: 22px 22px 40px; gap: 28px; }
 
 /* ── ferramentas no topo (como no Orbit): ícones pequenos ── */
 .dock { position: absolute; top: 14px; transform: translateX(-50%); transition: left .85s cubic-bezier(.2,.8,.2,1); z-index: 14; display: flex; gap: 2px; padding: 4px; border-radius: 14px; background: color-mix(in srgb, var(--c-card) 88%, transparent); border: 1px solid var(--c-line-strong); backdrop-filter: blur(12px); box-shadow: 0 10px 30px rgba(0,0,0,.28); animation: dock-in .6s cubic-bezier(.2,.9,.25,1.1) .15s both; }
@@ -165,7 +173,7 @@
 .phone-help p { font: 400 12.5px/1.55 var(--f-sans); color: var(--c-text-3); margin: 0; }
 
 /* o agente pede-te para veres algo */
-.look { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 70; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; border-radius: 16px; background: var(--c-card); border: 1px solid var(--c-line-strong); box-shadow: 0 18px 50px rgba(0,0,0,.5); animation: look-in .5s cubic-bezier(.2,.9,.25,1.15) both; max-width: min(560px, calc(100% - 32px)); }
+.look-banner { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 70; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; border-radius: 16px; background: var(--c-card); border: 1px solid var(--c-line-strong); box-shadow: 0 18px 50px rgba(0,0,0,.5); animation: look-in .5s cubic-bezier(.2,.9,.25,1.15) both; max-width: min(560px, calc(100% - 32px)); }
 @keyframes look-in { from { opacity: 0; transform: translate(-50%, 24px) scale(.94); } to { opacity: 1; transform: translateX(-50%); } }
 .look-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; box-shadow: 0 0 0 0 currentColor; animation: receive 2s ease-out infinite; }
 .look-t { display: flex; flex-direction: column; min-width: 0; }

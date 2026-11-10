@@ -278,6 +278,23 @@ on('PUT', '/api/agents/:id/file', async (req, res, [aid]) => {
   json(res, { ok: true });
 });
 
+// ── Ditado na nuvem: só se houver uma chave OpenAI; o áudio não fica guardado ──
+on('POST', '/api/transcribe', async (req, res) => {
+  const b = await body(req);
+  const key = readKeys().OPENAI_API_KEY || process.env.OPENAI_API_KEY;
+  if (!key) throw new HttpError(400, 'Falta a chave OpenAI (Clipy → Engines e chaves) para ditar neste computador.');
+  const audio = Buffer.from(String(b.audio || ''), 'base64');
+  if (audio.length < 800) throw new HttpError(400, 'Áudio demasiado curto.');
+  const form = new FormData();
+  form.append('file', new Blob([audio], { type: String(b.mime || 'audio/webm') }), 'ditado.webm');
+  form.append('model', 'gpt-4o-mini-transcribe');
+  if (b.lang) form.append('language', String(b.lang).slice(0, 2));
+  const r = await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form });
+  const out = await r.json().catch(() => ({})) as { text?: string; error?: { message?: string } };
+  if (!r.ok) throw new HttpError(502, out.error?.message || 'A transcrição falhou.');
+  json(res, { text: String(out.text || '').trim() });
+});
+
 // ── Telemóvel: ecrã de um emulador/telemóvel Android ligado por adb ──
 const adb = (args: string[]) => new Promise<Buffer>((ok, bad) => {
   execFile('adb', args, { timeout: 6000, maxBuffer: 24 * 1024 * 1024, encoding: 'buffer' }, (e, out) => (e ? bad(e) : ok(out)));

@@ -1,7 +1,7 @@
 // Painéis dos sistemas novos: Engine, Computador, Browser, Apps, Aprovações,
 // Skills, Memória, Voz, Uso, Atividade e Conversas.
 import { useEffect, useMemo, useState } from 'react';
-import type { Agent, ApprovalLevel, Effort, Item, McpServer } from '../../../shared/types.ts';
+import type { Agent, ApprovalLevel, Item, McpServer } from '../../../shared/types.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { pickFolder } from '../bridge.ts';
@@ -43,12 +43,9 @@ const openThread = (agent: Agent, tid: string) => { setThread(agent.id, tid); se
 // ── Engine ──
 export function EnginePanel({ agent }: { agent: Agent }) {
   const engines = useStore((s) => s.engines);
-  const live = useStore((s) => s.live[agent.id]);
   const eng = engines.find((e) => e.id === agent.engine);
   const [q, setQ] = useState('');
   const models = (eng?.models || []).filter((m) => (m.id + m.name).toLowerCase().includes(q.toLowerCase())).slice(0, 80);
-  const ctx = live?.context;
-  const pct = ctx?.size ? Math.min(100, (ctx.used / ctx.size) * 100) : 0;
   return (
     <section className="panel">
       <PanelHead icon="sparkle" title="Engine" sub="com que pensa" />
@@ -60,19 +57,12 @@ export function EnginePanel({ agent }: { agent: Agent }) {
             </button>
           ))}
         </div>
-        <div className="sp-row"><span className="sp-k">Esforço</span>
-          <div className="seg small">{(['low', 'medium', 'high', 'max'] as Effort[]).map((x) => <button key={x} className={agent.effort === x ? 'on' : ''} onClick={() => void patch(agent, { effort: x })}>{{ low: 'baixo', medium: 'médio', high: 'alto', max: 'máximo' }[x]}</button>)}</div>
-        </div>
         <div className="sp-k">Modelo</div>
         {(eng?.models.length || 0) > 8 && <input className="sp-search" placeholder="Procurar modelo…" value={q} onChange={(e) => setQ(e.target.value)} />}
         <div className="model-list">
           {models.map((m) => <button key={m.id} className={agent.model === m.id ? 'on' : ''} onClick={() => void patch(agent, { model: m.id })}>{m.name}{agent.model === m.id && <Icon name="check" size={13} />}</button>)}
         </div>
-        <div className="ctx-meter">
-          <div className="ctx-num"><b>{ctx ? `${Math.round(ctx.used / 1000)}k` : '—'}</b><span>{ctx ? `de ${Math.round(ctx.size / 1000)}k tokens de contexto` : 'contexto aparece depois da primeira resposta'}</span></div>
-          <div className="bar"><i style={{ width: `${pct}%`, background: pct > 80 ? 'var(--c-amber)' : agent.color }} /></div>
-        </div>
-        <p className="hint">{eng?.signInHint} Mudar a engine ou o modelo aplica-se à próxima mensagem.</p>
+        <p className="hint">{eng?.signInHint} O esforço, o modo e o contexto estão na caixa de escrever. Mudar a engine ou o modelo aplica-se à próxima mensagem.</p>
       </div>
     </section>
   );
@@ -138,7 +128,7 @@ export const ActivityTabsPanel = ({ agent }: { agent: Agent }) => (
 );
 export const ProfileTabsPanel = ({ agent }: { agent: Agent }) => (
   <TabsPanel icon="users" title="Perfil" sub="quem é e como fala" agent={agent} tabs={[
-    { id: 'sheet', label: 'Ficha', icon: 'sliders', render: (a) => <Sheet agent={a} /> },
+    { id: 'sheet', label: 'Ficha', icon: 'sliders', render: (a) => <Sheet agent={a} compact /> },
     { id: 'voice', label: 'Voz', icon: 'chat', render: (a) => <VoicePanel agent={a} /> },
     { id: 'hist', label: 'Histórico', icon: 'undo', render: (a) => <HistoryPanel agent={a} /> },
   ]} />

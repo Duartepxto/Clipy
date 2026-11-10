@@ -167,7 +167,7 @@ function LookBanner() {
   const agent = useStore((s) => s.agents.find((a) => a.id === art?.agentId));
   if (!art || !agent) return null;
   return (
-    <div className="look" role="alert">
+    <div className="look-banner" role="alert">
       <span className="look-dot" style={{ background: agent.color }} />
       <div className="look-t"><b>{agent.name} quer que vejas isto</b><span>{art.note || art.title}</span></div>
       <button className="btn sm primary" onClick={() => showArtifact(art.id)}>Ver</button>

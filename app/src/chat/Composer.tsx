@@ -53,7 +53,7 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
   const sendKey = useStore((s) => s.settings.sendKey);
   const facts = useFacts(agent);
   const eng = engines.find((e) => e.id === agent.engine);
-  const model = eng?.models.find((m) => m.id === agent.model)?.name.replace(/\s*\(.*\)/, '') || agent.model;
+  const model = eng?.models.find((m) => m.id === agent.model)?.name.replace(/\s*\(.*\)/, '') || agent.model.split('/').pop() || agent.model;
   const mode = MODES.find((m) => m.id === agent.approvals) || MODES[0];
   const effort = EFFORTS.find((e) => e.id === agent.effort) || EFFORTS[1];
   const close = () => setMenu(null);
@@ -75,11 +75,42 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
   const base = useRef('');
   const SR = (window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition
     || (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition;
-  const stopDictation = () => { rec.current?.stop(); };
+  const hasKey = useStore((s) => !!s.settings.keys?.OPENAI_API_KEY);
+  const [transcribing, setTranscribing] = useState(false);
+  const media = useRef<MediaRecorder | null>(null);
+  const stopDictation = () => { rec.current?.stop(); if (media.current?.state === 'recording') media.current.stop(); };
+  // sem reconhecimento do browser (ex.: na app de secretária): grava e envia para transcrever
+  const cloudDictate = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mr = new MediaRecorder(stream);
+      const chunks: Blob[] = [];
+      mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      mr.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        media.current = null; setListening(false); setTranscribing(true);
+        try {
+          const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+          const buf = new Uint8Array(await blob.arrayBuffer());
+          let bin = '';
+          for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+          const r = await api<{ text: string }>('POST', '/api/transcribe', { audio: btoa(bin), mime: blob.type, lang });
+          if (r.text) setText((t) => (t ? t.replace(/\s*$/, ' ') : '') + r.text);
+        } catch (e) { setErr((e as Error).message); }
+        finally { setTranscribing(false); }
+      };
+      media.current = mr; mr.start(); setListening(true);
+    } catch { setErr('Permite o microfone para poderes ditar.'); }
+  };
   const dictate = () => {
     if (listening) { stopDictation(); return; }
-    if (!SR) { setErr('O ditado não está disponível neste ambiente.'); return; }
+    if (transcribing) return;
     setErr(null);
+    if (!SR) {
+      if (hasKey) void cloudDictate();
+      else setErr('Para ditar nesta app, junta uma chave OpenAI em Clipy → Engines e chaves.');
+      return;
+    }
     const r = new SR();
     r.lang = lang; r.continuous = true; r.interimResults = true;
     base.current = text ? text.replace(/\s*$/, ' ') : '';
@@ -90,14 +121,14 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
     };
     r.onerror = (e) => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') setErr('Permite o microfone para poderes ditar.');
-      else if (e.error === 'network') setErr('O ditado precisa de ligação à internet.');
+      else if (e.error === 'network') { if (hasKey) { setErr(null); void cloudDictate(); } else setErr('O reconhecimento de voz não está disponível aqui. Junta uma chave OpenAI em Clipy → Engines e chaves para ditar.'); }
       else if (e.error !== 'no-speech' && e.error !== 'aborted') setErr(`Ditado: ${e.error}`);
     };
     r.onend = () => { setListening(false); rec.current = null; };
     rec.current = r;
     try { r.start(); setListening(true); } catch { setListening(false); }
   };
-  useEffect(() => () => rec.current?.abort(), []);
+  useEffect(() => () => { rec.current?.abort(); if (media.current?.state === 'recording') media.current.stop(); }, []);
 
   const submit = async () => {
     const t = text.trim();
@@ -142,7 +173,7 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
           ref={ta}
           rows={1}
           value={text}
-          placeholder={listening ? 'A ouvir…' : running ? `Escreve para ${agent.name} — fica na fila…` : `Responde a ${agent.name}…`}
+          placeholder={listening ? 'A ouvir…' : transcribing ? 'A transcrever…' : running ? `Escreve para ${agent.name} — fica na fila…` : `Responde a ${agent.name}…`}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'u') { e.preventDefault(); void addFiles(); return; }
@@ -172,8 +203,8 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
           </div>
 
           <div className="pop-host mic-host">
-            <button className={`cb-btn round mic ${listening ? 'on' : ''}`} title={listening ? 'Parar de ditar' : 'Ditar'} aria-label="Ditar" onClick={dictate}>
-              {listening ? <span className="wave"><i /><i /><i /><i /></span> : <Icon name="mic" size={17} />}
+            <button className={`cb-btn round mic ${listening ? 'on' : ''}`} title={listening ? 'Parar de ditar' : transcribing ? 'A transcrever…' : 'Ditar'} aria-label="Ditar" onClick={dictate}>
+              {listening ? <span className="wave"><i /><i /><i /><i /></span> : transcribing ? <span className="spin" /> : <Icon name="mic" size={17} />}
             </button>
             <button className="cb-btn tiny" title="Língua do ditado" aria-label="Língua do ditado" onClick={() => toggle('lang')}><Icon name="chevDown" size={12} stroke={2} /></button>
             <Pop open={menu === 'lang'} onClose={close}>

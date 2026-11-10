@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.2.0 — a app · 2026-11-10
+
+Primeira versão utilizável de ponta a ponta: mapa, agentes reais, chat, ferramentas e instaladores.
+
+### Adicionado
+- **Runtime** com duas engines no teu computador: Claude Code e OpenCode (via ACP), conversas com retoma, aprovações, rotinas, canais e memória.
+- **Mapa** de agentes em partículas com ligações retas, navegação por trackpad/pinça/teclas e dados a viajar com etiqueta e receção.
+- **Revólver** de sistemas à volta de cada agente: ícone e texto por câmara, ranhura vazia, giro com volta extra e painéis com separadores ao lado.
+- **Ferramentas no topo** (como no Orbit): ecrã, ficheiros, editor de texto, comandos, browser e telemóvel Android (via adb).
+- **Caixa de escrever** ao estilo do Claude: menu +, ditado, modo, modelo, esforço e anel de contexto e uso.
+- **Pedir para ver**: `clipy_show` com `look` abre-te o resultado ou avisa-te.
+- Temas com céu animado, definições arrumadas (úteis no Clipy, o resto na roda do canto), introdução em partículas e onboarding.
+- Instaladores Windows e macOS (CI) e 6 testes do servidor.
+
 ## v0.1.0 — marca · 2026-11-10
 
 Primeira versão do Clipy (antes Solar).

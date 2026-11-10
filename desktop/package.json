@@ -67,6 +67,7 @@
       "artifactName": "Clipy-${version}-${arch}.${ext}",
       "hardenedRuntime": true,
       "extendInfo": {
+        "NSMicrophoneUsageDescription": "O Clipy usa o microfone para ditares mensagens aos agentes.",
         "NSScreenCaptureUsageDescription": "O Clipy mostra-te o ecrã do computador quando um agente te quer mostrar o que está a fazer."
       }
     },
