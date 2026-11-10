@@ -1,6 +1,8 @@
 // Tour guiado: o Clipy voa até cada parte da app, olha para ela e explica.
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { Face } from '../ui/Face.tsx';
+import { Icon } from '../ui/Icon.tsx';
+import { IntroCanvas } from '../ui/IntroCanvas.tsx';
 import { closeFocus, getState, openAgent, setUi, useStore } from '../store.ts';
 
 interface Step {
@@ -117,21 +119,21 @@ export function Tour({ onEnd }: { onEnd: () => void }) {
   );
 }
 
-/** Introdução no primeiro arranque: as partículas juntam-se no Clipy. */
+/** Introdução no primeiro arranque: as partículas juntam-se e formam o Clipy. Sem texto. */
 export function Intro({ onDone }: { onDone: () => void }) {
-  const [phase, setPhase] = useState(0);
+  const [formed, setFormed] = useState(false);
+  const still = useStore((s) => s.settings.reduceMotion) || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   useEffect(() => {
-    const t1 = setTimeout(() => setPhase(1), 1900);
-    const t2 = setTimeout(() => setPhase(2), 2700);
-    return () => { clearTimeout(t1); clearTimeout(t2); };
-  }, []);
+    const k = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') onDone(); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onDone]);
   return (
-    <div className="intro" onClick={() => phase >= 2 && onDone()}>
-      <div className="intro-glow" />
-      <Face shape="clip" color="#e6e8eb" size={260} state={phase >= 1 ? 'happy' : 'idle'} assemble gaze={{ x: phase >= 1 ? 0.8 : -0.4, y: 0.3 }} />
-      <h1 className={phase >= 1 ? 'on' : ''}>{'clipy'.split('').map((c, k) => <span key={k} style={{ transitionDelay: `${k * 60}ms` }}>{c}</span>)}</h1>
-      <p className={phase >= 2 ? 'on' : ''}>Agents that stick with you.</p>
-      <button className={`btn primary ${phase >= 2 ? 'on' : ''}`} onClick={onDone}>Começar</button>
+    <div className="intro" onClick={() => (formed || still) && onDone()}>
+      <IntroCanvas mode="full" still={still} onFormed={() => setFormed(true)} />
+      <button className={`intro-go ${formed || still ? 'on' : ''}`} aria-label="Continuar" onClick={(e) => { e.stopPropagation(); onDone(); }}>
+        <Icon name="chevron" size={22} stroke={2} />
+      </button>
     </div>
   );
 }

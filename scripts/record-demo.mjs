@@ -14,7 +14,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const j = (m, p, b) => fetch(API + p, { method: m, headers: H, body: b && JSON.stringify(b) }).then((r) => r.json());
 
 const SCENES = {
-  intro: { fresh: true, open: ' ', frames: 50, interval: 55, delay: 250 },
+  intro: { fresh: true, open: ' ', frames: 100, interval: 60, delay: 250 },
   team: {
     open: '#notour', frames: 70, interval: 80, delay: 2600,
     actions: [
