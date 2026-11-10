@@ -6,11 +6,11 @@ import { Face } from '../ui/Face.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { api, setUi, showArtifact, useStore } from '../store.ts';
 
-function PanelHead({ icon, title, sub, children }: { icon: Parameters<typeof Icon>[0]['name']; title: string; sub?: string; children?: React.ReactNode }) {
+function PanelHead({ icon, title, sub, children }: { icon: Parameters<typeof Icon>[0]["name"]; title: string; sub?: string; children?: React.ReactNode }) {
   return (
     <div className="panel-head">
-      <span className="panel-ic"><Icon name={icon} size={15} /></span>
-      <b>{title}</b>{sub && <span className="panel-sub">{sub}</span>}
+      <span className="panel-ic"><Icon name={icon} size={18} /></span>
+      <div className="panel-ttl">{sub && <span className="panel-kick">{sub}</span>}<b>{title}</b></div>
       <span className="grow" />
       {children}
       <button className="icon-btn" onClick={() => setUi({ panel: null })} aria-label="Fechar"><Icon name="x" size={15} /></button>

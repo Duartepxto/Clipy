@@ -97,7 +97,12 @@ export function Revolver({ agent, at, R, labels, compact = false }: { agent: Age
     const s = slots[((i % n) + n) % n];
     setUi((u) => ({ panel: s ? s.key : null, stage: null, chatOpen: u.chatOpen || !!s }));
   };
-  const spin = (d: number) => open(sel + d);
+  // rodar com a roda/setas salta a ranhura vazia: só se fecha um sistema clicando na ranhura, no X ou com Esc
+  const spin = (d: number) => {
+    let i = (((sel + d) % n) + n) % n;
+    if (i === 0) i = (((i + d) % n) + n) % n;
+    open(i);
+  };
 
   // roda do rato, setas
   const lastWheel = useRef(0);

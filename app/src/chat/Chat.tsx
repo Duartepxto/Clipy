@@ -22,6 +22,7 @@ export function ChatColumn({ agent }: { agent: Agent }) {
   const threads = useStore((s) => s.threads);
   const mine = useMemo(() => threads.filter((t) => t.agentId === agent.id).sort((a, b) => b.updatedAt - a.updatedAt), [threads, agent.id]);
   const thread = mine.find((t) => t.id === threadId);
+  const team = useStore((s) => s.teams.find((t) => t.id === agent.teamId));
   const running = !!threadId && !!live?.runningThreads.includes(threadId);
   const [list, setList] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -44,10 +45,16 @@ export function ChatColumn({ agent }: { agent: Agent }) {
     <aside className="column" aria-label={`Conversa com ${agent.name}`}>
       <header className="col-head chat-head" style={{ ['--c' as string]: agent.color }}>
         <div className="ch-top">
-          <Face shape={agent.shape} color={agent.color} size={34} state={st} />
           <div className="ch-id">
-            <b>{agent.name}</b>
-            <span className={`ch-state ${st}`}><i />{live?.label || STATE_TEXT[st]}</span>
+            <div className="ch-name">
+              <b>{agent.name}</b>
+              {(agent.central || team?.chiefId === agent.id) && <Icon name="crown" size={13} className="ch-crown" />}
+              {(st === 'work' || st === 'talk') && <span className="wdots" aria-hidden="true"><i /><i /><i /></span>}
+            </div>
+            <span className="ch-sub">
+              {agent.central ? 'Agente central' : `${team?.chiefId === agent.id ? 'Chief · ' : ''}${team?.name || agent.role}`}
+              <em className={st}> · {live?.label || STATE_TEXT[st]}</em>
+            </span>
           </div>
           <button className="icon-btn" title={wide ? 'Chat mais pequeno' : 'Chat maior'} onClick={() => setColW(wide ? 420 : 780)}><Icon name={wide ? 'zoomOut' : 'fit'} size={15} /></button>
           <button className="icon-btn" title="Fechar" onClick={closeFocus}><Icon name="x" size={15} /></button>

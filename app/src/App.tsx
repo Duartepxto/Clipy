@@ -135,8 +135,8 @@ export function App() {
       <main className="main">
         <MapView rightInset={narrow ? 0 : colW} />
         {stage && (ui.settings ? stage : sideOk
-          ? <div className="stage-slot beside" style={{ left: sideOk.panelLeft, right: colW }}>{stage}</div>
-          : <div className={`stage-slot ${focus && ui.panel && !art ? 'has-strip' : ''}`} style={{ right: narrow ? 0 : colW }}>{focus && ui.panel && !art && <SystemStrip agent={focus} />}{stage}</div>)}
+          ? <div className="stage-slot beside" style={{ left: sideOk.panelLeft, right: colW, ['--c' as string]: focus?.color }}>{stage}</div>
+          : <div className={`stage-slot ${focus && ui.panel && !art ? 'has-strip' : ''}`} style={{ right: narrow ? 0 : colW, ['--c' as string]: focus?.color }}>{focus && ui.panel && !art && <SystemStrip agent={focus} />}{stage}</div>)}
         {!focus && !ui.newAgent && !ui.newChannel && !ui.settings && <MapComposer />}
         {column && (
           <div className="column-slot" data-tour="column" style={{ width: colW }}>

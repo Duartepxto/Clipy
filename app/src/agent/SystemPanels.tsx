@@ -16,8 +16,8 @@ function Row2({ title, hint, children }: { title: string; hint?: string; childre
 export function PanelHead({ icon, title, sub, children }: { icon: IconName; title: string; sub?: string; children?: React.ReactNode }) {
   return (
     <div className="panel-head">
-      <span className="panel-ic"><Icon name={icon} size={15} /></span>
-      <b>{title}</b>{sub && <span className="panel-sub">{sub}</span>}
+      <span className="panel-ic"><Icon name={icon} size={18} /></span>
+      <div className="panel-ttl">{sub && <span className="panel-kick">{sub}</span>}<b>{title}</b></div>
       <span className="grow" />
       {children}
       <button className="icon-btn" onClick={() => setUi({ panel: null })} aria-label="Fechar"><Icon name="x" size={15} /></button>
@@ -285,7 +285,7 @@ export function MemoryPanel({ agent }: { agent: Agent }) {
   const save = async () => { await api('PUT', `/api/agents/${agent.id}/memory`, { text }); setSaved(true); };
   return (
     <section className="panel">
-      <PanelHead icon="read" title="Memória" sub={data?.file}>
+      <PanelHead icon="read" title="Memória" sub={data?.file ? `lido em cada conversa · ${data.file.split(/[\\/]/).pop()}` : undefined}>
         <button className="btn sm primary" disabled={saved} onClick={() => void save()}>{saved ? 'Guardado' : 'Guardar'}</button>
       </PanelHead>
       <div className="memory">

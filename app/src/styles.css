@@ -142,13 +142,6 @@ code, .mono { font-family: var(--f-mono); font-size: .92em; }
 .col-head.chat-head { height: auto; flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
 .ch-top { display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 10px 0 14px; }
 .ch-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.ch-id b { font: 650 15.5px/1.15 var(--f-display); letter-spacing: -.01em; color: var(--c-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ch-state { display: inline-flex; align-items: center; gap: 6px; font: 500 11px var(--f-mono); color: var(--c-text-3); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.ch-state i { width: 6px; height: 6px; border-radius: 50%; background: var(--c-text-4); flex: none; }
-.ch-state.work, .ch-state.talk { color: var(--c-mint); } .ch-state.work i, .ch-state.talk i { background: var(--c-mint); animation: blink 1.2s infinite; }
-.ch-state.ask { color: var(--c-amber); } .ch-state.ask i { background: var(--c-amber); animation: blink 1s infinite; }
-.ch-state.stalled { color: #ff9aa2; } .ch-state.stalled i { background: #ff5d6c; }
-.ch-state.happy i { background: #c6e86b; }
 .ch-bar { display: flex; align-items: center; gap: 4px; padding: 0 10px 8px 10px; min-width: 0; }
 .thread-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 180px; height: 30px; padding: 0 9px; border-radius: 9px; color: var(--c-text-2); font: 500 12px var(--f-sans); transition: background .15s, color .15s; }
 .thread-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -699,3 +692,67 @@ code, .mono { font-family: var(--f-mono); font-size: .92em; }
   .empty-chat { gap: 6px; }
   .empty-chat .starters { display: none; }
 }
+
+/* ── chat à Orbit: cabeçalho calmo, mensagens leves ── */
+.ch-top { height: auto; padding: 12px 8px 4px 16px; align-items: flex-start; }
+.ch-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ch-name b { font: 650 20px/1.2 var(--f-display); letter-spacing: -.02em; color: color-mix(in srgb, var(--c) 72%, var(--c-text)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-crown { color: var(--c-text-2); flex: none; }
+.ch-sub { font: 400 12.5px var(--f-sans); color: var(--c-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-sub em { font-style: normal; }
+.ch-sub em.work, .ch-sub em.talk { color: var(--c-mint); }
+.ch-sub em.ask { color: var(--c-amber); }
+.ch-sub em.stalled { color: #ff9aa2; }
+.wdots { display: inline-flex; gap: 3px; align-items: center; flex: none; }
+.wdots i { width: 4px; height: 4px; border-radius: 50%; background: var(--c-text-3); animation: wdot 1.1s ease-in-out infinite; }
+.wdots i:nth-child(2) { animation-delay: .15s; } .wdots i:nth-child(3) { animation-delay: .3s; }
+@keyframes wdot { 0%, 60%, 100% { opacity: .25; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-2px); } }
+.ch-bar { padding: 4px 8px 8px 10px; }
+.thread-chip { flex: 0 1 auto; min-width: 0; max-width: 150px; }
+.ch-bar .icon-btn { flex: none; }
+.col-body { gap: 10px; padding: 16px 18px 8px; }
+.user-msg .bubble { background: color-mix(in srgb, var(--c-text) 8%, transparent); color: var(--c-text); padding: 9px 14px; }
+/* passos de trabalho: uma linha calma, sem caixa */
+.tools { border: 0; background: none; border-radius: 0; }
+.tools-head { padding: 3px 0; gap: 8px; font: 400 12.5px var(--f-sans); color: var(--c-text-3); }
+.tools-head .chev { opacity: 0; transition: opacity .15s, transform .2s; }
+.tools-head:hover .chev, .tools.open .chev { opacity: .8; }
+.tools-list { border-top: 0; border-left: 1px solid var(--c-line); margin: 2px 0 4px 6px; padding: 2px 0 2px 8px; }
+.tool-head { font: 400 11.5px var(--f-mono); color: var(--c-text-3); padding: 4px 6px; }
+.thinking button { font-size: 12.5px; }
+.turn-meta { margin-top: -6px; color: var(--c-text-4); font: 400 10.5px var(--f-mono); }
+.handoff-row { border: 0; background: var(--c-surface-1); border-radius: 10px; padding: 6px 10px 6px 6px; color: var(--c-text-3); }
+.handoff-row:hover { background: var(--c-surface-2); color: var(--c-text); }
+.empty-chat h3 { font-size: 20px; }
+@container col (max-width: 380px) {
+  .thread-chip .lbl { display: none; }
+  .ch-name b { font-size: 18px; }
+}
+
+/* ── painéis à Orbit: título com legenda, secções em maiúsculas, cor do agente ── */
+.panel-head { height: auto; min-height: 62px; padding: 14px 14px 12px 20px; gap: 12px; border-bottom: 1px solid var(--c-line-soft); }
+.panel-head .panel-ic { width: auto; height: auto; background: none; border-radius: 0; color: var(--c, var(--c-text-soft)); }
+.panel-ttl { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.panel-kick { font: 500 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--c-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-head b { font: 650 19px/1.15 var(--f-display); letter-spacing: -.02em; }
+.embed .panel-head .panel-ttl, .embed .panel-head .panel-ic { display: none; }
+.sp-body { padding: 18px 20px 24px; gap: 14px; }
+.sp-k { margin-top: 12px; margin-bottom: -4px; }
+.sp-body > .hint, .set-content .hint { max-width: 62ch; }
+.seg button.on, .level.on { border-color: color-mix(in srgb, var(--c, var(--c-amber)) 75%, transparent); background: color-mix(in srgb, var(--c, var(--c-amber)) 9%, transparent); }
+.level.auto.on { border-color: #ff5d6ccc; background: #ff5d6c10; }
+.level b { font-size: 14px; }
+.seg button { transition: border-color .15s, background .15s; }
+.seg button:hover:not(.on) { border-color: var(--c-text-4); }
+.model-list { border-radius: 14px; }
+.model-list > button.on { background: color-mix(in srgb, var(--c, var(--c-text)) 12%, transparent); }
+.set-line { padding: 13px 0; }
+.set-line:first-child { border-top: 0; }
+.panel .set-content { padding-top: 6px; }
+.set-content .set-sub { margin-top: 20px; color: var(--c-text-3); }
+.set-content .set-sub:first-child { margin-top: 4px; }
+.set-content .set-lead { margin-top: -6px; font-size: 13.5px; max-width: 62ch; }
+.subtabs { padding: 8px 14px; }
+.subtabs button.on { background: color-mix(in srgb, var(--c, var(--c-text)) 14%, var(--c-surface-2)); }
+
+.sp-body.set-content { padding-top: 22px; }

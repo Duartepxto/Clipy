@@ -193,3 +193,10 @@
 .ss:hover { background: var(--c-surface-2); color: var(--c-text); }
 .ss.on { background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
 .ss em { position: absolute; top: 6px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--c-amber); }
+
+/* revólver compacto: o nome da câmara aparece por cima do ícone, nunca por baixo do painel */
+.rev.compact .rev-label, .rev.compact .rev-label.side-r, .rev.compact .rev-label.side-l, .rev.compact .rev-label.side-b {
+  top: auto; right: auto; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); text-align: center; align-items: center; max-width: 150px;
+}
+.rev.compact .rev-label.show { opacity: 0; }
+.rev.compact .rev-chip:hover .rev-label, .rev.compact .rev-chip:focus-visible .rev-label { opacity: 1; }
