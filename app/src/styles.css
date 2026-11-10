@@ -139,6 +139,20 @@ code, .mono { font-family: var(--f-mono); font-size: .92em; }
 @keyframes slidein { from { transform: translateX(40px); opacity: 0; } }
 .column { height: 100%; display: flex; flex-direction: column; background: var(--c-panel); border-left: 1px solid var(--c-line-soft); }
 .col-head { flex: none; height: 60px; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 12px; border-bottom: 1px solid var(--c-surface-2); position: relative; }
+.col-head.chat-head { height: auto; flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
+.ch-top { display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 10px 0 14px; }
+.ch-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ch-id b { font: 650 15.5px/1.15 var(--f-display); letter-spacing: -.01em; color: var(--c-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-state { display: inline-flex; align-items: center; gap: 6px; font: 500 11px var(--f-mono); color: var(--c-text-3); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ch-state i { width: 6px; height: 6px; border-radius: 50%; background: var(--c-text-4); flex: none; }
+.ch-state.work, .ch-state.talk { color: var(--c-mint); } .ch-state.work i, .ch-state.talk i { background: var(--c-mint); animation: blink 1.2s infinite; }
+.ch-state.ask { color: var(--c-amber); } .ch-state.ask i { background: var(--c-amber); animation: blink 1s infinite; }
+.ch-state.stalled { color: #ff9aa2; } .ch-state.stalled i { background: #ff5d6c; }
+.ch-state.happy i { background: #c6e86b; }
+.ch-bar { display: flex; align-items: center; gap: 4px; padding: 0 10px 8px 10px; min-width: 0; }
+.thread-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 180px; height: 30px; padding: 0 9px; border-radius: 9px; color: var(--c-text-2); font: 500 12px var(--f-sans); transition: background .15s, color .15s; }
+.thread-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thread-chip:hover { background: var(--c-surface-2); color: var(--c-text); }
 .col-h { font-weight: 600; font-size: 15px; padding-left: 4px; }
 .col-title { flex: 1; min-width: 0; }
 .thread-pick { display: flex; flex-direction: column; align-items: flex-start; max-width: 100%; text-align: left; padding: 3px 6px; border-radius: 8px; position: relative; padding-right: 22px; }
@@ -146,7 +160,7 @@ code, .mono { font-family: var(--f-mono); font-size: .92em; }
 .thread-pick b { font-size: 15px; font-weight: 600; line-height: 1.2; }
 .thread-pick span { font-size: 11.5px; color: var(--c-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .thread-pick svg { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); color: var(--c-text-3); }
-.thread-list { position: absolute; left: 10px; right: 10px; top: 56px; max-height: 420px; overflow: auto; padding: 6px; border-radius: 14px; background: var(--c-pop); border: 1px solid var(--c-line-strong); box-shadow: 0 24px 60px rgba(0,0,0,.6); z-index: 10; animation: pop .2s; }
+.thread-list { position: absolute; left: 10px; right: 10px; top: 92px; max-height: 420px; overflow: auto; padding: 6px; border-radius: 14px; background: var(--c-pop); border: 1px solid var(--c-line-strong); box-shadow: 0 24px 60px rgba(0,0,0,.6); z-index: 10; animation: pop .2s; }
 .thread-list button { width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 9px; text-align: left; font-size: 13px; color: var(--c-text-2); }
 .thread-list button:hover { background: var(--c-surface-2); color: var(--c-text); }
 .thread-list button.on { background: var(--c-surface-3); color: var(--c-text); }

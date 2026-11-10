@@ -16,7 +16,7 @@ const TOOLS: Tool[] = [
   { key: 'phone', label: 'Telemóvel', icon: 'phone', hint: 'Emulador ou telemóvel Android' },
 ];
 
-export function Dock({ agent, x }: { agent: Agent; x: number }) {
+export function ToolRail({ agent }: { agent: Agent }) {
   const panel = useStore((s) => s.ui.panel);
   const [busy, setBusy] = useState(false);
   const go = async (t: Tool) => {
@@ -29,11 +29,11 @@ export function Dock({ agent, x }: { agent: Agent; x: number }) {
     setUi((u) => ({ panel: u.panel === t.key ? null : (t.key as SystemKey), stage: null, chatOpen: true }));
   };
   return (
-    <div className="dock" style={{ left: Math.max(x, 262) }} onPointerDown={(e) => e.stopPropagation()} role="toolbar" aria-label="Ferramentas">
-      {TOOLS.map((t, i) => (
-        <button key={t.key} className={`dock-btn ${panel === t.key ? 'on' : ''} ${t.key === 'screen' && busy ? 'busy' : ''}`} style={{ animationDelay: `${0.25 + i * 0.05}s` }} onClick={() => void go(t)} aria-label={t.hint}>
-          <Icon name={t.icon} size={16} />
-          <span className="dock-tip"><b>{t.label}</b><i>{t.hint}</i></span>
+    <div className="toolrail" role="toolbar" aria-label="Ferramentas">
+      {TOOLS.map((t) => (
+        <button key={t.key} className={`tool-btn ${panel === t.key ? 'on' : ''} ${t.key === 'screen' && busy ? 'busy' : ''}`} onClick={() => void go(t)} aria-label={t.hint}>
+          <Icon name={t.icon} size={17} />
+          <span className="tool-tip"><b>{t.label}</b></span>
         </button>
       ))}
     </div>

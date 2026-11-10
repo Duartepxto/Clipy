@@ -4,7 +4,6 @@ import { Face } from '../ui/Face.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { api, closeFocus, getState, openAgent, openChannel, setUi, showArtifact, useStore } from '../store.ts';
 import { focusLayout, Revolver } from '../agent/Revolver.tsx';
-import { Dock } from '../agent/Tools.tsx';
 import { Sky } from '../ui/Sky.tsx';
 import { FlowsCanvas } from './FlowsCanvas.tsx';
 import { bounds, layout, line } from './layout.ts';
@@ -90,12 +89,12 @@ export function MapView({ rightInset }: { rightInset: number }) {
     if (focus) {
       const p = nodes.get(focus.id);
       if (!p) return;
-      const k = portrait ? 0.9 : 1;
+      const k = portrait ? 0.9 : fl.compact ? 0.7 : 1;
       // o agente (com o revólver) fica no meio do mapa, ou à esquerda quando há um painel aberto
       setCam({ k, x: (portrait ? 0 : fl.x - size.w / 2) - p.x * k, y: -p.y * k - size.h * 0.02 });
     } else fit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focus?.id, rightInset, size.w, size.h, agents.length, teams.length, fl.x]);
+  }, [focus?.id, rightInset, size.w, size.h, agents.length, teams.length, fl.x, fl.compact]);
 
   // ── pan, zoom e arrastar agentes ──
   const gesture = useRef<{ kind: 'pan' | 'node'; id?: string; sx: number; sy: number; cx: number; cy: number; moved: boolean } | null>(null);
@@ -283,10 +282,10 @@ export function MapView({ rightInset }: { rightInset: number }) {
           at={{ x: size.w / 2 + cam.x + pos(focus.id).x * cam.k, y: size.h / 2 + cam.y + pos(focus.id).y * cam.k }}
           R={fl.R}
           labels={fl.labels}
+          compact={fl.compact}
         />
       )}
 
-      {focus && <Dock agent={focus} x={size.w / 2 + cam.x + pos(focus.id).x * cam.k} />}
       {focus && <button className="back-link map-back" onPointerDown={(e) => e.stopPropagation()} onClick={closeFocus}><Icon name="back" size={14} /> Mapa da equipa <kbd>esc</kbd></button>}
       <div className="map-ctl" onPointerDown={(e) => e.stopPropagation()}>
         <button onClick={() => setLegend((v) => !v)} className={legend ? 'on' : ''}><Icon name="info" size={14} /> Legenda</button>

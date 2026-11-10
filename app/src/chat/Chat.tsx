@@ -3,10 +3,12 @@ import type { Agent, Item } from '../../../shared/types.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { closeFocus, loadThread, sendMessage, setColW, setThread, useStore } from '../store.ts';
+import { ToolRail } from '../agent/Tools.tsx';
 import { Composer } from './Composer.tsx';
 import { Approval, ArtifactCard, AssistantText, group, Handoff, Notice, ProposalCard, Thinking, ToolGroup, TurnMeta, UserMsg } from './Items.tsx';
 
 const EMPTY: Item[] = [];
+const STATE_TEXT: Record<string, string> = { idle: 'livre', work: 'a trabalhar', talk: 'a responder', ask: 'precisa de ti', sleep: 'a dormir', happy: 'terminou', stalled: 'parado' };
 
 const STARTERS: Record<string, string[]> = {
   central: ['Cria-me uma equipa para lançar um site', 'O que é que cada agente está a fazer?', 'Porque é que o último trabalho falhou?'],
@@ -40,18 +42,24 @@ export function ChatColumn({ agent }: { agent: Agent }) {
 
   return (
     <aside className="column" aria-label={`Conversa com ${agent.name}`}>
-      <header className="col-head">
-        <Face shape={agent.shape} color={agent.color} size={38} state={st} />
-        <div className="col-title">
-          <button className="thread-pick" onClick={() => setList((v) => !v)} title="Conversas">
+      <header className="col-head chat-head" style={{ ['--c' as string]: agent.color }}>
+        <div className="ch-top">
+          <Face shape={agent.shape} color={agent.color} size={34} state={st} />
+          <div className="ch-id">
             <b>{agent.name}</b>
-            <span>{thread ? thread.title : 'Nova conversa'}</span>
-            <Icon name="chevDown" size={13} />
-          </button>
+            <span className={`ch-state ${st}`}><i />{live?.label || STATE_TEXT[st]}</span>
+          </div>
+          <button className="icon-btn" title={wide ? 'Chat mais pequeno' : 'Chat maior'} onClick={() => setColW(wide ? 420 : 780)}><Icon name={wide ? 'zoomOut' : 'fit'} size={15} /></button>
+          <button className="icon-btn" title="Fechar" onClick={closeFocus}><Icon name="x" size={15} /></button>
         </div>
-        <button className="icon-btn" title={wide ? 'Chat mais pequeno' : 'Chat maior'} onClick={() => setColW(wide ? 420 : 780)}><Icon name={wide ? 'zoomOut' : 'fit'} size={15} /></button>
-        <button className="icon-btn" title="Nova conversa" onClick={() => { setThread(agent.id, null); setList(false); }}><Icon name="plus" size={15} /></button>
-        <button className="icon-btn" title="Fechar" onClick={closeFocus}><Icon name="x" size={15} /></button>
+        <div className="ch-bar">
+          <ToolRail agent={agent} />
+          <span className="grow" />
+          <button className="thread-chip" onClick={() => setList((v) => !v)} title="Conversas">
+            <Icon name="chat" size={13} /><span>{thread ? thread.title : 'Nova conversa'}</span><Icon name="chevDown" size={12} />
+          </button>
+          <button className="icon-btn" title="Nova conversa" onClick={() => { setThread(agent.id, null); setList(false); }}><Icon name="plus" size={15} /></button>
+        </div>
         {list && (
           <div className="thread-list" onMouseLeave={() => setList(false)}>
             <button className={!threadId ? 'on' : ''} onClick={() => { setThread(agent.id, null); setList(false); }}><Icon name="plus" size={13} /> Nova conversa</button>

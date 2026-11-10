@@ -23,10 +23,10 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
  */
 export function focusLayout(mapW: number, h: number, panelOpen: boolean) {
   const full = clamp((h - 150) / 2.15, 140, 215);
-  if (!panelOpen) return { R: full, x: mapW / 2, panelLeft: 0, wide: true, labels: mapW >= 640 };
-  if (mapW >= 1180) { const R = Math.min(full, 165); const x = R + 215; return { R, x, panelLeft: x + R + 185, wide: true, labels: true }; }
-  if (mapW >= 820) { const R = Math.min(full, 160); const x = Math.max(R + 64, Math.min(mapW * 0.28, 320)); return { R, x, panelLeft: x + R + 52, wide: true, labels: false }; }
-  return { R: full, x: mapW / 2, panelLeft: 0, wide: false, labels: false };
+  if (!panelOpen) return { R: full, x: mapW / 2, panelLeft: 0, wide: true, labels: mapW >= 640, compact: false };
+  // com um painel aberto o revólver encolhe e fica junto ao canto, para o painel ter o espaço
+  if (mapW >= 760) { const R = clamp((h - 260) / 2.4, 92, 112); const x = R + 50; return { R, x, panelLeft: x + R + 46, wide: true, labels: false, compact: true }; }
+  return { R: full, x: mapW / 2, panelLeft: 0, wide: false, labels: false, compact: false };
 }
 
 /** Factos que vivem atrás de rotas próprias (skills, memória, uso da semana). */
@@ -57,7 +57,7 @@ function sideOf(deg: number): Side {
   return c >= 0 ? 'r' : 'l';
 }
 
-export function Revolver({ agent, at, R, labels }: { agent: Agent; at: { x: number; y: number }; R: number; labels: boolean }) {
+export function Revolver({ agent, at, R, labels, compact = false }: { agent: Agent; at: { x: number; y: number }; R: number; labels: boolean; compact?: boolean }) {
   const state = useStore((s) => s);
   const facts = useFacts(agent);
   const panel = useStore((s) => s.ui.panel);
@@ -153,7 +153,7 @@ export function Revolver({ agent, at, R, labels }: { agent: Agent; at: { x: numb
   const showText = labels && settled && !dragging;
 
   return (
-    <div ref={root} className={`rev ${dragging ? 'dragging' : ''}`} data-tour="ring" style={{ left: at.x, top: at.y, ["--spin" as string]: `${spinS}s` }} onWheel={onWheel}>
+    <div ref={root} className={`rev ${dragging ? 'dragging' : ''} ${compact ? 'compact' : ''}`} data-tour="ring" style={{ left: at.x, top: at.y, ["--spin" as string]: `${spinS}s` }} onWheel={onWheel}>
       <svg className="rev-track" width={2 * R + 150} height={2 * R + 150} viewBox={`${-R - 75} ${-R - 75} ${2 * R + 150} ${2 * R + 150}`}>
         <g className="rev-dashring"><circle r={R} fill="none" stroke="var(--c-line-strong)" strokeOpacity=".6" strokeWidth="1" strokeDasharray="2 9" /></g>
         <circle r={R} fill="none" stroke="transparent" strokeWidth="100" pointerEvents="stroke" style={{ cursor: dragging ? 'grabbing' : 'grab' }}
