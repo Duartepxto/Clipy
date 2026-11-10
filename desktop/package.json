@@ -1,0 +1,51 @@
+{
+  "name": "@clipy/desktop",
+  "private": true,
+  "version": "0.2.0",
+  "description": "Clipy — agents that stick with you.",
+  "author": "Duarte Peixoto",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "dev": "node ../scripts/bundle-server.mjs --server-only && electron .",
+    "start": "electron .",
+    "package:win": "electron-builder --win --publish never",
+    "package:mac": "electron-builder --mac --publish never"
+  },
+  "devDependencies": {
+    "electron": "^43.5.0",
+    "electron-builder": "^26.15.3"
+  },
+  "build": {
+    "appId": "com.clipy.app",
+    "productName": "Clipy",
+    "copyright": "© 2026 Duarte Peixoto",
+    "directories": { "output": "../release", "buildResources": "build" },
+    "files": ["main.mjs", "preload.cjs", "dist/**/*", "package.json"],
+    "asar": true,
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "build/icon.ico",
+      "artifactName": "Clipy-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Clipy",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    },
+    "mac": {
+      "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }],
+      "icon": "build/icon.png",
+      "category": "public.app-category.developer-tools",
+      "artifactName": "Clipy-${version}-${arch}.${ext}",
+      "hardenedRuntime": true,
+      "extendInfo": { "NSScreenCaptureUsageDescription": "O Clipy mostra-te o ecrã do computador quando um agente te quer mostrar o que está a fazer." }
+    },
+    "dmg": { "title": "Clipy ${version}" },
+    "linux": { "target": ["AppImage"], "icon": "build/icon.png", "category": "Development" }
+  }
+}
