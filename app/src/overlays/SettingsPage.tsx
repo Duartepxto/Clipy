@@ -1,9 +1,9 @@
 // Definições gerais (como no Orbit): abrem no palco, nunca por cima do mapa.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Settings, ThemeId } from '../../../shared/types.ts';
 import { desktop, isDesktop, isMac, openPath } from '../bridge.ts';
 import { Face } from '../ui/Face.tsx';
-import { Icon } from '../ui/Icon.tsx';
+import { Icon, type IconName } from '../ui/Icon.tsx';
 import { api, setUi, useStore } from '../store.ts';
 import { startTour } from './Tour.tsx';
 
@@ -32,14 +32,46 @@ const THEMES: { id: ThemeId; name: string; sub: string; colors: [string, string,
   { id: 'oceano', name: 'Oceano', sub: 'azuis-petróleo e bolhas', colors: ['#04121c', '#16415c', '#5fd0f0'] },
 ];
 
-/** Só a aparência tem página própria (a roda no canto). O resto vive no Clipy e em cada agente. */
+const SECTIONS: { id: string; label: string; icon: IconName }[] = [
+  { id: 'aparencia', label: 'Aparência', icon: 'sparkle' },
+  { id: 'chat', label: 'Chat e avisos', icon: 'chat' },
+  { id: 'dados', label: 'Dados e cópias', icon: 'folder' },
+  { id: 'telemovel', label: 'Telemóvel', icon: 'phone' },
+  { id: 'ajuda', label: 'Ajuda e sobre', icon: 'info' },
+];
+
+/**
+ * A página da roda no canto: aparência e tudo o que não pertence a um agente.
+ * As preferências úteis (nome, engines, chaves) ficam no Clipy; cada agente
+ * tem as suas próprias definições à volta dele.
+ */
 export function AppearancePage() {
+  const [cur, setCur] = useState('aparencia');
+  const body = useRef<HTMLDivElement>(null);
+  const go = (id: string) => { setCur(id); body.current?.querySelector(`#sec-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  const onScroll = () => {
+    const el = body.current;
+    if (!el) return;
+    const secs = SECTIONS.map((x) => el.querySelector(`#sec-${x.id}`) as HTMLElement | null);
+    let idx = 0;
+    secs.forEach((e, i) => { if (e && e.offsetTop - el.scrollTop < 140) idx = i; });
+    setCur(SECTIONS[idx].id);
+  };
   return (
     <div className="stage-slot settings-slot" style={{ right: 0 }}>
       <section className="settings-page appearance">
-        <div className="set-body">
+        <nav className="set-nav">
+          <div className="set-nav-h">Definições</div>
+          {SECTIONS.map((x) => <button key={x.id} className={cur === x.id ? 'on' : ''} onClick={() => go(x.id)}><Icon name={x.icon} size={15} />{x.label}</button>)}
+          <p className="hint set-nav-note">As preferências dos agentes estão no Clipy e em cada agente, à volta dele.</p>
+        </nav>
+        <div className="set-body" ref={body} onScroll={onScroll}>
           <button className="icon-btn set-x" onClick={() => setUi({ settings: false })} aria-label="Fechar"><Icon name="x" size={16} /></button>
-          <Aparencia />
+          <section id="sec-aparencia" className="set-sec"><h2 className="set-h">Aparência</h2><p className="set-lead">Escolhe o céu por trás dos teus agentes.</p><Visual /></section>
+          <section id="sec-chat" className="set-sec"><h2 className="set-h">Chat e avisos</h2><ChatAvisos /></section>
+          <section id="sec-dados" className="set-sec"><h2 className="set-h">Dados e cópias</h2><p className="set-lead">Tudo fica no teu computador.</p><Uso /><Atividade /><Copias /></section>
+          <section id="sec-telemovel" className="set-sec"><h2 className="set-h">Telemóvel</h2><Telemovel /></section>
+          <section id="sec-ajuda" className="set-sec"><h2 className="set-h">Ajuda e sobre</h2><Sobre /></section>
         </div>
       </section>
     </div>
@@ -53,7 +85,7 @@ export function Perfil() {
   const [about, setAbout] = useState(s.aboutMe);
   return (
     <>
-      <h2 className="set-h">Perfil</h2>
+      <h3 className="set-sub">Perfil</h3>
       <p className="set-lead">O que os teus agentes sabem sobre ti.</p>
       <Row title="O teu nome" hint="Como os agentes te tratam."><input className="set-input" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name !== profile.name && void api('PATCH', '/api/profile', { name })} /></Row>
       <Row title="Sobre ti" hint="Vai no contexto de todos os agentes: profissão, preferências, língua, como gostas de ser tratado." stack>
@@ -68,7 +100,7 @@ export function Geral() {
   const engines = useStore((s) => s.engines);
   return (
     <>
-      <h2 className="set-h">Geral</h2>
+      <h3 className="set-sub">Geral</h3>
       <p className="set-lead">Como a app e os agentes novos se comportam.</p>
       <Row title="Engine dos agentes novos"><Seg value={s.defaultEngine} options={engines.map((e) => ({ id: e.id, name: e.name }))} onChange={(v) => void patch({ defaultEngine: v })} /></Row>
       <Row title="Esforço dos agentes novos"><Seg value={s.defaultEffort} options={[{ id: 'low', name: 'baixo' }, { id: 'medium', name: 'médio' }, { id: 'high', name: 'alto' }, { id: 'max', name: 'máximo' }]} onChange={(v) => void patch({ defaultEffort: v })} /></Row>
@@ -84,12 +116,10 @@ export function Geral() {
   );
 }
 
-function Aparencia() {
+function Visual() {
   const s = useStore((s) => s.settings);
   return (
     <>
-      <h2 className="set-h">Aparência</h2>
-      <p className="set-lead">Escolhe o céu por trás dos teus agentes.</p>
       <div className="themes">
         {THEMES.map((t) => (
           <button key={t.id} className={`theme-card ${s.theme === t.id ? 'on' : ''}`} onClick={() => void patch({ theme: t.id })}>
@@ -103,13 +133,21 @@ function Aparencia() {
       </div>
       <Row title="Tipo de letra"><Seg value={s.font} options={[{ id: 'geist', name: 'Geist' }, { id: 'system', name: 'Do sistema' }, { id: 'mono', name: 'Monoespaçada' }]} onChange={(v) => void patch({ font: v })} /></Row>
       <Row title="Tamanho do texto"><div className="slider"><input type="range" min={12} max={18} value={s.fontSize} onChange={(e) => void patch({ fontSize: Number(e.target.value) })} /><b>{s.fontSize}px</b></div></Row>
-      <Row title="Passos de trabalho no chat" hint="As ferramentas que o agente usa entre as respostas.">
+      <Row title="Reduzir movimento" hint="Pára o céu, as partículas e as animações."><Toggle on={s.reduceMotion} label="Reduzir movimento" onChange={(v) => void patch({ reduceMotion: v })} /></Row>
+    </>
+  );
+}
+
+function ChatAvisos() {
+  const s = useStore((s) => s.settings);
+  return (
+    <>
+      <Row title="Passos de trabalho" hint="As ferramentas que o agente usa entre as respostas.">
         <Seg value={s.toolSteps} options={[{ id: 'collapsed', name: 'Recolhidos' }, { id: 'expanded', name: 'Abertos' }, { id: 'hidden', name: 'Escondidos' }]} onChange={(v) => void patch({ toolSteps: v })} />
       </Row>
       <Row title="Enviar mensagens com"><Seg value={s.sendKey} options={[{ id: 'enter', name: 'Enter' }, { id: 'mod-enter', name: isMac ? '⌘ Enter' : 'Ctrl Enter' }]} onChange={(v) => void patch({ sendKey: v })} /></Row>
       <Row title="Notificações do sistema" hint="Quando um agente precisa de ti, termina ou falha e a janela não está à frente."><Toggle on={s.notifications} label="Notificações" onChange={(v) => void patch({ notifications: v })} /></Row>
       <Row title="Sons" hint="Um som suave quando um agente precisa de ti."><Toggle on={s.sounds} label="Sons" onChange={(v) => void patch({ sounds: v })} /></Row>
-      <Row title="Reduzir movimento" hint="Pára o céu, as partículas e as animações."><Toggle on={s.reduceMotion} label="Reduzir movimento" onChange={(v) => void patch({ reduceMotion: v })} /></Row>
     </>
   );
 }
@@ -119,7 +157,7 @@ export function Engines() {
   const [busy, setBusy] = useState(false);
   return (
     <>
-      <h2 className="set-h">Engines</h2>
+      <h3 className="set-sub">Engines</h3>
       <p className="set-lead">O Clipy usa as CLIs de agentes que já tens, com as tuas contas. Não guarda palavras-passe.</p>
       {engines.map((e) => (
         <div key={e.id} className="set-card">
@@ -146,7 +184,7 @@ export function Chaves() {
   const [draft, setDraft] = useState<Record<string, string>>({});
   return (
     <>
-      <h2 className="set-h">Chaves e ligações</h2>
+      <h3 className="set-sub">Chaves e ligações</h3>
       <p className="set-lead">Chaves de API para as engines. Ficam num ficheiro só teu em <code>~/.clipy/keys.json</code>; a app nunca as volta a mostrar.</p>
       {KEYS.map((k) => (
         <Row key={k.name} title={k.label} hint={k.hint}>
@@ -164,7 +202,7 @@ export function Chaves() {
 export function Telemovel() {
   return (
     <>
-      <h2 className="set-h">Telemóvel</h2>
+      <h3 className="set-sub">Telemóvel</h3>
       <p className="set-lead">Em breve.</p>
       <div className="set-card soon">
         <span className="engine-ic"><Icon name="phone" size={18} /></span>
@@ -183,7 +221,7 @@ export function Uso() {
   const max = Math.max(1, ...rows.map((r) => r.tokens || r.turns * 1000));
   return (
     <>
-      <h2 className="set-h">Uso</h2>
+      <h3 className="set-sub">Uso</h3>
       <p className="set-lead">Últimos 7 dias, como as engines reportam.</p>
       <div className="stats">
         <div><b>{tot.turns}</b><span>respostas</span></div>
@@ -208,7 +246,7 @@ export function Atividade() {
   useEffect(() => { void api<typeof list>('GET', '/api/activity').then(setList); }, []);
   return (
     <>
-      <h2 className="set-h">Atividade</h2>
+      <h3 className="set-sub">Atividade</h3>
       <p className="set-lead">O que mudou e o que aprovaste.</p>
       {list && !list.length && <p className="hint">Ainda sem registos.</p>}
       {list?.map((e) => (
@@ -224,7 +262,7 @@ export function Copias() {
   useEffect(() => { void api<{ home: string }>('GET', '/api/data-dir').then((d) => setDir(d.home)); }, []);
   return (
     <>
-      <h2 className="set-h">Cópias de segurança</h2>
+      <h3 className="set-sub">Cópias de segurança</h3>
       <p className="set-lead">Tudo o que o Clipy guarda fica no teu computador, em <code>{dir}</code>.</p>
       <Row title="Exportar tudo" hint="Agentes, equipas, conversas, rotinas e definições num ficheiro JSON na pasta Transferências. Não inclui chaves de API.">
         <button className="btn" onClick={async () => { const r = await api<{ file: string }>('POST', '/api/backup'); setMsg(r.file); }}>Exportar</button>
@@ -239,7 +277,7 @@ export function Sobre() {
   const host = useStore((s) => s.host);
   return (
     <>
-      <h2 className="set-h">Ajuda e sobre</h2>
+      <h3 className="set-sub">Ajuda e sobre</h3>
       <Row title="Tour do Clipy" hint="O Clipy mostra-te a app outra vez."><button className="btn" onClick={startTour}>Ver o tour</button></Row>
       <div className="set-card">
         <Face shape="clip" color="#e6e8eb" size={64} />

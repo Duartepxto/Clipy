@@ -74,16 +74,23 @@ export function FlowsCanvas(props: FlowsProps) {
       const now = Date.now();
       const still = reduce();
 
-      // ligações dos agentes a trabalhar: pontos a correr até ao agente
+      // ligações dos agentes a trabalhar: um risco de luz corre até ao agente
       if (!still) for (const l of hotLinks) {
         const a = sp(l.from), b = sp(l.to);
         if (!a || !b) continue;
         const c = colorOf(l.to);
-        for (let i = 0; i < 3; i++) {
-          const u = ((ms / 1600 + i / 3) % 1);
-          const x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u;
-          ctx.fillStyle = hexA(c, 0.85 * Math.sin(u * Math.PI));
-          ctx.beginPath(); ctx.arc(x, y, 2.4, 0, 7); ctx.fill();
+        const len = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
+        const tail = Math.min(46, len * 0.3);
+        for (let k = 0; k < 2; k++) {
+          const u = (ms / 1900 + k / 2) % 1, e = u * u * (3 - 2 * u);
+          const hx = a.x + (b.x - a.x) * e, hy = a.y + (b.y - a.y) * e;
+          const fade = Math.sin(u * Math.PI);
+          const g = ctx.createLinearGradient(hx, hy, hx - ux * tail, hy - uy * tail);
+          g.addColorStop(0, hexA(c, 0.95 * fade)); g.addColorStop(1, hexA(c, 0));
+          ctx.save();
+          ctx.strokeStyle = g; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.shadowColor = c; ctx.shadowBlur = 8;
+          ctx.beginPath(); ctx.moveTo(hx - ux * tail, hy - uy * tail); ctx.lineTo(hx, hy); ctx.stroke();
+          ctx.restore();
         }
       }
 
@@ -107,18 +114,22 @@ export function FlowsCanvas(props: FlowsProps) {
           ctx.beginPath(); ctx.arc(pts[0].x, pts[0].y, 18 + q * 34, 0, 7); ctx.stroke();
         }
 
-        // rasto + cabeça
+        // cauda contínua + cabeça
         if (t <= dur + 0.05) {
-          for (let i = 12; i >= 1; i--) {
-            const du = Math.max(0, u - i * 0.014);
+          const N = 14;
+          let prev = along(pts, cum, Math.max(0, u - 0.1) * L);
+          for (let i = 1; i <= N; i++) {
+            const du = Math.max(0, u - 0.1 * (1 - i / N));
             const p = along(pts, cum, du * L);
-            ctx.fillStyle = hexA(col, 0.5 * (1 - i / 13));
-            ctx.beginPath(); ctx.arc(p.x, p.y, 3.4 * (1 - i / 16), 0, 7); ctx.fill();
+            const q = i / N;
+            ctx.strokeStyle = hexA(col, 0.75 * q * q); ctx.lineWidth = 0.6 + 3.2 * q; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+            prev = p;
           }
           ctx.save();
-          ctx.shadowColor = col; ctx.shadowBlur = 16;
-          ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(head.x, head.y, 4.6, 0, 7); ctx.fill();
-          ctx.fillStyle = col; ctx.beginPath(); ctx.arc(head.x, head.y, 3.2, 0, 7); ctx.fill();
+          ctx.shadowColor = col; ctx.shadowBlur = 18;
+          ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(head.x, head.y, 4.4, 0, 7); ctx.fill();
+          ctx.fillStyle = col; ctx.beginPath(); ctx.arc(head.x, head.y, 3, 0, 7); ctx.fill();
           ctx.restore();
         }
 

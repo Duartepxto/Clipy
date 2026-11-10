@@ -31,7 +31,7 @@ interface Run {
 const held: { run: Run; text: string; files: string[] }[] = [];
 
 const runs = new Map<string, Run>();
-const SYSTEM_OF: Record<string, SystemKey> = { read: 'computer', edit: 'computer', run: 'computer', search: 'computer', web: 'browser', show: 'shown', agent: 'threads', other: 'apps' };
+const SYSTEM_OF: Record<string, SystemKey> = { read: 'computer', edit: 'computer', run: 'computer', search: 'computer', web: 'computer', show: 'activity', agent: 'activity', other: 'apps' };
 const tokens = new Map<string, { agentId: string; threadId: string }>();
 const live = new Map<string, Live>();
 const lastEnd = new Map<string, { at: number; ok: boolean }>();

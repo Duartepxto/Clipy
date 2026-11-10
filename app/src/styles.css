@@ -569,3 +569,10 @@ code, .mono { font-family: var(--f-mono); font-size: .92em; }
 .opening-bar { width: min(260px, 50vw); height: 2px; border-radius: 1px; background: var(--c-surface-3); overflow: hidden; margin-top: 6px; }
 .opening-bar i { display: block; height: 100%; background: var(--c-amber); transform-origin: left; transition: transform .2s linear; }
 .splash.in-onb { z-index: 5; }
+
+/* ── definições: secções arrumadas ── */
+.set-sec { display: flex; flex-direction: column; gap: 10px; padding: 8px 0 26px; border-bottom: 1px solid var(--c-line-soft); }
+.set-sec:last-child { border-bottom: 0; }
+.set-sec > .set-h { font: 700 24px var(--f-display); letter-spacing: -.03em; text-transform: none; color: var(--c-text); margin: 6px 0 0; }
+.set-sub { font: 500 10.5px var(--f-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--c-text-3); margin-top: 16px; }
+.set-nav-note { padding: 14px 10px 0; line-height: 1.5; }

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { RoutinesPanel, ShownPanel } from './agent/Panels.tsx';
-import { ActivityPanel, AppsPanel, ApprovalsPanel, BrowserPanel, ComputerPanel, EnginePanel, HistoryPanel, MemoryPanel, SkillsPanel, ThreadsPanel, UsagePanel, VoicePanel } from './agent/SystemPanels.tsx';
-import { Sheet } from './agent/Sheet.tsx';
+import { RoutinesPanel } from './agent/Panels.tsx';
+import { ActivityTabsPanel, AppsTabsPanel, ApprovalsPanel, ComputerPanel, EnginePanel, MemoryPanel, ProfileTabsPanel } from './agent/SystemPanels.tsx';
 import { isDesktop, isMac } from './bridge.ts';
 import { ChatColumn } from './chat/Chat.tsx';
 import { ChannelColumn, NewChannel } from './chat/Channel.tsx';
@@ -10,7 +9,7 @@ import { NewAgent } from './overlays/NewAgent.tsx';
 import { Onboarding } from './overlays/Onboarding.tsx';
 import { Inbox, Palette } from './overlays/Overlays.tsx';
 import { AppearancePage } from './overlays/SettingsPage.tsx';
-import { AboutPanel, DataPanel, KeysPanel, MePanel, PhonePanel } from './overlays/GlobalPanels.tsx';
+import { KeysPanel, MePanel } from './overlays/GlobalPanels.tsx';
 import { focusLayout } from './agent/Revolver.tsx';
 import { Tour, tourDone } from './overlays/Tour.tsx';
 import { Stage } from './stage/Stage.tsx';
@@ -34,7 +33,6 @@ export function App() {
   const [tour, setTour] = useState(false);
   const [opened, setOpened] = useState(false);
   const firstRun = useRef(false);
-  const profileName = useStore((s) => s.profile.name);
   useEffect(() => {
     if (loaded && !onboarded) firstRun.current = true;
     if (loaded && onboarded && firstRun.current) setOpened(true); // o primeiro arranque já teve a sua abertura
@@ -90,10 +88,11 @@ export function App() {
 
   if (!loaded) return <div className="splash"><div className="splash-drag" /></div>;
   if (!onboarded) return <><TitleBar title="Bem-vindo" /><Onboarding /></>;
-  if (!opened) return <div className="splash"><div className="splash-drag" /><Opening name={profileName} ready={connected} still={settings.reduceMotion} onDone={() => setOpened(true)} /></div>;
+  if (!opened) return <div className="splash"><div className="splash-drag" /><Opening ready={connected} still={settings.reduceMotion} onDone={() => setOpened(true)} /></div>;
 
   const channel = ui.channel ? channels.find((c) => c.id === ui.channel) || null : null;
-  const column = ui.newChannel ? <NewChannel />
+  const column = ui.settings ? null
+    : ui.newChannel ? <NewChannel />
     : ui.newAgent ? <NewAgent teamId={ui.newAgent.teamId} />
     : channel ? <ChannelColumn channel={channel} />
     : focus && ui.chatOpen ? <ChatColumn agent={focus} />
@@ -111,10 +110,9 @@ export function App() {
   if (ui.settings) stage = <AppearancePage />;
   else if (art && artAgent) stage = <Stage artifact={art} agent={artAgent} />;
   else if (focus && ui.panel) {
-    const P = { profile: Sheet, engine: EnginePanel, memory: MemoryPanel, skills: SkillsPanel, voice: VoicePanel, usage: UsagePanel, threads: ThreadsPanel,
-      computer: ComputerPanel, browser: BrowserPanel, apps: AppsPanel, approvals: ApprovalsPanel, routines: RoutinesPanel, shown: ShownPanel, activity: ActivityPanel, history: HistoryPanel,
-      me: MePanel, keys: KeysPanel, phone: PhonePanel, data: DataPanel, about: AboutPanel }[ui.panel] as (p: { agent: typeof focus }) => React.ReactElement;
-    stage = <P key={ui.panel} agent={focus} />;
+    const P = { profile: ProfileTabsPanel, engine: EnginePanel, computer: ComputerPanel, apps: AppsTabsPanel, approvals: ApprovalsPanel, routines: RoutinesPanel,
+      memory: MemoryPanel, activity: ActivityTabsPanel, me: MePanel, keys: KeysPanel }[ui.panel as string] as ((p: { agent: typeof focus }) => React.ReactElement) | undefined;
+    if (P) stage = <P key={ui.panel} agent={focus} />;
   }
 
   return (

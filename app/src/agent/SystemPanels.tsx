@@ -6,7 +6,8 @@ import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { pickFolder } from '../bridge.ts';
 import { api, openAgent, setThread, setUi, showArtifact, useStore } from '../store.ts';
-import { FilesPanel } from './Panels.tsx';
+import { FilesPanel, ShownPanel } from './Panels.tsx';
+import { Sheet } from './Sheet.tsx';
 
 function Row2({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return <div className="set-line"><div className="set-line-t"><b>{title}</b>{hint && <span>{hint}</span>}</div><div className="set-line-c">{children}</div></div>;
@@ -77,25 +78,12 @@ export function EnginePanel({ agent }: { agent: Agent }) {
   );
 }
 
-// ── Computador: ficheiros + comandos que correu + ecrã ──
-export function ComputerPanel({ agent }: { agent: Agent }) {
-  const [tab, setTab] = useState<'files' | 'commands'>('files');
+// ── Comandos que o agente correu ──
+function CommandsList({ agent }: { agent: Agent }) {
   const act = useActivity(agent);
   const cmds = (act || []).filter((a) => a.item.kind === 'tool' && a.item.category === 'run').reverse();
-  if (tab === 'files') {
-    return (
-      <div className="tabbed">
-        <Tabs tab={tab} setTab={setTab} />
-        <ComputerBar agent={agent} />
-        <FilesPanel agent={agent} />
-      </div>
-    );
-  }
   return (
     <section className="panel">
-      <PanelHead icon="terminal" title="Computador" sub={agent.cwd} />
-      <Tabs tab={tab} setTab={setTab} inside />
-      <ComputerBar agent={agent} />
       <div className="sp-body">
         {!cmds.length && <div className="empty-panel"><Icon name="terminal" size={26} /><p>Ainda não correu comandos.</p></div>}
         {cmds.map(({ threadId, item }) => item.kind === 'tool' && (
@@ -109,6 +97,53 @@ export function ComputerPanel({ agent }: { agent: Agent }) {
     </section>
   );
 }
+
+// ── Painel com separadores: junta sistemas parecidos num só ──
+interface TabDef { id: string; label: string; icon: IconName; render: (a: Agent) => React.ReactNode }
+export function TabsPanel({ icon, title, sub, agent, tabs, top }: { icon: IconName; title: string; sub?: string; agent: Agent; tabs: TabDef[]; top?: React.ReactNode }) {
+  const [tab, setTab] = useState(tabs[0].id);
+  const cur = tabs.find((t) => t.id === tab) || tabs[0];
+  return (
+    <section className="panel tabs-panel">
+      <PanelHead icon={icon} title={title} sub={sub} />
+      <div className="subtabs">
+        {tabs.map((t) => <button key={t.id} className={t.id === cur.id ? 'on' : ''} onClick={() => setTab(t.id)}><Icon name={t.icon} size={13} />{t.label}</button>)}
+      </div>
+      {top}
+      <div className="embed" key={cur.id}>{cur.render(agent)}</div>
+    </section>
+  );
+}
+
+export const ComputerPanel = ({ agent }: { agent: Agent }) => (
+  <TabsPanel icon="terminal" title="Computador" sub="onde trabalha e o que fez nele" agent={agent} top={<ComputerBar agent={agent} />} tabs={[
+    { id: 'files', label: 'Ficheiros', icon: 'folder', render: (a) => <FilesPanel agent={a} /> },
+    { id: 'cmd', label: 'Comandos', icon: 'terminal', render: (a) => <CommandsList agent={a} /> },
+    { id: 'web', label: 'Browser', icon: 'globe', render: (a) => <BrowserPanel agent={a} /> },
+  ]} />
+);
+export const AppsTabsPanel = ({ agent }: { agent: Agent }) => (
+  <TabsPanel icon="sliders" title="Apps" sub="o que pode usar" agent={agent} tabs={[
+    { id: 'apps', label: 'Apps (MCP)', icon: 'sliders', render: (a) => <AppsPanel agent={a} /> },
+    { id: 'skills', label: 'Skills', icon: 'code', render: (a) => <SkillsPanel agent={a} /> },
+  ]} />
+);
+export const ActivityTabsPanel = ({ agent }: { agent: Agent }) => (
+  <TabsPanel icon="clipboard" title="Atividade" sub="tudo o que fez e mostrou" agent={agent} tabs={[
+    { id: 'act', label: 'Atividade', icon: 'clock', render: (a) => <ActivityPanel agent={a} /> },
+    { id: 'threads', label: 'Conversas', icon: 'chat', render: (a) => <ThreadsPanel agent={a} /> },
+    { id: 'shown', label: 'Mostrou', icon: 'eye', render: (a) => <ShownPanel agent={a} /> },
+    { id: 'usage', label: 'Uso', icon: 'gauge', render: (a) => <UsagePanel agent={a} /> },
+  ]} />
+);
+export const ProfileTabsPanel = ({ agent }: { agent: Agent }) => (
+  <TabsPanel icon="users" title="Perfil" sub="quem é e como fala" agent={agent} tabs={[
+    { id: 'sheet', label: 'Ficha', icon: 'sliders', render: (a) => <Sheet agent={a} /> },
+    { id: 'voice', label: 'Voz', icon: 'chat', render: (a) => <VoicePanel agent={a} /> },
+    { id: 'hist', label: 'Histórico', icon: 'undo', render: (a) => <HistoryPanel agent={a} /> },
+  ]} />
+);
+
 /** Onde trabalha: este computador, na pasta escolhida; e o ecrã ao vivo. */
 function ComputerBar({ agent }: { agent: Agent }) {
   const live = useStore((s) => s.live[agent.id]);
@@ -117,15 +152,6 @@ function ComputerBar({ agent }: { agent: Agent }) {
       <span className="comp-where"><Icon name="screen" size={14} /><b>Este computador</b><em className="mono">{agent.cwd}</em></span>
       <button className="btn sm" onClick={async () => { const p = await pickFolder(agent.cwd); if (p) await patch(agent, { cwd: p }); }}>Mudar pasta…</button>
       <button className="btn sm" onClick={async () => { const art = await api<{ id: string }>('POST', `/api/agents/${agent.id}/screen`); showArtifact(art.id); }}>{live?.runningThreads.length ? 'Ver ecrã ao vivo' : 'Ver ecrã'}</button>
-    </div>
-  );
-}
-
-function Tabs({ tab, setTab, inside }: { tab: string; setTab: (t: 'files' | 'commands') => void; inside?: boolean }) {
-  return (
-    <div className={`tabs ${inside ? 'inside' : ''}`}>
-      <button className={tab === 'files' ? 'on' : ''} onClick={() => setTab('files')}><Icon name="folder" size={13} /> Ficheiros</button>
-      <button className={tab === 'commands' ? 'on' : ''} onClick={() => setTab('commands')}><Icon name="terminal" size={13} /> Comandos</button>
     </div>
   );
 }

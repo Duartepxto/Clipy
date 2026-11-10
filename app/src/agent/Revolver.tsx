@@ -1,8 +1,9 @@
-// O revólver: os sistemas do agente giram à volta dele, como as câmaras de um
-// tambor. O que fica à direita é o que está aberto; há uma ranhura vazia para
-// não ter nada aberto. Gira-se com a roda do rato, arrastando, com as setas ou
-// clicando num sistema. Linhas retas de cada câmara ao agente; quando um
-// sistema está a ser usado, os dados correm pela linha até ele.
+// O revólver: os sistemas do agente giram à volta dele como as câmaras de um
+// tambor. Cada câmara tem ícone e texto (nome + estado), como no Orbit. O que
+// fica à direita é o que está aberto; a ranhura vazia quer dizer "nada aberto".
+// Gira-se com a roda do rato, arrastando, com as setas ou clicando numa câmara.
+// Linhas retas de cada câmara ao agente; quando um sistema é usado, um risco de
+// luz corre pela linha até ele.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Agent, FaceState } from '../../../shared/types.ts';
 import { Icon } from '../ui/Icon.tsx';
@@ -15,13 +16,17 @@ const STATE_TEXT: Record<FaceState, string> = {
 const STATE_COLOR: Partial<Record<FaceState, string>> = { work: '#7cf0c8', talk: '#7cf0c8', ask: '#ffb04d', stalled: '#ff5d6c', happy: '#c6e86b' };
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
-/** Tamanho do revólver e onde fica o agente quando há (ou não) um painel aberto. */
+/**
+ * Tamanho do revólver e onde fica o agente. Sem painel aberto o agente fica no
+ * meio; com um painel aberto o revólver passa para a esquerda e o painel abre
+ * ao lado (com espaço para os textos das câmaras se a janela for larga).
+ */
 export function focusLayout(mapW: number, h: number, panelOpen: boolean) {
-  const full = clamp((h - 170) / 2.2, 128, 205);
-  const wide = mapW >= 820;
-  const R = panelOpen && wide ? Math.min(full, 170) : full;
-  const x = panelOpen && wide ? Math.max(R + 64, Math.min(mapW * 0.28, 330)) : mapW / 2;
-  return { R, x, panelLeft: panelOpen && wide ? x + R + 56 : 0, wide };
+  const full = clamp((h - 150) / 2.15, 140, 215);
+  if (!panelOpen) return { R: full, x: mapW / 2, panelLeft: 0, wide: true, labels: mapW >= 640 };
+  if (mapW >= 1180) { const R = Math.min(full, 165); const x = R + 150; return { R, x, panelLeft: x + R + 170, wide: true, labels: true }; }
+  if (mapW >= 820) { const R = Math.min(full, 160); const x = Math.max(R + 64, Math.min(mapW * 0.28, 320)); return { R, x, panelLeft: x + R + 52, wide: true, labels: false }; }
+  return { R: full, x: mapW / 2, panelLeft: 0, wide: false, labels: false };
 }
 
 /** Factos que vivem atrás de rotas próprias (skills, memória, uso da semana). */
@@ -44,7 +49,15 @@ export function useFacts(agent: Agent): Facts {
   return f;
 }
 
-export function Revolver({ agent, at, R }: { agent: Agent; at: { x: number; y: number }; R: number }) {
+type Side = 'r' | 'l' | 't' | 'b';
+/** De que lado do círculo fica o texto de uma câmara, conforme o ângulo em que está. */
+function sideOf(deg: number): Side {
+  const a = (deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  if (Math.abs(s) > 0.92) return s < 0 ? 't' : 'b';
+  return c >= 0 ? 'r' : 'l';
+}
+
+export function Revolver({ agent, at, R, labels }: { agent: Agent; at: { x: number; y: number }; R: number; labels: boolean }) {
   const state = useStore((s) => s);
   const facts = useFacts(agent);
   const panel = useStore((s) => s.ui.panel);
@@ -60,6 +73,7 @@ export function Revolver({ agent, at, R }: { agent: Agent; at: { x: number; y: n
   // rotação acumulada: gira sempre pelo caminho mais curto
   const [rot, setRot] = useState(-sel * step);
   const [dragging, setDragging] = useState(false);
+  const [settled, setSettled] = useState(false);
   const rotRef = useRef(rot);
   rotRef.current = rot;
   useEffect(() => {
@@ -67,6 +81,9 @@ export function Revolver({ agent, at, R }: { agent: Agent; at: { x: number; y: n
     const target = -sel * step;
     const k = Math.round((rotRef.current - target) / 360);
     setRot(target + 360 * k);
+    setSettled(false);
+    const t = setTimeout(() => setSettled(true), 1100);
+    return () => clearTimeout(t);
   }, [sel, step, dragging]);
 
   const open = (i: number) => {
@@ -80,7 +97,7 @@ export function Revolver({ agent, at, R }: { agent: Agent; at: { x: number; y: n
   const onWheel = (e: React.WheelEvent) => {
     e.stopPropagation();
     const t = Date.now();
-    if (t - lastWheel.current < 220 || Math.abs(e.deltaY + e.deltaX) < 4) return;
+    if (t - lastWheel.current < 260 || Math.abs(e.deltaY + e.deltaX) < 4) return;
     lastWheel.current = t;
     spin(e.deltaY + e.deltaX > 0 ? 1 : -1);
   };
@@ -126,41 +143,46 @@ export function Revolver({ agent, at, R }: { agent: Agent; at: { x: number; y: n
     else if (d.click !== null) open(d.click === sel ? 0 : d.click);
   };
 
-  const tip = (s: AgentSystem | null) => (s ? `${s.label}: ${s.value} · ${s.status}` : 'Nada aberto');
+  const showText = labels && settled && !dragging;
 
   return (
     <div ref={root} className={`rev ${dragging ? 'dragging' : ''}`} data-tour="ring" style={{ left: at.x, top: at.y }} onWheel={onWheel}>
-      <svg className="rev-track" width={2 * R + 130} height={2 * R + 130} viewBox={`${-R - 65} ${-R - 65} ${2 * R + 130} ${2 * R + 130}`}>
-        <circle r={R} fill="none" stroke="var(--c-line-strong)" strokeOpacity=".55" strokeWidth="1" strokeDasharray="1 7" />
-        <circle r={R} fill="none" stroke="transparent" strokeWidth="96" pointerEvents="stroke" style={{ cursor: dragging ? 'grabbing' : 'grab' }}
+      <svg className="rev-track" width={2 * R + 150} height={2 * R + 150} viewBox={`${-R - 75} ${-R - 75} ${2 * R + 150} ${2 * R + 150}`}>
+        <g className="rev-dashring"><circle r={R} fill="none" stroke="var(--c-line-strong)" strokeOpacity=".6" strokeWidth="1" strokeDasharray="2 9" /></g>
+        <circle r={R} fill="none" stroke="transparent" strokeWidth="100" pointerEvents="stroke" style={{ cursor: dragging ? 'grabbing' : 'grab' }}
           onPointerDown={(e) => startDrag(e, null)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} />
         {/* marca da posição "aberto", à direita */}
-        <path d={`M${R + 31} -8 L${R + 40} 0 L${R + 31} 8`} fill="none" stroke="var(--c-text-3)" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+        <path d={`M${R + 34} -7 L${R + 42} 0 L${R + 34} 7`} fill="none" stroke="var(--c-text-3)" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
 
-      <div className="rev-wheel" style={{ transform: `rotate(${rot}deg)` }}>
-        {slots.map((s, i) => {
-          const a = i * step;
-          const hot = !!s && live?.system === s.key;
-          const on = i === sel;
-          return (
-            <div key={s ? s.key : 'empty'} className="rev-slot" style={{ transform: `rotate(${a}deg)`, ['--c' as string]: agent.color }}>
-              <i className={`rev-spoke ${hot ? 'hot' : ''} ${on ? 'on' : ''}`} style={{ width: R - 26 }}>
-                {hot && [0, 1, 2].map((d) => <b key={d} style={{ animationDelay: `${d * 0.33}s` }} />)}
-              </i>
-              <button
-                className={`rev-chip ${on ? 'on' : ''} ${hot ? 'hot' : ''} ${s?.tone || ''} ${s ? '' : 'empty'} ${s?.global ? 'global' : ''}`}
-                style={{ left: R, transform: `translate(-50%, -50%) rotate(${-(a + rot)}deg) scale(${on ? 1.28 : 1})` }}
-                aria-label={tip(s)}
-                onPointerDown={(e) => startDrag(e, i)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}
-              >
-                {s ? <Icon name={s.icon} size={on ? 19 : 17} stroke={1.7} /> : <span className="rev-gap" />}
-                {s?.tone === 'warn' && <em className="rev-badge" />}
-                <span className="rev-tip">{s ? <><b>{s.label}</b>{s.value}<i>{s.status}</i></> : <><b>Nada aberto</b>gira para abrir um sistema</>}</span>
-              </button>
-            </div>
-          );
-        })}
+      <div className="rev-in">
+        <div className="rev-wheel" style={{ transform: `rotate(${rot}deg)` }}>
+          {slots.map((s, i) => {
+            const a = i * step;
+            const hot = !!s && live?.system === s.key;
+            const on = i === sel;
+            const side = sideOf(a + rot);
+            return (
+              <div key={s ? s.key : 'empty'} className="rev-slot" style={{ transform: `rotate(${a}deg)`, ['--c' as string]: agent.color }}>
+                <i className={`rev-spoke ${hot ? 'hot' : ''} ${on ? 'on' : ''}`} style={{ width: R - 28 }}>{hot && <b />}</i>
+                <button
+                  className={`rev-chip ${on ? 'on' : ''} ${hot ? 'hot' : ''} ${s?.tone || ''} ${s ? '' : 'empty'} ${s?.global ? 'global' : ''}`}
+                  style={{ left: R, transform: `translate(-50%, -50%) rotate(${-(a + rot)}deg) scale(${on ? 1.18 : 1})`, animationDelay: `${120 + i * 55}ms` }}
+                  aria-label={s ? `${s.label}: ${s.value} · ${s.status}` : 'Nada aberto'}
+                  onPointerDown={(e) => startDrag(e, i)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}
+                >
+                  {s ? <Icon name={s.icon} size={20} stroke={1.7} /> : <span className="rev-gap" />}
+                  {s?.tone === 'warn' && <em className="rev-badge" />}
+                  <span className={`rev-label side-${side} ${showText ? 'show' : ''}`}>
+                    <b>{s ? s.label : 'Nada aberto'}</b>
+                    <i>{s ? s.value : 'gira para abrir um sistema'}</i>
+                    {s && <u>{s.status}</u>}
+                  </span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {live?.system && <div className="receive" style={{ ['--c' as string]: agent.color }}><i /><i /></div>}
@@ -170,9 +192,6 @@ export function Revolver({ agent, at, R }: { agent: Agent; at: { x: number; y: n
         <div className="rev-role" style={{ color: agent.color }}>{agent.central ? 'AGENTE CENTRAL' : `${team && team.chiefId === agent.id ? 'CHIEF · ' : ''}${(team?.name || agent.role).toUpperCase()}`}</div>
         <div className="rev-state" style={{ color: STATE_COLOR[st] || 'var(--c-text-3)' }}><i style={{ background: STATE_COLOR[st] || 'var(--c-text-3)' }} />{live?.label || STATE_TEXT[st]}</div>
       </div>
-
-      {/* o que está à direita: nome do sistema aberto (ou "nada aberto") */}
-      {!slots[sel] && <div className="rev-now" style={{ left: R + 44 }}><span className="dim">nada aberto</span></div>}
     </div>
   );
 }

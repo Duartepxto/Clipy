@@ -19,7 +19,7 @@ const markDone = () => { try { localStorage.setItem(KEY, 'done'); } catch { /* s
 function steps(name: string): Step[] {
   const firstChief = () => getState().agents.find((a) => getState().teams.some((t) => t.chiefId === a.id));
   return [
-    { target: null, title: `Olá${name ? `, ${name}` : ''}!`, text: 'Eu sou o Clipy. Vou mostrar-te a casa — leva menos de um minuto.', before: closeFocus },
+    { target: null, title: 'Vou mostrar-te a casa', text: 'Leva menos de um minuto.', before: closeFocus },
     { target: '[data-tour="central"]', title: 'Este sou eu', text: 'Fico no centro. Pede-me equipas e agentes novos, pergunta-me o que se passa, ou dá-me trabalho e eu encaminho.', pad: 18 },
     { target: '[data-tour="team"]', title: 'As tuas equipas', text: 'Os agentes juntam-se em equipas. O da coroa é o Chief: recebe pedidos e passa-os ao colega certo.', pad: 14 },
     { target: '[data-tour="agent"]', title: 'Agentes a sério', text: 'Cada um é o Claude Code ou o OpenCode a correr no teu PC. A cara diz o que estão a fazer: a trabalhar, à espera, a precisar de ti (fica âmbar).', pad: 16 },
@@ -121,7 +121,7 @@ export function Tour({ onEnd }: { onEnd: () => void }) {
 /** Introdução no primeiro arranque: o clipe forma-se e diz "olá" em várias línguas. Passa sozinha. */
 export function Intro({ onDone }: { onDone: () => void }) {
   const still = useStore((s) => s.settings.reduceMotion) || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  return <Opening steps={false} minMs={5200} still={still} onDone={onDone} />;
+  return <Opening minMs={4400} still={still} onDone={onDone} />;
 }
 
 export function startTour() {

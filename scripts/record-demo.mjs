@@ -14,7 +14,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const j = (m, p, b) => fetch(API + p, { method: m, headers: H, body: b && JSON.stringify(b) }).then((r) => r.json());
 
 const SCENES = {
-  intro: { fresh: true, open: ' ', frames: 100, interval: 60, delay: 250 },
+  intro: { fresh: true, open: ' ', frames: 80, interval: 60, delay: 250 },
   team: {
     open: '#notour', frames: 70, interval: 80, delay: 2600,
     actions: [
@@ -26,6 +26,9 @@ const SCENES = {
   systems: {
     open: '#notour&agent=@Max', frames: 60, interval: 80, delay: 3000,
     actions: [[0, 'Max', 'Lista os ficheiros da tua pasta, lê o dashboard.html e diz-me o que tem em 2 frases.']],
+  },
+  panel: {
+    open: '#notour&agent=@Max&panel=approvals', frames: 26, interval: 90, delay: 3600,
   },
   handoff: {
     open: '#notour', frames: 80, interval: 90, delay: 2400,
@@ -54,13 +57,14 @@ async function scene(name, s) {
   }
   const p = spawn(electron, ['desktop'], { env, stdio: 'ignore', shell: process.platform === 'win32' });
   const done = new Promise((r) => p.on('exit', r));
-  if (s.actions) {
+  if (s.actions || name === 'panel') {
     for (let i = 0; i < 60; i++) { if (await fetch(API + '/api/snapshot').then(() => true).catch(() => false)) break; await sleep(250); }
     const snap = await j('GET', '/api/snapshot');
+    await j('PATCH', '/api/settings', { theme: process.env.DEMO_THEME || 'noite' });
     for (const a of snap.agents) if (a.engine !== 'opencode' || a.model !== MODEL) await j('PATCH', `/api/agents/${a.id}`, { engine: 'opencode', model: MODEL });
     // a gravação começa ~1 s depois do servidor + o atraso da cena
     const t0 = Date.now() + s.delay + 900;
-    for (const [at, who, text] of s.actions) {
+    for (const [at, who, text] of s.actions || []) {
       await sleep(Math.max(0, t0 + at - Date.now()));
       const a = snap.agents.find((x) => x.name === who);
       if (a) await j('POST', '/api/send', { agentId: a.id, text });
