@@ -1,0 +1,402 @@
+/**
+ * Clipy — personagens em partículas.
+ *
+ * Motor sem dependências (canvas 2D), extraído do protótipo Solar Demo
+ * (Agent.dc.html) e usado na app, no site e no trailer.
+ *
+ *   import { mountAgent } from './clipy-particles.js';
+ *   const a = mountAgent(canvas, { shape: 'clip', state: 'idle', size: 160 });
+ *   a.set({ state: 'work' });   // muda estado
+ *   a.destroy();
+ *
+ * Formas:  clip · laptop · braces · lens · globe · book · doc · mail · you
+ * Estados: idle · work · talk · ask · sleep · happy · stalled
+ */
+
+export const SHAPES = ['clip', 'laptop', 'braces', 'lens', 'globe', 'book', 'doc', 'mail', 'you'];
+export const STATES = ['idle', 'work', 'talk', 'ask', 'sleep', 'happy', 'stalled'];
+
+const PI = Math.PI;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fr = (v) => v - Math.floor(v);
+const SHAPE_CACHE = {};
+
+function build(name) {
+  const P = [];
+  const add = (x, y, z, nx, ny, nz, g) => P.push([x, y, z, nx, ny, nz, g]);
+  const arc = (cx, cy, r, a0, a1, n = 24) =>
+    Array.from({ length: n + 1 }, (_, i) => {
+      const a = a0 + ((a1 - a0) * i) / n;
+      return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+    });
+  const chaikin = (p, it = 3) => {
+    for (let k = 0; k < it; k++) {
+      const q = [p[0]];
+      for (let i = 0; i < p.length - 1; i++) {
+        const a = p[i], b = p[i + 1];
+        q.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+      }
+      q.push(p[p.length - 1]);
+      p = q;
+    }
+    return p;
+  };
+  const resample = (path, ds) => {
+    const out = [];
+    let carry = 0;
+    for (let i = 0; i < path.length - 1; i++) {
+      const a = path[i], b = path[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
+      if (!L) continue;
+      let s = carry;
+      while (s < L) { out.push([a[0] + (dx * s) / L, a[1] + (dy * s) / L, dx / L, dy / L]); s += ds; }
+      carry = s - L;
+    }
+    return out;
+  };
+  const tube = (path, r, g, ds = 0.028, m = 8, z0 = 0) =>
+    resample(path, ds).forEach(([x, y, tx, ty], j) => {
+      for (let k = 0; k < m; k++) {
+        const a = (k / m) * 6.2832 + j * 2.39996, c = Math.cos(a), s = Math.sin(a);
+        const nx = -ty * c, ny = tx * c, nz = s;
+        add(x + nx * r, y + ny * r, z0 + nz * r, nx, ny, nz, g);
+      }
+    });
+  const inPoly = (x, y, poly) => {
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i], [xj, yj] = poly[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  };
+  const slab = (poly, d, g, h = 0.045, z0 = 0) => {
+    const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
+    let row = 0;
+    for (let y = Math.min(...ys) + h / 2; y < Math.max(...ys); y += h * 0.866, row++)
+      for (let x = Math.min(...xs) + (row % 2 ? h / 2 : 0) + h / 4; x < Math.max(...xs); x += h)
+        if (inPoly(x, y, poly)) { add(x, y, z0 + d, 0, 0, 1, g); add(x, y, z0 - d, 0, 0, -1, g); }
+    let ar = 0;
+    for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; ar += a[0] * b[1] - b[0] * a[1]; }
+    const sg = ar > 0 ? -1 : 1;
+    resample([...poly, poly[0]], h * 0.8).forEach(([x, y, tx, ty]) => {
+      const nx = ty * sg, ny = -tx * sg;
+      for (let k = -1; k <= 1; k += d > 0.03 ? 0.5 : 2) add(x, y, z0 + k * d, nx, ny, 0, g);
+    });
+  };
+  const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  const sphere = (n, r, cx, cy, g) => {
+    for (let i = 0; i < n; i++) {
+      const y = 1 - (2 * (i + 0.5)) / n, rr = Math.sqrt(1 - y * y), th = i * 2.39996;
+      const x = Math.cos(th) * rr, z = Math.sin(th) * rr;
+      add(cx + x * r, cy + y * r, z * r, x, y, z, g);
+    }
+  };
+
+  let face = { x: 0, y: 0, z: 0.1, s: 0.62 }, fd = false;
+  if (name === 'clip') {
+    // mesma geometria do logótipo (brand/scripts/build_logo.py ÷ 100)
+    const cp = [
+      [-0.2, 0.28], [-0.2, -0.4], ...arc(0, -0.4, 0.2, PI, 2 * PI),
+      [0.2, 0.5], ...arc(-0.05, 0.5, 0.25, 0, PI),
+      [-0.3, -0.5], ...arc(0.04, -0.5, 0.34, PI, 2 * PI), [0.38, 0.26],
+    ].map(([x, y]) => [(x - 0.04) * 1.14, (y + 0.045) * 1.1]);
+    tube(cp, 0.066, 0, 0.022, 9);
+    face = { x: -0.05, y: -0.34, z: 0.12, s: 0.58 };
+  } else if (name === 'laptop') {
+    const b0 = P.length; slab(rect(-0.72, -0.66, 0.72, 0.2), 0.035, 1, 0.042);
+    for (let i = b0; i < P.length; i++) P[i][2] += (P[i][1] - 0.2) * 0.2;
+    const b1 = P.length; slab(rect(-0.86, 0, 0.86, 0.5), 0.018, 0, 0.05);
+    for (let i = b1; i < P.length; i++) { const [x, y, z, nx, ny, nz] = P[i]; P[i] = [x, 0.24 - z, 0.06 + y, nx, -nz, ny, 0]; }
+    face = { x: 0, y: -0.24, z: 0.02, s: 0.6 }; fd = true;
+  } else if (name === 'braces') {
+    const L = chaikin([[-0.36, -0.74], [-0.6, -0.66], [-0.56, -0.14], [-0.82, 0], [-0.56, 0.14], [-0.6, 0.66], [-0.36, 0.74]]);
+    tube(L, 0.066, 2, 0.024); tube(L.map(([x, y]) => [-x, y]), 0.066, 3, 0.024);
+    face = { x: 0, y: -0.04, z: 0.05, s: 0.6 };
+  } else if (name === 'lens') {
+    tube(arc(-0.12, -0.14, 0.5, 0, 2 * PI, 64), 0.078, 0, 0.024); tube([[0.26, 0.25], [0.72, 0.7]], 0.11, 0, 0.024, 10);
+    slab(arc(-0.12, -0.14, 0.42, 0, 2 * PI, 30), 0.004, 4, 0.085);
+    face = { x: -0.12, y: -0.14, z: 0.03, s: 0.6 };
+  } else if (name === 'globe') {
+    sphere(1300, 0.8, 0, 0, 5);
+    face = { x: 0, y: -0.02, z: 0.8, s: 0.8 }; fd = true;
+  } else if (name === 'book') {
+    slab([[-0.86, -0.48], [-0.03, -0.56], [-0.03, 0.52], [-0.86, 0.5]], 0.02, 6, 0.045);
+    slab([[0.03, -0.56], [0.86, -0.48], [0.86, 0.5], [0.03, 0.52]], 0.02, 7, 0.045);
+    tube([[0, -0.58], [0, 0.55]], 0.03, 0, 0.03, 6);
+    face = { x: 0, y: -0.08, z: 0.26, s: 0.78 }; fd = true;
+  } else if (name === 'doc') {
+    slab([[-0.55, -0.76], [0.24, -0.76], [0.55, -0.45], [0.55, 0.76], [-0.55, 0.76]], 0.035, 0, 0.042);
+    slab([[0.24, -0.76], [0.24, -0.45], [0.55, -0.45]], 0.015, 8, 0.04, 0.05);
+    P.forEach((p) => {
+      if (p[5] > 0.5 && p[1] > 0.2) {
+        const ri = Math.round((p[1] - 0.28) / 0.15);
+        if (ri >= 0 && ri <= 2 && Math.abs(p[1] - (0.28 + ri * 0.15)) < 0.03 && p[0] > -0.42 && p[0] < 0.42 - ri * 0.14) p[6] = 10;
+      }
+    });
+    face = { x: 0, y: -0.24, z: 0.04, s: 0.6 }; fd = true;
+  } else if (name === 'mail') {
+    slab(rect(-0.56, -0.84, 0.56, -0.56), 0.012, 11, 0.05, -0.01); slab(rect(-0.84, -0.54, 0.84, 0.54), 0.05, 0, 0.045);
+    tube([[-0.8, -0.5], [0, 0.08], [0.8, -0.5]], 0.04, 9, 0.025, 6, 0.07);
+    face = { x: 0, y: 0.25, z: 0.06, s: 0.46 }; fd = true;
+  } else {
+    sphere(700, 0.34, 0, -0.36, 0);
+    tube([[0, 0.32], [0, -0.06]], 0.13, 0, 0.03, 10);
+    slab(rect(-0.66, 0.32, 0.66, 0.66), 0.2, 0, 0.048);
+    P.forEach((q) => { if (q[1] > 0.6) q[6] = 9; });
+    face = { x: 0, y: -0.36, z: 0.34, s: 0.46 }; fd = true;
+  }
+  const N = P.length, o = { N, d: new Float32Array(N * 7), h: new Float32Array(N), face, fd };
+  P.forEach((p, i) => { o.d.set(p, i * 7); o.h[i] = fr(Math.sin(i * 12.9898) * 43758.5); });
+  return o;
+}
+
+const rgb = (h) => {
+  h = String(h || '');
+  if (/^#[0-9a-f]{3}$/i.test(h)) h = '#' + h.slice(1).split('').map((c) => c + c).join('');
+  if (!/^#[0-9a-f]{6}/i.test(h)) h = '#f1e7d0';
+  return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+};
+const nv = (v) => { const m = Math.hypot(...v); return v.map((a) => a / m); };
+const LIGHT = nv([-0.5, -0.6, 0.62]);
+const HALF = nv([LIGHT[0], LIGHT[1], LIGHT[2] + 1]);
+const MODE = { you: 'orbit', laptop: 'rise', braces: 'rise', lens: 'orbit', globe: 'orbit', book: 'rise', doc: 'rise', mail: 'drift', clip: 'orbit' };
+
+function faceAt(px, py, F) {
+  const st = F.st, t = F.t;
+  let f = 0;
+  const dyE = (py - F.ecy) / F.ry;
+  for (const s of [-1, 1]) {
+    if (st === 'stalled') {
+      const dx = px - s * F.ecx, dy = py - F.ecy, a = Math.abs(dx - dy), c = Math.abs(dx + dy);
+      if (Math.abs(dx) < 0.13 && Math.abs(dy) < 0.13 && (a < 0.045 || c < 0.045)) f = 1;
+    } else if (st === 'sleep') {
+      if (Math.abs(px - s * F.ecx) < 0.13 && Math.abs(py - F.ecy - 0.03) < 0.035) f = 1;
+    } else if (st === 'happy') {
+      const dx = px - s * F.ecx, dy = py - (F.ecy + 0.05), d = Math.hypot(dx, dy * 1.1);
+      if (d > 0.07 && d < 0.15 && dy < 0.02) f = 1;
+    } else {
+      const dx = (px - s * F.ecx - F.lx) / F.rx;
+      if (dx * dx + dyE * dyE <= 1) f = 1;
+    }
+  }
+  if (f === 0) {
+    const mx = px - F.lx * 0.6;
+    if (st === 'ask') { if (Math.abs(px) < 0.15 && Math.abs(py - 0.42 - 0.03 * Math.sin(px * 30 + t * 12)) < 0.045) f = 2; }
+    else if (st === 'happy') { if (Math.abs(mx) < 0.28 && Math.abs(py - (0.3 + 0.75 * mx * mx)) < 0.06) f = 2; }
+    else if (st === 'talk') { const ex = mx / 0.13, ey = (py - 0.42) / F.mo; if (ex * ex + ey * ey <= 1) f = 2; }
+    else {
+      const my = st === 'stalled' ? 0.54 - 0.7 * mx * mx : st === 'work' || st === 'sleep' ? 0.44 : 0.38 + 0.5 * mx * mx;
+      if (Math.abs(mx) < 0.22 && Math.abs(py - my) < 0.055) f = 2;
+    }
+  }
+  return f;
+}
+
+/**
+ * Desenha um frame. Função pura sobre o estado `self` — usada pelo loop
+ * e também diretamente pelo trailer (render determinístico por tempo).
+ */
+export function drawAgent(self, ctx, W, props, t, now) {
+  const p = props, sz = p.size || 64, st = p.state || 'idle', shape = p.shape || 'clip';
+  const seed = p.seed || (sz % 7) + 1, chief = !!p.chief;
+  const o = SHAPE_CACHE[shape] || (SHAPE_CACHE[shape] = build(shape)), N = o.N, d = o.d, FC = o.face;
+  if (!self.X || self.X.length < N) {
+    self.X = new Float32Array(N); self.Y = new Float32Array(N); self.S = new Float32Array(N);
+    self.B = new Int8Array(N); self.Lr = new Int8Array(N);
+  }
+  const { X, Y, S, B, Lr } = self;
+  const frac = sz <= 36 ? 0.34 : sz <= 72 ? 0.62 : 1;
+  const asm = p.assemble ? clamp((now - self.t0 - 150) / 1900, 0, 1) : 1;
+  ctx.clearRect(0, 0, W, W);
+  const cx0 = W / 2, R = W * (chief ? 0.27 : 0.3);
+  const ask = st === 'ask', work = st === 'work', slp = st === 'sleep', bad = st === 'stalled', hap = st === 'happy', talk = st === 'talk';
+  let C = rgb(p.color || '#f1e7d0');
+  if (ask) { const k = 0.3 + 0.22 * Math.sin(t * 5); C = C.map((v, j) => v + ([255, 160, 40][j] - v) * k); }
+  if (bad) C = C.map((v, j) => v + ([255, 93, 108][j] - v) * 0.7);
+  C = C.map((v) => Math.round(v));
+  const bob = hap ? -Math.abs(Math.sin(t * 7)) * R * 0.1 : ask ? Math.sin(t * 4 + seed) * R * 0.04 : slp ? Math.sin(t + seed) * R * 0.03 : talk ? Math.sin(t * 9) * R * 0.015 : Math.sin(t * 1.5 + seed) * R * 0.03;
+  const cy0 = W * (chief ? 0.54 : 0.5) + bob;
+  const yaw = 0.3 * Math.sin(t * 0.7 + seed) + (work ? 0.3 * Math.sin(t * 1.7) : 0) + (hap ? 0.22 * Math.sin(t * 9) : 0) + (bad ? 0.04 * Math.sin(t * 30) : 0) + (p.yaw || 0);
+  const pit = 0.2 + 0.06 * Math.sin(t * 0.9 + seed) + (slp ? 0.12 : 0) + (p.pitch || 0);
+  const roll = slp ? 0.2 + 0.03 * Math.sin(t) : ask ? 0.06 * Math.sin(t * 5) : talk ? 0.04 * Math.sin(t * 3) : 0.03 * Math.sin(t * 0.6 + seed);
+  const cr = Math.cos(roll), sr = Math.sin(roll), cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit);
+  const rot = (x, y, z) => {
+    const x1 = x * cr - y * sr, y1 = x * sr + y * cr, x2 = x1 * cyw + z * syw, z2 = -x1 * syw + z * cyw;
+    return [x2, y1 * cp - z2 * sp, y1 * sp + z2 * cp];
+  };
+  const bl = st === 'idle' || talk || work ? ((t + seed) % 4.3 > 4.15 ? Math.abs(Math.cos((((t + seed) % 4.3) - 4.15) * 21)) : 1) : 1;
+  const F = {
+    st, t,
+    ry: (ask ? 0.24 : work ? 0.1 : 0.19) * Math.max(bl, 0.04),
+    rx: ask ? 0.13 : 0.115,
+    lx: st === 'idle' ? 0.025 * Math.sin(t * 0.5 + seed) + (p.look || 0) : p.look || 0,
+    ecx: 0.33, ecy: -0.09 + (ask ? -0.08 : work ? 0.05 : 0),
+    mo: talk ? 0.03 + 0.07 * Math.abs(Math.sin(t * 11)) * Math.abs(Math.sin(t * 3.7 + 1)) : 0,
+  };
+  // sombra no chão e brilho
+  const sw = R * 1.1, g1 = ctx.createRadialGradient(cx0, 0, 0, cx0, 0, sw);
+  g1.addColorStop(0, `rgba(0,0,0,${(0.55 * asm).toFixed(3)})`); g1.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.save(); ctx.translate(0, W * (chief ? 0.54 : 0.5) + R * 1.05); ctx.scale(1, 0.16); ctx.fillStyle = g1; ctx.fillRect(cx0 - sw, -sw, sw * 2, sw * 2); ctx.restore();
+  const g2 = ctx.createRadialGradient(cx0, cy0, R * 0.3, cx0, cy0, R * 1.8);
+  g2.addColorStop(0, `rgba(${C.join(',')},${((hap ? 0.2 : 0.1) * asm).toFixed(3)})`); g2.addColorStop(1, `rgba(${C.join(',')},0)`);
+  ctx.fillStyle = g2; ctx.fillRect(0, 0, W, W);
+
+  const dot = Math.max(1.1, R * 0.02 * (sz > 100 ? 1.2 : 1) + (sz <= 48 ? 0.5 : 0)), face = asm > 0.88;
+  const br = work ? 0.06 + 0.06 * Math.sin(t * 6) : talk ? 0.03 * Math.abs(Math.sin(t * 8)) : 0.015 * Math.sin(t * 1.2);
+  const flip = work ? Math.pow(Math.sin(t * 1.6) * 0.5 + 0.5, 2) * (PI - 0.84) : 0, wig = work ? 1 : hap ? 0.6 : 0;
+  const scan = fr(t * 0.55) * 1.0 - 0.7, glint = 2.2 * Math.sin(t * (work ? 2.4 : 0.7)), spinG = t * (work ? 1.2 : 0.25), wr = -0.45 + fr(t * 0.5) * 0.95;
+
+  // poeira à volta
+  const D = sz > 72 ? 80 : sz > 40 ? 34 : 10, dust = [];
+  const MC = ask ? [255, 176, 77] : bad ? [255, 93, 108] : C.map((v) => (v + (255 - v) * 0.35) | 0), mode = work ? MODE[shape] : 'orbit';
+  for (let k = 0; k < D; k++) {
+    const h1 = o.h[(k * 3) % N], h2 = o.h[(k * 7 + 50) % N], h3 = o.h[(k * 11 + 100) % N];
+    const spd = (work ? 1.5 : ask ? 0.8 : slp ? 0.1 : hap ? 2 : bad ? 0.05 : talk ? 0.7 : 0.3) * (0.55 + h2 * 0.9);
+    let dx, dy, front;
+    if (mode === 'rise') { const u = fr(h2 + t * spd * 0.14); dx = (h1 - 0.5) * R * 2.2 + Math.sin(t * 2 + k) * R * 0.05; dy = R * (1 - u * 2.1); front = k % 2 === 0; }
+    else if (mode === 'drift') { const u = fr(h1 + t * spd * 0.12); dx = R * (-1.3 + u * 2.6); dy = (h2 - 0.5) * R * 1.4 + Math.sin(u * 9 + k) * R * 0.05; front = k % 2 === 0; }
+    else {
+      const a = h1 * 6.283 + t * spd * (k % 2 ? 1 : -1);
+      const rr = R * (1 + h3 * 0.6 + (hap ? 0.3 * Math.abs(Math.sin(t * 3 + h1 * 4)) : 0) + (ask ? 0.12 * Math.sin(t * 5 + h1 * 6) : 0));
+      dx = Math.cos(a) * rr; dy = Math.sin(a) * rr * 0.28 + (h2 - 0.5) * R * 1.5;
+      if (slp) dy = (((h2 + t * 0.05) % 1) - 0.5) * R * 1.6;
+      front = Math.sin(a) > 0;
+    }
+    if (bad) dx += Math.sin(t * 30 + k) * R * 0.02;
+    const al = (0.18 + 0.5 * h3) * (front ? 1 : 0.4) * asm * (1 - Math.min(1, Math.abs(dy) / (R * 1.15)) * 0.5);
+    dust.push([cx0 + dx, cy0 + dy, dot * (0.6 + 0.7 * h2) * (front ? 1.05 : 0.75), Math.max(0, al), front]);
+  }
+  const drawDust = (f2) => {
+    for (const q of dust) if (q[4] === f2) { ctx.fillStyle = `rgba(${MC.join(',')},${q[3].toFixed(3)})`; ctx.fillRect(q[0] - q[2] / 2, q[1] - q[2] / 2, q[2], q[2]); }
+  };
+  drawDust(false);
+
+  // corpo
+  for (let i = 0; i < N; i++) {
+    if (o.h[i] > frac) { Lr[i] = -1; continue; }
+    const k = i * 7;
+    let x = d[k], y = d[k + 1], z = d[k + 2], nx = d[k + 3], ny = d[k + 4], nz = d[k + 5];
+    const g = d[k + 6], lx = x, ly = y;
+    if (g === 6 || g === 7) {
+      const th = g === 6 ? 0.42 : -0.42 - flip, c = Math.cos(th), s = Math.sin(th);
+      const x1 = x * c + z * s; z = -x * s + z * c; x = x1;
+      const n1 = nx * c + nz * s; nz = -nx * s + nz * c; nx = n1;
+    } else if (g === 2) x -= br; else if (g === 3) x += br;
+    else if (g === 11) y -= work ? 0.14 * (Math.sin(t * 2.4) * 0.5 + 0.5) : 0.03 * Math.sin(t * 1.3);
+    if (wig && shape === 'clip') x += 0.045 * wig * Math.sin(y * 5 + t * 7);
+    const [X3, Y3, Z3] = rot(x, y, z), [NX, NY, NZ] = rot(nx, ny, nz);
+    const lit = Math.max(0, NX * LIGHT[0] + NY * LIGHT[1] + NZ * LIGHT[2]);
+    const spec = Math.pow(Math.max(0, NX * HALF[0] + NY * HALF[1] + NZ * HALF[2]), 22), rim = Math.pow(1 - Math.abs(NZ), 3);
+    let b = 0.1 + 0.55 * lit + 0.6 * spec + 0.3 * rim * (ask ? 1.4 : 1);
+    if (g === 4) b = b * 0.3 + 0.3 * Math.exp(-Math.pow(lx + ly - glint, 2) * 8);
+    else if (g === 5) {
+      const lon = Math.atan2(lx, d[k + 2]) + spinG, lat = Math.asin(clamp(ly / 0.8, -1, 1));
+      if (Math.abs(Math.sin(lon * 3)) < 0.13 || Math.abs(Math.sin(lat * 4)) < 0.1) b += 0.35; else b *= 0.75;
+    } else if (g === 1 && nz > 0.5 && work) b += 0.5 * Math.exp(-Math.pow(ly - scan, 2) * 120);
+    else if (g === 10) b += work ? (lx < wr ? 0.6 : 0.05) : 0.4;
+    else if (g === 9) b += 0.3; else if (g === 11) b += 0.25; else if (g === 8) b += 0.15;
+    if (o.fd && face && d[k + 5] > 0.5) { const u = (lx - FC.x) / FC.s, v = (ly - FC.y) / FC.s; if ((u * u) / 0.72 + (v * v) / 0.55 < 1) b *= 0.28; }
+    if (slp) b *= 0.7;
+    let PX = cx0 + X3 * R, PY = cy0 + Y3 * R;
+    const fzz = o.h[(i + 11) % N];
+    if (fzz > 0.72) {
+      const a = (fzz - 0.72) / 0.28, w = (0.75 + 0.25 * Math.sin(t * (work ? 4 : 1.4) + i)) * R * (0.07 + 0.1 * a);
+      PX += (o.h[(i + 13) % N] - 0.5) * 2 * w + NX * w; PY += (o.h[(i + 17) % N] - 0.5) * 2 * w + NY * w; b *= 0.55 + 0.3 * (1 - a);
+    }
+    if (asm < 1) {
+      const e0 = clamp(asm * 1.5 - o.h[(i + 7) % N] * 0.5, 0, 1), e = 1 - Math.pow(1 - e0, 3);
+      const sx = cx0 + (o.h[(i + 3) % N] - 0.5) * W * 1.3, sy = cy0 + (o.h[(i + 5) % N] - 0.5) * W * 1.3;
+      PX = sx + (PX - sx) * e; PY = sy + (PY - sy) * e; b *= 0.3 + 0.7 * e;
+    }
+    X[i] = PX; Y[i] = PY; S[i] = dot * (0.8 + 0.25 * (Z3 + 1)) * (fzz > 0.72 ? 0.7 : 1);
+    B[i] = clamp(Math.floor(b * 5.99), 0, 5); Lr[i] = Z3 < -0.15 ? 0 : Z3 < 0.15 ? 1 : 2;
+  }
+  for (let ly = 0; ly < 3; ly++) for (let bi = 0; bi < 6; bi++) {
+    const dd = bi / 5;
+    ctx.fillStyle = `rgb(${C.map((v) => clamp(v * (0.2 + 0.8 * dd) + (255 - v) * Math.max(0, dd - 0.72) * 2.2, 0, 255) | 0).join(',')})`;
+    ctx.globalAlpha = (ly === 0 ? 0.6 : 1) * (asm < 1 ? 0.4 + 0.6 * asm : 1);
+    ctx.beginPath();
+    let any = false;
+    for (let i = 0; i < N; i++) if (Lr[i] === ly && B[i] === bi) { ctx.rect(X[i] - S[i] / 2, Y[i] - S[i] / 2, S[i], S[i]); any = true; }
+    if (any) ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  drawDust(true);
+
+  // cara
+  if (face) {
+    const G = sz <= 36 ? 9 : sz <= 72 ? 13 : 19, hw = 0.68, step = (2 * hw) / (G - 1), m = (G - 1) / 2;
+    const j0 = Math.floor((-0.66 - F.ecy) / step), j1 = Math.ceil((0.72 - F.ecy) / step);
+    const eyeC = p.eye || '#fff8ea', mouthC = p.eye || `rgb(${C.map((v) => (v + (255 - v) * 0.55) | 0).join(',')})`;
+    ctx.globalAlpha = clamp((asm - 0.88) / 0.12, 0, 1);
+    for (let j = j0; j <= j1; j++) for (let i = -m; i <= m; i++) {
+      const fx = i * step, fy = F.ecy + j * step, f = faceAt(fx, fy, F);
+      if (f <= 0) continue;
+      const [a, b2] = rot(FC.x + fx * FC.s, FC.y + fy * FC.s, FC.z + 0.02);
+      const s2 = Math.min(dot * (f === 1 ? 1.8 : 1.45), step * FC.s * R * 0.95);
+      ctx.fillStyle = f === 1 ? eyeC : mouthC;
+      ctx.fillRect(cx0 + a * R - s2 / 2, cy0 + b2 * R - s2 / 2, s2, s2);
+    }
+    ctx.globalAlpha = 1;
+  }
+  // coroa do Chief
+  if (chief && asm > 0.9) {
+    const kx = cx0, ky = cy0 - R * 1.12 - bob * 0.3, kw = R * 0.3;
+    ctx.strokeStyle = `rgb(${C.map((v) => (v + (255 - v) * 0.6) | 0).join(',')})`;
+    ctx.lineWidth = Math.max(1.5, R * 0.045); ctx.lineJoin = 'round'; ctx.beginPath();
+    ctx.moveTo(kx - kw, ky + kw * 0.5); ctx.lineTo(kx - kw, ky - kw * 0.15); ctx.lineTo(kx - kw * 0.45, ky + kw * 0.15);
+    ctx.lineTo(kx, ky - kw * 0.35); ctx.lineTo(kx + kw * 0.45, ky + kw * 0.15); ctx.lineTo(kx + kw, ky - kw * 0.15);
+    ctx.lineTo(kx + kw, ky + kw * 0.5); ctx.closePath(); ctx.stroke();
+  }
+  // anéis de "precisa de ti"
+  if (ask) for (let k = 0; k < 2; k++) {
+    const ph = (t * 0.9 + k * 0.5) % 1;
+    ctx.strokeStyle = `rgba(255,170,50,${0.45 * (1 - ph)})`; ctx.lineWidth = 1.5; ctx.beginPath();
+    ctx.ellipse(cx0, cy0, R * (1.2 + ph * 0.6), R * (1.2 + ph * 0.6), 0, 0, 7); ctx.stroke();
+  }
+  if (slp && sz > 40) {
+    const u = (t * 0.35 + seed * 0.1) % 1;
+    ctx.globalAlpha = 0.7 * (1 - u); ctx.fillStyle = `rgb(${C.join(',')})`;
+    ctx.font = `600 ${(R * 0.3) | 0}px Geist, sans-serif`; ctx.fillText('z', cx0 + R * (0.75 + u * 0.4), cy0 - R * (0.8 + u * 0.7));
+    ctx.font = `600 ${(R * 0.2) | 0}px Geist, sans-serif`; ctx.fillText('z', cx0 + R * (1 + u * 0.3), cy0 - R * (1.15 + u * 0.5));
+    ctx.globalAlpha = 1;
+  }
+  if (hap && sz > 40) for (let k = 0; k < 6; k++) {
+    const u = (t * 0.8 + k / 6) % 1, a = k * 1.047 + t * 0.3;
+    ctx.globalAlpha = (1 - u) * 0.9; ctx.fillStyle = '#fff8ea';
+    const sx2 = cx0 + Math.cos(a) * R * (1.05 + u * 0.7), sy2 = cy0 + Math.sin(a) * R * (1.05 + u * 0.7) - u * R * 0.3, ss = dot * (1.7 - u);
+    ctx.fillRect(sx2 - ss / 2, sy2 - ss / 2, ss, ss);
+    ctx.globalAlpha = 1;
+  }
+}
+
+/** Monta um agente animado num <canvas>. */
+export function mountAgent(canvas, initial = {}) {
+  let props = { shape: 'clip', state: 'idle', size: 110, ...initial };
+  const self = { t0: performance.now() };
+  const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let visible = true, raf = 0;
+  const size = () => {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = canvas.height = Math.round(props.size * dpr);
+    canvas.style.width = canvas.style.height = props.size + 'px';
+  };
+  size();
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver((e) => { visible = e[0].isIntersecting; }) : null;
+  io && io.observe(canvas);
+  const frame = (ms) => {
+    if (visible) drawAgent(self, canvas.getContext('2d'), canvas.width, props, props.paused || reduce ? 1.7 : ms / 1000, ms);
+    raf = requestAnimationFrame(frame);
+  };
+  raf = requestAnimationFrame(frame);
+  return {
+    set(next) {
+      const resized = next.size && next.size !== props.size;
+      if (next.assemble) self.t0 = performance.now();
+      props = { ...props, ...next };
+      if (resized) size();
+    },
+    get props() { return props; },
+    destroy() { cancelAnimationFrame(raf); io && io.disconnect(); },
+  };
+}
