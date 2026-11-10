@@ -48,6 +48,19 @@ def eyes_svg(color):
     return "".join(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{w / 2}" fill="{color}"/>' for x, y, w, h in EYES)
 
 
+def expressive_eyes(look=(1.6, 1.2)):
+    """Olhos de personagem: ovais brancos com pupila a olhar para o lado.
+    Sem sobrancelhas — a expressão vem só do olhar."""
+    out = ""
+    for cx in (-9.5, 9.5):
+        cy = 36
+        out += f'<ellipse cx="{cx + 0.6}" cy="{cy + 1.4}" rx="8.4" ry="11.4" fill="#000" fill-opacity=".35"/>'
+        out += f'<ellipse cx="{cx}" cy="{cy}" rx="8" ry="11" fill="#fbf8f1" stroke="#8f939a" stroke-width=".8"/>'
+        out += f'<circle cx="{cx + 2.2 + look[0]}" cy="{cy + 2 + look[1]}" r="4.2" fill="#15130f"/>'
+        out += f'<circle cx="{cx + 3.6 + look[0]}" cy="{cy + 0.4 + look[1]}" r="1.3" fill="#fff"/>'
+    return out
+
+
 def flat_clip(color=CLIP, eye=EYE, scale=1.0, tx=0.0, ty=0.0, wire=WIRE + 1.5, eyes=True, rot=0.0):
     """Versão plana: um traço de cor única."""
     return (
@@ -80,8 +93,7 @@ def real_clip(uid: str, scale=1.0, tx=0.0, ty=0.0, rot=0.0, eyes=True, shadow=Tr
         f'<path d="{p}" transform="translate({-off} {-off})" fill="none" stroke="#ffffff" stroke-opacity=".85" stroke-width="{w * 0.2}" stroke-linecap="round"/>'
     )
     if eyes:
-        body += "".join(f'<rect x="{x + 0.8}" y="{y + 1.6}" width="{ew}" height="{eh}" rx="{ew / 2}" fill="#000" fill-opacity=".35"/>' for x, y, ew, eh in EYES)
-        body += eyes_svg(EYE)
+        body += expressive_eyes()
     return defs, f'<g transform="translate({tx} {ty}) rotate({rot}) scale({scale}) translate({-CX} {-CY})">{body}</g>'
 
 
