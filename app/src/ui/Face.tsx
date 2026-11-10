@@ -10,20 +10,22 @@ export interface FaceProps {
   chief?: boolean;
   assemble?: boolean;
   paused?: boolean;
+  /** para onde o clipe olha (-1..1) */
+  gaze?: { x: number; y: number } | null;
   className?: string;
 }
 
 interface Handle { set(p: Record<string, unknown>): void; destroy(): void }
 
 /** Personagem de partículas (motor da marca, `brand/mascot`). */
-export function Face({ shape, state = 'idle', color, size, chief, assemble, paused, className }: FaceProps) {
+export function Face({ shape, state = 'idle', color, size, chief, assemble, paused, gaze, className }: FaceProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const h = useRef<Handle | null>(null);
   useEffect(() => {
-    h.current = mountAgent(ref.current, { shape, state, color, size, chief, assemble, paused }) as Handle;
+    h.current = mountAgent(ref.current, { shape, state, color, size, chief, assemble, paused, gaze }) as Handle;
     return () => h.current?.destroy();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { h.current?.set({ shape, state, color, size, chief: !!chief, paused: !!paused }); }, [shape, state, color, size, chief, paused]);
+  useEffect(() => { h.current?.set({ shape, state, color, size, chief: !!chief, paused: !!paused, gaze: gaze || null }); }, [shape, state, color, size, chief, paused, gaze?.x, gaze?.y]);
   return <canvas ref={ref} className={className} aria-hidden="true" />;
 }

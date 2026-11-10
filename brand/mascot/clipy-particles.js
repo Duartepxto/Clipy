@@ -95,7 +95,7 @@ function build(name) {
   let face = { x: 0, y: 0, z: 0.1, s: 0.62 }, fd = false;
   if (name === 'clip') {
     // a mesma geometria do logótipo (clipe Gem real, brand/scripts/build_logo.py)
-    const k = 1 / 175, cy = 121.25;
+    const k = 1 / 150, cy = 121.25;
     const cp = [
       [-27, 190], [-27, 0], ...arc(0, 0, 27, PI, 2 * PI, 20),
       [27, 250], ...arc(-7.5, 250, 34.5, 0, PI, 24),
@@ -177,7 +177,11 @@ function faceAt(px, py, F) {
       if (d > 0.07 && d < 0.15 && dy < 0.02) f = 1;
     } else {
       const dx = (px - s * F.ecx - F.lx) / F.rx;
-      if (dx * dx + dyE * dyE <= 1) f = 1;
+      if (dx * dx + dyE * dyE <= 1) {
+        f = 1;
+        // olhos com pupila (o clipe): a pupila segue o olhar
+        if (F.pupil && Math.hypot(px - s * F.ecx - F.lx - F.gx, (py - F.ecy - F.gy) * 0.8) < F.rx * 0.62) f = 3;
+      }
     }
   }
   if (f === 0) {
@@ -233,7 +237,11 @@ export function drawAgent(self, ctx, W, props, t, now) {
     lx: st === 'idle' ? 0.025 * Math.sin(t * 0.5 + seed) + (p.look || 0) : p.look || 0,
     ecx: 0.33, ecy: -0.09 + (ask ? -0.08 : work ? 0.05 : 0),
     mo: talk ? 0.03 + 0.07 * Math.abs(Math.sin(t * 11)) * Math.abs(Math.sin(t * 3.7 + 1)) : 0,
+    pupil: shape === 'clip',
+    gx: shape === 'clip' ? 0.05 * clamp(p.gaze ? p.gaze.x : 0.6 + 0.4 * Math.sin(t * 0.4 + seed), -1, 1) : 0,
+    gy: shape === 'clip' ? 0.06 * clamp(p.gaze ? p.gaze.y : 0.25, -1, 1) : 0,
   };
+  if (F.pupil) { F.ry *= 1.25; F.rx *= 1.12; F.ecx = 0.3; }
   // sombra no chão e brilho
   const sw = R * 1.1, g1 = ctx.createRadialGradient(cx0, 0, 0, cx0, 0, sw);
   g1.addColorStop(0, `rgba(0,0,0,${(0.55 * asm).toFixed(3)})`); g1.addColorStop(1, 'rgba(0,0,0,0)');
@@ -334,8 +342,8 @@ export function drawAgent(self, ctx, W, props, t, now) {
       const fx = i * step, fy = F.ecy + j * step, f = faceAt(fx, fy, F);
       if (f <= 0) continue;
       const [a, b2] = rot(FC.x + fx * FC.s, FC.y + fy * FC.s, FC.z + 0.02);
-      const s2 = Math.min(dot * (f === 1 ? 1.8 : 1.45), step * FC.s * R * 0.95);
-      ctx.fillStyle = f === 1 ? eyeC : mouthC;
+      const s2 = Math.min(dot * (f === 1 || f === 3 ? 1.8 : 1.45), step * FC.s * R * 0.95);
+      ctx.fillStyle = f === 3 ? '#15130f' : f === 1 ? eyeC : mouthC;
       ctx.fillRect(cx0 + a * R - s2 / 2, cy0 + b2 * R - s2 / 2, s2, s2);
     }
     ctx.globalAlpha = 1;

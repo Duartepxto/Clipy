@@ -158,14 +158,14 @@ export function MapView({ rightInset }: { rightInset: number }) {
           })}
         </svg>
 
-        {spots.map((s) => {
+        {spots.map((s, si) => {
           const t = teams.find((x) => x.id === s.id)!;
           const count = agents.filter((a) => a.teamId === t.id).length;
           const chief = agents.find((a) => a.id === t.chiefId);
           const dim = focus && focus.teamId !== t.id;
           const right = s.labelSide === 'right';
           return (
-            <div key={s.id} className="team-label" style={{ left: s.x + (right ? 72 : -72), top: s.y - 34, transform: right ? 'none' : 'translateX(-100%)', textAlign: right ? 'left' : 'right', opacity: dim ? 0.15 : 1 }}>
+            <div key={s.id} className="team-label" data-tour={si === 0 ? 'team' : undefined} style={{ left: s.x + (right ? 72 : -72), top: s.y - 34, transform: right ? 'none' : 'translateX(-100%)', textAlign: right ? 'left' : 'right', opacity: dim ? 0.15 : 1 }}>
               <div className="team-name" style={{ color: t.color }}>{t.name.toUpperCase()}</div>
               <div className="team-sub">{chief ? `Chief · ${chief.name}` : 'sem Chief'} · {count}</div>
               <button className="team-add" title={`Novo agente em ${t.name}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => setUi({ newAgent: { teamId: t.id } })}><Icon name="plus" size={11} stroke={2} /></button>
@@ -175,6 +175,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
 
         {agents.map((a) => {
           const p = pos(a.id);
+          const tourMark = a.central ? 'central' : a.id === agents.find((x) => !x.central && !teams.some((t) => t.chiefId === x.id))?.id ? 'agent' : undefined;
           const n = nodes.get(a.id);
           const l = live[a.id];
           const st: FaceState = l?.state || 'idle';
@@ -185,7 +186,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
           return (
             <div key={a.id} className={`node ${isFocus ? 'focused' : ''}`} style={{ left: p.x, top: p.y, opacity: dim ? 0.28 : 1, zIndex: isFocus ? 5 : 2 }}>
               <div className="node-glow" style={{ background: `radial-gradient(circle at 50% 50%, ${a.color}${st === 'work' || st === 'talk' ? '30' : '18'}, transparent 62%)` }} />
-              <div className="node-hit" style={{ width: size, height: size }} onPointerDown={(e) => onDown(e, a.id)} role="button" tabIndex={0} aria-label={`Abrir ${a.name}`} onKeyDown={(e) => e.key === 'Enter' && openAgent(a.id)}>
+              <div className="node-hit" data-tour={tourMark} style={{ width: size, height: size }} onPointerDown={(e) => onDown(e, a.id)} role="button" tabIndex={0} aria-label={`Abrir ${a.name}`} onKeyDown={(e) => e.key === 'Enter' && openAgent(a.id)}>
                 <Face shape={a.shape} state={st} color={a.color} size={size} chief={!!n?.chief} />
               </div>
               {!isFocus && (
@@ -247,7 +248,7 @@ function Tray({ agent, at }: { agent: Agent; at: { x: number; y: number } }) {
   const count: Partial<Record<Panel, number>> = { shown: artifacts, routines, chat: threads };
   const active = ui.panel || (ui.chatOpen && !ui.stage ? 'chat' : null);
   return (
-    <div className="tray" style={{ left: at.x, top: at.y + 92 }} onPointerDown={(e) => e.stopPropagation()}>
+    <div className="tray" data-tour="tray" style={{ left: at.x, top: at.y + 92 }} onPointerDown={(e) => e.stopPropagation()}>
       {TOOLS.map((t) => (
         <button
           key={t.id}

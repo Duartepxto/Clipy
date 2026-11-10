@@ -7,6 +7,7 @@ import { MapView } from './map/MapView.tsx';
 import { NewAgent } from './overlays/NewAgent.tsx';
 import { Onboarding } from './overlays/Onboarding.tsx';
 import { Inbox, Palette, Settings } from './overlays/Overlays.tsx';
+import { Tour, tourDone } from './overlays/Tour.tsx';
 import { Stage } from './stage/Stage.tsx';
 import { Face } from './ui/Face.tsx';
 import { Icon } from './ui/Icon.tsx';
@@ -24,6 +25,17 @@ export function App() {
   const live = useStore((s) => s.live);
   const focus = agents.find((a) => a.id === ui.focus) || null;
   const [narrow, setNarrow] = useState(window.innerWidth < 900);
+  const [tour, setTour] = useState(false);
+
+  // o tour começa sozinho na primeira vez que o mapa aparece
+  useEffect(() => {
+    if (onboarded && !tourDone()) { const t = setTimeout(() => setTour(true), 1200); return () => clearTimeout(t); }
+  }, [onboarded]);
+  useEffect(() => {
+    const go = () => setTour(true);
+    window.addEventListener('clipy:tour', go);
+    return () => window.removeEventListener('clipy:tour', go);
+  }, []);
 
   useEffect(() => {
     const r = () => setNarrow(window.innerWidth < 900);
@@ -79,11 +91,12 @@ export function App() {
         <MapView rightInset={narrow ? 0 : colW} />
         {stage && <div className="stage-slot" style={{ right: narrow ? 0 : colW }}>{stage}</div>}
         {!focus && !ui.newAgent && !ui.settings && <MapComposer />}
-        {column && <div className="column-slot" style={{ width: colW }}>{column}</div>}
+        {column && <div className="column-slot" data-tour="column" style={{ width: colW }}>{column}</div>}
         {!connected && <div className="offline">Ligação ao Clipy perdida — a tentar outra vez…</div>}
       </main>
       {ui.palette && <Palette />}
       {ui.inbox && <Inbox />}
+      {tour && <Tour onEnd={() => setTour(false)} />}
     </div>
   );
 }
@@ -98,9 +111,9 @@ function TitleBar({ title, pending = 0 }: { title: string; pending?: number }) {
       {onboarded && (
         <div className="tb-right">
           <button onClick={() => setUi({ newAgent: { teamId: null }, settings: false })}><Icon name="plus" size={13} stroke={2} />Novo</button>
-          <button onClick={() => setUi({ palette: true })}><Icon name="search" size={13} stroke={2} />Procurar<kbd>{isMac ? '⌘K' : 'Ctrl K'}</kbd></button>
+          <button data-tour="search" onClick={() => setUi({ palette: true })}><Icon name="search" size={13} stroke={2} />Procurar<kbd>{isMac ? '⌘K' : 'Ctrl K'}</kbd></button>
           <i className="tb-sep" />
-          <button className={`icon bell ${ui.inbox ? 'on' : ''}`} title="Precisa de ti" onClick={() => setUi((u) => ({ inbox: !u.inbox }))}><Icon name="bell" size={15} />{pending > 0 && <em>{pending}</em>}</button>
+          <button data-tour="bell" className={`icon bell ${ui.inbox ? 'on' : ''}`} title="Precisa de ti" onClick={() => setUi((u) => ({ inbox: !u.inbox }))}><Icon name="bell" size={15} />{pending > 0 && <em>{pending}</em>}</button>
           <button className={`icon ${ui.settings ? 'on' : ''}`} title="Definições" onClick={() => setUi((u) => ({ settings: !u.settings, newAgent: null }))}><Icon name="gear" size={15} /></button>
         </div>
       )}
@@ -125,7 +138,7 @@ function MapComposer() {
     await sendMessage(recipient.id, t);
   };
   return (
-    <div className="map-composer" onPointerDown={(e) => e.stopPropagation()}>
+    <div className="map-composer" data-tour="composer" onPointerDown={(e) => e.stopPropagation()}>
       <button className="recipient" onClick={() => setPick((v) => !v)} style={{ color: recipient.color }}>
         <Face shape={recipient.shape} color={recipient.color} size={24} paused />{recipient.name}<Icon name="chevDown" size={12} />
       </button>

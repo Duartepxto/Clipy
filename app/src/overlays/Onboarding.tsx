@@ -3,6 +3,7 @@ import type { EngineId } from '../../../shared/types.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { api, useStore } from '../store.ts';
+import { Intro } from './Tour.tsx';
 
 const STEPS = ['Olá', 'Engines', 'Equipa'];
 
@@ -14,10 +15,12 @@ export function Onboarding() {
   const [engine, setEngine] = useState<EngineId>(installed.find((e) => e.id === 'claude') ? 'claude' : installed[0]?.id || 'claude');
   const [template, setTemplate] = useState<'starter' | 'none'>('starter');
   const [busy, setBusy] = useState(false);
+  const [intro, setIntro] = useState(true);
   const finish = async () => {
     setBusy(true);
     try { await api('POST', '/api/onboard', { name: name.trim(), engine, template }); } finally { setBusy(false); }
   };
+  if (intro) return <Intro onDone={() => setIntro(false)} />;
   return (
     <div className="onboard">
       <div className="onb-card">

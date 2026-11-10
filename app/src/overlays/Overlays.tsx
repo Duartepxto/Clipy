@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { api, openAgent, setThread, setUi, showArtifact, useStore } from '../store.ts';
+import { startTour } from './Tour.tsx';
 
 // ── ⌘K: procurar qualquer coisa ──
 interface Hit { id: string; icon?: IconName; face?: { shape: string; color: string }; title: string; sub: string; run: () => void }
@@ -29,6 +30,7 @@ export function Palette() {
       { id: 'team', icon: 'users', title: 'Nova equipa', sub: 'ação', run: () => setUi({ newAgent: { teamId: '__new' } }) },
       { id: 'settings', icon: 'gear', title: 'Definições', sub: 'ação', run: () => setUi({ settings: true }) },
       { id: 'engines', icon: 'retry', title: 'Procurar engines outra vez', sub: 'ação', run: () => void api('POST', '/api/engines/refresh') },
+      { id: 'tour', icon: 'sparkle', title: 'Ver o tour do Clipy', sub: 'ação', run: startTour },
     ];
     out.push(...actions.filter((a) => m(a.title)));
     for (const tm of teams) if (t && m(tm.name)) { const c = agents.find((a) => a.id === tm.chiefId); if (c) out.push({ id: tm.id, icon: 'users', title: tm.name, sub: 'equipa', run: () => openAgent(c.id) }); }
@@ -125,6 +127,7 @@ export function Settings() {
           <div className="set-row"><kbd>Ctrl/⌘ N</kbd><span>novo agente</span></div>
           <div className="set-row"><kbd>Esc</kbd><span>voltar ao mapa</span></div>
         </div>
+        <div className="field"><span>Ajuda</span><button className="btn sm" onClick={startTour}>Ver o tour do Clipy outra vez</button></div>
         <div className="field"><span>Sobre</span>
           <p className="hint">Clipy v{host.version} · os dados ficam em <code>{host.home}{host.platform === 'win32' ? '\\' : '/'}.clipy</code> e as pastas dos agentes em <code>Clipy</code>. Nada sai do teu computador além do que as próprias engines enviam aos seus fornecedores.</p>
         </div>
