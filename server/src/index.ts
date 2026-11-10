@@ -1,0 +1,83 @@
+// Servidor local do Clipy: API, WebSocket, MCP para os agentes e a app.
+import { existsSync, statSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import { join, normalize, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import { handleApi, snapshot } from './api.ts';
+import { bus } from './bus.ts';
+import { sendFile } from './files.ts';
+import { handleMcp } from './mcp.ts';
+import { startRoutines, stopRoutines } from './routines.ts';
+import { setMcpBase, shutdown } from './runtime.ts';
+import { ensureCentral } from './seed.ts';
+import { db, HOME, save } from './store.ts';
+
+export interface StartOptions { port?: number; appDir?: string | null; host?: string }
+
+const ALLOWED_ORIGIN = /^(https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?|file:\/\/|null)$/;
+
+export async function startServer(o: StartOptions = {}): Promise<{ url: string; server: Server; close: () => void }> {
+  const host = o.host || '127.0.0.1';
+  const appDir = o.appDir && existsSync(o.appDir) ? o.appDir : null;
+  if (db.profile.onboarded) ensureCentral();
+
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url || '/', `http://${req.headers.host || host}`);
+    const origin = req.headers.origin;
+    if (origin && !ALLOWED_ORIGIN.test(origin)) { res.writeHead(403).end(); return; }
+    try {
+      if (url.pathname === '/mcp') return void (await handleMcp(req, res));
+      if (url.pathname.startsWith('/api/')) {
+        if (await handleApi(req, res, url)) return;
+        res.writeHead(404).end();
+        return;
+      }
+      if (appDir && req.method === 'GET') {
+        const rel = normalize(decodeURIComponent(url.pathname)).replace(/^([\\/])+/, '');
+        let f = resolve(appDir, rel);
+        if (!f.startsWith(resolve(appDir)) || !existsSync(f) || statSync(f).isDirectory()) f = join(appDir, 'index.html');
+        return sendFile(res, f);
+      }
+      res.writeHead(404).end();
+    } catch (e) {
+      if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain' }).end(String((e as Error).message));
+    }
+  });
+
+  const wss = new WebSocketServer({ noServer: true });
+  server.on('upgrade', (req, socket, head) => {
+    const origin = req.headers.origin;
+    if (!req.url?.startsWith('/ws') || (origin && !ALLOWED_ORIGIN.test(origin))) { socket.destroy(); return; }
+    wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+  });
+  wss.on('connection', async (ws) => {
+    ws.send(JSON.stringify({ type: 'snapshot', data: await snapshot() }));
+  });
+  bus.on((e) => {
+    const msg = JSON.stringify(e);
+    for (const c of wss.clients) if (c.readyState === 1) c.send(msg);
+  });
+
+  const port = await new Promise<number>((ok, fail) => {
+    server.once('error', fail);
+    server.listen(o.port ?? 8877, host, () => ok((server.address() as { port: number }).port));
+  });
+  const url = `http://${host}:${port}`;
+  setMcpBase(url);
+  startRoutines();
+  return {
+    url, server,
+    close: () => { stopRoutines(); shutdown(); save(true); wss.close(); server.close(); },
+  };
+}
+
+// `node server/src/index.ts` arranca o servidor de desenvolvimento
+const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  const s = await startServer({ port: Number(process.env.CLIPY_PORT) || 8877, appDir: process.env.CLIPY_APP_DIR || null });
+  console.log(`Clipy a correr em ${s.url} · dados em ${HOME}`);
+  const bye = () => { s.close(); process.exit(0); };
+  process.on('SIGINT', bye);
+  process.on('SIGTERM', bye);
+}

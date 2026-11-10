@@ -1,0 +1,311 @@
+// Runtime: liga cada conversa a uma sessão de engine, transforma os eventos
+// da engine em itens da transcrição e mantém o estado vivo de cada agente.
+import type { Agent, Item, Live, Thread } from '../../shared/types.ts';
+import { bus } from './bus.ts';
+import { engineName, startEngine, type EngineEvent, type EngineSession } from './engines/index.ts';
+import { db, findAgent, findThread, getItem, putItem, readItems, save } from './store.ts';
+import { firstSentence, id, now, truncate } from './util.ts';
+
+interface Run {
+  threadId: string;
+  agentId: string;
+  engine: EngineSession;
+  token: string;
+  running: boolean;
+  turnStart: number;
+  /** chave da engine → id do item */
+  keys: Map<string, string>;
+  tools: Map<string, string>;
+  approvals: Map<string, string>;
+  queue: { text: string; files: string[] }[];
+  lastText: string;
+  turnWaiters: ((text: string) => void)[];
+  idleTimer: NodeJS.Timeout | null;
+}
+
+const runs = new Map<string, Run>();
+const tokens = new Map<string, { agentId: string; threadId: string }>();
+const live = new Map<string, Live>();
+const lastEnd = new Map<string, { at: number; ok: boolean }>();
+let mcpBase = 'http://127.0.0.1:0';
+
+export function setMcpBase(url: string) { mcpBase = url; }
+export function resolveToken(t: string) { return tokens.get(t) || null; }
+
+// ── Estado vivo ──────────────────────────────────────────────────────────
+export function getLive(agentId: string): Live {
+  let l = live.get(agentId);
+  if (!l) { l = { state: 'idle', label: null, bubble: null, runningThreads: [], pending: 0 }; live.set(agentId, l); }
+  return l;
+}
+export function allLive(): Record<string, Live> {
+  return Object.fromEntries(db.agents.map((a) => [a.id, getLive(a.id)]));
+}
+
+const talkUntil = new Map<string, number>();
+function refreshLive(agentId: string) {
+  const l = getLive(agentId);
+  const mine = [...runs.values()].filter((r) => r.agentId === agentId);
+  l.runningThreads = mine.filter((r) => r.running).map((r) => r.threadId);
+  l.pending = mine.reduce((n, r) => n + r.approvals.size, 0);
+  const end = lastEnd.get(agentId);
+  const prev = l.state;
+  if (l.pending > 0) l.state = 'ask';
+  else if (l.runningThreads.length) l.state = (talkUntil.get(agentId) || 0) > now() ? 'talk' : 'work';
+  else if (end && !end.ok) l.state = 'stalled';
+  else if (end && now() - end.at < 6000) l.state = 'happy';
+  else l.state = 'idle';
+  if (!l.runningThreads.length && l.state !== 'stalled') l.bubble = null;
+  bus.emit({ type: 'live', agentId, live: { ...l } });
+  if (prev !== l.state && l.state === 'happy') setTimeout(() => refreshLive(agentId), 6200);
+}
+
+export function setLabel(agentId: string, label: string | null) {
+  getLive(agentId).label = label ? truncate(label, 32) : null;
+  refreshLive(agentId);
+}
+
+// ── Itens ────────────────────────────────────────────────────────────────
+function emitItem(threadId: string, item: Item) {
+  putItem(threadId, item);
+  bus.emit({ type: 'item', threadId, item });
+  const t = findThread(threadId);
+  if (t) { t.updatedAt = now(); save(); }
+}
+
+type DistOmit<T> = T extends unknown ? Omit<T, 'id' | 'ts'> & { id?: string } : never;
+export function addItem(threadId: string, item: DistOmit<Item>): Item {
+  const full = { id: item.id || id('i_'), ts: now(), ...item } as Item;
+  emitItem(threadId, full);
+  return full;
+}
+
+// ── Prompt de sistema ────────────────────────────────────────────────────
+function systemPrompt(agent: Agent): string {
+  const team = agent.teamId ? db.teams.find((t) => t.id === agent.teamId) : null;
+  const mates = db.agents.filter((a) => a.id !== agent.id).map((a) => {
+    const tm = a.teamId ? db.teams.find((t) => t.id === a.teamId)?.name : null;
+    return `- ${a.name}${a.central ? ' (Clipy, o agente central)' : ''}: ${a.role}${tm ? ` · equipa ${tm}` : ''}${team && team.chiefId === a.id ? ' · Chief' : ''}`;
+  }).join('\n');
+  const user = db.profile.name || 'o utilizador';
+  const lines = [
+    `És ${agent.name}, ${agent.role}, um agente da app Clipy, que trabalha para ${user} no computador dele.`,
+    agent.tagline ? `A tua personalidade: ${agent.tagline}` : '',
+    team ? `Fazes parte da equipa ${team.name}${team.chiefId === agent.id ? ', da qual és o Chief: encaminhas pedidos para o colega certo' : ''}.` : '',
+    `Responde na língua em que falarem contigo. Sê direto e curto; diz o que fizeste e o que precisas.`,
+    '',
+    'Tens ferramentas do Clipy (servidor MCP "clipy"):',
+    '- clipy_show: quando produzires algo que vale a pena ver (página HTML, imagem, PDF, documento, relatório, diff) ou quiseres mostrar o ecrã, mostra-o ao utilizador. Ele vê-o no mapa, ao teu lado.',
+    '- clipy_status: atualiza a etiqueta curta que aparece por baixo de ti no mapa (ex. "a testar · 48/118"). Usa-a em trabalhos longos.',
+    '- clipy_ask_agent: pede trabalho a um colega pelo nome. Usa-a quando a tarefa é claramente da área de outro.',
+    '- clipy_list_agents: vê a equipa.',
+    agent.central ? '- clipy_propose: és o Clipy, o agente central. Quando te pedirem uma equipa ou novos agentes, propõe-nos com esta ferramenta (o utilizador aprova num cartão). Também ajudas a perceber o que correu mal noutros agentes.' : '',
+    '',
+    mates ? `A equipa:\n${mates}` : '',
+    agent.instructions ? `\nInstruções de ${user} para ti:\n${agent.instructions}` : '',
+  ];
+  return lines.filter((l) => l !== '').join('\n');
+}
+
+// ── Conversas ────────────────────────────────────────────────────────────
+export function createThread(agentId: string, title: string, origin: Thread['origin'] = { kind: 'user' }): Thread {
+  const t: Thread = { id: id('t_'), agentId, title: truncate(title.replace(/\s+/g, ' ').trim() || 'Nova conversa', 60), engineSessionId: null, createdAt: now(), updatedAt: now(), origin };
+  db.threads.push(t);
+  save();
+  bus.emit({ type: 'thread', thread: t });
+  return t;
+}
+
+function ensureRun(thread: Thread): Run {
+  const existing = runs.get(thread.id);
+  if (existing && existing.engine.alive) return existing;
+  const agent = findAgent(thread.agentId)!;
+  const token = id('k_') + id();
+  tokens.set(token, { agentId: agent.id, threadId: thread.id });
+  const run: Run = {
+    threadId: thread.id, agentId: agent.id, token, running: false, turnStart: 0,
+    keys: new Map(), tools: new Map(), approvals: new Map(), queue: [], lastText: '', turnWaiters: [], idleTimer: null,
+    engine: null as unknown as EngineSession,
+  };
+  if (existing) { run.queue = existing.queue; run.turnWaiters = existing.turnWaiters; }
+  run.engine = startEngine(agent.engine, {
+    cwd: agent.cwd, model: agent.model, effort: agent.effort, approvals: agent.approvals,
+    systemPrompt: systemPrompt(agent), resume: thread.engineSessionId,
+    mcp: { url: `${mcpBase}/mcp`, token },
+    emit: (e) => onEngine(run, e),
+  });
+  runs.set(thread.id, run);
+  return run;
+}
+
+function onEngine(run: Run, e: EngineEvent) {
+  const tid = run.threadId;
+  switch (e.t) {
+    case 'session': {
+      const t = findThread(tid);
+      if (t) { t.engineSessionId = e.sessionId; save(); bus.emit({ type: 'thread', thread: t }); }
+      break;
+    }
+    case 'text':
+    case 'thinking': {
+      let itemId = run.keys.get(e.key);
+      if (!itemId) { itemId = id('i_'); run.keys.set(e.key, itemId); }
+      const prev = getItem(tid, itemId);
+      emitItem(tid, { id: itemId, ts: prev?.ts || now(), kind: e.t, text: e.text, streaming: !e.done });
+      if (e.t === 'text' && e.text.trim()) {
+        run.lastText = e.text;
+        const l = getLive(run.agentId);
+        l.bubble = firstSentence(e.text);
+        talkUntil.set(run.agentId, now() + 1500);
+        refreshLive(run.agentId);
+      }
+      break;
+    }
+    case 'tool': {
+      const existing = run.tools.get(e.toolId);
+      const itemId = existing || id('i_');
+      run.tools.set(e.toolId, itemId);
+      const prev = existing ? getItem(tid, itemId) : undefined;
+      emitItem(tid, {
+        id: itemId, ts: prev?.ts || now(), kind: 'tool', toolId: e.toolId, name: e.name, title: e.title,
+        input: e.input ?? (prev?.kind === 'tool' ? prev.input : undefined), status: 'running', category: e.category, paths: e.paths,
+      });
+      const l = getLive(run.agentId);
+      l.bubble = e.title;
+      refreshLive(run.agentId);
+      break;
+    }
+    case 'tool_done': {
+      const itemId = run.tools.get(e.toolId);
+      const prev = itemId ? getItem(tid, itemId) : undefined;
+      if (prev?.kind === 'tool') emitItem(tid, { ...prev, status: e.ok ? 'ok' : 'error', output: e.output });
+      break;
+    }
+    case 'permission': {
+      const item = addItem(tid, { kind: 'approval', reqId: e.reqId, tool: e.tool, title: e.title, detail: e.detail, status: 'pending' });
+      run.approvals.set(e.reqId, item.id);
+      refreshLive(run.agentId);
+      break;
+    }
+    case 'usage': {
+      getLive(run.agentId).context = { used: e.used, size: e.size, costUsd: e.costUsd };
+      refreshLive(run.agentId);
+      break;
+    }
+    case 'error': {
+      const agent = findAgent(run.agentId);
+      if (e.auth && agent) {
+        addItem(tid, { kind: 'notice', tone: 'auth', text: `${engineName(agent.engine)} não tem sessão iniciada neste computador. ${agent.engine === 'claude' ? 'Abre um terminal, corre `claude` e escreve `/login`.' : 'Abre um terminal e corre `opencode auth login`.'} Depois volta a enviar a mensagem.` });
+      } else addItem(tid, { kind: 'notice', tone: 'error', text: e.message });
+      break;
+    }
+    case 'turn_end': {
+      for (const [, itemId] of run.approvals) {
+        const it = getItem(tid, itemId);
+        if (it?.kind === 'approval' && it.status === 'pending') emitItem(tid, { ...it, status: 'expired' });
+      }
+      run.approvals.clear();
+      for (const [, itemId] of run.tools) {
+        const it = getItem(tid, itemId);
+        if (it?.kind === 'tool' && it.status === 'running') emitItem(tid, { ...it, status: e.error ? 'error' : 'ok' });
+      }
+      run.keys.clear(); run.tools.clear();
+      if (e.error && !/interrupt|cancel/i.test(e.stop)) {
+        const known = readItems(tid).some((i) => i.kind === 'notice' && i.ts > run.turnStart);
+        if (!known) addItem(tid, { kind: 'notice', tone: 'error', text: truncate(e.error, 600) });
+      }
+      addItem(tid, { kind: 'turn', durationMs: now() - run.turnStart, costUsd: e.costUsd, stop: e.stop });
+      run.running = false;
+      const ok = !e.error || /interrupt|cancel/i.test(e.stop);
+      lastEnd.set(run.agentId, { at: now(), ok });
+      const waiters = run.turnWaiters.splice(0);
+      for (const w of waiters) w(e.error && !ok ? `Erro: ${e.error}` : run.lastText);
+      refreshLive(run.agentId);
+      const next = run.queue.shift();
+      if (next) startTurn(run, next.text, next.files);
+      else scheduleIdle(run);
+      break;
+    }
+    case 'exit': {
+      if (runs.get(tid) === run && !run.running) runs.delete(tid);
+      refreshLive(run.agentId);
+      break;
+    }
+  }
+}
+
+function scheduleIdle(run: Run) {
+  if (run.idleTimer) clearTimeout(run.idleTimer);
+  // processos parados libertam memória; a sessão retoma-se com --resume / session/load
+  run.idleTimer = setTimeout(() => {
+    if (!run.running) { run.engine.close(); runs.delete(run.threadId); tokens.delete(run.token); }
+  }, 15 * 60_000);
+}
+
+function startTurn(run: Run, text: string, files: string[]) {
+  if (run.idleTimer) clearTimeout(run.idleTimer);
+  run.running = true;
+  run.turnStart = now();
+  run.lastText = '';
+  lastEnd.delete(run.agentId);
+  refreshLive(run.agentId);
+  run.engine.send(text, files);
+}
+
+export interface SendOpts { threadId?: string | null; files?: string[]; from?: string; origin?: Thread['origin'] }
+
+/** Envia uma mensagem a um agente. Cria uma conversa nova se não houver. */
+export function send(agentId: string, text: string, o: SendOpts = {}): Thread {
+  const agent = findAgent(agentId);
+  if (!agent) throw new Error('agente desconhecido');
+  let thread = o.threadId ? findThread(o.threadId) : undefined;
+  if (!thread) thread = createThread(agentId, text, o.origin);
+  addItem(thread.id, { kind: 'user', text, from: o.from, files: o.files?.length ? o.files : undefined });
+  const run = ensureRun(thread);
+  if (run.running) run.queue.push({ text, files: o.files || [] });
+  else startTurn(run, text, o.files || []);
+  return thread;
+}
+
+/** Espera pelo fim do turno atual de uma conversa e devolve a última resposta. */
+export function waitTurn(threadId: string, timeoutMs = 20 * 60_000): Promise<string> {
+  const run = runs.get(threadId);
+  if (!run || !run.running) return Promise.resolve(run?.lastText || '');
+  return new Promise((resolve) => {
+    const t = setTimeout(() => resolve('(ainda a trabalhar — a resposta vai aparecer na conversa dele)'), timeoutMs);
+    run.turnWaiters.push((s) => { clearTimeout(t); resolve(s); });
+  });
+}
+
+export function stop(threadId: string) {
+  const run = runs.get(threadId);
+  if (!run) return;
+  run.queue = [];
+  run.engine.interrupt();
+}
+
+export function answer(threadId: string, itemId: string, decision: 'allow' | 'deny' | 'always') {
+  const run = runs.get(threadId);
+  const item = getItem(threadId, itemId);
+  if (!item || item.kind !== 'approval' || item.status !== 'pending') return;
+  emitItem(threadId, { ...item, status: decision === 'deny' ? 'denied' : 'allowed', always: decision === 'always' });
+  if (run) {
+    run.approvals.delete(item.reqId);
+    run.engine.answer(item.reqId, decision);
+    refreshLive(run.agentId);
+  }
+}
+
+/** Fecha as sessões de um agente (ex.: mudou de engine ou modelo). */
+export function resetAgent(agentId: string) {
+  for (const [tid, run] of runs) {
+    if (run.agentId === agentId && !run.running) { run.engine.close(); runs.delete(tid); tokens.delete(run.token); }
+  }
+}
+
+export function shutdown() {
+  for (const run of runs.values()) run.engine.close();
+  runs.clear();
+}
+
+export function isRunning(threadId: string) { return !!runs.get(threadId)?.running; }
