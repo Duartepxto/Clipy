@@ -1,0 +1,56 @@
+/* Clipy — design tokens (fonte única para app, site e trailer) */
+
+@font-face { font-family: 'Bricolage Grotesque'; font-weight: 200 800; font-display: swap; src: url('fonts/BricolageGrotesque-latin.woff2') format('woff2'); }
+@font-face { font-family: 'Geist'; font-weight: 100 900; font-display: swap; src: url('fonts/Geist-latin.woff2') format('woff2'); }
+@font-face { font-family: 'Geist Mono'; font-weight: 100 900; font-display: swap; src: url('fonts/GeistMono-latin.woff2') format('woff2'); }
+
+:root {
+  color-scheme: dark;
+
+  /* base */
+  --c-night: #0f0e0c;
+  --c-surface-1: #161511;
+  --c-surface-2: #1d1c17;
+  --c-surface-3: #26241e;
+  --c-line: #2a2823;
+  --c-line-strong: #3a372f;
+
+  /* texto */
+  --c-text: #f2ede3;
+  --c-text-2: #a09a8d;
+  --c-text-3: #726c61;
+
+  /* marca */
+  --c-clip: #f1e7d0;
+  --c-eye: #fff8ea;
+  --c-amber: #ffb04d;   /* ação e "precisa de ti" */
+  --c-red: #ff5d6c;     /* parado / erro */
+
+  /* cores de agente (identidade, não estado) */
+  --c-mint: #7cf0c8;
+  --c-sky: #7db4ff;
+  --c-coral: #ff8a5c;
+  --c-lime: #c6e86b;
+  --c-rose: #ff8a94;
+
+  /* tipografia */
+  --f-display: 'Bricolage Grotesque', 'Geist', system-ui, sans-serif;
+  --f-sans: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --f-mono: 'Geist Mono', ui-monospace, 'Cascadia Code', monospace;
+
+  /* forma */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-xl: 24px;
+
+  /* movimento */
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --dur-fast: 140ms;
+  --dur-med: 260ms;
+  --dur-slow: 520ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur-med: 0ms; --dur-slow: 0ms; }
+}
