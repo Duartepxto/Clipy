@@ -8,6 +8,16 @@ export type FaceState = 'idle' | 'work' | 'talk' | 'ask' | 'sleep' | 'happy' | '
 export type ApprovalLevel = 'ask' | 'edits' | 'auto';
 export type Effort = 'low' | 'medium' | 'high' | 'max';
 
+/** Sistemas à volta de um agente (cada um abre o seu painel). */
+export type SystemKey =
+  | 'profile' | 'engine' | 'memory' | 'skills' | 'voice' | 'usage' | 'threads'
+  | 'computer' | 'browser' | 'apps' | 'approvals' | 'routines' | 'shown' | 'activity';
+
+/** Servidor MCP extra dado a um agente ("Apps"). */
+export type McpServer =
+  | { name: string; type: 'stdio'; command: string; args: string[]; env?: Record<string, string> }
+  | { name: string; type: 'http'; url: string; headers?: Record<string, string> };
+
 export interface Team {
   id: string;
   name: string;
@@ -34,6 +44,11 @@ export interface Agent {
   instructions: string;
   approvals: ApprovalLevel;
   voice?: string;
+  /** lê as respostas em voz alta */
+  speak?: boolean;
+  /** pode usar a web (pesquisa e abrir páginas) */
+  web?: boolean;
+  mcpServers?: McpServer[];
   memory: boolean;
   createdAt: number;
   /** posição no mapa definida pelo utilizador (coordenadas do mundo) */
@@ -70,7 +85,7 @@ export type Item =
   | { id: string; ts: number; kind: 'proposal'; proposalId: string }
   | { id: string; ts: number; kind: 'handoff'; toAgentId: string; fromAgentId: string; text: string; threadId?: string }
   | { id: string; ts: number; kind: 'notice'; text: string; tone: 'info' | 'error' | 'auth' }
-  | { id: string; ts: number; kind: 'turn'; durationMs: number; costUsd?: number; stop?: string };
+  | { id: string; ts: number; kind: 'turn'; durationMs: number; costUsd?: number; tokens?: number; stop?: string };
 
 export type ToolCategory = 'read' | 'edit' | 'run' | 'search' | 'web' | 'agent' | 'show' | 'other';
 
@@ -132,6 +147,8 @@ export interface Live {
   runningThreads: string[];
   pending: number;
   context?: { used: number; size: number; costUsd?: number };
+  /** sistema que está a ser usado agora (anima a linha até ao agente) */
+  system: SystemKey | null;
 }
 
 export interface EngineInfo {

@@ -32,7 +32,7 @@ export function NewAgent({ teamId }: { teamId: string | null }) {
       const a = await api<{ id: string }>('POST', '/api/agents', { name: name.trim(), role: role.trim() || 'Agente', shape, color, teamId: tid, engine });
       if (tid && !teams.find((t) => t.id === tid)?.chiefId) await api('PATCH', `/api/teams/${tid}`, { chiefId: a.id });
       setUi({ newAgent: null });
-      openAgent(a.id, 'sheet');
+      openAgent(a.id, 'profile');
     } catch (e) { setErr((e as Error).message); setBusy(false); }
   };
 

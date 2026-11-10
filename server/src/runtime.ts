@@ -1,6 +1,6 @@
 // Runtime: liga cada conversa a uma sessão de engine, transforma os eventos
 // da engine em itens da transcrição e mantém o estado vivo de cada agente.
-import type { Agent, Item, Live, Thread } from '../../shared/types.ts';
+import type { Agent, Item, Live, SystemKey, Thread } from '../../shared/types.ts';
 import { bus } from './bus.ts';
 import { engineName, startEngine, type EngineEvent, type EngineSession } from './engines/index.ts';
 import { db, findAgent, findThread, getItem, putItem, readItems, save } from './store.ts';
@@ -21,9 +21,11 @@ interface Run {
   lastText: string;
   turnWaiters: ((text: string) => void)[];
   idleTimer: NodeJS.Timeout | null;
+  tokens: number;
 }
 
 const runs = new Map<string, Run>();
+const SYSTEM_OF: Record<string, SystemKey> = { read: 'computer', edit: 'computer', run: 'computer', search: 'computer', web: 'browser', show: 'shown', agent: 'threads', other: 'apps' };
 const tokens = new Map<string, { agentId: string; threadId: string }>();
 const live = new Map<string, Live>();
 const lastEnd = new Map<string, { at: number; ok: boolean }>();
@@ -35,7 +37,7 @@ export function resolveToken(t: string) { return tokens.get(t) || null; }
 // ── Estado vivo ──────────────────────────────────────────────────────────
 export function getLive(agentId: string): Live {
   let l = live.get(agentId);
-  if (!l) { l = { state: 'idle', label: null, bubble: null, runningThreads: [], pending: 0 }; live.set(agentId, l); }
+  if (!l) { l = { state: 'idle', label: null, bubble: null, runningThreads: [], pending: 0, system: null }; live.set(agentId, l); }
   return l;
 }
 export function allLive(): Record<string, Live> {
@@ -56,6 +58,8 @@ function refreshLive(agentId: string) {
   else if (end && now() - end.at < 6000) l.state = 'happy';
   else l.state = 'idle';
   if (!l.runningThreads.length && l.state !== 'stalled') l.bubble = null;
+  if (!l.runningThreads.length) l.system = null;
+  else if (l.pending > 0) l.system = 'approvals';
   bus.emit({ type: 'live', agentId, live: { ...l } });
   if (prev !== l.state && l.state === 'happy') setTimeout(() => refreshLive(agentId), 6200);
 }
@@ -103,6 +107,7 @@ function systemPrompt(agent: Agent): string {
     '',
     mates ? `A equipa:\n${mates}` : '',
     agent.instructions ? `\nInstruções de ${user} para ti:\n${agent.instructions}` : '',
+    agent.web === false ? `\nNão uses a web: não pesquises nem abras páginas; ${user} desligou isso.` : '',
   ];
   return lines.filter((l) => l !== '').join('\n');
 }
@@ -124,12 +129,13 @@ function ensureRun(thread: Thread): Run {
   tokens.set(token, { agentId: agent.id, threadId: thread.id });
   const run: Run = {
     threadId: thread.id, agentId: agent.id, token, running: false, turnStart: 0,
-    keys: new Map(), tools: new Map(), approvals: new Map(), queue: [], lastText: '', turnWaiters: [], idleTimer: null,
+    keys: new Map(), tools: new Map(), approvals: new Map(), queue: [], lastText: '', turnWaiters: [], idleTimer: null, tokens: 0,
     engine: null as unknown as EngineSession,
   };
   if (existing) { run.queue = existing.queue; run.turnWaiters = existing.turnWaiters; }
   run.engine = startEngine(agent.engine, {
     cwd: agent.cwd, model: agent.model, effort: agent.effort, approvals: agent.approvals,
+    mcpServers: agent.mcpServers || [], web: agent.web !== false,
     systemPrompt: systemPrompt(agent), resume: thread.engineSessionId,
     mcp: { url: `${mcpBase}/mcp`, token },
     emit: (e) => onEngine(run, e),
@@ -156,6 +162,7 @@ function onEngine(run: Run, e: EngineEvent) {
         run.lastText = e.text;
         const l = getLive(run.agentId);
         l.bubble = firstSentence(e.text);
+        l.system = 'engine';
         talkUntil.set(run.agentId, now() + 1500);
         refreshLive(run.agentId);
       }
@@ -172,6 +179,7 @@ function onEngine(run: Run, e: EngineEvent) {
       });
       const l = getLive(run.agentId);
       l.bubble = e.title;
+      l.system = SYSTEM_OF[e.category] || 'apps';
       refreshLive(run.agentId);
       break;
     }
@@ -189,6 +197,7 @@ function onEngine(run: Run, e: EngineEvent) {
     }
     case 'usage': {
       getLive(run.agentId).context = { used: e.used, size: e.size, costUsd: e.costUsd };
+      run.tokens = e.used;
       refreshLive(run.agentId);
       break;
     }
@@ -214,7 +223,8 @@ function onEngine(run: Run, e: EngineEvent) {
         const known = readItems(tid).some((i) => i.kind === 'notice' && i.ts > run.turnStart);
         if (!known) addItem(tid, { kind: 'notice', tone: 'error', text: truncate(e.error, 600) });
       }
-      addItem(tid, { kind: 'turn', durationMs: now() - run.turnStart, costUsd: e.costUsd, stop: e.stop });
+      addItem(tid, { kind: 'turn', durationMs: now() - run.turnStart, costUsd: e.costUsd, tokens: run.tokens || undefined, stop: e.stop });
+      run.tokens = 0;
       run.running = false;
       const ok = !e.error || /interrupt|cancel/i.test(e.stop);
       lastEnd.set(run.agentId, { at: now(), ok });
@@ -248,6 +258,8 @@ function startTurn(run: Run, text: string, files: string[]) {
   run.turnStart = now();
   run.lastText = '';
   lastEnd.delete(run.agentId);
+  const t = findThread(run.threadId);
+  getLive(run.agentId).system = t?.origin?.kind === 'routine' ? 'routines' : 'engine';
   refreshLive(run.agentId);
   run.engine.send(text, files);
 }

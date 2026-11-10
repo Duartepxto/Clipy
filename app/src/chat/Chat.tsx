@@ -158,7 +158,7 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
         />
         <div className="composer-bar">
           <button className="icon-btn" title="Anexar ficheiros" onClick={async () => { const f = await pickFiles(); if (f.length) setFiles((x) => [...new Set([...x, ...f])]); }}><Icon name="attach" size={16} /></button>
-          <button className="model-chip" title="Mudar na ficha do agente" onClick={() => setUi({ panel: 'sheet', stage: null })}>{eng?.name || agent.engine} · {model}</button>
+          <button className="model-chip" title="Mudar na ficha do agente" onClick={() => setUi({ panel: 'engine', stage: null })}>{eng?.name || agent.engine} · {model}</button>
           <span className="grow" />
           {running && <button className="stop-btn" title="Parar" onClick={() => threadId && void api('POST', `/api/threads/${threadId}/stop`)}><Icon name="stop" size={12} stroke={2.4} /></button>}
           <button className="send-btn" disabled={!text.trim() || busy} onClick={() => void submit()} aria-label="Enviar"><Icon name="arrowUp" size={16} stroke={2.2} /></button>

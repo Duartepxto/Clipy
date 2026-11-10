@@ -19,7 +19,10 @@ export function startClaude(o: EngineOptions): EngineSession {
   const tmp = join(tmpdir(), 'clipy', id());
   const mcpFile = join(tmp, 'mcp.json');
   const promptFile = join(tmp, 'system.md');
-  writeAtomic(mcpFile, JSON.stringify({ mcpServers: { clipy: { type: 'http', url: o.mcp.url, headers: { Authorization: `Bearer ${o.mcp.token}` } } } }));
+  const extra = Object.fromEntries(o.mcpServers.map((s) => [s.name, s.type === 'http'
+    ? { type: 'http', url: s.url, headers: s.headers || {} }
+    : { type: 'stdio', command: s.command, args: s.args, env: s.env || {} }]));
+  writeAtomic(mcpFile, JSON.stringify({ mcpServers: { ...extra, clipy: { type: 'http', url: o.mcp.url, headers: { Authorization: `Bearer ${o.mcp.token}` } } } }));
   writeAtomic(promptFile, o.systemPrompt);
 
   const args = [
@@ -31,6 +34,7 @@ export function startClaude(o: EngineOptions): EngineSession {
   if (o.effort) args.push('--effort', o.effort === 'max' ? 'max' : o.effort);
   if (o.approvals === 'auto') args.push('--dangerously-skip-permissions');
   else args.push('--permission-prompt-tool', 'stdio', '--permission-mode', o.approvals === 'edits' ? 'acceptEdits' : 'default');
+  if (!o.web) args.push('--disallowedTools', 'WebFetch', 'WebSearch');
   if (o.resume) args.push('--resume', o.resume);
 
   let proc: ChildProcess | null = null;

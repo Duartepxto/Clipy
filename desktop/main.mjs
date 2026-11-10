@@ -56,9 +56,16 @@ function createWindow(url) {
   if (process.env.CLIPY_CAPTURE) {
     win.webContents.once('did-finish-load', () => {
       setTimeout(async () => {
-        const img = await win.webContents.capturePage();
         const { writeFileSync } = await import('node:fs');
-        writeFileSync(process.env.CLIPY_CAPTURE, img.toPNG());
+        // CLIPY_CAPTURE_FRAMES=n grava n fotogramas (ficheiro com %03d) para GIFs
+        const frames = Number(process.env.CLIPY_CAPTURE_FRAMES) || 1;
+        const every = Number(process.env.CLIPY_CAPTURE_INTERVAL) || 80;
+        for (let i = 0; i < frames; i++) {
+          const img = await win.webContents.capturePage();
+          const out = frames > 1 ? process.env.CLIPY_CAPTURE.replace('%03d', String(i).padStart(3, '0')) : process.env.CLIPY_CAPTURE;
+          writeFileSync(out, img.toPNG());
+          if (frames > 1) await new Promise((r) => setTimeout(r, every));
+        }
         if (process.env.CLIPY_CAPTURE_QUIT) app.quit();
       }, Number(process.env.CLIPY_CAPTURE_DELAY) || 4000);
     });

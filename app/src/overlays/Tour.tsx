@@ -24,8 +24,8 @@ function steps(name: string): Step[] {
     { target: '[data-tour="agent"]', title: 'Agentes a sério', text: 'Cada um é o Claude Code ou o OpenCode a correr no teu PC. A cara diz o que estão a fazer: a trabalhar, à espera, a precisar de ti (fica âmbar).', pad: 16 },
     { target: '[data-tour="composer"]', title: 'Pede aqui', text: 'Escreve o que queres e escolhe a quem. Se não souberes a quem, pede-me a mim.', pad: 8 },
     {
-      target: '[data-tour="tray"]', title: 'Dentro de um agente', text: 'Clicar num agente leva-te até ele: o chat fica à direita e aqui tens o que ele mostrou, os ficheiros, as rotinas, o contexto e a ficha.',
-      before: () => { const c = firstChief(); if (c) openAgent(c.id); }, pad: 10,
+      target: '[data-tour="ring"]', title: 'Dentro de um agente', text: 'Clicar num agente leva-te até ele. À volta estão os sistemas dele: à esquerda quem é (ficha, engine, memória, skills, voz, uso), à direita o que faz (computador, browser, apps, aprovações, rotinas). Quando usa um, vês os dados a chegar pela linha.',
+      before: () => { const c = firstChief(); if (c) openAgent(c.id); }, pad: 4,
     },
     { target: '[data-tour="column"]', title: 'O chat', text: 'Vês cada passo do trabalho, aprovas o que é preciso aqui mesmo, e quando ele fizer algo para veres, aparece um cartão “quer mostrar-te”.', pad: 0 },
     { target: '[data-tour="bell"]', title: 'Quando precisam de ti', text: 'Pedidos de aprovação e coisas para veres juntam-se aqui. Também recebes uma notificação.', before: closeFocus, pad: 8 },

@@ -1,8 +1,11 @@
 // Estado da app: espelho do servidor (via WebSocket) + estado de interface.
 import { useRef, useSyncExternalStore } from 'react';
-import type { Agent, Artifact, EngineInfo, Item, Live, Profile, Proposal, Routine, ServerEvent, Team, Thread } from '../../shared/types.ts';
+import type { Agent, Artifact, EngineInfo, Item, Live, Profile, Proposal, Routine, ServerEvent, SystemKey, Team, Thread } from '../../shared/types.ts';
 
-export type Panel = 'chat' | 'sheet' | 'files' | 'routines' | 'context' | 'shown';
+export type Panel = SystemKey;
+
+/** Dados a viajar no mapa: uma cadeia de agentes (ex. Clipy → Chief → agente). */
+export interface Flow { id: number; path: string[]; color: string; at: number; kind: 'ask' | 'reply' | 'handoff' }
 
 export interface UiState {
   focus: string | null;          // agente em foco no mapa
@@ -32,7 +35,7 @@ export interface State {
   engines: EngineInfo[];
   host: { platform: string; home: string; version: string };
   items: Record<string, Item[]>;
-  handoffs: { id: number; from: string; to: string; at: number }[];
+  flows: Flow[];
   ui: UiState;
 }
 
@@ -41,7 +44,7 @@ let state: State = {
   profile: { name: '', onboarded: false, createdAt: 0 },
   teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [], live: {}, engines: [],
   host: { platform: '', home: '', version: '' },
-  items: {}, handoffs: [],
+  items: {}, flows: [],
   ui: { focus: null, panel: null, chatOpen: false, thread: {}, stage: null, palette: false, inbox: false, settings: false, newAgent: null, recipient: null, seen: loadSeen() },
 };
 
@@ -100,7 +103,44 @@ const upsert = <T extends { id: string }>(list: T[], x: T) => {
   return next;
 };
 
-let handoffSeq = 0;
+let flowSeq = 0;
+function pushFlow(path: string[], color: string, kind: Flow['kind']) {
+  if (path.length < 2) return;
+  const f: Flow = { id: ++flowSeq, path, color, at: Date.now(), kind };
+  setState((s) => ({ flows: [...s.flows.filter((x) => Date.now() - x.at < 5000), f] }));
+}
+
+/** O caminho que um pedido faz no mapa: tu (Clipy) → Chief da equipa → agente. */
+function routeTo(agentId: string): string[] {
+  const central = state.agents.find((a) => a.central);
+  const a = state.agents.find((x) => x.id === agentId);
+  if (!central || !a || a.central) return [];
+  const team = state.teams.find((t) => t.id === a.teamId);
+  return team?.chiefId && team.chiefId !== a.id ? [central.id, team.chiefId, a.id] : [central.id, a.id];
+}
+
+function flowFor(threadId: string, item: Item) {
+  const t = state.threads.find((x) => x.id === threadId);
+  if (!t) return;
+  const a = state.agents.find((x) => x.id === t.agentId);
+  if (!a) return;
+  if (item.kind === 'user' && !item.from) pushFlow(routeTo(a.id), '#ffb04d', 'ask');
+  else if (item.kind === 'turn' && t.origin?.kind !== 'agent') pushFlow(routeTo(a.id).reverse(), a.color, 'reply');
+}
+
+// ── Voz: lê as respostas dos agentes que têm "ler em voz alta" ligado ──
+const spoken = new Set<string>();
+function speakItem(threadId: string, item: Item) {
+  if (item.kind !== 'text' || item.streaming || spoken.has(item.id) || typeof speechSynthesis === 'undefined') return;
+  const t = state.threads.find((x) => x.id === threadId);
+  const a = t && state.agents.find((x) => x.id === t.agentId);
+  if (!a?.speak) return;
+  spoken.add(item.id);
+  const u = new SpeechSynthesisUtterance(item.text.replace(/```[\s\S]*?```/g, ' (código) ').replace(/[*_#>`|]/g, '').slice(0, 1200));
+  const v = speechSynthesis.getVoices().find((x) => x.name === a.voice);
+  if (v) { u.voice = v; u.lang = v.lang; }
+  speechSynthesis.speak(u);
+}
 function onEvent(e: ServerEvent) {
   switch (e.type) {
     case 'snapshot': {
@@ -115,11 +155,14 @@ function onEvent(e: ServerEvent) {
     case 'team': setState((s) => ({ teams: upsert(s.teams, e.team) })); break;
     case 'team:removed': setState((s) => ({ teams: s.teams.filter((t) => t.id !== e.id) })); break;
     case 'thread': setState((s) => ({ threads: e.thread.archived ? s.threads.filter((t) => t.id !== e.thread.id) : upsert(s.threads, e.thread) })); break;
-    case 'item': setState((s) => {
-      const list = s.items[e.threadId];
-      if (!list) return {};
-      return { items: { ...s.items, [e.threadId]: upsert(list, e.item) } };
-    }); break;
+    case 'item': {
+      const list = state.items[e.threadId];
+      const isNew = !list?.some((x) => x.id === e.item.id);
+      if (list) setState((s) => ({ items: { ...s.items, [e.threadId]: upsert(s.items[e.threadId] || [], e.item) } }));
+      if (isNew) flowFor(e.threadId, e.item);
+      speakItem(e.threadId, e.item);
+      break;
+    }
     case 'live': setState((s) => ({ live: { ...s.live, [e.agentId]: e.live } })); notifyLive(e.agentId, e.live); break;
     case 'artifact': setState((s) => ({ artifacts: upsert(s.artifacts, e.artifact) })); break;
     case 'proposal': setState((s) => ({ proposals: upsert(s.proposals, e.proposal) })); break;
@@ -128,8 +171,8 @@ function onEvent(e: ServerEvent) {
     case 'profile': setState(() => ({ profile: e.profile })); break;
     case 'engines': setState(() => ({ engines: e.engines })); break;
     case 'handoff': {
-      const h = { id: ++handoffSeq, from: e.from, to: e.to, at: Date.now() };
-      setState((s) => ({ handoffs: [...s.handoffs.filter((x) => Date.now() - x.at < 4000), h] }));
+      const from = state.agents.find((a) => a.id === e.from);
+      pushFlow([e.from, e.to], from?.color || '#fff', 'handoff');
       break;
     }
   }

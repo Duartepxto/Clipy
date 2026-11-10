@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { dirname, isAbsolute } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { homedir, platform } from 'node:os';
-import type { Agent, Routine, Snapshot, Team } from '../../shared/types.ts';
+import type { Agent, Item, Routine, Snapshot, Team } from '../../shared/types.ts';
 import { bus } from './bus.ts';
 import { detectEngines } from './engines/index.ts';
 import { listDir, readText, safeJoin, sendFile } from './files.ts';
@@ -10,7 +10,7 @@ import { rescheduled, runRoutine } from './routines.ts';
 import { allLive, answer, resetAgent, send, stop } from './runtime.ts';
 import { ensureCentral, newAgent, newTeam, seedStarter } from './seed.ts';
 import { db, findAgent, findTeam, findThread, readItems, save } from './store.ts';
-import { id, now } from './util.ts';
+import { id, now, writeAtomic } from './util.ts';
 
 export const VERSION = '0.2.0';
 
@@ -44,8 +44,8 @@ function json(res: ServerResponse, data: unknown, status = 200): void {
 const pick = <T extends object>(src: any, keys: (keyof T)[]): Partial<T> =>
   Object.fromEntries(keys.filter((k) => src[k] !== undefined).map((k) => [k, src[k]])) as Partial<T>;
 
-const AGENT_KEYS: (keyof Agent)[] = ['name', 'role', 'tagline', 'shape', 'color', 'teamId', 'engine', 'model', 'effort', 'cwd', 'instructions', 'approvals', 'voice', 'memory', 'pos'];
-const RESET_KEYS = new Set(['engine', 'model', 'effort', 'cwd', 'approvals', 'instructions', 'name', 'role', 'tagline', 'teamId']);
+const AGENT_KEYS: (keyof Agent)[] = ['name', 'role', 'tagline', 'shape', 'color', 'teamId', 'engine', 'model', 'effort', 'cwd', 'instructions', 'approvals', 'voice', 'speak', 'web', 'mcpServers', 'memory', 'pos'];
+const RESET_KEYS = new Set(['engine', 'model', 'effort', 'cwd', 'approvals', 'instructions', 'name', 'role', 'tagline', 'teamId', 'web', 'mcpServers']);
 
 function needAgent(idv: string) { const a = findAgent(idv); if (!a) throw new HttpError(404, 'agente não encontrado'); return a; }
 
@@ -133,6 +133,71 @@ on('GET', '/api/agents/:id/raw/*', (_q, res, [aid, rel]) => {
   const f = safeJoin(a.cwd, decodeURIComponent(rel));
   if (!f) throw new HttpError(403, 'fora da pasta do agente');
   sendFile(res, f);
+});
+
+// ── Memória: o ficheiro que a engine lê sempre (CLAUDE.md / AGENTS.md) ──
+const memoryFile = (a: Agent) => join(a.cwd, a.engine === 'opencode' ? 'AGENTS.md' : 'CLAUDE.md');
+on('GET', '/api/agents/:id/memory', (_q, res, [aid]) => {
+  const a = needAgent(aid);
+  const f = memoryFile(a);
+  json(res, { file: f, text: existsSync(f) ? readFileSync(f, 'utf8') : '' });
+});
+on('PUT', '/api/agents/:id/memory', async (req, res, [aid]) => {
+  const a = needAgent(aid);
+  const b = await body(req);
+  writeAtomic(memoryFile(a), String(b.text ?? '').slice(0, 200_000));
+  json(res, { ok: true });
+});
+
+// ── Skills que a engine encontra ──
+on('GET', '/api/agents/:id/skills', (_q, res, [aid]) => {
+  const a = needAgent(aid);
+  const dirs = a.engine === 'opencode'
+    ? [join(homedir(), '.config', 'opencode', 'skills'), join(a.cwd, '.opencode', 'skills'), join(homedir(), '.claude', 'skills'), join(a.cwd, '.claude', 'skills')]
+    : [join(homedir(), '.claude', 'skills'), join(a.cwd, '.claude', 'skills')];
+  const out: { name: string; description: string; where: string; path: string }[] = [];
+  for (const d of dirs) {
+    if (!existsSync(d)) continue;
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const f = join(d, e.name, 'SKILL.md');
+      if (!e.isDirectory() || !existsSync(f)) continue;
+      const head = readFileSync(f, 'utf8').slice(0, 4000);
+      const fm = /^---\s*\n([\s\S]*?)\n---/.exec(head)?.[1] || '';
+      const field = (k: string) => new RegExp(`^${k}:\\s*(.+)$`, 'm').exec(fm)?.[1]?.replace(/^["']|["']$/g, '').trim();
+      out.push({ name: field('name') || e.name, description: field('description') || '', where: d.startsWith(a.cwd) ? 'pasta do agente' : 'conta', path: f });
+    }
+  }
+  json(res, out);
+});
+
+// ── Uso e atividade (lidos das transcrições) ──
+function agentItems(aid: string, sinceMs: number) {
+  const out: { threadId: string; item: Item }[] = [];
+  for (const t of db.threads.filter((x) => x.agentId === aid && x.updatedAt >= sinceMs)) {
+    for (const it of readItems(t.id)) if (it.ts >= sinceMs) out.push({ threadId: t.id, item: it });
+  }
+  return out.sort((a, b) => a.item.ts - b.item.ts);
+}
+on('GET', '/api/agents/:id/usage', (_q, res, [aid]) => {
+  needAgent(aid);
+  const DAY = 86_400_000;
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const from = start.getTime() - 6 * DAY;
+  const days = Array.from({ length: 7 }, (_, i) => ({ day: from + i * DAY, turns: 0, tokens: 0, costUsd: 0, ms: 0 }));
+  let tools = 0;
+  for (const { item } of agentItems(aid, from)) {
+    const d = days[Math.min(6, Math.floor((item.ts - from) / DAY))];
+    if (item.kind === 'turn') { d.turns++; d.tokens += item.tokens || 0; d.costUsd += item.costUsd || 0; d.ms += item.durationMs; }
+    if (item.kind === 'tool') tools++;
+  }
+  json(res, { days, tools });
+});
+on('GET', '/api/agents/:id/activity', (_q, res, [aid]) => {
+  needAgent(aid);
+  const items = agentItems(aid, Date.now() - 14 * 86_400_000)
+    .filter(({ item }) => ['tool', 'approval', 'artifact', 'turn', 'handoff', 'notice', 'user'].includes(item.kind))
+    .slice(-300);
+  json(res, items);
 });
 
 // ── Equipas ──

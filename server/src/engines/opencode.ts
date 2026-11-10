@@ -159,7 +159,12 @@ export function startOpenCode(o: EngineOptions): EngineSession {
     });
     onLines(proc.stdout, handle);
     await call('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } });
-    const mcpServers = [{ type: 'http', name: 'clipy', url: o.mcp.url, headers: [{ name: 'Authorization', value: `Bearer ${o.mcp.token}` }] }];
+    const mcpServers = [
+      { type: 'http', name: 'clipy', url: o.mcp.url, headers: [{ name: 'Authorization', value: `Bearer ${o.mcp.token}` }] },
+      ...o.mcpServers.map((s) => s.type === 'http'
+        ? { type: 'http', name: s.name, url: s.url, headers: Object.entries(s.headers || {}).map(([name, value]) => ({ name, value })) }
+        : { name: s.name, command: s.command, args: s.args, env: Object.entries(s.env || {}).map(([name, value]) => ({ name, value })) }),
+    ];
     if (o.resume) {
       try {
         replaying = true;

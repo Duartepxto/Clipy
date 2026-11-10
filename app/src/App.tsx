@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ContextPanel, FilesPanel, RoutinesPanel, ShownPanel } from './agent/Panels.tsx';
+import { RoutinesPanel, ShownPanel } from './agent/Panels.tsx';
+import { ActivityPanel, AppsPanel, ApprovalsPanel, BrowserPanel, ComputerPanel, EnginePanel, MemoryPanel, SkillsPanel, ThreadsPanel, UsagePanel, VoicePanel } from './agent/SystemPanels.tsx';
 import { Sheet } from './agent/Sheet.tsx';
 import { isDesktop, isMac } from './bridge.ts';
 import { ChatColumn } from './chat/Chat.tsx';
@@ -29,6 +30,7 @@ export function App() {
 
   // o tour começa sozinho na primeira vez que o mapa aparece
   useEffect(() => {
+    if (location.hash.includes('notour')) return;
     if (onboarded && !tourDone()) { const t = setTimeout(() => setTour(true), 1200); return () => clearTimeout(t); }
   }, [onboarded]);
   useEffect(() => {
@@ -78,11 +80,11 @@ export function App() {
 
   let stage: React.ReactNode = null;
   if (art && artAgent) stage = <Stage artifact={art} agent={artAgent} />;
-  else if (focus && ui.panel === 'sheet') stage = <Sheet agent={focus} />;
-  else if (focus && ui.panel === 'files') stage = <FilesPanel agent={focus} />;
-  else if (focus && ui.panel === 'routines') stage = <RoutinesPanel agent={focus} />;
-  else if (focus && ui.panel === 'context') stage = <ContextPanel agent={focus} />;
-  else if (focus && ui.panel === 'shown') stage = <ShownPanel agent={focus} />;
+  else if (focus && ui.panel) {
+    const P = { profile: Sheet, engine: EnginePanel, memory: MemoryPanel, skills: SkillsPanel, voice: VoicePanel, usage: UsagePanel, threads: ThreadsPanel,
+      computer: ComputerPanel, browser: BrowserPanel, apps: AppsPanel, approvals: ApprovalsPanel, routines: RoutinesPanel, shown: ShownPanel, activity: ActivityPanel }[ui.panel];
+    stage = <P key={ui.panel} agent={focus} />;
+  }
 
   return (
     <div className="app">

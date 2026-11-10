@@ -58,9 +58,7 @@ export function bounds(nodes: Iterable<Node>) {
   return { x0: x0 - 110, y0: y0 - 110, x1: x1 + 110, y1: y1 + 130 };
 }
 
-/** Curva suave entre dois pontos (para as ligações). */
-export function curve(a: { x: number; y: number }, b: { x: number; y: number }, bend = 0.12) {
-  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-  const dx = b.x - a.x, dy = b.y - a.y;
-  return `M${a.x.toFixed(1)} ${a.y.toFixed(1)} Q${(mx - dy * bend).toFixed(1)} ${(my + dx * bend).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+/** Ligação reta entre dois pontos (ou uma cadeia de pontos). */
+export function line(...pts: { x: number; y: number }[]) {
+  return pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
 }

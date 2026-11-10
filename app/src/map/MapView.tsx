@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Agent, FaceState } from '../../../shared/types.ts';
 import { Face } from '../ui/Face.tsx';
-import { Icon, type IconName } from '../ui/Icon.tsx';
-import { api, closeFocus, openAgent, setUi, showArtifact, useStore, type Panel } from '../store.ts';
-import { bounds, curve, layout } from './layout.ts';
+import { Icon } from '../ui/Icon.tsx';
+import { api, closeFocus, openAgent, setUi, showArtifact, useStore } from '../store.ts';
+import { SystemsRing } from '../agent/SystemsRing.tsx';
+import { bounds, layout, line } from './layout.ts';
 
 const STATE_TEXT: Record<FaceState, string> = {
   idle: 'livre', work: 'a trabalhar', talk: 'a responder', ask: 'precisa de ti', sleep: 'a dormir', happy: 'terminou', stalled: 'parado',
@@ -18,7 +19,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
   const live = useStore((s) => s.live);
   const ui = useStore((s) => s.ui);
   const artifacts = useStore((s) => s.artifacts);
-  const handoffs = useStore((s) => s.handoffs);
+  const flows = useStore((s) => s.flows);
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [cam, setCam] = useState<Cam>({ x: 0, y: 0, k: 0.8 });
@@ -55,9 +56,9 @@ export function MapView({ rightInset }: { rightInset: number }) {
     if (focus) {
       const p = nodes.get(focus.id);
       if (!p) return;
-      const k = portrait ? 1 : 1.25;
+      const k = portrait ? 0.9 : Math.min(1.05, (size.w - rightInset) / 900, size.h / 640);
       const sx = portrait ? 0 : -rightInset / 2;
-      setCam({ k, x: -p.x * k + sx, y: -p.y * k - size.h * 0.04 });
+      setCam({ k, x: -p.x * k + sx, y: -p.y * k - size.h * 0.03 });
     } else fit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus?.id, rightInset, size.w, size.h, agents.length, teams.length]);
@@ -129,7 +130,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
             })}
           </defs>
           {links.map((l) => {
-            const d = curve(pos(l.from), pos(l.to));
+            const d = line(pos(l.from), pos(l.to));
             const hot = running(l.to) || running(l.from);
             const dim = focus && focus.id !== l.to && focus.id !== l.from;
             return (
@@ -143,16 +144,33 @@ export function MapView({ rightInset }: { rightInset: number }) {
               </g>
             );
           })}
-          {handoffs.map((h) => {
-            const d = curve(pos(h.from), pos(h.to), -0.08);
-            const c = agents.find((x) => x.id === h.from)?.color || '#fff';
+          {flows.map((f) => {
+            // um pacote de partículas percorre a cadeia; cada agente que o recebe pulsa
+            const pts = f.path.map((id) => pos(id));
+            const seg = pts.slice(1).map((p, i) => Math.hypot(p.x - pts[i].x, p.y - pts[i].y));
+            const total = seg.reduce((a, b) => a + b, 0) || 1;
+            const dur = Math.min(2.2, 0.45 + total / 520);
+            const d = line(...pts);
+            let acc = 0;
             return (
-              <g key={h.id}>
-                {[0, 0.12, 0.24, 0.36].map((dl, i) => (
-                  <circle key={i} r={3.2 - i * 0.5} fill={c} className="handoff">
-                    <animateMotion dur="1.3s" begin={`${dl}s`} fill="freeze" path={d} />
+              <g key={f.id}>
+                {Array.from({ length: 7 }, (_, i) => (
+                  <circle key={i} r={i === 0 ? 3.6 : 2.6 - i * 0.25} fill={f.color} opacity={i === 0 ? 1 : 0.75 - i * 0.08} className="packet">
+                    <animateMotion dur={`${dur}s`} begin={`${i * 0.05}s`} fill="freeze" path={d} keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".45 0 .25 1" />
+                    <animate attributeName="opacity" from={i === 0 ? 1 : 0.7} to="0" begin={`${dur + i * 0.05}s`} dur=".25s" fill="freeze" />
                   </circle>
                 ))}
+                {pts.slice(1).map((p, i) => {
+                  acc += seg[i];
+                  const at = (acc / total) * dur;
+                  return (
+                    <circle key={`r${i}`} cx={p.x} cy={p.y} r="20" fill="none" stroke={f.color} strokeWidth="2" opacity="0">
+                      <animate attributeName="r" from="26" to="86" begin={`${at}s`} dur=".9s" fill="freeze" />
+                      <animate attributeName="opacity" values="0;.85;0" keyTimes="0;.15;1" begin={`${at}s`} dur=".9s" fill="freeze" />
+                      <animate attributeName="stroke-width" from="3" to=".5" begin={`${at}s`} dur=".9s" fill="freeze" />
+                    </circle>
+                  );
+                })}
               </g>
             );
           })}
@@ -206,11 +224,10 @@ export function MapView({ rightInset }: { rightInset: number }) {
           );
         })}
 
-        {focus && <Tray agent={focus} at={pos(focus.id)} />}
+        {focus && !portrait && <SystemsRing agent={focus} at={pos(focus.id)} />}
       </div>
 
-      {focus && <Portrait agent={focus} />}
-
+      {focus && <button className="back-link map-back" onPointerDown={(e) => e.stopPropagation()} onClick={closeFocus}><Icon name="back" size={14} /> Mapa da equipa <kbd>esc</kbd></button>}
       <div className="map-ctl" onPointerDown={(e) => e.stopPropagation()}>
         <button onClick={() => setLegend((v) => !v)} className={legend ? 'on' : ''}><Icon name="info" size={14} /> Legenda</button>
         <i />
@@ -226,59 +243,6 @@ export function MapView({ rightInset }: { rightInset: number }) {
             <div><span className="legend-dot" />partículas: trabalho a passar entre agentes</div>
           </div>
         )}
-      </div>
-    </div>
-  );
-}
-
-const TOOLS: { id: Panel; label: string; icon: IconName }[] = [
-  { id: 'chat', label: 'Chat', icon: 'chat' },
-  { id: 'shown', label: 'Mostrou', icon: 'eye' },
-  { id: 'files', label: 'Ficheiros', icon: 'folder' },
-  { id: 'routines', label: 'Rotinas', icon: 'clock' },
-  { id: 'context', label: 'Contexto', icon: 'gauge' },
-  { id: 'sheet', label: 'Ficha', icon: 'sliders' },
-];
-
-function Tray({ agent, at }: { agent: Agent; at: { x: number; y: number } }) {
-  const ui = useStore((s) => s.ui);
-  const artifacts = useStore((s) => s.artifacts.filter((x) => x.agentId === agent.id).length);
-  const routines = useStore((s) => s.routines.filter((r) => r.agentId === agent.id && r.enabled).length);
-  const threads = useStore((s) => s.threads.filter((t) => t.agentId === agent.id).length);
-  const count: Partial<Record<Panel, number>> = { shown: artifacts, routines, chat: threads };
-  const active = ui.panel || (ui.chatOpen && !ui.stage ? 'chat' : null);
-  return (
-    <div className="tray" data-tour="tray" style={{ left: at.x, top: at.y + 92 }} onPointerDown={(e) => e.stopPropagation()}>
-      {TOOLS.map((t) => (
-        <button
-          key={t.id}
-          className={active === t.id ? 'on' : ''}
-          onClick={() => t.id === 'chat' ? setUi({ panel: null, stage: null, chatOpen: true }) : setUi((u) => ({ panel: u.panel === t.id ? null : t.id, stage: null, chatOpen: true }))}
-        >
-          <span className="tray-ic"><Icon name={t.icon} size={19} stroke={1.6} />{!!count[t.id] && <em>{count[t.id]}</em>}</span>
-          {t.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function Portrait({ agent }: { agent: Agent }) {
-  const l = useStore((s) => s.live[agent.id]);
-  const team = useStore((s) => s.teams.find((t) => t.id === agent.teamId));
-  const engines = useStore((s) => s.engines);
-  const st = l?.state || 'idle';
-  const eng = engines.find((e) => e.id === agent.engine);
-  const model = eng?.models.find((m) => m.id === agent.model)?.name || agent.model;
-  return (
-    <div className="portrait" onPointerDown={(e) => e.stopPropagation()}>
-      <button className="back-link" onClick={closeFocus}><Icon name="back" size={14} /> Mapa da equipa <kbd>esc</kbd></button>
-      <div className="portrait-body">
-        <h1>{agent.name}</h1>
-        <div className="role" style={{ color: agent.color }}>{agent.central ? 'AGENTE CENTRAL' : `${team && team.chiefId === agent.id ? 'CHIEF · ' : ''}${(team?.name || agent.role).toUpperCase()}`}</div>
-        <p>{agent.tagline || agent.role}</p>
-        <div className="state" style={{ color: STATE_COLOR[st] || 'var(--c-text-3)' }}><i style={{ background: STATE_COLOR[st] || 'var(--c-text-3)' }} />{l?.label || STATE_TEXT[st]}</div>
-        <div className="engine">{eng?.name || agent.engine} · {model}</div>
       </div>
     </div>
   );

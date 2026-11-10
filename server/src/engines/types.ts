@@ -1,4 +1,4 @@
-import type { ApprovalLevel, Effort, ToolCategory } from '../../../shared/types.ts';
+import type { ApprovalLevel, Effort, McpServer, ToolCategory } from '../../../shared/types.ts';
 
 /** Eventos normalizados que qualquer engine emite durante uma conversa. */
 export type EngineEvent =
@@ -23,6 +23,10 @@ export interface EngineOptions {
   resume: string | null;
   /** URL + token do servidor MCP do Clipy para esta conversa */
   mcp: { url: string; token: string };
+  /** servidores MCP extra do agente ("Apps") */
+  mcpServers: McpServer[];
+  /** se pode usar a web */
+  web: boolean;
   emit: (e: EngineEvent) => void;
 }
 
