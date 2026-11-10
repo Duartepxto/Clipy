@@ -329,7 +329,10 @@ function openFromHash() {
   const h = new URLSearchParams(location.hash.slice(1));
   const art = h.get('artifact');
   const ag = h.get('agent');
-  if (art) setTimeout(() => showArtifact(art), 50);
+  if (h.has('settings')) setTimeout(() => setUi({ settings: true }), 50);
+  else if (h.has('newagent')) setTimeout(() => setUi({ newAgent: { teamId: null } }), 50);
+  else if (h.get('channel')) setTimeout(() => openChannel(h.get('channel')!), 50);
+  else if (art) setTimeout(() => showArtifact(art), 50);
   else if (ag) setTimeout(() => openAgent(ag, (h.get('panel') as Panel) || null), 50);
 }
 

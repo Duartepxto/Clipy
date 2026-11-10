@@ -1,6 +1,6 @@
 // Clipy — processo principal do Electron.
 // Arranca o servidor local dentro da app e abre a janela do mapa.
-import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, session, shell } from 'electron';
+import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, session, shell, Tray } from 'electron';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +14,9 @@ app.setAppUserModelId('com.clipy.app');
 
 let win = null;
 let server = null;
+let tray = null;
+let quitting = false;
+const showWindow = () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); };
 
 async function startLocalServer() {
   const { startServer } = await import(pathToUrl(join(here, 'dist', 'server.mjs')));
@@ -33,10 +36,10 @@ function pathToUrl(p) {
 
 function createWindow(url) {
   win = new BrowserWindow({
-    width: 1360,
-    height: 860,
-    minWidth: 960,
-    minHeight: 620,
+    width: Number(process.env.CLIPY_SIZE?.split('x')[0]) || 1360,
+    height: Number(process.env.CLIPY_SIZE?.split('x')[1]) || 860,
+    minWidth: process.env.CLIPY_SIZE ? 320 : 960,
+    minHeight: process.env.CLIPY_SIZE ? 320 : 620,
     show: false,
     backgroundColor: '#0f0e0c',
     title: 'Clipy',
@@ -52,6 +55,14 @@ function createWindow(url) {
     },
   });
   win.once('ready-to-show', () => win.show());
+  // fechar a janela não pára os agentes nem as rotinas: o Clipy fica na bandeja (Windows/Linux)
+  win.on('close', (e) => {
+    if (quitting || isMac || process.env.CLIPY_CAPTURE) return;
+    e.preventDefault();
+    win.hide();
+    if (!tray) return;
+    tray.displayBalloon?.({ title: 'Clipy continua a correr', content: 'Os agentes e as rotinas continuam a trabalhar. Para sair, usa o ícone na bandeja.', iconType: 'info' });
+  });
   // CLIPY_CAPTURE=ficheiro.png grava a janela (testes, README e trailer)
   if (process.env.CLIPY_CAPTURE) {
     win.webContents.once('did-finish-load', () => {
@@ -106,7 +117,7 @@ ipcMain.handle('clipy:openExternal', (_e, u) => { if (typeof u === 'string' && /
 
 ipcMain.handle('clipy:launchAtLogin', (_e, on) => { app.setLoginItemSettings({ openAtLogin: !!on }); });
 
-app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+app.on('second-instance', showWindow);
 
 app.whenReady().then(async () => {
   menu();
@@ -117,11 +128,18 @@ app.whenReady().then(async () => {
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(['notifications', 'clipboard-sanitized-write', 'media', 'display-capture'].includes(permission)));
 
   server = await startLocalServer();
+  if (!isMac) {
+    tray = new Tray(nativeImage.createFromPath(join(here, 'build', 'icon.png')).resize({ width: 20, height: 20 }));
+    tray.setToolTip('Clipy');
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Abrir o Clipy', click: showWindow }, { type: 'separator' }, { label: 'Sair', click: () => { quitting = true; app.quit(); } }]));
+    tray.on('click', showWindow);
+  }
   createWindow(devUrl || server.url);
   // atalho global para trazer o Clipy para a frente
   globalShortcut.register('CommandOrControl+Shift+Space', () => { if (win) { win.show(); win.focus(); } });
 });
 
-app.on('window-all-closed', () => { if (!isMac) app.quit(); });
+app.on('before-quit', () => { quitting = true; });
+app.on('window-all-closed', () => { if (!isMac && quitting) app.quit(); });
 app.on('activate', () => { if (!BrowserWindow.getAllWindows().length && server) createWindow(devUrl || server.url); });
 app.on('will-quit', () => { globalShortcut.unregisterAll(); server?.close(); });

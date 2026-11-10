@@ -56,7 +56,7 @@ export function ChatColumn({ agent }: { agent: Agent }) {
           <ToolRail agent={agent} />
           <span className="grow" />
           <button className="thread-chip" onClick={() => setList((v) => !v)} title="Conversas">
-            <Icon name="chat" size={13} /><span>{thread ? thread.title : 'Nova conversa'}</span><Icon name="chevDown" size={12} />
+            <Icon name="chat" size={13} /><span className="lbl">{thread ? thread.title : 'Nova conversa'}</span><Icon name="chevDown" size={12} />
           </button>
           <button className="icon-btn" title="Nova conversa" onClick={() => { setThread(agent.id, null); setList(false); }}><Icon name="plus" size={15} /></button>
         </div>

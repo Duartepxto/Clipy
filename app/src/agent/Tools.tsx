@@ -29,7 +29,7 @@ export function ToolRail({ agent }: { agent: Agent }) {
     setUi((u) => ({ panel: u.panel === t.key ? null : (t.key as SystemKey), stage: null, chatOpen: true }));
   };
   return (
-    <div className="toolrail" role="toolbar" aria-label="Ferramentas">
+    <div className="toolrail" data-tour="tools" role="toolbar" aria-label="Ferramentas">
       {TOOLS.map((t) => (
         <button key={t.key} className={`tool-btn ${panel === t.key ? 'on' : ''} ${t.key === 'screen' && busy ? 'busy' : ''}`} onClick={() => void go(t)} aria-label={t.hint}>
           <Icon name={t.icon} size={17} />

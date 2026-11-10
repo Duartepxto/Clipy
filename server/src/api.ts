@@ -7,7 +7,7 @@ import type { Agent, Channel, Item, Routine, Settings, Snapshot, Team } from '..
 import { createChannel, postToChannel, removeChannel } from './channels.ts';
 import { bus } from './bus.ts';
 import { detectEngines } from './engines/index.ts';
-import { listDir, readText, safeJoin, sendFile } from './files.ts';
+import { isSecretName, listDir, readText, safeJoin, sendFile } from './files.ts';
 import { rescheduled, runRoutine } from './routines.ts';
 import { allLive, answer, resetAgent, send, stop } from './runtime.ts';
 import { ensureCentral, newAgent, newTeam, seedStarter } from './seed.ts';
@@ -271,7 +271,7 @@ on('PUT', '/api/agents/:id/file', async (req, res, [aid]) => {
   const rel = String(b.path || '');
   const f = rel ? safeJoin(a.cwd, rel) : null;
   if (!f) throw new HttpError(403, 'fora da pasta do agente');
-  if (/(^|[\/])(\.env(\..*)?|id_rsa.*|.*\.pem|.*\.key|credentials.*)$/i.test(f)) throw new HttpError(403, 'ficheiro de credenciais');
+  if (isSecretName(f)) throw new HttpError(403, 'ficheiro de credenciais');
   mkdirSync(dirname(f), { recursive: true });
   writeAtomic(f, String(b.text ?? '').slice(0, 2_000_000));
   logActivity({ kind: 'agent', text: `Editaste ${rel} (${a.name})` });
@@ -474,12 +474,22 @@ on('GET', '/api/artifacts/:id/raw/*', (_q, res, [aid, rel]) => {
 });
 
 // ── Rotinas ──
+function cleanSchedule(s: any): Routine['schedule'] {
+  if (s?.kind === 'interval') return { kind: 'interval', minutes: Math.max(5, Math.min(60 * 24 * 30, Number(s.minutes) || 60)) };
+  if (s?.kind === 'once') {
+    const at = Number(s.at);
+    if (!Number.isFinite(at) || at < now() - 60_000) throw new HttpError(400, 'a hora tem de ser no futuro');
+    return { kind: 'once', at };
+  }
+  const days = Array.isArray(s?.days) ? [...new Set(s.days.map(Number).filter((d: number) => d >= 0 && d <= 6))] as number[] : undefined;
+  return { kind: 'daily', time: /^([01]\d|2[0-3]):[0-5]\d$/.test(s?.time) ? s.time : '09:00', days: days?.length ? days : undefined };
+}
 on('POST', '/api/routines', async (req, res) => {
   const b = await body(req);
   needAgent(b.agentId);
   const r: Routine = {
     id: id('r_'), agentId: b.agentId, title: String(b.title || 'Rotina').slice(0, 60), prompt: String(b.prompt || ''),
-    schedule: b.schedule?.kind === 'interval' ? { kind: 'interval', minutes: Math.max(5, Number(b.schedule.minutes) || 60) } : { kind: 'daily', time: /^\d\d:\d\d$/.test(b.schedule?.time) ? b.schedule.time : '09:00', days: b.schedule?.days },
+    schedule: cleanSchedule(b.schedule),
     enabled: b.enabled !== false, lastRunAt: null, createdAt: now(),
   };
   db.routines.push(r);
@@ -490,7 +500,10 @@ on('POST', '/api/routines', async (req, res) => {
 on('PATCH', '/api/routines/:id', async (req, res, [rid]) => {
   const r = db.routines.find((x) => x.id === rid);
   if (!r) throw new HttpError(404, 'rotina não encontrada');
-  Object.assign(r, pick<Routine>(await body(req), ['title', 'prompt', 'schedule', 'enabled']));
+  const b = await body(req);
+  if (b.schedule) b.schedule = cleanSchedule(b.schedule);
+  Object.assign(r, pick<Routine>(b, ['title', 'prompt', 'schedule', 'enabled']));
+  if (r.schedule.kind === 'once' && b.schedule) r.lastRunAt = null;
   rescheduled(r.id);
   save();
   bus.emit({ type: 'routine', routine: r });

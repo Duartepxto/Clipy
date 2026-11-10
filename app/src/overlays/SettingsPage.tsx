@@ -36,7 +36,6 @@ const SECTIONS: { id: string; label: string; icon: IconName }[] = [
   { id: 'aparencia', label: 'Aparência', icon: 'sparkle' },
   { id: 'chat', label: 'Chat e avisos', icon: 'chat' },
   { id: 'dados', label: 'Dados e cópias', icon: 'folder' },
-  { id: 'telemovel', label: 'Telemóvel', icon: 'phone' },
   { id: 'ajuda', label: 'Ajuda e sobre', icon: 'info' },
 ];
 
@@ -70,7 +69,6 @@ export function AppearancePage() {
           <section id="sec-aparencia" className="set-sec"><h2 className="set-h">Aparência</h2><p className="set-lead">Escolhe o céu por trás dos teus agentes.</p><Visual /></section>
           <section id="sec-chat" className="set-sec"><h2 className="set-h">Chat e avisos</h2><ChatAvisos /></section>
           <section id="sec-dados" className="set-sec"><h2 className="set-h">Dados e cópias</h2><p className="set-lead">Tudo fica no teu computador.</p><Uso /><Atividade /><Copias /></section>
-          <section id="sec-telemovel" className="set-sec"><h2 className="set-h">Telemóvel</h2><Telemovel /></section>
           <section id="sec-ajuda" className="set-sec"><h2 className="set-h">Ajuda e sobre</h2><Sobre /></section>
         </div>
       </section>
@@ -163,7 +161,7 @@ export function Engines() {
         <div key={e.id} className="set-card">
           <span className="engine-ic"><Icon name={e.id === 'claude' ? 'sparkle' : 'terminal'} size={18} /></span>
           <div><b>{e.name}</b><span>{e.installed ? `instalado · v${e.version} · ${Math.max(0, e.models.length - 1)} modelos` : 'não encontrado neste computador'}</span><em>{e.signInHint}</em></div>
-          <span className={`pill ${e.installed ? 'allowed' : 'denied'}`}>{e.installed ? 'pronto' : 'em falta'}</span>
+          <span className={`pill ${e.installed && e.signedIn !== false ? 'allowed' : 'denied'}`}>{!e.installed ? 'em falta' : e.signedIn === false ? 'sem sessão' : 'pronto'}</span>
         </div>
       ))}
       <button className="btn" disabled={busy} onClick={async () => { setBusy(true); try { await api('POST', '/api/engines/refresh'); } finally { setBusy(false); } }}>{busy ? 'A procurar…' : 'Procurar outra vez'}</button>
@@ -195,19 +193,6 @@ export function Chaves() {
         </Row>
       ))}
       <p className="hint">As chaves só valem para conversas novas. Servidores MCP são por agente: abre o agente → Apps.</p>
-    </>
-  );
-}
-
-export function Telemovel() {
-  return (
-    <>
-      <h3 className="set-sub">Telemóvel</h3>
-      <p className="set-lead">Em breve.</p>
-      <div className="set-card soon">
-        <span className="engine-ic"><Icon name="phone" size={18} /></span>
-        <div><b>A app de telemóvel ainda não existe</b><span>Vai emparelhar por QR com este computador e mostrar os agentes numa lista, com aprovações no ecrã de bloqueio e animações quando um agente trabalha ou precisa de ti.</span></div>
-      </div>
     </>
   );
 }

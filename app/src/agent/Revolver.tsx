@@ -202,3 +202,22 @@ export function Revolver({ agent, at, R, labels, compact = false }: { agent: Age
     </div>
   );
 }
+
+/** Quando a janela é estreita e o painel cobre o mapa, os sistemas ficam numa linha de símbolos por cima dele. */
+export function SystemStrip({ agent }: { agent: Agent }) {
+  const state = useStore((s) => s);
+  const facts = useFacts(agent);
+  const panel = useStore((s) => s.ui.panel);
+  const items = useMemo(() => agentSystems(agent, state, facts), [agent, state, facts]);
+  return (
+    <div className="sys-strip" role="tablist" aria-label="Sistemas" style={{ ['--c' as string]: agent.color }}>
+      {items.map((it) => (
+        <button key={it.key} role="tab" aria-selected={it.key === panel} className={`ss ${it.key === panel ? 'on' : ''} ${it.tone || ''}`} title={`${it.label}: ${it.value}`} aria-label={`${it.label}: ${it.value}`}
+          onClick={() => setUi({ panel: it.key, stage: null })}>
+          <Icon name={it.icon} size={17} />
+          {it.tone === 'warn' && <em />}
+        </button>
+      ))}
+    </div>
+  );
+}

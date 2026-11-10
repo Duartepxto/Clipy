@@ -11,13 +11,13 @@ import { Onboarding } from './overlays/Onboarding.tsx';
 import { Inbox, Palette } from './overlays/Overlays.tsx';
 import { AppearancePage } from './overlays/SettingsPage.tsx';
 import { KeysPanel, MePanel } from './overlays/GlobalPanels.tsx';
-import { focusLayout } from './agent/Revolver.tsx';
+import { focusLayout, SystemStrip } from './agent/Revolver.tsx';
 import { Tour, tourDone } from './overlays/Tour.tsx';
 import { Stage } from './stage/Stage.tsx';
 import { Face } from './ui/Face.tsx';
 import { Opening } from './overlays/Opening.tsx';
 import { Icon } from './ui/Icon.tsx';
-import { closeFocus, colMax, getState, openAgent, sendMessage, setColW, setUi, showArtifact, useStore } from './store.ts';
+import { api, closeFocus, colMax, getState, openAgent, sendMessage, setColW, setUi, showArtifact, useStore } from './store.ts';
 
 export function App() {
   const loaded = useStore((s) => s.loaded);
@@ -47,6 +47,19 @@ export function App() {
     document.body.style.setProperty('--fs', `${settings.fontSize}px`);
     document.documentElement.dataset.motion = settings.reduceMotion ? 'reduce' : 'full';
   }, [settings.theme, settings.font, settings.fontSize, settings.reduceMotion]);
+
+  // ao voltares à janela (ex.: depois de iniciares sessão numa CLI) volta a ver quais engines estão prontas
+  useEffect(() => {
+    let last = 0;
+    const onFocus = () => {
+      const es = getState().engines;
+      if (Date.now() - last < 20_000 || !es.length || es.every((e) => e.installed && e.signedIn !== false)) return;
+      last = Date.now();
+      void api('POST', '/api/engines/refresh').catch(() => undefined);
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, []);
 
   // o tour começa sozinho na primeira vez que o mapa aparece
   useEffect(() => {
@@ -123,7 +136,7 @@ export function App() {
         <MapView rightInset={narrow ? 0 : colW} />
         {stage && (ui.settings ? stage : sideOk
           ? <div className="stage-slot beside" style={{ left: sideOk.panelLeft, right: colW }}>{stage}</div>
-          : <div className="stage-slot" style={{ right: narrow ? 0 : colW }}>{stage}</div>)}
+          : <div className={`stage-slot ${focus && ui.panel && !art ? 'has-strip' : ''}`} style={{ right: narrow ? 0 : colW }}>{focus && ui.panel && !art && <SystemStrip agent={focus} />}{stage}</div>)}
         {!focus && !ui.newAgent && !ui.newChannel && !ui.settings && <MapComposer />}
         {column && (
           <div className="column-slot" data-tour="column" style={{ width: colW }}>
@@ -150,8 +163,8 @@ function TitleBar({ title, pending = 0 }: { title: string; pending?: number }) {
       <div className="tb-crumb">clipy<span>—</span><b>{title}</b></div>
       {onboarded && (
         <div className="tb-right">
-          <button onClick={() => setUi({ newAgent: { teamId: null }, settings: false, newChannel: false })}><Icon name="plus" size={13} stroke={2} />Novo</button>
-          <button data-tour="search" onClick={() => setUi({ palette: true })}><Icon name="search" size={13} stroke={2} />Procurar<kbd>{isMac ? '⌘K' : 'Ctrl K'}</kbd></button>
+          <button title="Novo agente" onClick={() => setUi({ newAgent: { teamId: null }, settings: false, newChannel: false })}><Icon name="plus" size={13} stroke={2} /><span className="lbl">Novo</span></button>
+          <button data-tour="search" title="Procurar" onClick={() => setUi({ palette: true })}><Icon name="search" size={13} stroke={2} /><span className="lbl">Procurar</span><kbd>{isMac ? '⌘K' : 'Ctrl K'}</kbd></button>
           <i className="tb-sep" />
           <button data-tour="bell" className={`icon bell ${ui.inbox ? 'on' : ''}`} title="Precisa de ti" onClick={() => setUi((u) => ({ inbox: !u.inbox }))}><Icon name="bell" size={15} />{pending > 0 && <em>{pending}</em>}</button>
           <button className={`icon ${ui.settings ? 'on' : ''}`} title="Definições" onClick={() => setUi((u) => ({ settings: !u.settings, newAgent: null }))}><Icon name="gear" size={15} /></button>

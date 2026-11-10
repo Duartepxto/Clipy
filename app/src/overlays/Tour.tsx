@@ -25,9 +25,10 @@ function steps(name: string): Step[] {
     { target: '[data-tour="agent"]', title: 'Agentes a sério', text: 'Cada um é o Claude Code ou o OpenCode a correr no teu PC. A cara diz o que estão a fazer: a trabalhar, à espera, a precisar de ti (fica âmbar).', pad: 16 },
     { target: '[data-tour="composer"]', title: 'Pede aqui', text: 'Escreve o que queres e escolhe a quem. Se não souberes a quem, pede-me a mim.', pad: 8 },
     {
-      target: '[data-tour="ring"]', title: 'Dentro de um agente', text: 'Clicar num agente leva-te até ele. À volta estão os sistemas dele: à esquerda quem é (ficha, engine, memória, skills, voz, uso), à direita o que faz (computador, browser, apps, aprovações, rotinas). Quando usa um, vês os dados a chegar pela linha.',
+      target: '[data-tour="ring"]', title: 'O revólver', text: 'À volta de cada agente estão os sistemas dele: perfil, engine, computador, apps, aprovações, rotinas, memória e atividade. Roda com a roda do rato, arrastando ou com as setas; o que fica à direita abre. A ranhura vazia fecha tudo. Quando ele usa um sistema, vês um risco de luz a chegar pela linha.',
       before: () => { const c = firstChief(); if (c) openAgent(c.id); }, pad: 4,
     },
+    { target: '[data-tour="tools"]', title: 'Ferramentas', text: 'Ecrã do computador, ficheiros, editor de texto, comandos, browser e telemóvel Android: tudo o que o agente usa, à mão e ao lado do chat.', pad: 6 },
     { target: '[data-tour="column"]', title: 'O chat', text: 'Vês cada passo do trabalho, aprovas o que é preciso aqui mesmo, e quando ele fizer algo para veres, aparece um cartão “quer mostrar-te”.', pad: 0 },
     { target: '[data-tour="bell"]', title: 'Quando precisam de ti', text: 'Pedidos de aprovação e coisas para veres juntam-se aqui. Também recebes uma notificação.', before: closeFocus, pad: 8 },
     { target: '[data-tour="search"]', title: 'Encontra tudo', text: 'Ctrl/⌘ K procura agentes, conversas e tudo o que te mostraram.', pad: 6 },

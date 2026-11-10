@@ -28,6 +28,8 @@ export function safeJoin(root: string, rel: string): string | null {
 const HIDDEN = /^(node_modules|\.git|\.next|dist|build|\.venv|__pycache__|\.DS_Store)$/;
 const SECRET = /^(\.env(\..*)?|id_rsa.*|.*\.pem|.*\.key|credentials.*)$/i;
 
+export const isSecretName = (path: string) => SECRET.test(path.split(/[\\/]/).pop() || '');
+
 export function listDir(root: string, rel: string) {
   const dir = safeJoin(root, rel);
   if (!dir || !existsSync(dir) || !statSync(dir).isDirectory()) return null;

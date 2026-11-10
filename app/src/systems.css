@@ -184,3 +184,12 @@
 .rev.compact .rev-chip { width: 40px; height: 40px; }
 .rev.compact .rev-chip svg { width: 18px; height: 18px; }
 .rev.compact .receive i { left: -38px; top: -38px; width: 76px; height: 76px; }
+
+/* linha de sistemas (janela estreita) */
+.stage-slot.has-strip { flex-direction: column; gap: 8px; padding: 10px; }
+.stage-slot.has-strip > .panel, .stage-slot.has-strip > .sheet { min-height: 0; }
+.sys-strip { flex: none; display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--c-card); border: 1px solid var(--c-line-strong); overflow-x: auto; scrollbar-width: none; }
+.ss { position: relative; flex: 1 0 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--c-text-3); transition: background .18s, color .18s; }
+.ss:hover { background: var(--c-surface-2); color: var(--c-text); }
+.ss.on { background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
+.ss em { position: absolute; top: 6px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--c-amber); }

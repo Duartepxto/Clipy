@@ -147,7 +147,11 @@ export function startOpenCode(o: EngineOptions): EngineSession {
   }
 
   async function boot() {
-    proc = spawnCli('opencode', ['acp'], { cwd: o.cwd, stdio: ['pipe', 'pipe', 'pipe'], env: o.env });
+    // o OpenCode só pergunta se a configuração dele mandar; o nível do agente decide o que fica "ask"
+    const permission = o.approvals === 'auto' ? { edit: 'allow', bash: 'allow', webfetch: 'allow' }
+      : o.approvals === 'edits' ? { edit: 'allow', bash: 'ask', webfetch: 'ask' }
+      : { edit: 'ask', bash: 'ask', webfetch: 'ask' };
+    proc = spawnCli('opencode', ['acp'], { cwd: o.cwd, stdio: ['pipe', 'pipe', 'pipe'], env: { ...o.env, OPENCODE_CONFIG_CONTENT: JSON.stringify({ permission }) } });
     alive = true;
     proc.on('error', (e) => { alive = false; o.emit({ t: 'error', message: `Não consegui abrir o OpenCode (${e.message}). Está instalado?` }); });
     proc.stderr?.on('data', (d) => { stderr = (stderr + d).slice(-4000); });

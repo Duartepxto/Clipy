@@ -17,7 +17,8 @@ export function Onboarding() {
   const [error, setError] = useState<string | null>(null);
 
   const installed = engines.filter((e) => e.installed);
-  const engine: EngineId = installed.find((e) => e.id === 'claude') ? 'claude' : installed[0]?.id || 'claude';
+  // prefere uma engine que já tenha sessão iniciada; senão a primeira instalada
+  const engine: EngineId = (installed.find((e) => e.signedIn) || installed.find((e) => e.id === 'claude') || installed[0])?.id || 'claude';
 
   const finish = async () => {
     try { await api('POST', '/api/onboard', { name: name.trim(), engine, template: 'starter' }); }

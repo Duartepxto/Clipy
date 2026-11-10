@@ -169,6 +169,8 @@ export interface EngineInfo {
   models: { id: string; name: string }[];
   defaultModel: string;
   signInHint: string;
+  /** a CLI tem sessão iniciada (null = não dá para saber) */
+  signedIn: boolean | null;
 }
 
 export interface Profile {

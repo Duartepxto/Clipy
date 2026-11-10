@@ -286,20 +286,20 @@ export function MapView({ rightInset }: { rightInset: number }) {
         />
       )}
 
-      {focus && <button className="back-link map-back" onPointerDown={(e) => e.stopPropagation()} onClick={closeFocus}><Icon name="back" size={14} /> Mapa da equipa <kbd>esc</kbd></button>}
+      {focus && <button className="back-link map-back" onPointerDown={(e) => e.stopPropagation()} onClick={closeFocus}><Icon name="back" size={14} /><span className="lbl">Mapa da equipa</span> <kbd>esc</kbd></button>}
       <div className="map-ctl" onPointerDown={(e) => e.stopPropagation()}>
-        <button onClick={() => setLegend((v) => !v)} className={legend ? 'on' : ''}><Icon name="info" size={14} /> Legenda</button>
+        <button onClick={() => setLegend((v) => !v)} className={legend ? 'on' : ''}><Icon name="info" size={14} /><span className="lbl">Legenda</span></button>
         <i />
         <button onClick={() => zoomBy(1 / 1.2)} aria-label="Afastar"><Icon name="zoomOut" size={14} /></button>
         <button onClick={() => zoomBy(1.2)} aria-label="Aproximar"><Icon name="zoomIn" size={14} /></button>
-        <button onClick={fit}>Enquadrar</button>
+        <button onClick={fit} title="Enquadrar tudo"><Icon name="fit" size={14} /><span className="lbl">Enquadrar</span></button>
         {legend && (
           <div className="legend">
             {(['work', 'ask', 'happy', 'stalled', 'idle'] as FaceState[]).map((s) => (
               <div key={s}><i style={{ background: STATE_COLOR[s] || '#726c61', boxShadow: `0 0 8px ${STATE_COLOR[s] || 'transparent'}` }} />{STATE_TEXT[s]}</div>
             ))}
             <div><Icon name="crown" size={12} />Chief da equipa</div>
-            <div><span className="legend-dot" />partículas: trabalho a passar entre agentes</div>
+            <div><span className="legend-dot" />riscos de luz: trabalho a passar entre agentes</div>
           </div>
         )}
       </div>

@@ -3,7 +3,7 @@
 // do canal) e a resposta volta para o canal. Menções (@Nome) passam a vez.
 import type { Channel, Item } from '../../shared/types.ts';
 import { bus } from './bus.ts';
-import { addItem, createThread, send, waitTurn } from './runtime.ts';
+import { addItem, send, waitTurn } from './runtime.ts';
 import { db, findAgent, readItems, save } from './store.ts';
 import { id, now, truncate } from './util.ts';
 
@@ -74,9 +74,8 @@ export function postToChannel(ch: Channel, text: string) {
 
 export function removeChannel(chId: string) {
   db.channels = db.channels.filter((c) => c.id !== chId);
+  for (const k of [...agentThread.keys()]) if (k.startsWith(`${chId}:`)) agentThread.delete(k);
   save();
   bus.emit({ type: 'channel:removed', id: chId });
 }
 
-export function newThreadItem(): void { /* reservado */ }
-export { createThread };

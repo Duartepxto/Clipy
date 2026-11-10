@@ -22,10 +22,10 @@ function Pop({ open, onClose, children, align = 'left', className = '' }: { open
   return <div ref={ref} className={`cpop ${align} ${className}`}>{children}</div>;
 }
 
-const MODES: { id: ApprovalLevel; name: string; desc: string }[] = [
-  { id: 'auto', name: 'Auto', desc: 'Aceita tudo sem perguntar' },
-  { id: 'ask', name: 'Manual', desc: 'Pergunta sempre antes de mexer' },
-  { id: 'edits', name: 'Aceitar edições', desc: 'Aceita edições, pergunta o resto' },
+const MODES: { id: ApprovalLevel; name: string; short: string; desc: string }[] = [
+  { id: 'auto', name: 'Auto', short: 'Auto', desc: 'Aceita tudo sem perguntar' },
+  { id: 'ask', name: 'Manual', short: 'Manual', desc: 'Pergunta sempre antes de mexer' },
+  { id: 'edits', name: 'Aceitar edições', short: 'Edições', desc: 'Aceita edições, pergunta o resto' },
 ];
 const EFFORTS: { id: Effort; name: string }[] = [{ id: 'low', name: 'Baixo' }, { id: 'medium', name: 'Médio' }, { id: 'high', name: 'Alto' }, { id: 'max', name: 'Máximo' }];
 const COMMANDS = [
@@ -53,7 +53,8 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
   const sendKey = useStore((s) => s.settings.sendKey);
   const facts = useFacts(agent);
   const eng = engines.find((e) => e.id === agent.engine);
-  const model = eng?.models.find((m) => m.id === agent.model)?.name.replace(/\s*\(.*\)/, '') || agent.model.split('/').pop() || agent.model;
+  const modelName = eng?.models.find((m) => m.id === agent.model)?.name.replace(/\s*\(.*\)/, '') || agent.model.split('/').pop() || agent.model;
+  const model = /^predefinido/i.test(modelName) ? 'Padrão' : modelName;
   const mode = MODES.find((m) => m.id === agent.approvals) || MODES[0];
   const effort = EFFORTS.find((e) => e.id === agent.effort) || EFFORTS[1];
   const close = () => setMenu(null);
@@ -218,7 +219,7 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
           </div>
 
           <div className="pop-host">
-            <button className={`cb-btn txt ${menu === 'mode' ? 'on' : ''}`} onClick={() => toggle('mode')}>{mode.name}</button>
+            <button className={`cb-btn txt ${menu === 'mode' ? 'on' : ''}`} onClick={() => toggle('mode')} title={mode.name}><Icon name="check" size={15} className="cb-ico" /><span className="cb-txt">{mode.short}</span></button>
             <Pop open={menu === 'mode'} onClose={close} className="wide">
               <div className="pop-title">Modo</div>
               {MODES.map((m, i) => (
@@ -232,7 +233,7 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
           <span className="grow" />
 
           <div className="pop-host">
-            <button className={`cb-btn txt mono ${menu === 'model' ? 'on' : ''}`} onClick={() => toggle('model')}>{model}</button>
+            <button className={`cb-btn txt mono ${menu === 'model' ? 'on' : ''}`} onClick={() => toggle('model')} title={model}><Icon name="sparkle" size={15} className="cb-ico" /><span className="cb-txt">{model}</span></button>
             <Pop open={menu === 'model'} onClose={close} align="right">
               <div className="pop-title">{eng?.name || agent.engine}</div>
               {(eng?.models || []).slice(0, 12).map((m, i) => (
@@ -246,7 +247,7 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
           </div>
 
           <div className="pop-host">
-            <button className={`cb-btn txt ${menu === 'effort' ? 'on' : ''}`} onClick={() => toggle('effort')}>{effort.name}</button>
+            <button className={`cb-btn txt ${menu === 'effort' ? 'on' : ''}`} onClick={() => toggle('effort')} title={`Esforço: ${effort.name}`}><Icon name="gauge" size={15} className="cb-ico" /><span className="cb-txt">{effort.name}</span></button>
             <Pop open={menu === 'effort'} onClose={close} align="right" className="effort">
               <div className="eff-head"><span>Esforço</span><b>{effort.name}</b></div>
               <div className="eff-track">

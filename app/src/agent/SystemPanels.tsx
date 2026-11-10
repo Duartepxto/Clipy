@@ -53,7 +53,7 @@ export function EnginePanel({ agent }: { agent: Agent }) {
         <div className="seg">
           {engines.map((e) => (
             <button key={e.id} className={agent.engine === e.id ? 'on' : ''} disabled={!e.installed} onClick={() => void patch(agent, { engine: e.id, model: 'default' })}>
-              <b>{e.name}</b><span>{e.installed ? `v${e.version}` : 'não instalado'}</span>
+              <b>{e.name}</b><span>{!e.installed ? 'não instalado' : e.signedIn === false ? `v${e.version} · sem sessão` : `v${e.version}`}</span>
             </button>
           ))}
         </div>
@@ -97,7 +97,7 @@ export function TabsPanel({ icon, title, sub, agent, tabs, top }: { icon: IconNa
     <section className="panel tabs-panel">
       <PanelHead icon={icon} title={title} sub={sub} />
       <div className="subtabs">
-        {tabs.map((t) => <button key={t.id} className={t.id === cur.id ? 'on' : ''} onClick={() => setTab(t.id)}><Icon name={t.icon} size={13} />{t.label}</button>)}
+        {tabs.map((t) => <button key={t.id} className={t.id === cur.id ? 'on' : ''} onClick={() => setTab(t.id)}><Icon name={t.icon} size={13} /><span className="lbl">{t.label}</span></button>)}
       </div>
       {top}
       <div className="embed" key={cur.id}>{cur.render(agent)}</div>
