@@ -12,7 +12,7 @@ const STATE_TEXT: Record<FaceState, string> = {
 };
 const STATE_COLOR: Partial<Record<FaceState, string>> = { work: '#7cf0c8', talk: '#7cf0c8', ask: '#ffb04d', stalled: '#ff5d6c', happy: '#c6e86b' };
 
-const PILL_W = 172, PILL_H = 46, GAP = 8;
+const PILL_H = 46, GAP = 8;
 
 /** Factos que vivem atrás de rotas próprias (skills, memória, uso da semana). */
 export function useFacts(agent: Agent): Facts {
@@ -37,7 +37,13 @@ export function useFacts(agent: Agent): Facts {
   return f;
 }
 
-export function SystemsRing({ agent, at }: { agent: Agent; at: { x: number; y: number } }) {
+export function SystemsRing({ agent, at, room, height }: { agent: Agent; at: { x: number; y: number }; room: number; height: number }) {
+  // cabe no espaço do mapa: cartões mais estreitos e arcos mais apertados se for preciso
+  const compact = room < 820;
+  const PILL_W = compact ? 138 : 172;
+  const inner = compact ? 92 : 128;
+  const bulge = compact ? 22 : 46;
+  const rowH = Math.min(PILL_H + GAP, (height - 150) / 7);
   const state = useStore((s) => s);
   const facts = useFacts(agent);
   const open = useStore((s) => s.ui.panel);
@@ -49,8 +55,8 @@ export function SystemsRing({ agent, at }: { agent: Agent; at: { x: number; y: n
   // dois arcos como parênteses: o meio fica mais longe do agente
   const place = (side: 'left' | 'right', i: number, n: number) => {
     const t = n === 1 ? 0 : (i - (n - 1) / 2) / ((n - 1) / 2);
-    const y = t * ((n - 1) / 2) * (PILL_H + GAP);
-    const dx = 150 + 46 * (1 - t * t);
+    const y = t * ((n - 1) / 2) * rowH;
+    const dx = inner + bulge * (1 - t * t);
     return side === 'left' ? { x: -dx, y } : { x: dx, y };
   };
   const left = systems.filter((s) => s.side === 'left');
@@ -58,7 +64,7 @@ export function SystemsRing({ agent, at }: { agent: Agent; at: { x: number; y: n
   const placed = [...left.map((s, i) => ({ s, p: place('left', i, left.length) })), ...right.map((s, i) => ({ s, p: place('right', i, right.length) }))];
 
   return (
-    <div className="ring" data-tour="ring" style={{ left: at.x, top: at.y }} onPointerDown={(e) => e.stopPropagation()}>
+    <div className={`ring ${compact ? 'compact' : ''}`} data-tour="ring" style={{ left: at.x, top: at.y }} onPointerDown={(e) => e.stopPropagation()}>
       <svg className="ring-lines" width="1" height="1">
         {placed.map(({ s, p }) => {
           const hot = live?.system === s.key;

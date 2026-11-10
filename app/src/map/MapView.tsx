@@ -26,6 +26,14 @@ export function MapView({ rightInset }: { rightInset: number }) {
   const [animate, setAnimate] = useState(true);
   const [drag, setDrag] = useState<Record<string, { x: number; y: number }>>({});
   const [legend, setLegend] = useState(false);
+  // o anel só aparece quando a câmara acaba de chegar ao agente
+  const [animating, setAnimating] = useState(false);
+  useEffect(() => {
+    if (!animate) return;
+    setAnimating(true);
+    const t = setTimeout(() => setAnimating(false), 650);
+    return () => clearTimeout(t);
+  }, [cam, animate]);
   const portrait = size.w < 720;
   const { nodes, spots, links } = useMemo(() => layout(agents, teams, portrait), [agents, teams, portrait]);
   const pos = (id: string) => drag[id] || nodes.get(id) || { x: 0, y: 0 };
@@ -56,7 +64,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
     if (focus) {
       const p = nodes.get(focus.id);
       if (!p) return;
-      const k = portrait ? 0.9 : Math.min(1.05, (size.w - rightInset) / 900, size.h / 640);
+      const k = portrait ? 0.9 : 1;
       const sx = portrait ? 0 : -rightInset / 2;
       setCam({ k, x: -p.x * k + sx, y: -p.y * k - size.h * 0.03 });
     } else fit();
@@ -134,7 +142,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
             const hot = running(l.to) || running(l.from);
             const dim = focus && focus.id !== l.to && focus.id !== l.from;
             return (
-              <g key={l.from + l.to} opacity={dim ? 0.18 : 1} style={{ transition: 'opacity .5s' }}>
+              <g key={l.from + l.to} opacity={focus ? 0.06 : 1} style={{ transition: 'opacity .5s' }}>
                 <path d={d} fill="none" stroke={`url(#g-${l.from}-${l.to})`} strokeWidth={hot ? 1.6 : 1} />
                 {hot && [0, 1].map((i) => (
                   <circle key={i} r="2.4" fill={agents.find((x) => x.id === l.to)?.color} className="pulse">
@@ -183,7 +191,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
           const dim = focus && focus.teamId !== t.id;
           const right = s.labelSide === 'right';
           return (
-            <div key={s.id} className="team-label" data-tour={si === 0 ? 'team' : undefined} style={{ left: s.x + (right ? 72 : -72), top: s.y - 34, transform: right ? 'none' : 'translateX(-100%)', textAlign: right ? 'left' : 'right', opacity: dim ? 0.15 : 1 }}>
+            <div key={s.id} className="team-label" data-tour={si === 0 ? 'team' : undefined} style={{ left: s.x + (right ? 72 : -72), top: s.y - 34, transform: right ? 'none' : 'translateX(-100%)', textAlign: right ? 'left' : 'right', opacity: focus ? 0 : dim ? 0.15 : 1, pointerEvents: focus ? 'none' : undefined }}>
               <div className="team-name" style={{ color: t.color }}>{t.name.toUpperCase()}</div>
               <div className="team-sub">{chief ? `Chief · ${chief.name}` : 'sem Chief'} · {count}</div>
               <button className="team-add" title={`Novo agente em ${t.name}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => setUi({ newAgent: { teamId: t.id } })}><Icon name="plus" size={11} stroke={2} /></button>
@@ -202,7 +210,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
           const size = a.central ? 132 : 120;
           const art = latestUnseen(a);
           return (
-            <div key={a.id} className={`node ${isFocus ? 'focused' : ''}`} style={{ left: p.x, top: p.y, opacity: dim ? 0.28 : 1, zIndex: isFocus ? 5 : 2 }}>
+            <div key={a.id} className={`node ${isFocus ? 'focused' : ''}`} style={{ left: p.x, top: p.y, opacity: dim ? 0.1 : 1, zIndex: isFocus ? 5 : 2 }}>
               <div className="node-glow" style={{ background: `radial-gradient(circle at 50% 50%, ${a.color}${st === 'work' || st === 'talk' ? '30' : '18'}, transparent 62%)` }} />
               <div className="node-hit" data-tour={tourMark} style={{ width: size, height: size }} onPointerDown={(e) => onDown(e, a.id)} role="button" tabIndex={0} aria-label={`Abrir ${a.name}`} onKeyDown={(e) => e.key === 'Enter' && openAgent(a.id)}>
                 <Face shape={a.shape} state={st} color={a.color} size={size} chief={!!n?.chief} />
@@ -224,8 +232,15 @@ export function MapView({ rightInset }: { rightInset: number }) {
           );
         })}
 
-        {focus && !portrait && <SystemsRing agent={focus} at={pos(focus.id)} />}
       </div>
+      {focus && !portrait && !animating && (
+        <SystemsRing
+          agent={focus}
+          at={{ x: size.w / 2 + cam.x + pos(focus.id).x * cam.k, y: size.h / 2 + cam.y + pos(focus.id).y * cam.k }}
+          room={mapW}
+          height={size.h}
+        />
+      )}
 
       {focus && <button className="back-link map-back" onPointerDown={(e) => e.stopPropagation()} onClick={closeFocus}><Icon name="back" size={14} /> Mapa da equipa <kbd>esc</kbd></button>}
       <div className="map-ctl" onPointerDown={(e) => e.stopPropagation()}>
