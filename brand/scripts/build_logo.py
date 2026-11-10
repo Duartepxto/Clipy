@@ -1,8 +1,14 @@
-"""Gera os SVG do logótipo Clipy (símbolo, wordmark, lockups, ícone).
+"""Gera os SVG do logótipo Clipy (símbolo, wordmark, lockups, ícones, construção).
 
-Uso: python brand/scripts/build_logo.py
-Requer: fonttools, brotli
+O símbolo é um clipe a sério: proporções de um clipe Gem (arame fino,
+comprimento ≈ 3,6 × largura, duas voltas numa ponta e uma na outra, a
+perna interior acaba a meio). Há duas versões:
+  - "real": arame metálico com brilho e sombra (ícone de app, hero, site)
+  - "plana": um só traço, para tamanhos pequenos e uma cor
+
+Uso: python brand/scripts/build_logo.py   (requer fonttools, brotli)
 """
+import math
 from pathlib import Path
 
 from fontTools.pens.svgPathPen import SVGPathPen
@@ -20,36 +26,80 @@ EYE = "#fff8ea"
 INK = "#0f0e0c"
 AMBER = "#ffb04d"
 
-# ── Símbolo ──────────────────────────────────────────────────────────────
-# O mesmo clipe do motor de partículas (Agent.dc.html, forma "clip"):
-# três curvas em U, perna interior curta, olhos dentro da curva interior.
+# ── Geometria do clipe (eixo do arame) ───────────────────────────────────
+# x: perna exterior esquerda -42 · interior esquerda -27 · interior direita 27
+#    · exterior direita 42 (15 de eixo a eixo = arame 8 + folga 7)
+# y: centro das voltas de cima em 0, volta de baixo em 250
+WIRE = 8.0
 CLIP_PATH = (
-    "M -20 28 L -20 -40 A 20 20 0 0 1 20 -40 L 20 50 "
-    "A 25 25 0 0 1 -30 50 L -30 -50 A 34 34 0 0 1 38 -50 L 38 26"
+    "M -27 190 L -27 0 A 27 27 0 0 1 27 0 L 27 250 "
+    "A 34.5 34.5 0 0 1 -42 250 L -42 0 A 42 42 0 0 1 42 0 L 42 165"
 )
-STROKE = 13
-# caixa do traço: x -36.5..44.5, y -90.5..81.5 → centro (4, -4.5)
-CX, CY = 4, -4.5
+# caixa do arame: x -46..46, y -46..288.5
+CX, CY = 0.0, 121.25
+H = 334.5
+W = 92.0
+
+# olhos: a espreitar dentro da volta interior
+EYES = [(-14.5, 26, 9, 17), (5.5, 26, 9, 17)]
 
 
-def mark_group(color=CLIP, eye=EYE, scale=1.0, tx=0.0, ty=0.0, eyes=True):
-    eyes_svg = ""
-    if eyes:
-        eyes_svg = (
-            f'<rect x="-10" y="-47" width="7" height="12.5" rx="3.5" fill="{eye}"/>'
-            f'<rect x="3" y="-47" width="7" height="12.5" rx="3.5" fill="{eye}"/>'
-        )
+def eyes_svg(color):
+    return "".join(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{w / 2}" fill="{color}"/>' for x, y, w, h in EYES)
+
+
+def flat_clip(color=CLIP, eye=EYE, scale=1.0, tx=0.0, ty=0.0, wire=WIRE + 1.5, eyes=True, rot=0.0):
+    """Versão plana: um traço de cor única."""
     return (
-        f'<g transform="translate({tx} {ty}) scale({scale}) translate({-CX} {-CY})">'
-        f'<path d="{CLIP_PATH}" fill="none" stroke="{color}" stroke-width="{STROKE}" '
-        f'stroke-linecap="round" stroke-linejoin="round"/>{eyes_svg}</g>'
+        f'<g transform="translate({tx} {ty}) rotate({rot}) scale({scale}) translate({-CX} {-CY})">'
+        f'<path d="{CLIP_PATH}" fill="none" stroke="{color}" stroke-width="{wire}" stroke-linecap="round" stroke-linejoin="round"/>'
+        f'{eyes_svg(eye) if eyes else ""}</g>'
     )
 
 
-def svg(w, h, body, title):
+def real_clip(uid: str, scale=1.0, tx=0.0, ty=0.0, rot=0.0, eyes=True, shadow=True):
+    """Versão real: arame de aço com luz de cima à esquerda."""
+    w = WIRE
+    off = w * 0.16
+    defs = (
+        f'<linearGradient id="steel{uid}" gradientUnits="userSpaceOnUse" x1="-46" y1="-46" x2="46" y2="288">'
+        '<stop offset="0" stop-color="#fbf8f1"/><stop offset=".22" stop-color="#cfd1d3"/>'
+        '<stop offset=".48" stop-color="#f3f0ea"/><stop offset=".72" stop-color="#9ea2a7"/>'
+        '<stop offset="1" stop-color="#e6e2da"/></linearGradient>'
+        f'<filter id="blur{uid}" x="-30%" y="-10%" width="160%" height="130%"><feGaussianBlur stdDeviation="{w * 0.9}"/></filter>'
+    )
+    p = CLIP_PATH
+    body = ""
+    if shadow:
+        body += (f'<path d="{p}" transform="translate({w * 0.9} {w * 1.6})" fill="none" stroke="#000" stroke-opacity=".55" '
+                 f'stroke-width="{w}" stroke-linecap="round" filter="url(#blur{uid})"/>')
+    body += (
+        f'<path d="{p}" fill="none" stroke="#6f737a" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>'
+        f'<path d="{p}" fill="none" stroke="url(#steel{uid})" stroke-width="{w * 0.82}" stroke-linecap="round" stroke-linejoin="round"/>'
+        f'<path d="{p}" transform="translate({off} {off})" fill="none" stroke="#4a4e55" stroke-opacity=".38" stroke-width="{w * 0.28}" stroke-linecap="round"/>'
+        f'<path d="{p}" transform="translate({-off} {-off})" fill="none" stroke="#ffffff" stroke-opacity=".85" stroke-width="{w * 0.2}" stroke-linecap="round"/>'
+    )
+    if eyes:
+        body += "".join(f'<rect x="{x + 0.8}" y="{y + 1.6}" width="{ew}" height="{eh}" rx="{ew / 2}" fill="#000" fill-opacity=".35"/>' for x, y, ew, eh in EYES)
+        body += eyes_svg(EYE)
+    return defs, f'<g transform="translate({tx} {ty}) rotate({rot}) scale({scale}) translate({-CX} {-CY})">{body}</g>'
+
+
+def squircle(size: float, inset: float, n: float = 5.0) -> str:
+    """Superelipse (|x|^n + |y|^n = 1), a forma dos ícones de app modernos."""
+    c, r = size / 2, size / 2 - inset
+    pts = []
+    for i in range(360):
+        t = 2 * math.pi * i / 360
+        ct, st = math.cos(t), math.sin(t)
+        pts.append((c + r * math.copysign(abs(ct) ** (2 / n), ct), c + r * math.copysign(abs(st) ** (2 / n), st)))
+    return "M " + " L ".join(f"{x:.2f} {y:.2f}" for x, y in pts) + " Z"
+
+
+def svg(w, h, body, title, defs=""):
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
-        f'role="img" aria-label="{title}"><title>{title}</title>{body}</svg>\n'
+        f'role="img" aria-label="{title}"><title>{title}</title>{f"<defs>{defs}</defs>" if defs else ""}{body}</svg>\n'
     )
 
 
@@ -83,60 +133,100 @@ def main():
     ICONS.mkdir(exist_ok=True)
     wm, ww, asc, xh, desc = wordmark_paths()
 
-    # Símbolo isolado (claro e escuro)
-    for name, col, eye in (("clipy-mark", CLIP, EYE), ("clipy-mark-ink", INK, INK)):
-        body = mark_group(col, eye, scale=1.0, tx=100, ty=100)
-        (OUT / f"{name}.svg").write_text(svg(200, 200, body, "Clipy"), encoding="utf-8")
+    # Símbolo isolado: real, plano claro e plano escuro
+    d, b = real_clip("m", scale=0.56, tx=100, ty=100, rot=0)
+    (OUT / "clipy-mark.svg").write_text(svg(200, 200, b, "Clipy", d), encoding="utf-8")
+    (OUT / "clipy-mark-flat.svg").write_text(svg(200, 200, flat_clip(CLIP, INK, 0.56, 100, 100), "Clipy"), encoding="utf-8")
+    (OUT / "clipy-mark-ink.svg").write_text(svg(200, 200, flat_clip(INK, CREAM, 0.56, 100, 100), "Clipy"), encoding="utf-8")
 
     # Wordmark isolado
     pad = 4
-    h = asc + desc + pad * 2
+    hgt = asc + desc + pad * 2
     for name, col in (("clipy-wordmark", CREAM), ("clipy-wordmark-ink", INK)):
         body = f'<path transform="translate({pad} {asc + pad})" d="{wm}" fill="{col}"/>'
-        (OUT / f"{name}.svg").write_text(svg(round(ww + pad * 2), round(h), body, "Clipy"), encoding="utf-8")
+        (OUT / f"{name}.svg").write_text(svg(round(ww + pad * 2), round(hgt), body, "Clipy"), encoding="utf-8")
 
-    # Lockup horizontal: símbolo com a altura das ascendentes + 'clipy'
-    mark_h = 172  # altura do traço do clipe
-    ms = (asc * 1.12) / mark_h
-    mw = 81 * ms
-    gap = 22
-    W = mw + gap + ww + pad * 2
-    H = asc + desc + pad * 2
+    # Lockup: clipe real ligeiramente inclinado + 'clipy'
+    ms = (asc + desc * 0.6) / H
+    mw = W * ms * 1.25
+    gap = 18
+    Wl = mw + gap + ww + pad * 2
+    Hl = asc + desc + pad * 2
     base = asc + pad
-    for name, col, mcol, eye in (
-        ("clipy-lockup", CREAM, CLIP, EYE),
-        ("clipy-lockup-ink", INK, INK, "#ffffff"),
-    ):
-        body = mark_group(mcol, eye, scale=ms, tx=pad + mw / 2, ty=base - asc * 0.52)
-        body += f'<path transform="translate({pad + mw + gap} {base})" d="{wm}" fill="{col}"/>'
-        (OUT / f"{name}.svg").write_text(svg(round(W), round(H), body, "Clipy"), encoding="utf-8")
+    cx, cy = pad + mw / 2, pad + (asc + desc * 0.6) / 2
+    d, b = real_clip("l", ms, cx, cy, rot=-10, shadow=False)
+    body = b + f'<path transform="translate({pad + mw + gap} {base})" d="{wm}" fill="{CREAM}"/>'
+    (OUT / "clipy-lockup.svg").write_text(svg(round(Wl), round(Hl), body, "Clipy", d), encoding="utf-8")
+    body = flat_clip(INK, "#ffffff", ms, cx, cy, rot=-10) + f'<path transform="translate({pad + mw + gap} {base})" d="{wm}" fill="{INK}"/>'
+    (OUT / "clipy-lockup-ink.svg").write_text(svg(round(Wl), round(Hl), body, "Clipy"), encoding="utf-8")
 
-    # Ícone de app: quadrado arredondado escuro, brilho âmbar, clipe ao centro
-    icon = (
-        '<defs>'
-        '<radialGradient id="g" cx="50%" cy="58%" r="60%">'
-        f'<stop offset="0" stop-color="{AMBER}" stop-opacity=".28"/>'
-        f'<stop offset=".55" stop-color="{AMBER}" stop-opacity=".05"/>'
-        f'<stop offset="1" stop-color="{AMBER}" stop-opacity="0"/></radialGradient>'
-        '<linearGradient id="b" x1="0" y1="0" x2="0" y2="1">'
-        '<stop offset="0" stop-color="#1d1c17"/><stop offset="1" stop-color="#0f0e0c"/></linearGradient>'
-        '</defs>'
-        '<rect x="0" y="0" width="1024" height="1024" rx="230" fill="url(#b)"/>'
-        '<rect x="0" y="0" width="1024" height="1024" rx="230" fill="url(#g)"/>'
-        '<rect x="6" y="6" width="1012" height="1012" rx="224" fill="none" stroke="#ffffff" stroke-opacity=".07" stroke-width="4"/>'
-        '<ellipse cx="512" cy="872" rx="190" ry="26" fill="#000" opacity=".45"/>'
-        + mark_group(CLIP, EYE, scale=3.9, tx=512, ty=505)
+    # Ícones de app em superelipse: o clipe real inclinado sobre a "secretária"
+    def app_icon(inset: float, shadow: bool):
+        shape = squircle(1024, inset)
+        k = (1024 - 2 * inset) / 1024
+        d, clip = real_clip("i", 2.35 * k, 520, 500, rot=-16)
+        defs = (
+            d
+            + '<radialGradient id="g" cx="50%" cy="45%" r="62%">'
+            f'<stop offset="0" stop-color="{AMBER}" stop-opacity=".22"/>'
+            f'<stop offset=".6" stop-color="{AMBER}" stop-opacity=".04"/>'
+            f'<stop offset="1" stop-color="{AMBER}" stop-opacity="0"/></radialGradient>'
+            '<linearGradient id="b" x1="0" y1="0" x2="0" y2="1">'
+            '<stop offset="0" stop-color="#25221c"/><stop offset="1" stop-color="#0d0c0a"/></linearGradient>'
+            '<linearGradient id="hl" x1="0" y1="0" x2="0" y2="1">'
+            '<stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+            '<filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feGaussianBlur stdDeviation="16"/></filter>'
+            f'<clipPath id="c"><path d="{shape}"/></clipPath>'
+        )
+        body = (
+            (f'<path d="{shape}" transform="translate(0 14)" fill="#000" opacity=".45" filter="url(#s)"/>' if shadow else '')
+            + f'<path d="{shape}" fill="url(#b)"/>'
+            + f'<path d="{shape}" fill="url(#g)"/>'
+            + f'<g clip-path="url(#c)">{clip}</g>'
+            + f'<path d="{shape}" fill="none" stroke="url(#hl)" stroke-width="3"/>'
+        )
+        return defs, body
+
+    d, b = app_icon(0, False)
+    (ICONS / "clipy-icon.svg").write_text(svg(1024, 1024, b, "Clipy", d), encoding="utf-8")
+    d, b = app_icon(100, True)
+    (ICONS / "clipy-icon-mac.svg").write_text(svg(1024, 1024, b, "Clipy", d), encoding="utf-8")
+
+    # Favicon / tamanhos pequenos: clipe compacto com mais folga entre fios
+    small = (
+        "M -10 130 L -10 0 A 10 10 0 0 1 10 0 L 10 175 "
+        "A 23 23 0 0 1 -36 175 L -36 0 A 36 36 0 0 1 36 0 L 36 120"
     )
-    (ICONS / "clipy-icon.svg").write_text(svg(1024, 1024, icon, "Clipy"), encoding="utf-8")
-
-    # Favicon simplificado (sem olhos, traço mais grosso para 16–32 px)
     fav = (
-        f'<rect width="64" height="64" rx="14" fill="{INK}"/>'
-        f'<g transform="translate(32 32) scale(.29) translate({-CX} {-CY})">'
-        f'<path d="{CLIP_PATH}" fill="none" stroke="{CLIP}" stroke-width="18" stroke-linecap="round"/></g>'
+        f'<rect width="64" height="64" rx="15" fill="{INK}"/>'
+        f'<g transform="translate(32 32.5) rotate(-12) scale(.235) translate(0 -81.5)">'
+        f'<path d="{small}" fill="none" stroke="{CLIP}" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></g>'
     )
     (ICONS / "favicon.svg").write_text(svg(64, 64, fav, "Clipy"), encoding="utf-8")
-    print("ok", round(ww), round(asc), round(xh), round(desc))
+
+    # Desenho de construção
+    gl = "".join(f'<line x1="{i}" y1="0" x2="{i}" y2="720" stroke="#1d1c17"/><line x1="0" y1="{i}" x2="720" y2="{i}" stroke="#1d1c17"/>' for i in range(0, 721, 24))
+    s = 1.75
+    g = (
+        f'<g transform="translate(360 360) scale({s}) translate({-CX} {-CY})">'
+        f'<path d="{CLIP_PATH}" fill="none" stroke="{CLIP}" stroke-width="{WIRE}" stroke-linecap="round"/>'
+        f'<path d="{CLIP_PATH}" fill="none" stroke="{INK}" stroke-width=".6"/>'
+        f'<circle cx="0" cy="0" r="27" fill="none" stroke="{AMBER}" stroke-width=".6" stroke-dasharray="2 2"/>'
+        f'<circle cx="0" cy="0" r="42" fill="none" stroke="{AMBER}" stroke-width=".6" stroke-dasharray="2 2"/>'
+        f'<circle cx="-7.5" cy="250" r="34.5" fill="none" stroke="{AMBER}" stroke-width=".6" stroke-dasharray="2 2"/>'
+        f'<rect x="-55" y="-55" width="110" height="352.5" fill="none" stroke="#7db4ff" stroke-width=".6" stroke-dasharray="3 2"/>'
+        + eyes_svg(EYE) + '</g>'
+    )
+    t = (
+        f'<g font-family="Geist Mono" font-size="14" fill="#a09a8d">'
+        f'<text x="28" y="44" fill="{CREAM}" font-size="16">clipy · construção do símbolo</text>'
+        f'<text x="28" y="650" fill="{AMBER}">○ voltas concêntricas r27 · r42 · base r34.5</text>'
+        f'<text x="28" y="674">arame 8 · folga 7 · comprimento 3,6 × largura</text>'
+        f'<text x="28" y="698" fill="#7db4ff">⬚ margem mínima = 1 olho</text>'
+        '</g>'
+    )
+    (OUT / "clipy-construction.svg").write_text(svg(720, 720, f'<rect width="720" height="720" fill="{INK}"/>' + gl + g + t, "Clipy — construção"), encoding="utf-8")
+    print("ok")
 
 
 if __name__ == "__main__":

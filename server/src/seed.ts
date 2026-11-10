@@ -38,7 +38,7 @@ export function ensureCentral(engine: EngineId = 'claude') {
   if (db.agents.some((a) => a.central)) return;
   newAgent({
     name: 'Clipy', role: 'O teu agente central', tagline: 'Organizo a equipa e ajudo quando algo corre mal.',
-    shape: 'clip', color: '#f1e7d0', central: true, cwd: agentFolder('Clipy'), approvals: 'ask',
+    shape: 'clip', color: '#e6e8eb', central: true, cwd: agentFolder('Clipy'), approvals: 'ask',
   }, engine);
   save();
 }

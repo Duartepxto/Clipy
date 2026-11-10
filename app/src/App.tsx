@@ -51,7 +51,7 @@ export function App() {
     return () => window.removeEventListener('keydown', k);
   }, []);
 
-  if (!loaded) return <div className="boot"><Face shape="clip" color="#f1e7d0" size={120} state={connected ? 'work' : 'sleep'} /><span>{connected ? 'A carregar…' : 'A ligar ao Clipy…'}</span></div>;
+  if (!loaded) return <div className="boot"><Face shape="clip" color="#e6e8eb" size={120} state={connected ? 'work' : 'sleep'} /><span>{connected ? 'A carregar…' : 'A ligar ao Clipy…'}</span></div>;
   if (!onboarded) return <><TitleBar title="Bem-vindo" /><Onboarding /></>;
 
   const column = ui.newAgent ? <NewAgent teamId={ui.newAgent.teamId} />

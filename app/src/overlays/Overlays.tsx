@@ -84,7 +84,7 @@ export function Inbox() {
   return (
     <div className="inbox" ref={ref}>
       <div className="inbox-h">Precisa de ti</div>
-      {empty && <div className="inbox-empty"><Face shape="clip" color="#f1e7d0" size={60} state="happy" /><span>Tudo tratado.</span></div>}
+      {empty && <div className="inbox-empty"><Face shape="clip" color="#e6e8eb" size={60} state="happy" /><span>Tudo tratado.</span></div>}
       {asking.map((a) => (
         <button key={a.id} onClick={() => openThread(a.id)}><Face shape={a.shape} color={a.color} size={30} state="ask" /><span><b>{a.name}</b> pede aprovação{live[a.id].pending > 1 ? ` (${live[a.id].pending})` : ''}</span></button>
       ))}

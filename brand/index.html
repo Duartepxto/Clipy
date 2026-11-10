@@ -88,8 +88,8 @@
     <div class="grid g2">
       <div class="card tile"><img src="logo/clipy-lockup.svg" alt="Clipy" height="96"><div class="cap">Lockup · fundo escuro (principal)</div></div>
       <div class="card light tile"><img src="logo/clipy-lockup-ink.svg" alt="Clipy" height="96"><div class="cap">Lockup · fundo claro</div></div>
-      <div class="card tile"><img src="logo/clipy-mark.svg" alt="" height="150"><div class="cap">Símbolo</div></div>
-      <div class="card tile"><div class="ui-row" style="gap:28px;align-items:end"><img src="icons/clipy-icon.svg" alt="" height="160"><img src="icons/clipy-icon.svg" alt="" height="64"><img src="icons/favicon.svg" alt="" height="32"><img src="icons/favicon.svg" alt="" height="16"></div><div class="cap">Ícone de app · 1024 → 16 px</div></div>
+      <div class="card tile"><img src="logo/clipy-mark.svg" alt="" height="150"><div class="cap">Símbolo real</div></div><div class="card tile"><img src="logo/clipy-construction.svg" alt="Construção do símbolo" height="260"><div class="cap">Construção</div></div>
+      <div class="card tile"><div class="ui-row" style="gap:28px;align-items:end"><img src="icons/clipy-icon-mac.svg" alt="" height="160"><img src="icons/clipy-icon.svg" alt="" height="64"><img src="icons/favicon.svg" alt="" height="32"><img src="icons/favicon.svg" alt="" height="16"></div><div class="cap">Ícone de app · 1024 → 16 px</div></div>
     </div>
   </section>
 
@@ -146,10 +146,10 @@
 
 <script type="module">
   import { mountAgent, STATES } from './mascot/clipy-particles.js';
-  mountAgent(document.getElementById('hero-clip'), { shape: 'clip', state: 'idle', size: 260, assemble: true });
+  mountAgent(document.getElementById('hero-clip'), { color: '#e6e8eb', shape: 'clip', state: 'idle', size: 260, assemble: true });
 
   const AGENTS = [
-    { name: 'Clipy', role: 'Tu · centro', shape: 'clip', color: '#f1e7d0', state: 'idle' },
+    { name: 'Clipy', role: 'Tu · centro', shape: 'clip', color: '#e6e8eb', state: 'idle' },
     { name: 'Max', role: 'Chief · Eng', shape: 'laptop', color: '#ff8a5c', state: 'work', chief: true },
     { name: 'Nova', role: 'Chief · Research', shape: 'lens', color: '#7db4ff', state: 'talk', chief: true },
     { name: 'Iris', role: 'Testes', shape: 'braces', color: '#ff8a94', state: 'ask' },

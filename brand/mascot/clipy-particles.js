@@ -94,14 +94,15 @@ function build(name) {
 
   let face = { x: 0, y: 0, z: 0.1, s: 0.62 }, fd = false;
   if (name === 'clip') {
-    // mesma geometria do logótipo (brand/scripts/build_logo.py ÷ 100)
+    // a mesma geometria do logótipo (clipe Gem real, brand/scripts/build_logo.py)
+    const k = 1 / 175, cy = 121.25;
     const cp = [
-      [-0.2, 0.28], [-0.2, -0.4], ...arc(0, -0.4, 0.2, PI, 2 * PI),
-      [0.2, 0.5], ...arc(-0.05, 0.5, 0.25, 0, PI),
-      [-0.3, -0.5], ...arc(0.04, -0.5, 0.34, PI, 2 * PI), [0.38, 0.26],
-    ].map(([x, y]) => [(x - 0.04) * 1.14, (y + 0.045) * 1.1]);
-    tube(cp, 0.066, 0, 0.022, 9);
-    face = { x: -0.05, y: -0.34, z: 0.12, s: 0.58 };
+      [-27, 190], [-27, 0], ...arc(0, 0, 27, PI, 2 * PI, 20),
+      [27, 250], ...arc(-7.5, 250, 34.5, 0, PI, 24),
+      [-42, 0], ...arc(0, 0, 42, PI, 2 * PI, 28), [42, 165],
+    ].map(([x, y]) => [x * k * 1.15, (y - cy) * k]);
+    tube(cp, 0.034, 0, 0.018, 8);
+    face = { x: 0, y: (32 - cy) * k, z: 0.06, s: 0.36 };
   } else if (name === 'laptop') {
     const b0 = P.length; slab(rect(-0.72, -0.66, 0.72, 0.2), 0.035, 1, 0.042);
     for (let i = b0; i < P.length; i++) P[i][2] += (P[i][1] - 0.2) * 0.2;

@@ -10,7 +10,7 @@ const out = join(root, 'icons', 'png');
 mkdirSync(out, { recursive: true });
 
 const render = (svgFile, size) =>
-  new Resvg(readFileSync(join(root, svgFile)), { fitTo: { mode: 'width', value: size } }).render().asPng();
+  new Resvg(readFileSync(join(root, svgFile)), { fitTo: { mode: 'width', value: size }, font: { loadSystemFonts: false, fontDirs: [join(root, 'fonts')], defaultFontFamily: 'Geist Mono' } }).render().asPng();
 
 const written = {};
 for (const size of [16, 32, 48, 64, 128, 180, 192, 256, 512, 1024]) {
@@ -22,4 +22,12 @@ for (const size of [16, 32, 48, 64, 128, 180, 192, 256, 512, 1024]) {
 }
 writeFileSync(join(root, 'icons', 'clipy.ico'), await pngToIco([16, 32, 48, 256].map((s) => written[s])));
 writeFileSync(join(root, 'logo', 'clipy-lockup@2x.png'), render('logo/clipy-lockup.svg', 1200));
+writeFileSync(join(out, 'clipy-mac-1024.png'), render('icons/clipy-icon-mac.svg', 1024));
+writeFileSync(join(root, 'logo', 'clipy-construction.png'), render('logo/clipy-construction.svg', 1280));
+// ícones da app de desktop
+const desk = join(root, '..', 'desktop', 'build');
+mkdirSync(desk, { recursive: true });
+writeFileSync(join(desk, 'icon.ico'), readFileSync(join(root, 'icons', 'clipy.ico')));
+writeFileSync(join(desk, 'icon.png'), render('icons/clipy-icon.svg', 1024));
+writeFileSync(join(desk, 'icon-mac.png'), render('icons/clipy-icon-mac.svg', 1024));
 console.log('icons ok');

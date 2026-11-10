@@ -14,23 +14,33 @@ Personalidade: **presente**, **calmo**, **teu** e **brincalhão**.
 
 ## Logótipo
 
+O símbolo é **um clipe a sério**: proporções de um clipe Gem (arame fino,
+comprimento ≈ 3,6 × largura, duas voltas numa ponta e uma na outra, a perna
+interior acaba a meio). Dois olhos creme espreitam dentro da volta interior.
+É um desenho original, sem relação com personagens de outras marcas.
+
+Construção ([`logo/clipy-construction.svg`](logo/clipy-construction.svg)):
+voltas de cima concêntricas (r27 · r42), base r34.5, arame 8, folga 7 entre
+fios, margem mínima à volta igual a um olho.
+
 | Ficheiro | Uso |
 |---|---|
-| `logo/clipy-lockup.svg` | Principal, sobre fundo escuro |
-| `logo/clipy-lockup-ink.svg` | Sobre fundo claro |
-| `logo/clipy-mark.svg` / `-ink` | Símbolo isolado (≥ 24 px) |
+| `logo/clipy-lockup.svg` | Principal: clipe real inclinado + `clipy`, fundo escuro |
+| `logo/clipy-lockup-ink.svg` | Uma cor, fundo claro |
+| `logo/clipy-mark.svg` | Símbolo real (aço, luz de cima à esquerda) |
+| `logo/clipy-mark-flat.svg` / `-ink` | Símbolo plano, uma cor |
 | `logo/clipy-wordmark.svg` / `-ink` | Só o nome |
-| `icons/clipy-icon.svg` + `icons/png/*` + `icons/clipy.ico` | Ícone de app (1024 → 16 px) |
-| `icons/favicon.svg` | ≤ 32 px, sem olhos |
+| `icons/clipy-icon.svg` | Ícone de app (Windows, web) |
+| `icons/clipy-icon-mac.svg` | Ícone macOS: superelipse de 824 px dentro de 1024, com sombra |
+| `icons/favicon.svg` + `icons/png/*` + `icons/clipy.ico` | Tamanhos pequenos: clipe compacto com mais folga entre fios |
 
-O símbolo é um clipe de três curvas em U, traço contínuo e pontas redondas, com
-dois olhos dentro da curva interior. A wordmark usa Bricolage Grotesque 720, em
-minúsculas, com tracking −2%.
+**Sistema responsivo**: real (≥ 64 px) → plano (24–64 px) → compacto (≤ 32 px).
+A wordmark é Bricolage Grotesque 720 em minúsculas, tracking −2%.
 
-**Não fazer:** rodar o clipe, pôr-lhe contorno ou sombra dura, mudar a cor dos
-olhos para outra que não a do fundo ou `--c-eye`, ou esticar o símbolo.
+**Não fazer:** desenhar o clipe com arame grosso de cartoon, pôr-lhe
+sobrancelhas, boca ou braços, mudar as proporções, ou usar sombras duras.
 
-Para gerar tudo outra vez:
+Gerar tudo outra vez:
 
 ```bash
 pip install fonttools brotli

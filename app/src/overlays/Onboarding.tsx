@@ -26,7 +26,7 @@ export function Onboarding() {
           <div className="onb-steps">{STEPS.map((s, i) => <i key={s} className={i <= step ? 'on' : ''} />)}</div>
           <span className="onb-count">{step + 1}/{STEPS.length}</span>
         </div>
-        <div className="onb-hero"><Face shape="clip" color="#f1e7d0" size={170} state={step === 2 ? 'happy' : step === 1 ? 'work' : 'idle'} assemble /></div>
+        <div className="onb-hero"><Face shape="clip" color="#e6e8eb" size={170} state={step === 2 ? 'happy' : step === 1 ? 'work' : 'idle'} assemble /></div>
 
         {step === 0 && (
           <div className="onb-body">
@@ -66,7 +66,7 @@ export function Onboarding() {
                 <span>Engineering (Max, Iris), Research (Nova, Memo) e Personal (Mila). Podes mudar tudo depois.</span>
               </button>
               <button className={template === 'none' ? 'on' : ''} onClick={() => setTemplate('none')}>
-                <div className="tpl-faces"><Face shape="clip" color="#f1e7d0" size={44} /></div>
+                <div className="tpl-faces"><Face shape="clip" color="#e6e8eb" size={44} /></div>
                 <b>Só o Clipy</b>
                 <span>Começas comigo e pedes-me os agentes de que precisas.</span>
               </button>
