@@ -1,0 +1,20 @@
+{
+  "name": "@clipy/brand",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Clipy brand kit: logo, icons, tokens and the particle mascot",
+  "exports": {
+    "./tokens.css": "./tokens.css",
+    "./mascot": "./mascot/clipy-particles.js"
+  },
+  "scripts": {
+    "build:logo": "python scripts/build_logo.py",
+    "build:icons": "node scripts/build_icons.mjs",
+    "build": "pnpm build:logo && pnpm build:icons"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "png-to-ico": "2.1.8"
+  }
+}
