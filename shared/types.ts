@@ -1,0 +1,182 @@
+// Tipos partilhados entre o servidor e a app.
+// Só sintaxe "apagável" (sem enums) para correr direto no Node 24.
+
+export type EngineId = 'claude' | 'opencode';
+export type Shape = 'clip' | 'laptop' | 'braces' | 'lens' | 'globe' | 'book' | 'doc' | 'mail' | 'you';
+export type FaceState = 'idle' | 'work' | 'talk' | 'ask' | 'sleep' | 'happy' | 'stalled';
+/** ask: pede antes de qualquer ação · edits: edita ficheiros sozinho · auto: faz tudo sozinho */
+export type ApprovalLevel = 'ask' | 'edits' | 'auto';
+export type Effort = 'low' | 'medium' | 'high' | 'max';
+
+export interface Team {
+  id: string;
+  name: string;
+  color: string;
+  chiefId: string | null;
+  createdAt: number;
+}
+
+export interface Agent {
+  id: string;
+  name: string;
+  role: string;
+  /** frase curta de personalidade, aparece no retrato */
+  tagline: string;
+  shape: Shape;
+  color: string;
+  teamId: string | null;
+  /** o agente central (Clipy) — organiza os outros */
+  central?: boolean;
+  engine: EngineId;
+  model: string;
+  effort: Effort;
+  cwd: string;
+  instructions: string;
+  approvals: ApprovalLevel;
+  voice?: string;
+  memory: boolean;
+  createdAt: number;
+  /** posição no mapa definida pelo utilizador (coordenadas do mundo) */
+  pos?: { x: number; y: number } | null;
+}
+
+export interface Thread {
+  id: string;
+  agentId: string;
+  title: string;
+  engineSessionId: string | null;
+  createdAt: number;
+  updatedAt: number;
+  /** origem: o utilizador, uma rotina ou outro agente */
+  origin?: { kind: 'user' } | { kind: 'routine'; routineId: string } | { kind: 'agent'; agentId: string };
+  archived?: boolean;
+}
+
+export type ItemStatus = 'running' | 'ok' | 'error';
+
+export type Item =
+  | { id: string; ts: number; kind: 'user'; text: string; from?: string; files?: string[] }
+  | { id: string; ts: number; kind: 'text'; text: string; streaming?: boolean }
+  | { id: string; ts: number; kind: 'thinking'; text: string; streaming?: boolean }
+  | {
+      id: string; ts: number; kind: 'tool'; toolId: string; name: string; title: string;
+      input?: string; output?: string; status: ItemStatus; category?: ToolCategory; paths?: string[];
+    }
+  | {
+      id: string; ts: number; kind: 'approval'; reqId: string; tool: string; title: string; detail: string;
+      status: 'pending' | 'allowed' | 'denied' | 'expired'; always?: boolean;
+    }
+  | { id: string; ts: number; kind: 'artifact'; artifactId: string }
+  | { id: string; ts: number; kind: 'proposal'; proposalId: string }
+  | { id: string; ts: number; kind: 'handoff'; toAgentId: string; fromAgentId: string; text: string; threadId?: string }
+  | { id: string; ts: number; kind: 'notice'; text: string; tone: 'info' | 'error' | 'auth' }
+  | { id: string; ts: number; kind: 'turn'; durationMs: number; costUsd?: number; stop?: string };
+
+export type ToolCategory = 'read' | 'edit' | 'run' | 'search' | 'web' | 'agent' | 'show' | 'other';
+
+export interface Artifact {
+  id: string;
+  agentId: string;
+  threadId: string;
+  title: string;
+  note?: string;
+  kind: 'file' | 'url' | 'screen';
+  path?: string;
+  url?: string;
+  mime?: string;
+  createdAt: number;
+}
+
+export interface ProposedAgent {
+  name: string;
+  role: string;
+  tagline?: string;
+  shape: Shape;
+  color: string;
+  team?: string;
+  engine?: EngineId;
+  model?: string;
+  instructions?: string;
+  approvals?: ApprovalLevel;
+}
+
+export interface Proposal {
+  id: string;
+  agentId: string;
+  threadId: string;
+  summary: string;
+  teams: { name: string; color: string }[];
+  agents: ProposedAgent[];
+  status: 'pending' | 'accepted' | 'declined';
+  createdAt: number;
+}
+
+export interface Routine {
+  id: string;
+  agentId: string;
+  title: string;
+  prompt: string;
+  schedule: { kind: 'daily'; time: string; days?: number[] } | { kind: 'interval'; minutes: number };
+  enabled: boolean;
+  lastRunAt: number | null;
+  createdAt: number;
+}
+
+/** Estado vivo de um agente (não persistido) */
+export interface Live {
+  state: FaceState;
+  /** etiqueta curta no mapa, ex. "testing · 48/118" */
+  label: string | null;
+  /** última frase dita, aparece como balão no mapa */
+  bubble: string | null;
+  runningThreads: string[];
+  pending: number;
+  context?: { used: number; size: number; costUsd?: number };
+}
+
+export interface EngineInfo {
+  id: EngineId;
+  name: string;
+  installed: boolean;
+  version: string | null;
+  models: { id: string; name: string }[];
+  defaultModel: string;
+  signInHint: string;
+}
+
+export interface Profile {
+  name: string;
+  onboarded: boolean;
+  createdAt: number;
+}
+
+export interface Snapshot {
+  profile: Profile;
+  teams: Team[];
+  agents: Agent[];
+  threads: Thread[];
+  artifacts: Artifact[];
+  proposals: Proposal[];
+  routines: Routine[];
+  live: Record<string, Live>;
+  engines: EngineInfo[];
+  host: { platform: string; home: string; version: string };
+}
+
+/** Mensagens do servidor para a app (WebSocket) */
+export type ServerEvent =
+  | { type: 'snapshot'; data: Snapshot }
+  | { type: 'agent'; agent: Agent }
+  | { type: 'agent:removed'; id: string }
+  | { type: 'team'; team: Team }
+  | { type: 'team:removed'; id: string }
+  | { type: 'thread'; thread: Thread }
+  | { type: 'item'; threadId: string; item: Item }
+  | { type: 'live'; agentId: string; live: Live }
+  | { type: 'artifact'; artifact: Artifact }
+  | { type: 'proposal'; proposal: Proposal }
+  | { type: 'routine'; routine: Routine }
+  | { type: 'routine:removed'; id: string }
+  | { type: 'profile'; profile: Profile }
+  | { type: 'handoff'; from: string; to: string }
+  | { type: 'engines'; engines: EngineInfo[] };

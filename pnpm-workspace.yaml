@@ -1,0 +1,13 @@
+packages:
+  - "."
+  - "app"
+  - "desktop"
+  - "brand"
+onlyBuiltDependencies:
+  - electron
+  - esbuild
+  - "@resvg/resvg-js"
+allowBuilds:
+  electron: true
+  esbuild: true
+  "@resvg/resvg-js": true

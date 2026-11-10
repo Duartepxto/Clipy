@@ -1,0 +1,32 @@
+{
+  "name": "clipy",
+  "private": true,
+  "version": "0.2.0",
+  "description": "Agents that stick with you — a tua equipa de agentes de IA num mapa à tua volta.",
+  "license": "Apache-2.0",
+  "author": "Duarte Peixoto",
+  "homepage": "https://github.com/Duartepxto/Clipy",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "packageManager": "pnpm@12.15.0",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:server": "node --watch server/src/index.ts",
+    "dev:app": "pnpm --filter @clipy/app dev",
+    "dev:desktop": "pnpm --filter @clipy/desktop dev",
+    "typecheck": "tsc -p server && tsc -p app",
+    "test": "node --test \"server/test/*.test.ts\"",
+    "build": "pnpm --filter @clipy/app build && node scripts/bundle-server.mjs",
+    "package:win": "pnpm build && pnpm --filter @clipy/desktop package:win",
+    "package:mac": "pnpm build && pnpm --filter @clipy/desktop package:mac"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "@types/ws": "^8.18.1",
+    "esbuild": "^0.25.12",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
+  }
+}
