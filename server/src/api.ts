@@ -51,7 +51,7 @@ function json(res: ServerResponse, data: unknown, status = 200): void {
 const pick = <T extends object>(src: any, keys: (keyof T)[]): Partial<T> =>
   Object.fromEntries(keys.filter((k) => src[k] !== undefined).map((k) => [k, src[k]])) as Partial<T>;
 
-const AGENT_KEYS: (keyof Agent)[] = ['name', 'role', 'tagline', 'shape', 'color', 'teamId', 'engine', 'model', 'effort', 'cwd', 'instructions', 'approvals', 'voice', 'speak', 'web', 'mcpServers', 'memory', 'pos'];
+const AGENT_KEYS: (keyof Agent)[] = ['askPeers', 'alwaysAllow', 'name', 'role', 'tagline', 'shape', 'color', 'teamId', 'engine', 'model', 'effort', 'cwd', 'instructions', 'approvals', 'voice', 'speak', 'web', 'mcpServers', 'memory', 'pos'];
 const RESET_KEYS = new Set(['engine', 'model', 'effort', 'cwd', 'approvals', 'instructions', 'name', 'role', 'tagline', 'teamId', 'web', 'mcpServers']);
 
 function needAgent(idv: string) { const a = findAgent(idv); if (!a) throw new HttpError(404, 'agente não encontrado'); return a; }
@@ -202,11 +202,42 @@ on('PATCH', '/api/agents/:id', async (req, res, [aid]) => {
     if (!isAbsolute(patch.cwd)) throw new HttpError(400, 'a pasta tem de ser um caminho absoluto');
     mkdirSync(patch.cwd, { recursive: true });
   }
+  applyAgentPatch(a, patch, 'Alterou');
+  json(res, a);
+});
+
+/** Aplica alterações a um agente e regista-as no histórico (com os valores antigos, para desfazer). */
+function applyAgentPatch(a: Agent, patch: Partial<Agent>, verb: string) {
+  const prev: Record<string, unknown> = {}, next: Record<string, unknown> = {};
+  for (const k of Object.keys(patch) as (keyof Agent)[]) {
+    if (JSON.stringify(a[k]) !== JSON.stringify(patch[k])) { prev[k] = a[k] ?? null; next[k] = patch[k] ?? null; }
+  }
   Object.assign(a, patch);
   if (Object.keys(patch).some((k) => RESET_KEYS.has(k))) resetAgent(a.id);
   save();
   bus.emit({ type: 'agent', agent: a });
+  const keys = Object.keys(prev).filter((k) => k !== 'pos');
+  if (keys.length) logActivity({ kind: 'agent-edit', agentId: a.id, text: `${verb}: ${keys.join(', ')}`, prev, next });
+}
+on('GET', '/api/agents/:id/history', (_q, res, [aid]) => {
+  needAgent(aid);
+  json(res, readActivity(1500).filter((e) => e.kind === 'agent-edit' && e.agentId === aid).slice(0, 80));
+});
+on('POST', '/api/agents/:id/undo', async (req, res, [aid]) => {
+  const a = needAgent(aid);
+  const b = await body(req);
+  const entry = readActivity(1500).find((e) => e.id === b.entryId && e.agentId === aid && e.prev);
+  if (!entry?.prev) throw new HttpError(404, 'alteração não encontrada');
+  applyAgentPatch(a, entry.prev as Partial<Agent>, 'Desfez');
   json(res, a);
+});
+on('POST', '/api/agents/:id/screen', (_q, res, [aid]) => {
+  const a = needAgent(aid);
+  const art = { id: id('a_'), agentId: a.id, threadId: '', title: `Ecrã de ${a.name}`, kind: 'screen' as const, createdAt: now() };
+  db.artifacts.push(art);
+  save();
+  bus.emit({ type: 'artifact', artifact: art });
+  json(res, art);
 });
 on('DELETE', '/api/agents/:id', async (_q, res, [aid]) => {
   const a = needAgent(aid);

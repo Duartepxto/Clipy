@@ -3,7 +3,7 @@ import type { Agent, Item } from '../../../shared/types.ts';
 import { pickFiles } from '../bridge.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon } from '../ui/Icon.tsx';
-import { api, closeFocus, loadThread, sendMessage, setThread, setUi, useStore } from '../store.ts';
+import { api, closeFocus, loadThread, sendMessage, setColW, setThread, setUi, useStore } from '../store.ts';
 import { Approval, ArtifactCard, AssistantText, group, Handoff, Notice, ProposalCard, Thinking, ToolGroup, TurnMeta, UserMsg } from './Items.tsx';
 
 const EMPTY: Item[] = [];
@@ -36,6 +36,7 @@ export function ChatColumn({ agent }: { agent: Agent }) {
   const streamingText = items.some((i) => (i.kind === 'text' || i.kind === 'thinking') && i.streaming);
   const st = live?.state || 'idle';
   const toolSteps = useStore((s) => s.settings.toolSteps);
+  const wide = useStore((s) => s.ui.colW) > 600;
 
   return (
     <aside className="column" aria-label={`Conversa com ${agent.name}`}>
@@ -48,6 +49,7 @@ export function ChatColumn({ agent }: { agent: Agent }) {
             <Icon name="chevDown" size={13} />
           </button>
         </div>
+        <button className="icon-btn" title={wide ? 'Chat mais pequeno' : 'Chat maior'} onClick={() => setColW(wide ? 420 : 780)}><Icon name={wide ? 'zoomOut' : 'fit'} size={15} /></button>
         <button className="icon-btn" title="Nova conversa" onClick={() => { setThread(agent.id, null); setList(false); }}><Icon name="plus" size={15} /></button>
         <button className="icon-btn" title="Fechar" onClick={closeFocus}><Icon name="x" size={15} /></button>
         {list && (

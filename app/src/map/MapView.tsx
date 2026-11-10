@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Agent, FaceState } from '../../../shared/types.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon } from '../ui/Icon.tsx';
-import { api, closeFocus, openAgent, openChannel, setUi, showArtifact, useStore } from '../store.ts';
-import { SystemsRing } from '../agent/SystemsRing.tsx';
+import { api, closeFocus, getState, openAgent, openChannel, setUi, showArtifact, useStore } from '../store.ts';
+import { focusLayout, Revolver } from '../agent/Revolver.tsx';
 import { Sky } from '../ui/Sky.tsx';
 import { FlowsCanvas } from './FlowsCanvas.tsx';
 import { bounds, layout, line } from './layout.ts';
@@ -61,6 +61,8 @@ export function MapView({ rightInset }: { rightInset: number }) {
   const pos = (id: string) => chPos[id] || posAgent(id);
   const focus = ui.focus ? agents.find((a) => a.id === ui.focus) : null;
   const mapW = size.w - rightInset;
+  const panelOpen = !!ui.panel && !ui.stage;
+  const fl = focusLayout(mapW, size.h, panelOpen);
 
   useLayoutEffect(() => {
     const el = ref.current!;
@@ -87,11 +89,11 @@ export function MapView({ rightInset }: { rightInset: number }) {
       const p = nodes.get(focus.id);
       if (!p) return;
       const k = portrait ? 0.9 : 1;
-      const sx = portrait ? 0 : -rightInset / 2;
-      setCam({ k, x: -p.x * k + sx, y: -p.y * k - size.h * 0.03 });
+      // o agente (com o revólver) fica no meio do mapa, ou à esquerda quando há um painel aberto
+      setCam({ k, x: (portrait ? 0 : fl.x - size.w / 2) - p.x * k, y: -p.y * k - size.h * 0.02 });
     } else fit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focus?.id, rightInset, size.w, size.h, agents.length, teams.length]);
+  }, [focus?.id, rightInset, size.w, size.h, agents.length, teams.length, fl.x]);
 
   // ── pan, zoom e arrastar agentes ──
   const gesture = useRef<{ kind: 'pan' | 'node'; id?: string; sx: number; sy: number; cx: number; cy: number; moved: boolean } | null>(null);
@@ -144,6 +146,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
     const k = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.closest('input, textarea, select, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (getState().ui.focus && e.key.startsWith('Arrow')) return;
       const step = e.shiftKey ? 240 : 90;
       if (e.key === 'ArrowLeft') kb.current.pan(step, 0);
       else if (e.key === 'ArrowRight') kb.current.pan(-step, 0);
@@ -273,11 +276,10 @@ export function MapView({ rightInset }: { rightInset: number }) {
       </div>
       <FlowsCanvas flows={flows} cam={cam} size={size} pos={(id) => (nodes.has(id) || drag[id] || chPos[id] ? pos(id) : null)} colorOf={(id) => agents.find((a) => a.id === id)?.color || '#fff'} hotLinks={hotLinks} />
       {focus && !portrait && !animating && (
-        <SystemsRing
+        <Revolver
           agent={focus}
           at={{ x: size.w / 2 + cam.x + pos(focus.id).x * cam.k, y: size.h / 2 + cam.y + pos(focus.id).y * cam.k }}
-          room={mapW}
-          height={size.h}
+          R={fl.R}
         />
       )}
 

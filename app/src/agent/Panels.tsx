@@ -87,19 +87,19 @@ const DAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
 export function RoutinesPanel({ agent }: { agent: Agent }) {
   const routines = useStore((s) => s.routines.filter((r) => r.agentId === agent.id));
-  const [draft, setDraft] = useState<{ title: string; prompt: string; kind: 'daily' | 'interval'; time: string; minutes: number; days: number[] } | null>(null);
+  const [draft, setDraft] = useState<{ title: string; prompt: string; kind: 'daily' | 'interval' | 'once'; time: string; minutes: number; days: number[]; at: string } | null>(null);
   const save = async () => {
     if (!draft?.prompt.trim()) return;
     await api('POST', '/api/routines', {
       agentId: agent.id, title: draft.title || draft.prompt.slice(0, 40), prompt: draft.prompt,
-      schedule: draft.kind === 'daily' ? { kind: 'daily', time: draft.time, days: draft.days } : { kind: 'interval', minutes: draft.minutes },
+      schedule: draft.kind === 'daily' ? { kind: 'daily', time: draft.time, days: draft.days } : draft.kind === 'once' ? { kind: 'once', at: new Date(draft.at).getTime() || Date.now() + 3_600_000 } : { kind: 'interval', minutes: draft.minutes },
     });
     setDraft(null);
   };
   return (
     <section className="panel">
       <PanelHead icon="clock" title="Rotinas" sub={`trabalho que ${agent.name} faz sozinho`}>
-        {!draft && <button className="btn sm primary" onClick={() => setDraft({ title: '', prompt: '', kind: 'daily', time: '09:00', minutes: 60, days: [1, 2, 3, 4, 5] })}><Icon name="plus" size={13} /> Nova rotina</button>}
+        {!draft && <button className="btn sm primary" onClick={() => setDraft({ title: '', prompt: '', kind: 'daily', time: '09:00', minutes: 60, days: [1, 2, 3, 4, 5], at: new Date(Date.now() + 3_600_000).toISOString().slice(0, 16) })}><Icon name="plus" size={13} /> Nova rotina</button>}
       </PanelHead>
       <div className="routines">
         {draft && (
@@ -107,11 +107,14 @@ export function RoutinesPanel({ agent }: { agent: Agent }) {
             <input placeholder="Nome (ex.: Resumo da manhã)" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
             <textarea rows={3} placeholder={`O que ${agent.name} deve fazer…`} value={draft.prompt} onChange={(e) => setDraft({ ...draft, prompt: e.target.value })} />
             <div className="routine-when">
-              <select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as 'daily' | 'interval' })}>
+              <select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as 'daily' | 'interval' | 'once' })}>
                 <option value="daily">Todos os dias às</option>
                 <option value="interval">A cada</option>
+                <option value="once">Uma vez, em</option>
               </select>
-              {draft.kind === 'daily' ? (
+              {draft.kind === 'once' ? (
+                <input type="datetime-local" value={draft.at} onChange={(e) => setDraft({ ...draft, at: e.target.value })} />
+              ) : draft.kind === 'daily' ? (
                 <>
                   <input type="time" value={draft.time} onChange={(e) => setDraft({ ...draft, time: e.target.value })} />
                   <div className="days">{DAYS.map((d, i) => <button key={i} className={draft.days.includes(i) ? 'on' : ''} onClick={() => setDraft({ ...draft, days: draft.days.includes(i) ? draft.days.filter((x) => x !== i) : [...draft.days, i] })}>{d}</button>)}</div>
@@ -130,14 +133,32 @@ export function RoutinesPanel({ agent }: { agent: Agent }) {
   );
 }
 
+/** Próxima execução (mesma regra do servidor). */
+function nextRunAt(r: Routine): number | null {
+  if (!r.enabled) return null;
+  const t = Date.now();
+  if (r.schedule.kind === 'once') return r.lastRunAt ? null : r.schedule.at;
+  if (r.schedule.kind === 'interval') return (r.lastRunAt || r.createdAt) + Math.max(5, r.schedule.minutes) * 60_000;
+  const [h, m] = r.schedule.time.split(':').map(Number);
+  const days = r.schedule.days?.length ? r.schedule.days : [0, 1, 2, 3, 4, 5, 6];
+  for (let i = 0; i < 8; i++) {
+    const d = new Date(t); d.setDate(d.getDate() + i); d.setHours(h || 0, m || 0, 0, 0);
+    if (d.getTime() > t && days.includes(d.getDay())) return d.getTime();
+  }
+  return null;
+}
+
 function RoutineRow({ r, agent }: { r: Routine; agent: Agent }) {
-  const when = r.schedule.kind === 'daily'
-    ? `${r.schedule.days && r.schedule.days.length < 7 ? r.schedule.days.map((d) => DAYS[d]).join(' ') : 'todos os dias'} às ${r.schedule.time}`
-    : `a cada ${r.schedule.minutes} min`;
+  const when = r.schedule.kind === 'once'
+    ? `uma vez · ${new Date(r.schedule.at).toLocaleString()}`
+    : r.schedule.kind === 'daily'
+      ? `${r.schedule.days && r.schedule.days.length < 7 ? r.schedule.days.map((d) => DAYS[d]).join(' ') : 'todos os dias'} às ${r.schedule.time}`
+      : `a cada ${r.schedule.minutes} min`;
+  const next = nextRunAt(r);
   return (
     <div className={`routine ${r.enabled ? '' : 'off'}`}>
       <Face shape={agent.shape} color={agent.color} size={36} paused={!r.enabled} state={r.enabled ? 'idle' : 'sleep'} />
-      <div className="routine-txt"><b>{r.title}</b><span>{when}{r.lastRunAt ? ` · última vez ${new Date(r.lastRunAt).toLocaleString()}` : ''}</span></div>
+      <div className="routine-txt"><b>{r.title}</b><span>{when}{next ? ` · próxima ${new Date(next).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}{r.lastRunAt ? ` · última ${new Date(r.lastRunAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ' · ainda não correu'}</span></div>
       <button className="btn sm" onClick={() => void api('POST', `/api/routines/${r.id}/run`)}>Correr agora</button>
       <button className={`switch ${r.enabled ? 'on' : ''}`} role="switch" aria-checked={r.enabled} onClick={() => void api('PATCH', `/api/routines/${r.id}`, { enabled: !r.enabled })}><i /></button>
       <button className="icon-btn" title="Apagar" onClick={() => void api('DELETE', `/api/routines/${r.id}`)}><Icon name="trash" size={14} /></button>

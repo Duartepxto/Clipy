@@ -198,6 +198,12 @@ function onEngine(run: Run, e: EngineEvent) {
       break;
     }
     case 'permission': {
+      // o que já permitiste "sempre" passa sem perguntar (e vê-se na conversa)
+      if (findAgent(run.agentId)?.alwaysAllow?.includes(e.tool)) {
+        addItem(tid, { kind: 'approval', reqId: e.reqId, tool: e.tool, title: e.title, detail: e.detail, status: 'allowed', always: true });
+        run.engine.answer(e.reqId, 'allow');
+        break;
+      }
       const item = addItem(tid, { kind: 'approval', reqId: e.reqId, tool: e.tool, title: e.title, detail: e.detail, status: 'pending' });
       run.approvals.set(e.reqId, item.id);
       refreshLive(run.agentId);
@@ -344,11 +350,34 @@ export function stop(threadId: string) {
   run.engine.interrupt();
 }
 
+const customAsk = new Map<string, (ok: boolean) => void>();
+
+/** Pede-te uma aprovação por iniciativa do Clipy (não da engine); resolve com a tua decisão. */
+export function askUser(threadId: string, title: string, detail: string): Promise<boolean> {
+  const run = runs.get(threadId);
+  const reqId = id('ask_');
+  const item = addItem(threadId, { kind: 'approval', reqId, tool: 'clipy_ask_agent', title, detail, status: 'pending' });
+  if (run) { run.approvals.set(reqId, item.id); refreshLive(run.agentId); }
+  return new Promise((ok) => customAsk.set(reqId, ok));
+}
+
 export function answer(threadId: string, itemId: string, decision: 'allow' | 'deny' | 'always') {
   const run = runs.get(threadId);
   const item = getItem(threadId, itemId);
   if (!item || item.kind !== 'approval' || item.status !== 'pending') return;
   emitItem(threadId, { ...item, status: decision === 'deny' ? 'denied' : 'allowed', always: decision === 'always' });
+  // "sempre": guarda a ferramenta na lista do agente (revogável na ficha de aprovações)
+  if (decision === 'always' && run) {
+    const a = findAgent(run.agentId);
+    if (a && !(a.alwaysAllow || []).includes(item.tool)) { a.alwaysAllow = [...(a.alwaysAllow || []), item.tool]; save(); bus.emit({ type: 'agent', agent: a }); }
+  }
+  const custom = customAsk.get(item.reqId);
+  if (custom) {
+    customAsk.delete(item.reqId);
+    if (run) { run.approvals.delete(item.reqId); refreshLive(run.agentId); }
+    custom(decision !== 'deny');
+    return;
+  }
   if (run) {
     run.approvals.delete(item.reqId);
     run.engine.answer(item.reqId, decision);

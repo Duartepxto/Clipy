@@ -57,7 +57,7 @@ async function scene(name, s) {
   if (s.actions) {
     for (let i = 0; i < 60; i++) { if (await fetch(API + '/api/snapshot').then(() => true).catch(() => false)) break; await sleep(250); }
     const snap = await j('GET', '/api/snapshot');
-    for (const a of snap.agents) if (a.engine === 'opencode' && a.model !== MODEL) await j('PATCH', `/api/agents/${a.id}`, { model: MODEL });
+    for (const a of snap.agents) if (a.engine !== 'opencode' || a.model !== MODEL) await j('PATCH', `/api/agents/${a.id}`, { engine: 'opencode', model: MODEL });
     // a gravação começa ~1 s depois do servidor + o atraso da cena
     const t0 = Date.now() + s.delay + 900;
     for (const [at, who, text] of s.actions) {

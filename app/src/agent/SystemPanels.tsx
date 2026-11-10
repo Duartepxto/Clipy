@@ -4,8 +4,13 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Agent, ApprovalLevel, Effort, Item, McpServer } from '../../../shared/types.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
+import { pickFolder } from '../bridge.ts';
 import { api, openAgent, setThread, setUi, showArtifact, useStore } from '../store.ts';
 import { FilesPanel } from './Panels.tsx';
+
+function Row2({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return <div className="set-line"><div className="set-line-t"><b>{title}</b>{hint && <span>{hint}</span>}</div><div className="set-line-c">{children}</div></div>;
+}
 
 export function PanelHead({ icon, title, sub, children }: { icon: IconName; title: string; sub?: string; children?: React.ReactNode }) {
   return (
@@ -81,6 +86,7 @@ export function ComputerPanel({ agent }: { agent: Agent }) {
     return (
       <div className="tabbed">
         <Tabs tab={tab} setTab={setTab} />
+        <ComputerBar agent={agent} />
         <FilesPanel agent={agent} />
       </div>
     );
@@ -89,6 +95,7 @@ export function ComputerPanel({ agent }: { agent: Agent }) {
     <section className="panel">
       <PanelHead icon="terminal" title="Computador" sub={agent.cwd} />
       <Tabs tab={tab} setTab={setTab} inside />
+      <ComputerBar agent={agent} />
       <div className="sp-body">
         {!cmds.length && <div className="empty-panel"><Icon name="terminal" size={26} /><p>Ainda não correu comandos.</p></div>}
         {cmds.map(({ threadId, item }) => item.kind === 'tool' && (
@@ -102,6 +109,18 @@ export function ComputerPanel({ agent }: { agent: Agent }) {
     </section>
   );
 }
+/** Onde trabalha: este computador, na pasta escolhida; e o ecrã ao vivo. */
+function ComputerBar({ agent }: { agent: Agent }) {
+  const live = useStore((s) => s.live[agent.id]);
+  return (
+    <div className="comp-bar">
+      <span className="comp-where"><Icon name="screen" size={14} /><b>Este computador</b><em className="mono">{agent.cwd}</em></span>
+      <button className="btn sm" onClick={async () => { const p = await pickFolder(agent.cwd); if (p) await patch(agent, { cwd: p }); }}>Mudar pasta…</button>
+      <button className="btn sm" onClick={async () => { const art = await api<{ id: string }>('POST', `/api/agents/${agent.id}/screen`); showArtifact(art.id); }}>{live?.runningThreads.length ? 'Ver ecrã ao vivo' : 'Ver ecrã'}</button>
+    </div>
+  );
+}
+
 function Tabs({ tab, setTab, inside }: { tab: string; setTab: (t: 'files' | 'commands') => void; inside?: boolean }) {
   return (
     <div className={`tabs ${inside ? 'inside' : ''}`}>
@@ -199,6 +218,16 @@ export function ApprovalsPanel({ agent }: { agent: Agent }) {
             <button key={l.id} className={`level ${agent.approvals === l.id ? 'on' : ''} ${l.id}`} onClick={() => void patch(agent, { approvals: l.id })}>
               <b>{l.name}</b><span>{l.long}</span>
             </button>
+          ))}
+        </div>
+        <Row2 title="Pedir antes de contactar outros agentes" hint={`${agent.name} só fala com um colega depois de tu aprovares.`}>
+          <button className={`switch ${agent.askPeers ? 'on' : ''}`} role="switch" aria-checked={!!agent.askPeers} onClick={() => void patch(agent, { askPeers: !agent.askPeers })}><i /></button>
+        </Row2>
+        <div className="sp-k">Sempre permitido · toca para revogar</div>
+        {!(agent.alwaysAllow || []).length && <p className="hint">Nada ainda. Quando escolheres “Permitir sempre” num pedido, a ferramenta fica aqui.</p>}
+        <div className="allow-list">
+          {(agent.alwaysAllow || []).map((t) => (
+            <button key={t} className="allow-chip" title="Revogar" onClick={() => void patch(agent, { alwaysAllow: (agent.alwaysAllow || []).filter((x) => x !== t) })}>{t}<Icon name="x" size={11} /></button>
           ))}
         </div>
         <div className="sp-k">Pedidos recentes</div>
@@ -385,3 +414,36 @@ export function ThreadsPanel({ agent }: { agent: Agent }) {
   );
 }
 
+
+// ── Histórico de alterações, com desfazer (como no Orbit) ──
+const LABEL: Record<string, string> = {
+  name: 'nome', role: 'papel', tagline: 'personalidade', shape: 'forma', color: 'cor', teamId: 'equipa', engine: 'engine', model: 'modelo', effort: 'esforço',
+  cwd: 'pasta', instructions: 'instruções', approvals: 'aprovações', voice: 'voz', speak: 'ler em voz alta', web: 'web', mcpServers: 'apps', askPeers: 'pedir antes de contactar',
+  alwaysAllow: 'sempre permitido', memory: 'memória',
+};
+const show = (v: unknown) => { const t = typeof v === 'string' ? v : JSON.stringify(v); return t === undefined || t === 'null' ? '—' : t.length > 38 ? t.slice(0, 37) + '…' : t; };
+
+export function HistoryPanel({ agent }: { agent: Agent }) {
+  const [list, setList] = useState<{ id: string; ts: number; text: string; prev?: Record<string, unknown>; next?: Record<string, unknown> }[] | null>(null);
+  const reload = () => api<typeof list>('GET', `/api/agents/${agent.id}/history`).then(setList);
+  useEffect(() => { void reload(); }, [agent.id, agent]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <section className="panel">
+      <PanelHead icon="undo" title="Histórico" sub="todas as alterações às definições deste agente" />
+      <div className="sp-body">
+        {list && !list.length && <div className="empty-panel"><Icon name="undo" size={26} /><p>Ainda sem alterações. Quando mudares algo na ficha, no engine ou nas aprovações, aparece aqui e podes desfazer.</p></div>}
+        {list?.map((e) => (
+          <div key={e.id} className="hist-row">
+            <div className="hist-t">
+              {Object.keys(e.next || {}).filter((k) => k !== 'pos').map((k) => (
+                <div key={k}><b>{LABEL[k] || k}</b><span className="old">{show(e.prev?.[k])}</span><Icon name="chevron" size={11} /><span className="new">{show(e.next?.[k])}</span></div>
+              ))}
+              <em>{when(e.ts)}</em>
+            </div>
+            <button className="btn sm" onClick={async () => { await api('POST', `/api/agents/${agent.id}/undo`, { entryId: e.id }); void reload(); }}>Desfazer</button>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

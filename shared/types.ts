@@ -11,7 +11,9 @@ export type Effort = 'low' | 'medium' | 'high' | 'max';
 /** Sistemas à volta de um agente (cada um abre o seu painel). */
 export type SystemKey =
   | 'profile' | 'engine' | 'memory' | 'skills' | 'voice' | 'usage' | 'threads'
-  | 'computer' | 'browser' | 'apps' | 'approvals' | 'routines' | 'shown' | 'activity';
+  | 'computer' | 'browser' | 'apps' | 'approvals' | 'routines' | 'shown' | 'activity' | 'history'
+  // definições gerais: vivem no Clipy, o agente central
+  | 'me' | 'keys' | 'phone' | 'data' | 'about';
 
 /** Servidor MCP extra dado a um agente ("Apps"). */
 export type McpServer =
@@ -44,6 +46,10 @@ export interface Agent {
   instructions: string;
   approvals: ApprovalLevel;
   voice?: string;
+  /** pede-te antes de contactar outros agentes */
+  askPeers?: boolean;
+  /** ferramentas/comandos que já permitiste "sempre" (revogáveis) */
+  alwaysAllow?: string[];
   /** lê as respostas em voz alta */
   speak?: boolean;
   /** pode usar a web (pesquisa e abrir páginas) */
@@ -131,7 +137,7 @@ export interface Routine {
   agentId: string;
   title: string;
   prompt: string;
-  schedule: { kind: 'daily'; time: string; days?: number[] } | { kind: 'interval'; minutes: number };
+  schedule: { kind: 'daily'; time: string; days?: number[] } | { kind: 'interval'; minutes: number } | { kind: 'once'; at: number };
   enabled: boolean;
   lastRunAt: number | null;
   createdAt: number;
@@ -204,7 +210,7 @@ export interface Channel {
   createdAt: number;
 }
 
-export interface ActivityEntry { id: string; ts: number; kind: string; text: string; agentId?: string }
+export interface ActivityEntry { id: string; ts: number; kind: string; text: string; agentId?: string; prev?: Record<string, unknown>; next?: Record<string, unknown> }
 
 export interface Snapshot {
   profile: Profile;

@@ -3,23 +3,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { Settings, ThemeId } from '../../../shared/types.ts';
 import { desktop, isDesktop, isMac, openPath } from '../bridge.ts';
 import { Face } from '../ui/Face.tsx';
-import { Icon, type IconName } from '../ui/Icon.tsx';
+import { Icon } from '../ui/Icon.tsx';
 import { api, setUi, useStore } from '../store.ts';
 import { startTour } from './Tour.tsx';
-
-const TABS: { id: string; label: string; icon: IconName }[] = [
-  { id: 'perfil', label: 'Perfil', icon: 'users' },
-  { id: 'geral', label: 'Geral', icon: 'sliders' },
-  { id: 'aparencia', label: 'Aparência', icon: 'sparkle' },
-  { id: 'engines', label: 'Engines', icon: 'terminal' },
-  { id: 'ligacoes', label: 'Chaves e ligações', icon: 'globe' },
-  { id: 'telemovel', label: 'Telemóvel', icon: 'phone' },
-  { id: 'uso', label: 'Uso', icon: 'gauge' },
-  { id: 'atividade', label: 'Atividade', icon: 'clock' },
-  { id: 'skills', label: 'Skills', icon: 'code' },
-  { id: 'copias', label: 'Cópias de segurança', icon: 'folder' },
-  { id: 'sobre', label: 'Ajuda e sobre', icon: 'info' },
-];
 
 const patch = (p: Partial<Settings>) => api('PATCH', '/api/settings', p);
 
@@ -46,42 +32,28 @@ const THEMES: { id: ThemeId; name: string; sub: string; colors: [string, string,
   { id: 'oceano', name: 'Oceano', sub: 'azuis-petróleo e bolhas', colors: ['#04121c', '#16415c', '#5fd0f0'] },
 ];
 
-export function SettingsPage() {
-  const tab = useStore((s) => s.ui.settingsTab);
+/** Só a aparência tem página própria (a roda no canto). O resto vive no Clipy e em cada agente. */
+export function AppearancePage() {
   return (
     <div className="stage-slot settings-slot" style={{ right: 0 }}>
-      <section className="settings-page">
-        <nav className="set-nav">
-          <div className="set-nav-h">Definições</div>
-          {TABS.map((t) => <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setUi({ settingsTab: t.id })}><Icon name={t.icon} size={15} />{t.label}</button>)}
-        </nav>
+      <section className="settings-page appearance">
         <div className="set-body">
           <button className="icon-btn set-x" onClick={() => setUi({ settings: false })} aria-label="Fechar"><Icon name="x" size={16} /></button>
-          {tab === 'perfil' && <Perfil />}
-          {tab === 'geral' && <Geral />}
-          {tab === 'aparencia' && <Aparencia />}
-          {tab === 'engines' && <Engines />}
-          {tab === 'ligacoes' && <Chaves />}
-          {tab === 'telemovel' && <Telemovel />}
-          {tab === 'uso' && <Uso />}
-          {tab === 'atividade' && <Atividade />}
-          {tab === 'skills' && <Skills />}
-          {tab === 'copias' && <Copias />}
-          {tab === 'sobre' && <Sobre />}
+          <Aparencia />
         </div>
       </section>
     </div>
   );
 }
 
-function Perfil() {
+export function Perfil() {
   const profile = useStore((s) => s.profile);
   const s = useStore((s) => s.settings);
   const [name, setName] = useState(profile.name);
   const [about, setAbout] = useState(s.aboutMe);
   return (
     <>
-      <h2>Perfil</h2>
+      <h2 className="set-h">Perfil</h2>
       <p className="set-lead">O que os teus agentes sabem sobre ti.</p>
       <Row title="O teu nome" hint="Como os agentes te tratam."><input className="set-input" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name !== profile.name && void api('PATCH', '/api/profile', { name })} /></Row>
       <Row title="Sobre ti" hint="Vai no contexto de todos os agentes: profissão, preferências, língua, como gostas de ser tratado." stack>
@@ -91,12 +63,12 @@ function Perfil() {
   );
 }
 
-function Geral() {
+export function Geral() {
   const s = useStore((s) => s.settings);
   const engines = useStore((s) => s.engines);
   return (
     <>
-      <h2>Geral</h2>
+      <h2 className="set-h">Geral</h2>
       <p className="set-lead">Como a app e os agentes novos se comportam.</p>
       <Row title="Engine dos agentes novos"><Seg value={s.defaultEngine} options={engines.map((e) => ({ id: e.id, name: e.name }))} onChange={(v) => void patch({ defaultEngine: v })} /></Row>
       <Row title="Esforço dos agentes novos"><Seg value={s.defaultEffort} options={[{ id: 'low', name: 'baixo' }, { id: 'medium', name: 'médio' }, { id: 'high', name: 'alto' }, { id: 'max', name: 'máximo' }]} onChange={(v) => void patch({ defaultEffort: v })} /></Row>
@@ -116,7 +88,7 @@ function Aparencia() {
   const s = useStore((s) => s.settings);
   return (
     <>
-      <h2>Aparência</h2>
+      <h2 className="set-h">Aparência</h2>
       <p className="set-lead">Escolhe o céu por trás dos teus agentes.</p>
       <div className="themes">
         {THEMES.map((t) => (
@@ -142,12 +114,12 @@ function Aparencia() {
   );
 }
 
-function Engines() {
+export function Engines() {
   const engines = useStore((s) => s.engines);
   const [busy, setBusy] = useState(false);
   return (
     <>
-      <h2>Engines</h2>
+      <h2 className="set-h">Engines</h2>
       <p className="set-lead">O Clipy usa as CLIs de agentes que já tens, com as tuas contas. Não guarda palavras-passe.</p>
       {engines.map((e) => (
         <div key={e.id} className="set-card">
@@ -169,12 +141,12 @@ const KEYS: { name: string; label: string; hint: string }[] = [
   { name: 'GEMINI_API_KEY', label: 'Google Gemini', hint: 'modelos Gemini no OpenCode' },
   { name: 'GROQ_API_KEY', label: 'Groq', hint: 'inferência rápida' },
 ];
-function Chaves() {
+export function Chaves() {
   const keys = useStore((s) => s.settings.keys);
   const [draft, setDraft] = useState<Record<string, string>>({});
   return (
     <>
-      <h2>Chaves e ligações</h2>
+      <h2 className="set-h">Chaves e ligações</h2>
       <p className="set-lead">Chaves de API para as engines. Ficam num ficheiro só teu em <code>~/.clipy/keys.json</code>; a app nunca as volta a mostrar.</p>
       {KEYS.map((k) => (
         <Row key={k.name} title={k.label} hint={k.hint}>
@@ -189,10 +161,10 @@ function Chaves() {
   );
 }
 
-function Telemovel() {
+export function Telemovel() {
   return (
     <>
-      <h2>Telemóvel</h2>
+      <h2 className="set-h">Telemóvel</h2>
       <p className="set-lead">Em breve.</p>
       <div className="set-card soon">
         <span className="engine-ic"><Icon name="phone" size={18} /></span>
@@ -202,7 +174,7 @@ function Telemovel() {
   );
 }
 
-function Uso() {
+export function Uso() {
   const agents = useStore((s) => s.agents);
   const [u, setU] = useState<Record<string, { turns: number; tokens: number; costUsd: number }> | null>(null);
   useEffect(() => { void api<typeof u>('GET', '/api/usage').then(setU); }, []);
@@ -211,7 +183,7 @@ function Uso() {
   const max = Math.max(1, ...rows.map((r) => r.tokens || r.turns * 1000));
   return (
     <>
-      <h2>Uso</h2>
+      <h2 className="set-h">Uso</h2>
       <p className="set-lead">Últimos 7 dias, como as engines reportam.</p>
       <div className="stats">
         <div><b>{tot.turns}</b><span>respostas</span></div>
@@ -231,12 +203,12 @@ function Uso() {
   );
 }
 
-function Atividade() {
+export function Atividade() {
   const [list, setList] = useState<{ id: string; ts: number; kind: string; text: string }[] | null>(null);
   useEffect(() => { void api<typeof list>('GET', '/api/activity').then(setList); }, []);
   return (
     <>
-      <h2>Atividade</h2>
+      <h2 className="set-h">Atividade</h2>
       <p className="set-lead">O que mudou e o que aprovaste.</p>
       {list && !list.length && <p className="hint">Ainda sem registos.</p>}
       {list?.map((e) => (
@@ -246,26 +218,13 @@ function Atividade() {
   );
 }
 
-function Skills() {
-  const [list, setList] = useState<{ name: string; description: string; path: string }[] | null>(null);
-  useEffect(() => { void api<typeof list>('GET', '/api/skills').then(setList); }, []);
-  return (
-    <>
-      <h2>Skills</h2>
-      <p className="set-lead">Saberes que as engines carregam quando precisam, em <code>~/.claude/skills</code>.</p>
-      {list && !list.length && <p className="hint">Nenhuma skill instalada. Uma skill é uma pasta com um ficheiro <code>SKILL.md</code>.</p>}
-      {list?.map((k) => <div key={k.path} className="app-row"><span className="app-ic"><Icon name="code" size={15} /></span><div><b>{k.name}</b><span>{k.description || 'sem descrição'}</span></div></div>)}
-    </>
-  );
-}
-
-function Copias() {
+export function Copias() {
   const [msg, setMsg] = useState<string | null>(null);
   const [dir, setDir] = useState('');
   useEffect(() => { void api<{ home: string }>('GET', '/api/data-dir').then((d) => setDir(d.home)); }, []);
   return (
     <>
-      <h2>Cópias de segurança</h2>
+      <h2 className="set-h">Cópias de segurança</h2>
       <p className="set-lead">Tudo o que o Clipy guarda fica no teu computador, em <code>{dir}</code>.</p>
       <Row title="Exportar tudo" hint="Agentes, equipas, conversas, rotinas e definições num ficheiro JSON na pasta Transferências. Não inclui chaves de API.">
         <button className="btn" onClick={async () => { const r = await api<{ file: string }>('POST', '/api/backup'); setMsg(r.file); }}>Exportar</button>
@@ -276,11 +235,11 @@ function Copias() {
   );
 }
 
-function Sobre() {
+export function Sobre() {
   const host = useStore((s) => s.host);
   return (
     <>
-      <h2>Ajuda e sobre</h2>
+      <h2 className="set-h">Ajuda e sobre</h2>
       <Row title="Tour do Clipy" hint="O Clipy mostra-te a app outra vez."><button className="btn" onClick={startTour}>Ver o tour</button></Row>
       <div className="set-card">
         <Face shape="clip" color="#e6e8eb" size={64} />

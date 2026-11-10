@@ -8,6 +8,7 @@ export type Panel = SystemKey;
 export interface Flow { id: number; path: string[]; color: string; at: number; kind: 'ask' | 'reply' | 'handoff'; label: string }
 
 export interface UiState {
+  colW: number;                 // largura da coluna do chat
   newChannel: boolean;
   channel: string | null;       // canal aberto na coluna
   settingsTab: string;          // separador das definições
@@ -55,8 +56,21 @@ let state: State = {
   teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [], channels: [], settings: DEFAULT_CLIENT_SETTINGS, live: {}, engines: [],
   host: { platform: '', home: '', version: '' },
   items: {}, flows: [],
-  ui: { newChannel: false, channel: null, settingsTab: 'perfil', focus: null, panel: null, chatOpen: false, thread: {}, stage: null, palette: false, inbox: false, settings: false, newAgent: null, recipient: null, seen: loadSeen() },
+  ui: { colW: loadColW(), newChannel: false, channel: null, settingsTab: 'perfil', focus: null, panel: null, chatOpen: false, thread: {}, stage: null, palette: false, inbox: false, settings: false, newAgent: null, recipient: null, seen: loadSeen() },
 };
+
+const COL_MIN = 340;
+function loadColW(): number {
+  try { const n = Number(localStorage.getItem('clipy.colW')); if (n >= COL_MIN && n <= 1200) return n; } catch { /* sem storage */ }
+  return 420;
+}
+export const colMax = () => Math.min(980, Math.round(window.innerWidth * 0.66));
+/** Muda a largura da coluna do chat (arrastar ou botão maior/menor). */
+export function setColW(w: number) {
+  const n = Math.round(Math.max(COL_MIN, Math.min(colMax(), w)));
+  try { localStorage.setItem('clipy.colW', String(n)); } catch { /* sem storage */ }
+  setUi({ colW: n });
+}
 
 function loadSeen(): Record<string, true> {
   try { return JSON.parse(localStorage.getItem('clipy.seen') || '{}'); } catch { return {}; }

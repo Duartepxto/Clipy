@@ -466,10 +466,6 @@ code, .mono { font-family: var(--f-mono); font-size: .92em; }
 .tour-actions { display: flex; align-items: center; gap: 6px; margin-top: 14px; }
 .intro { position: fixed; inset: 42px 0 0; background: var(--c-night); overflow: hidden; cursor: default; }
 .intro-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.intro-go { position: absolute; left: 50%; bottom: 9%; width: 52px; height: 52px; margin-left: -26px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--c-text) 8%, transparent); border: 1px solid var(--c-line-strong); color: var(--c-text); opacity: 0; transform: translateY(10px); transition: opacity .7s, transform .7s, background .2s; pointer-events: none; }
-.intro-go.on { opacity: 1; transform: none; pointer-events: auto; }
-.intro-go.on::after { content: ""; position: absolute; inset: -1px; border-radius: 50%; border: 1px solid var(--c-amber); opacity: 0; animation: receive 2.2s ease-out infinite; }
-.intro-go:hover { background: color-mix(in srgb, var(--c-text) 16%, transparent); }
 .splash { position: fixed; inset: 0; background: var(--c-night); z-index: 300; animation: fadein .3s; }
 .splash-drag { position: absolute; left: 0; right: 0; top: 0; height: 42px; -webkit-app-region: drag; }
 .splash .intro-canvas { top: 0; }
@@ -549,3 +545,27 @@ code, .mono { font-family: var(--f-mono); font-size: .92em; }
 .onb-log li { display: flex; align-items: center; gap: 12px; font-size: 15px; color: var(--c-text-2); animation: pop .45s cubic-bezier(.2,.9,.3,1.2) both; }
 .onb-mark { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--c-surface-2); color: var(--c-night); transition: background .3s; }
 .onb-mark.done { background: var(--c-mint); }
+
+/* ── chat redimensionável e painel ao lado do revólver ── */
+.col-resize { position: absolute; left: -5px; top: 0; bottom: 0; width: 10px; cursor: col-resize; z-index: 60; touch-action: none; }
+.col-resize::after { content: ""; position: absolute; left: 4px; top: 50%; width: 3px; height: 44px; margin-top: -22px; border-radius: 2px; background: var(--c-line-strong); opacity: 0; transition: opacity .2s, background .2s; }
+.col-resize:hover::after, .col-resize.on::after { opacity: 1; background: var(--c-text-3); }
+.stage-slot.beside { background: none; backdrop-filter: none; padding: 14px 12px 14px 0; }
+.stage-slot.beside > * { animation: slidein .5s cubic-bezier(.2,.8,.2,1); }
+.panel .set-content h2, .panel .set-h { font: 500 10.5px var(--f-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--c-text-3); margin-top: 18px; }
+.panel .set-content h2:first-child { margin-top: 0; }
+.panel .set-line { padding: 12px 0; }
+.settings-page.appearance { max-width: 920px; margin: 0 auto; }
+
+/* ── abertura: clipe pequeno, olá em várias línguas, passos ── */
+.opening { position: absolute; inset: 0; }
+.opening .intro-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.opening-text { position: absolute; left: 0; right: 0; top: 64%; display: flex; flex-direction: column; align-items: center; gap: 14px; min-height: 120px; }
+.greet { font: 700 clamp(30px, 4.6vw, 52px)/1.1 var(--f-display); letter-spacing: -.03em; animation: greet-in 680ms cubic-bezier(.2,.8,.2,1) both; }
+.greet.still { animation: none; }
+@keyframes greet-in { 0% { opacity: 0; transform: translateY(10px); filter: blur(8px); } 22% { opacity: 1; transform: none; filter: none; } 78% { opacity: 1; filter: none; } 100% { opacity: 0; transform: translateY(-6px); filter: blur(6px); } }
+.greet.still { opacity: 1; }
+.step { display: flex; align-items: center; gap: 10px; font: 500 13px var(--f-mono); letter-spacing: .04em; color: var(--c-text-2); animation: pop .45s cubic-bezier(.2,.9,.3,1.2) both; }
+.opening-bar { width: min(260px, 50vw); height: 2px; border-radius: 1px; background: var(--c-surface-3); overflow: hidden; margin-top: 6px; }
+.opening-bar i { display: block; height: 100%; background: var(--c-amber); transform-origin: left; transition: transform .2s linear; }
+.splash.in-onb { z-index: 5; }

@@ -6,7 +6,7 @@ import { isAbsolute, resolve } from 'node:path';
 import type { Artifact, Proposal, ProposedAgent, Shape } from '../../shared/types.ts';
 import { bus } from './bus.ts';
 import { mimeOf } from './files.ts';
-import { addItem, createThread, resolveToken, send, setLabel, waitTurn } from './runtime.ts';
+import { addItem, askUser, createThread, resolveToken, send, setLabel, waitTurn } from './runtime.ts';
 import { db, findAgent, save } from './store.ts';
 import { id, now } from './util.ts';
 
@@ -84,6 +84,7 @@ const tools: Tool[] = [
       if (!target) throw new Error(`Não há nenhum agente chamado ${a.agent}. Usa clipy_list_agents.`);
       if (target.id === ctx.agentId) throw new Error('Não podes pedir trabalho a ti próprio.');
       const from = findAgent(ctx.agentId)!;
+      if (from.askPeers && !(await askUser(ctx.threadId, `Falar com ${target.name}`, String(a.message)))) return `${db.profile.name || 'O utilizador'} recusou que contactes ${target.name}.`;
       const thread = createThread(target.id, String(a.message), { kind: 'agent', agentId: from.id });
       addItem(ctx.threadId, { kind: 'handoff', fromAgentId: from.id, toAgentId: target.id, text: String(a.message), threadId: thread.id });
       bus.emit({ type: 'handoff', from: from.id, to: target.id, text: String(a.message).slice(0, 80) });

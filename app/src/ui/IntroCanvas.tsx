@@ -16,9 +16,9 @@ const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const segLen = (g: Seg) => (g.t === 'l' ? Math.hypot(g.b[0] - g.a[0], g.b[1] - g.a[1]) : Math.abs(g.a1 - g.a0) * g.r);
 
-interface Props { mode?: 'full' | 'boot'; onFormed?: () => void; still?: boolean }
+interface Props { frac?: number; cy?: number; onFormed?: () => void; still?: boolean }
 
-export function IntroCanvas({ mode = 'full', onFormed, still = false }: Props) {
+export function IntroCanvas({ frac = 0.5, cy = 0.5, onFormed, still = false }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const done = useRef(onFormed);
   done.current = onFormed;
@@ -36,10 +36,10 @@ export function IntroCanvas({ mode = 'full', onFormed, still = false }: Props) {
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const full = mode === 'full';
-    const clipH = clamp(Math.min(H * (full ? 0.58 : 0.54), 420), 170, 420);
+    const full = frac > 0.4;
+    const clipH = clamp(Math.min(H * frac, 420), 130, 420);
     const sc = clipH / CLIP_H;
-    const cx = W / 2, cyC = H * 0.5;
+    const cx = W / 2, cyC = H * cy;
     const tilt0 = (-10 * PI) / 180;
 
     // ── partículas do clipe (coordenadas locais, centradas no clipe) ──
@@ -179,7 +179,7 @@ export function IntroCanvas({ mode = 'full', onFormed, still = false }: Props) {
     };
     raf = requestAnimationFrame(frame);
     return () => { dead = true; cancelAnimationFrame(raf); window.removeEventListener('pointermove', onMove); };
-  }, [mode, still]);
+  }, [frac, cy, still]);
 
   return <canvas ref={ref} className="intro-canvas" aria-hidden="true" />;
 }

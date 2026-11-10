@@ -7,6 +7,7 @@ import { now } from './util.ts';
 
 export function nextRun(r: Routine, from = now()): number | null {
   if (!r.enabled) return null;
+  if (r.schedule.kind === 'once') return r.lastRunAt ? null : r.schedule.at;
   if (r.schedule.kind === 'interval') {
     const step = Math.max(5, r.schedule.minutes) * 60_000;
     return (r.lastRunAt || r.createdAt) + step;
@@ -25,6 +26,7 @@ export function nextRun(r: Routine, from = now()): number | null {
 export function runRoutine(r: Routine) {
   if (!findAgent(r.agentId)) return;
   r.lastRunAt = now();
+  if (r.schedule.kind === 'once') r.enabled = false;
   save();
   bus.emit({ type: 'routine', routine: r });
   send(r.agentId, r.prompt, { origin: { kind: 'routine', routineId: r.id } });

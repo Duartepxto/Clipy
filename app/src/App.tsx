@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { RoutinesPanel, ShownPanel } from './agent/Panels.tsx';
-import { ActivityPanel, AppsPanel, ApprovalsPanel, BrowserPanel, ComputerPanel, EnginePanel, MemoryPanel, SkillsPanel, ThreadsPanel, UsagePanel, VoicePanel } from './agent/SystemPanels.tsx';
+import { ActivityPanel, AppsPanel, ApprovalsPanel, BrowserPanel, ComputerPanel, EnginePanel, HistoryPanel, MemoryPanel, SkillsPanel, ThreadsPanel, UsagePanel, VoicePanel } from './agent/SystemPanels.tsx';
 import { Sheet } from './agent/Sheet.tsx';
 import { isDesktop, isMac } from './bridge.ts';
 import { ChatColumn } from './chat/Chat.tsx';
@@ -9,15 +9,15 @@ import { MapView } from './map/MapView.tsx';
 import { NewAgent } from './overlays/NewAgent.tsx';
 import { Onboarding } from './overlays/Onboarding.tsx';
 import { Inbox, Palette } from './overlays/Overlays.tsx';
-import { SettingsPage } from './overlays/SettingsPage.tsx';
+import { AppearancePage } from './overlays/SettingsPage.tsx';
+import { AboutPanel, DataPanel, KeysPanel, MePanel, PhonePanel } from './overlays/GlobalPanels.tsx';
+import { focusLayout } from './agent/Revolver.tsx';
 import { Tour, tourDone } from './overlays/Tour.tsx';
 import { Stage } from './stage/Stage.tsx';
 import { Face } from './ui/Face.tsx';
-import { IntroCanvas } from './ui/IntroCanvas.tsx';
+import { Opening } from './overlays/Opening.tsx';
 import { Icon } from './ui/Icon.tsx';
-import { closeFocus, getState, openAgent, sendMessage, setUi, useStore } from './store.ts';
-
-const COL_W = 420;
+import { closeFocus, colMax, getState, openAgent, sendMessage, setColW, setUi, useStore } from './store.ts';
 
 export function App() {
   const loaded = useStore((s) => s.loaded);
@@ -29,10 +29,16 @@ export function App() {
   const live = useStore((s) => s.live);
   const channels = useStore((s) => s.channels);
   const focus = agents.find((a) => a.id === ui.focus) || null;
-  const [narrow, setNarrow] = useState(window.innerWidth < 900);
+  const [win, setWin] = useState({ w: window.innerWidth, h: window.innerHeight });
+  const narrow = win.w < 900;
   const [tour, setTour] = useState(false);
-  const [splashMin, setSplashMin] = useState(false);
-  useEffect(() => { const t = setTimeout(() => setSplashMin(true), 2100); return () => clearTimeout(t); }, []);
+  const [opened, setOpened] = useState(false);
+  const firstRun = useRef(false);
+  const profileName = useStore((s) => s.profile.name);
+  useEffect(() => {
+    if (loaded && !onboarded) firstRun.current = true;
+    if (loaded && onboarded && firstRun.current) setOpened(true); // o primeiro arranque já teve a sua abertura
+  }, [loaded, onboarded]);
   const settings = useStore((s) => s.settings);
 
   // tema, tipo de letra e tamanho vêm das definições
@@ -55,7 +61,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const r = () => setNarrow(window.innerWidth < 900);
+    const r = () => setWin({ w: window.innerWidth, h: window.innerHeight });
     window.addEventListener('resize', r);
     return () => window.removeEventListener('resize', r);
   }, []);
@@ -82,15 +88,9 @@ export function App() {
     return () => window.removeEventListener('keydown', k);
   }, []);
 
-  if (!loaded || (onboarded && !splashMin)) {
-    return (
-      <div className="splash">
-        <div className="splash-drag" />
-        <IntroCanvas mode="boot" still={settings.reduceMotion} />
-      </div>
-    );
-  }
+  if (!loaded) return <div className="splash"><div className="splash-drag" /></div>;
   if (!onboarded) return <><TitleBar title="Bem-vindo" /><Onboarding /></>;
+  if (!opened) return <div className="splash"><div className="splash-drag" /><Opening name={profileName} ready={connected} still={settings.reduceMotion} onDone={() => setOpened(true)} /></div>;
 
   const channel = ui.channel ? channels.find((c) => c.id === ui.channel) || null : null;
   const column = ui.newChannel ? <NewChannel />
@@ -98,18 +98,22 @@ export function App() {
     : channel ? <ChannelColumn channel={channel} />
     : focus && ui.chatOpen ? <ChatColumn agent={focus} />
     : null;
-  const colW = column ? (narrow ? window.innerWidth : COL_W) : 0;
+  const colW = column ? (narrow ? win.w : Math.min(ui.colW, colMax())) : 0;
   const art = ui.stage ? artifacts.find((a) => a.id === ui.stage!.artifactId) : null;
   const artAgent = art ? agents.find((a) => a.id === art.agentId) : null;
   const pending = Object.values(live).reduce((n, l) => n + (l.pending || 0), 0);
   const title = focus ? focus.name : ui.newAgent ? 'Novo agente' : ui.newChannel ? 'Novo canal' : channel ? `#${channel.name}` : ui.settings ? 'Definições' : 'Mapa da equipa';
 
+  // com um sistema aberto, o agente e o revólver ficam à esquerda e o painel abre ao lado
+  const beside = focus && ui.panel && !art && !ui.settings ? focusLayout(win.w - colW, win.h - 42, true) : null;
+  const sideOk = beside && beside.wide ? beside : null;
   let stage: React.ReactNode = null;
-  if (ui.settings) stage = <SettingsPage />;
+  if (ui.settings) stage = <AppearancePage />;
   else if (art && artAgent) stage = <Stage artifact={art} agent={artAgent} />;
   else if (focus && ui.panel) {
     const P = { profile: Sheet, engine: EnginePanel, memory: MemoryPanel, skills: SkillsPanel, voice: VoicePanel, usage: UsagePanel, threads: ThreadsPanel,
-      computer: ComputerPanel, browser: BrowserPanel, apps: AppsPanel, approvals: ApprovalsPanel, routines: RoutinesPanel, shown: ShownPanel, activity: ActivityPanel }[ui.panel];
+      computer: ComputerPanel, browser: BrowserPanel, apps: AppsPanel, approvals: ApprovalsPanel, routines: RoutinesPanel, shown: ShownPanel, activity: ActivityPanel, history: HistoryPanel,
+      me: MePanel, keys: KeysPanel, phone: PhonePanel, data: DataPanel, about: AboutPanel }[ui.panel] as (p: { agent: typeof focus }) => React.ReactElement;
     stage = <P key={ui.panel} agent={focus} />;
   }
 
@@ -118,9 +122,16 @@ export function App() {
       <TitleBar title={title} pending={pending} />
       <main className="main">
         <MapView rightInset={narrow ? 0 : colW} />
-        {stage && (ui.settings ? stage : <div className="stage-slot" style={{ right: narrow ? 0 : colW }}>{stage}</div>)}
+        {stage && (ui.settings ? stage : sideOk
+          ? <div className="stage-slot beside" style={{ left: sideOk.panelLeft, right: colW }}>{stage}</div>
+          : <div className="stage-slot" style={{ right: narrow ? 0 : colW }}>{stage}</div>)}
         {!focus && !ui.newAgent && !ui.newChannel && !ui.settings && <MapComposer />}
-        {column && <div className="column-slot" data-tour="column" style={{ width: colW }}>{column}</div>}
+        {column && (
+          <div className="column-slot" data-tour="column" style={{ width: colW }}>
+            {!narrow && <ColResize />}
+            {column}
+          </div>
+        )}
         {!connected && <div className="offline">Ligação ao Clipy perdida — a tentar outra vez…</div>}
       </main>
       {ui.palette && <Palette />}
@@ -181,5 +192,23 @@ function MapComposer() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Pega à esquerda do chat: arrasta para o fazer maior ou menor; duplo clique repõe. */
+function ColResize() {
+  const [drag, setDrag] = useState(false);
+  return (
+    <div
+      className={`col-resize ${drag ? 'on' : ''}`}
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Redimensionar o chat"
+      onDoubleClick={() => setColW(420)}
+      onPointerDown={(e) => { try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch { /* sem ponteiro ativo */ } setDrag(true); }}
+      onPointerMove={(e) => { if (drag) setColW(window.innerWidth - e.clientX); }}
+      onPointerUp={() => setDrag(false)}
+      onPointerCancel={() => setDrag(false)}
+    />
   );
 }

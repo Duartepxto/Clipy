@@ -4,44 +4,92 @@
 
 **Agents that stick with you.**
 
-A tua equipa de agentes de IA, num mapa à tua volta: no computador e no telemóvel.
+A tua equipa de agentes de IA num mapa à tua volta. No computador, com as tuas contas.
+
+<img src="docs/media/intro.gif" alt="As partículas juntam-se e formam o Clipy" width="760">
+
+<sub>Tudo o que vês aqui é a app real, gravada por um script (<code>scripts/record-demo.mjs</code>), com agentes a trabalhar de verdade.</sub>
 
 </div>
 
 ---
 
-> 🚧 **Em construção.** O Clipy é a reconstrução do [Solar](https://github.com/Duartepxto/Solar).
-> Este repositório evolui por versões; vê as [tags](../../tags) e o [CHANGELOG](CHANGELOG.md).
+## O que é
 
-## O que vai ser
+O Clipy corre os agentes de IA que já usas (**Claude Code** e **OpenCode**) e põe-nos num mapa vivo à tua volta. Cada agente é uma personagem de partículas cuja cara mostra o que está a fazer. Falas com eles, vês o trabalho a passar de um para o outro, aprovas o que importa.
 
-- **Um mapa da tua equipa.** Tu ao centro, as equipas à volta, cada agente uma personagem de partículas cuja cara mostra o que está a fazer.
-- **Agentes a sério.** Cada agente corre uma CLI que já usas (Claude Code e OpenCode primeiro), no teu computador e com as tuas contas.
-- **Um chat ao estilo do Claude,** com passos de trabalho recolhíveis, artefactos ao lado e aprovações na própria conversa.
-- **"Quero mostrar-te":** o agente põe no canvas o que fez, seja uma página, um PDF, um diff ou o ecrã do computador dele ao vivo.
-- **No telemóvel:** um design próprio, com Live Activities no ecrã de bloqueio quando um agente trabalha ou precisa de ti.
+### Uma equipa que trabalha
 
-O plano completo está em [PLANO.md](PLANO.md).
+Tu ao centro, as equipas à volta, cada uma com um Chief. Quando pedes algo, o pedido viaja pelo mapa com uma etiqueta do que leva, chega ao agente (que pulsa ao recebê-lo) e a resposta volta pelo mesmo caminho.
+
+<p align="center"><img src="docs/media/team.gif" alt="Três agentes a trabalhar ao mesmo tempo no mapa" width="760"></p>
+
+### Dentro de cada agente
+
+Clica num agente e a câmara voa até ele. À volta ficam os sistemas dele, ligados por linhas retas: à esquerda quem é (ficha, engine, memória, skills, voz, uso, conversas), à direita o que faz (computador, browser, apps, aprovações, rotinas, o que te mostrou, atividade). Quando usa um, vês os dados a entrar pela linha.
+
+<p align="center"><img src="docs/media/systems.gif" alt="O anel de sistemas de um agente enquanto trabalha" width="760"></p>
+
+### Agentes que falam uns com os outros
+
+Um agente pede ajuda a outro com `clipy_ask_agent`; o pedido e a resposta viajam no mapa. Em **canais**, vários agentes conversam contigo e entre eles, passando a vez com `@Nome`.
+
+<p align="center"><img src="docs/media/handoff.gif" alt="O Clipy pede à Nova e a resposta volta" width="760"></p>
+
+### E mais
+
+- **Chat ao estilo do Claude:** markdown, código com copiar, passos de trabalho recolhíveis, raciocínio, aprovações no próprio fio da conversa.
+- **“Quer mostrar-te”:** o agente põe no palco uma página, um PDF, uma imagem, código ou o ecrã do computador, à escala real.
+- **Rotinas:** trabalho agendado que cada agente faz sozinho.
+- **Cinco temas** com fundo animado: Brasa, Noite estrelada, Pôr do sol, Aurora e Oceano.
+- **Tour guiado** pelo próprio Clipy na primeira vez.
+- **Local primeiro:** os dados ficam em `~/.clipy`; as chaves de API num ficheiro à parte que a app nunca volta a mostrar.
+
+## Instalar
+
+Descarrega o instalador da [última release](../../releases/latest): `.exe` para Windows, `.dmg` para Mac. Precisas de pelo menos uma engine instalada e com sessão iniciada:
+
+```bash
+npm i -g @anthropic-ai/claude-code   # depois: claude  →  /login
+npm i -g opencode-ai                 # depois: opencode auth login
+```
+
+## Correr a partir do código
+
+Requisitos: Node 24+ e pnpm.
+
+```bash
+git clone https://github.com/Duartepxto/Clipy && cd Clipy
+pnpm install
+pnpm dev                 # servidor (8877) + app (http://127.0.0.1:5277)
+pnpm dev:desktop         # a janela de desktop (Electron)
+pnpm test                # testes do servidor
+pnpm package:win         # instalador Windows  (ou package:mac num Mac)
+```
 
 ## Estrutura
 
 | Pasta | Conteúdo |
 |---|---|
-| [`brand/`](brand/) | Marca: logótipo, ícones, tokens, fontes e o motor de partículas do mascote ([BRAND.md](brand/BRAND.md)) |
-| [`design/prototype/`](design/prototype/) | Protótipo de referência (Solar Demo) |
+| [`server/`](server/) | Servidor local: drivers do Claude Code e do OpenCode, runtime, MCP próprio, canais, rotinas, API e WebSocket |
+| [`app/`](app/) | Interface (React + Vite): mapa, agentes, chat, definições, temas |
+| [`desktop/`](desktop/) | App Electron para Windows e Mac |
+| [`shared/`](shared/) | Tipos partilhados entre servidor e app |
+| [`brand/`](brand/) | Marca: logótipo, ícones, tokens, fontes e o motor de partículas ([BRAND.md](brand/BRAND.md)) |
+| [`design/prototype/`](design/prototype/) | Protótipo de referência |
+| [`scripts/`](scripts/) | Desenvolvimento, empacotamento e gravação dos GIFs |
+
+Como funciona por dentro: cada conversa tem a sua sessão de engine (`claude -p` em stream-json, ou `opencode acp`). Os agentes recebem um servidor MCP do Clipy com `clipy_show`, `clipy_status`, `clipy_ask_agent`, `clipy_list_agents` e, o Clipy central, `clipy_propose`.
 
 ## Roadmap
 
 | Versão | Conteúdo |
 |---|---|
-| **v0.1 · marca** | Nome, logótipo, ícones, tokens, mascote vivo, livro de marca ✅ |
-| v0.2 · fundações | Monorepo, runtime de agentes, desktop a arrancar |
-| v0.3 · mapa | Mapa de equipas com agentes reais |
-| v0.4 · dentro do agente | Chat, ficha do agente, aprovações |
-| v0.5 · mostrar-te | Artefactos, palco, ecrã ao vivo |
-| v0.6 · telemóvel | iPhone (Live Activity) e Android |
-| v1.0 | Site, trailer, release |
+| v0.1 · marca | Nome, logótipo em partículas, tokens, mascote vivo ✅ |
+| **v0.2 · app de desktop** | Mapa, agentes, chat, canais, definições, temas, tour ✅ |
+| v0.3 · telemóvel | App própria (lista, não canvas), aprovações no ecrã de bloqueio |
+| v1.0 | Site, trailer, Codex e mais engines |
 
 ## Licença
 
-Fontes sob SIL OFL 1.1 (ver `brand/fonts/`). A licença do código é definida em v0.2.
+Apache-2.0. Fontes (Bricolage Grotesque, Geist, Geist Mono) sob SIL OFL 1.1, em `brand/fonts/`.
