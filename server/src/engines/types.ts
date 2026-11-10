@@ -27,6 +27,8 @@ export interface EngineOptions {
   mcpServers: McpServer[];
   /** se pode usar a web */
   web: boolean;
+  /** chaves de API guardadas nas definições (variáveis de ambiente) */
+  env: Record<string, string>;
   emit: (e: EngineEvent) => void;
 }
 

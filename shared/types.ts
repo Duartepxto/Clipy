@@ -71,7 +71,7 @@ export type ItemStatus = 'running' | 'ok' | 'error';
 
 export type Item =
   | { id: string; ts: number; kind: 'user'; text: string; from?: string; files?: string[] }
-  | { id: string; ts: number; kind: 'text'; text: string; streaming?: boolean }
+  | { id: string; ts: number; kind: 'text'; text: string; streaming?: boolean; from?: string }
   | { id: string; ts: number; kind: 'thinking'; text: string; streaming?: boolean }
   | {
       id: string; ts: number; kind: 'tool'; toolId: string; name: string; title: string;
@@ -167,6 +167,45 @@ export interface Profile {
   createdAt: number;
 }
 
+export type ThemeId = 'brasa' | 'noite' | 'por-do-sol' | 'aurora' | 'oceano';
+
+/** Definições gerais da app (como no Orbit: perfil, geral, aparência…). */
+export interface Settings {
+  // perfil
+  aboutMe: string;
+  // geral
+  defaultEngine: EngineId;
+  defaultEffort: Effort;
+  parallelThreads: number;
+  autoRetry: boolean;
+  archiveAfterDays: number;
+  launchAtLogin: boolean;
+  // aparência
+  theme: ThemeId;
+  font: 'geist' | 'system' | 'mono';
+  fontSize: number;
+  toolSteps: 'collapsed' | 'expanded' | 'hidden';
+  sendKey: 'enter' | 'mod-enter';
+  sounds: boolean;
+  notifications: boolean;
+  reduceMotion: boolean;
+  // ligações: que chaves existem (o valor nunca sai do servidor)
+  keys: Record<string, boolean>;
+}
+
+export interface Channel {
+  id: string;
+  name: string;
+  memberIds: string[];
+  /** quem responde: o Chief/primeiro membro, todos, ou só quem for mencionado */
+  rule: 'lead' | 'everyone' | 'mentions';
+  leadId: string | null;
+  threadId: string;
+  createdAt: number;
+}
+
+export interface ActivityEntry { id: string; ts: number; kind: string; text: string; agentId?: string }
+
 export interface Snapshot {
   profile: Profile;
   teams: Team[];
@@ -175,6 +214,8 @@ export interface Snapshot {
   artifacts: Artifact[];
   proposals: Proposal[];
   routines: Routine[];
+  channels: Channel[];
+  settings: Settings;
   live: Record<string, Live>;
   engines: EngineInfo[];
   host: { platform: string; home: string; version: string };
@@ -195,5 +236,8 @@ export type ServerEvent =
   | { type: 'routine'; routine: Routine }
   | { type: 'routine:removed'; id: string }
   | { type: 'profile'; profile: Profile }
+  | { type: 'settings'; settings: Settings }
+  | { type: 'channel'; channel: Channel }
+  | { type: 'channel:removed'; id: string }
   | { type: 'handoff'; from: string; to: string }
   | { type: 'engines'; engines: EngineInfo[] };

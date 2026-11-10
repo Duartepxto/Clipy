@@ -3,7 +3,7 @@
 import type { Agent, Item, Live, SystemKey, Thread } from '../../shared/types.ts';
 import { bus } from './bus.ts';
 import { engineName, startEngine, type EngineEvent, type EngineSession } from './engines/index.ts';
-import { db, findAgent, findThread, getItem, putItem, readItems, save } from './store.ts';
+import { db, findAgent, findThread, getItem, putItem, readItems, readKeys, save } from './store.ts';
 import { firstSentence, id, now, truncate } from './util.ts';
 
 interface Run {
@@ -22,7 +22,13 @@ interface Run {
   turnWaiters: ((text: string) => void)[];
   idleTimer: NodeJS.Timeout | null;
   tokens: number;
+  /** à espera de vaga (limite de conversas em paralelo) */
+  held: boolean;
+  lastPrompt: { text: string; files: string[] } | null;
+  retried: boolean;
 }
+
+const held: { run: Run; text: string; files: string[] }[] = [];
 
 const runs = new Map<string, Run>();
 const SYSTEM_OF: Record<string, SystemKey> = { read: 'computer', edit: 'computer', run: 'computer', search: 'computer', web: 'browser', show: 'shown', agent: 'threads', other: 'apps' };
@@ -94,6 +100,7 @@ function systemPrompt(agent: Agent): string {
   const user = db.profile.name || 'o utilizador';
   const lines = [
     `És ${agent.name}, ${agent.role}, um agente da app Clipy, que trabalha para ${user} no computador dele.`,
+    db.settings.aboutMe.trim() ? `Sobre ${user}: ${db.settings.aboutMe.trim()}` : '',
     agent.tagline ? `A tua personalidade: ${agent.tagline}` : '',
     team ? `Fazes parte da equipa ${team.name}${team.chiefId === agent.id ? ', da qual és o Chief: encaminhas pedidos para o colega certo' : ''}.` : '',
     `Responde na língua em que falarem contigo. Sê direto e curto; diz o que fizeste e o que precisas.`,
@@ -129,7 +136,7 @@ function ensureRun(thread: Thread): Run {
   tokens.set(token, { agentId: agent.id, threadId: thread.id });
   const run: Run = {
     threadId: thread.id, agentId: agent.id, token, running: false, turnStart: 0,
-    keys: new Map(), tools: new Map(), approvals: new Map(), queue: [], lastText: '', turnWaiters: [], idleTimer: null, tokens: 0,
+    keys: new Map(), tools: new Map(), approvals: new Map(), queue: [], lastText: '', turnWaiters: [], idleTimer: null, tokens: 0, held: false, lastPrompt: null, retried: false,
     engine: null as unknown as EngineSession,
   };
   if (existing) { run.queue = existing.queue; run.turnWaiters = existing.turnWaiters; }
@@ -138,6 +145,7 @@ function ensureRun(thread: Thread): Run {
     mcpServers: agent.mcpServers || [], web: agent.web !== false,
     systemPrompt: systemPrompt(agent), resume: thread.engineSessionId,
     mcp: { url: `${mcpBase}/mcp`, token },
+    env: readKeys(),
     emit: (e) => onEngine(run, e),
   });
   runs.set(thread.id, run);
@@ -231,9 +239,20 @@ function onEngine(run: Run, e: EngineEvent) {
       const waiters = run.turnWaiters.splice(0);
       for (const w of waiters) w(e.error && !ok ? `Erro: ${e.error}` : run.lastText);
       refreshLive(run.agentId);
+      const transient = !!e.error && !ok && !/auth|login|credit|quota|permission|not installed|ENOENT/i.test(e.error);
+      if (transient && db.settings.autoRetry && !run.retried && run.lastPrompt) {
+        run.retried = true;
+        const again = run.lastPrompt;
+        addItem(tid, { kind: 'notice', tone: 'info', text: 'Algo falhou. A tentar outra vez…' });
+        run.running = true;
+        setTimeout(() => startTurn(run, again.text, again.files), 3000);
+        break;
+      }
+      run.retried = false;
       const next = run.queue.shift();
       if (next) startTurn(run, next.text, next.files);
       else scheduleIdle(run);
+      drainHeld();
       break;
     }
     case 'exit': {
@@ -255,6 +274,8 @@ function scheduleIdle(run: Run) {
 function startTurn(run: Run, text: string, files: string[]) {
   if (run.idleTimer) clearTimeout(run.idleTimer);
   run.running = true;
+  run.held = false;
+  run.lastPrompt = { text, files };
   run.turnStart = now();
   run.lastText = '';
   lastEnd.delete(run.agentId);
@@ -262,6 +283,26 @@ function startTurn(run: Run, text: string, files: string[]) {
   getLive(run.agentId).system = t?.origin?.kind === 'routine' ? 'routines' : 'engine';
   refreshLive(run.agentId);
   run.engine.send(text, files);
+}
+
+const activeRuns = () => [...runs.values()].filter((r) => r.running && !r.held).length;
+
+function drainHeld() {
+  while (held.length && activeRuns() < db.settings.parallelThreads) {
+    const h = held.shift()!;
+    if (getLive(h.run.agentId).label === 'na fila') getLive(h.run.agentId).label = null;
+    startTurn(h.run, h.text, h.files);
+  }
+}
+
+/** Arquiva conversas antigas (definição "arquivar depois de N dias"). */
+export function sweepArchive() {
+  const days = db.settings.archiveAfterDays;
+  if (!days) return;
+  const limit = now() - days * 86_400_000;
+  let n = 0;
+  for (const t of db.threads) if (!t.archived && t.updatedAt < limit && !runs.get(t.id)?.running) { t.archived = true; n++; bus.emit({ type: 'thread', thread: t }); }
+  if (n) save();
 }
 
 export interface SendOpts { threadId?: string | null; files?: string[]; from?: string; origin?: Thread['origin'] }
@@ -275,7 +316,14 @@ export function send(agentId: string, text: string, o: SendOpts = {}): Thread {
   addItem(thread.id, { kind: 'user', text, from: o.from, files: o.files?.length ? o.files : undefined });
   const run = ensureRun(thread);
   if (run.running) run.queue.push({ text, files: o.files || [] });
-  else startTurn(run, text, o.files || []);
+  else if (activeRuns() >= db.settings.parallelThreads) {
+    // vaga cheia: espera a sua vez (e o agente já aparece a trabalhar)
+    run.running = true;
+    run.held = true;
+    held.push({ run, text, files: o.files || [] });
+    getLive(run.agentId).label = 'na fila';
+    refreshLive(run.agentId);
+  } else startTurn(run, text, o.files || []);
   return thread;
 }
 

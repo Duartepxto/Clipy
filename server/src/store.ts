@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { Agent, Artifact, Item, Profile, Proposal, Routine, Team, Thread } from '../../shared/types.ts';
+import type { ActivityEntry, Agent, Artifact, Channel, Item, Profile, Proposal, Routine, Settings, Team, Thread } from '../../shared/types.ts';
 import { now, writeAtomic } from './util.ts';
 
 export const HOME = process.env.CLIPY_HOME || join(homedir(), '.clipy');
@@ -14,7 +14,14 @@ interface State {
   artifacts: Artifact[];
   proposals: Proposal[];
   routines: Routine[];
+  channels: Channel[];
+  settings: Omit<Settings, 'keys'>;
 }
+
+export const DEFAULT_SETTINGS: Omit<Settings, 'keys'> = {
+  aboutMe: '', defaultEngine: 'claude', defaultEffort: 'medium', parallelThreads: 4, autoRetry: true, archiveAfterDays: 0, launchAtLogin: false,
+  theme: 'brasa', font: 'geist', fontSize: 14, toolSteps: 'collapsed', sendKey: 'enter', sounds: true, notifications: true, reduceMotion: false,
+};
 
 const STATE_FILE = join(HOME, 'state.json');
 const threadFile = (threadId: string) => join(HOME, 'threads', `${threadId}.jsonl`);
@@ -22,7 +29,7 @@ const threadFile = (threadId: string) => join(HOME, 'threads', `${threadId}.json
 function empty(): State {
   return {
     profile: { name: '', onboarded: false, createdAt: now() },
-    teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [],
+    teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [], channels: [], settings: { ...DEFAULT_SETTINGS },
   };
 }
 
@@ -30,7 +37,9 @@ function load(): State {
   mkdirSync(join(HOME, 'threads'), { recursive: true });
   if (!existsSync(STATE_FILE)) return empty();
   try {
-    return { ...empty(), ...JSON.parse(readFileSync(STATE_FILE, 'utf8')) };
+    const s = { ...empty(), ...JSON.parse(readFileSync(STATE_FILE, 'utf8')) };
+    s.settings = { ...DEFAULT_SETTINGS, ...s.settings };
+    return s;
   } catch {
     // estado corrompido: guarda uma cópia e começa de novo em vez de rebentar
     writeAtomic(join(HOME, `state.broken-${now()}.json`), readFileSync(STATE_FILE, 'utf8'));
@@ -52,6 +61,25 @@ export function save(immediate = false): void {
 export const findAgent = (id: string) => db.agents.find((a) => a.id === id);
 export const findThread = (id: string) => db.threads.find((t) => t.id === id);
 export const findTeam = (id: string) => db.teams.find((t) => t.id === id);
+
+// ── Chaves de API (ficheiro à parte; nunca vão para a app) ────────────────
+const KEYS_FILE = join(HOME, 'keys.json');
+export function readKeys(): Record<string, string> {
+  try { return JSON.parse(readFileSync(KEYS_FILE, 'utf8')); } catch { return {}; }
+}
+export function writeKeys(k: Record<string, string>) { writeAtomic(KEYS_FILE, JSON.stringify(k, null, 2)); }
+
+// ── Registo de atividade (quem mudou o quê) ──────────────────────────────
+const ACTIVITY_FILE = join(HOME, 'activity.jsonl');
+export function logActivity(e: Omit<ActivityEntry, 'id' | 'ts'>) {
+  const entry: ActivityEntry = { id: Math.random().toString(36).slice(2), ts: now(), ...e };
+  appendFileSync(ACTIVITY_FILE, JSON.stringify(entry) + '\n');
+  return entry;
+}
+export function readActivity(limit = 300): ActivityEntry[] {
+  if (!existsSync(ACTIVITY_FILE)) return [];
+  return readFileSync(ACTIVITY_FILE, 'utf8').trim().split('\n').slice(-limit).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean).reverse();
+}
 
 // ── Transcrições: um ficheiro JSONL por conversa, com upserts ────────────
 const cache = new Map<string, Map<string, Item>>();

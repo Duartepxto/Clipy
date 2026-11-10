@@ -147,7 +147,7 @@ export function startOpenCode(o: EngineOptions): EngineSession {
   }
 
   async function boot() {
-    proc = spawnCli('opencode', ['acp'], { cwd: o.cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+    proc = spawnCli('opencode', ['acp'], { cwd: o.cwd, stdio: ['pipe', 'pipe', 'pipe'], env: o.env });
     alive = true;
     proc.on('error', (e) => { alive = false; o.emit({ t: 'error', message: `Não consegui abrir o OpenCode (${e.message}). Está instalado?` }); });
     proc.stderr?.on('data', (d) => { stderr = (stderr + d).slice(-4000); });

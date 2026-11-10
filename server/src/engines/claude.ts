@@ -52,7 +52,7 @@ export function startClaude(o: EngineOptions): EngineSession {
   const write = (obj: unknown) => { proc?.stdin?.write(JSON.stringify(obj) + '\n'); };
 
   function boot() {
-    proc = spawnCli('claude', args, { cwd: o.cwd, stdio: ['pipe', 'pipe', 'pipe'], env: { CLAUDE_CODE_ENTRYPOINT: 'clipy' } });
+    proc = spawnCli('claude', args, { cwd: o.cwd, stdio: ['pipe', 'pipe', 'pipe'], env: { ...o.env, CLAUDE_CODE_ENTRYPOINT: 'clipy' } });
     alive = true;
     proc.on('error', (e) => {
       alive = false;

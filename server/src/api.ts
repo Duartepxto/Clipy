@@ -2,22 +2,29 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dirname, isAbsolute, join } from 'node:path';
 import { homedir, platform } from 'node:os';
-import type { Agent, Item, Routine, Snapshot, Team } from '../../shared/types.ts';
+import type { Agent, Channel, Item, Routine, Settings, Snapshot, Team } from '../../shared/types.ts';
+import { createChannel, postToChannel, removeChannel } from './channels.ts';
 import { bus } from './bus.ts';
 import { detectEngines } from './engines/index.ts';
 import { listDir, readText, safeJoin, sendFile } from './files.ts';
 import { rescheduled, runRoutine } from './routines.ts';
 import { allLive, answer, resetAgent, send, stop } from './runtime.ts';
 import { ensureCentral, newAgent, newTeam, seedStarter } from './seed.ts';
-import { db, findAgent, findTeam, findThread, readItems, save } from './store.ts';
+import { db, DEFAULT_SETTINGS, findAgent, findTeam, findThread, HOME, logActivity, readActivity, readItems, readKeys, save, writeKeys } from './store.ts';
 import { id, now, writeAtomic } from './util.ts';
 
 export const VERSION = '0.2.0';
 
+const KEY_NAMES = ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY', 'GEMINI_API_KEY', 'GROQ_API_KEY'];
+export function publicSettings(): Settings {
+  const k = readKeys();
+  return { ...db.settings, keys: Object.fromEntries(KEY_NAMES.map((n) => [n, !!k[n]])) };
+}
+
 export async function snapshot(): Promise<Snapshot> {
   return {
     profile: db.profile, teams: db.teams, agents: db.agents, threads: db.threads.filter((t) => !t.archived),
-    artifacts: db.artifacts, proposals: db.proposals, routines: db.routines, live: allLive(),
+    artifacts: db.artifacts, proposals: db.proposals, routines: db.routines, channels: db.channels, settings: publicSettings(), live: allLive(),
     engines: await detectEngines(), host: { platform: platform(), home: homedir(), version: VERSION },
   };
 }
@@ -83,11 +90,107 @@ on('PATCH', '/api/profile', async (req, res) => {
   json(res, db.profile);
 });
 
+// ── Definições ──
+on('PATCH', '/api/settings', async (req, res) => {
+  const b = await body(req);
+  const changed: string[] = [];
+  for (const k of Object.keys(DEFAULT_SETTINGS) as (keyof typeof DEFAULT_SETTINGS)[]) {
+    if (b[k] === undefined || typeof b[k] !== typeof DEFAULT_SETTINGS[k]) continue;
+    (db.settings as Record<string, unknown>)[k] = b[k];
+    changed.push(k);
+  }
+  db.settings.parallelThreads = Math.max(1, Math.min(12, Math.round(db.settings.parallelThreads)));
+  db.settings.fontSize = Math.max(12, Math.min(18, Math.round(db.settings.fontSize)));
+  save();
+  if (changed.length) logActivity({ kind: 'settings', text: `Definições alteradas: ${changed.join(', ')}` });
+  bus.emit({ type: 'settings', settings: publicSettings() });
+  json(res, publicSettings());
+});
+on('PUT', '/api/settings/keys', async (req, res) => {
+  const b = await body(req);
+  if (!KEY_NAMES.includes(b.name)) throw new HttpError(400, 'chave desconhecida');
+  const k = readKeys();
+  if (b.value) k[b.name] = String(b.value).trim(); else delete k[b.name];
+  writeKeys(k);
+  logActivity({ kind: 'settings', text: `${b.value ? 'Guardou' : 'Apagou'} a chave ${b.name}` });
+  bus.emit({ type: 'settings', settings: publicSettings() });
+  json(res, publicSettings());
+});
+on('GET', '/api/activity', (_q, res) => json(res, readActivity()));
+on('GET', '/api/usage', (_q, res) => {
+  const from = Date.now() - 7 * 86_400_000;
+  const per: Record<string, { turns: number; tokens: number; costUsd: number }> = {};
+  for (const t of db.threads.filter((x) => x.updatedAt >= from)) {
+    for (const it of readItems(t.id)) {
+      if (it.kind !== 'turn' || it.ts < from) continue;
+      const p = (per[t.agentId] ||= { turns: 0, tokens: 0, costUsd: 0 });
+      p.turns++; p.tokens += it.tokens || 0; p.costUsd += it.costUsd || 0;
+    }
+  }
+  json(res, per);
+});
+on('POST', '/api/backup', (_q, res) => {
+  const dir = join(homedir(), 'Downloads');
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, `clipy-backup-${new Date().toISOString().slice(0, 10)}.json`);
+  const threads = Object.fromEntries(db.threads.map((t) => [t.id, readItems(t.id)]));
+  writeAtomic(file, JSON.stringify({ version: VERSION, at: Date.now(), state: db, threads }, null, 1));
+  logActivity({ kind: 'backup', text: `Cópia de segurança em ${file}` });
+  json(res, { file });
+});
+on('GET', '/api/data-dir', (_q, res) => json(res, { home: HOME }));
+on('GET', '/api/skills', (_q, res) => {
+  const out: { name: string; description: string; path: string }[] = [];
+  const d = join(homedir(), '.claude', 'skills');
+  if (existsSync(d)) {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const f = join(d, e.name, 'SKILL.md');
+      if (!e.isDirectory() || !existsSync(f)) continue;
+      const fm = /^---\s*\n([\s\S]*?)\n---/.exec(readFileSync(f, 'utf8').slice(0, 4000))?.[1] || '';
+      out.push({ name: /^name:\s*(.+)$/m.exec(fm)?.[1]?.trim() || e.name, description: /^description:\s*(.+)$/m.exec(fm)?.[1]?.trim() || '', path: f });
+    }
+  }
+  json(res, out);
+});
+
+// ── Canais ──
+on('POST', '/api/channels', async (req, res) => {
+  const b = await body(req);
+  const members: string[] = Array.isArray(b.memberIds) ? b.memberIds.filter((m: unknown): m is string => typeof m === 'string') : [];
+  if (members.length < 2) throw new HttpError(400, 'um canal precisa de pelo menos dois agentes');
+  const rule = ['lead', 'everyone', 'mentions'].includes(b.rule) ? b.rule : 'lead';
+  const ch = createChannel(String(b.name || 'canal'), members, rule, b.leadId || null);
+  logActivity({ kind: 'channel', text: `Criou o canal #${ch.name}` });
+  json(res, ch);
+});
+on('PATCH', '/api/channels/:id', async (req, res, [cid]) => {
+  const ch = db.channels.find((c) => c.id === cid);
+  if (!ch) throw new HttpError(404, 'canal não encontrado');
+  Object.assign(ch, pick<Channel>(await body(req), ['name', 'memberIds', 'rule', 'leadId']));
+  save();
+  bus.emit({ type: 'channel', channel: ch });
+  json(res, ch);
+});
+on('DELETE', '/api/channels/:id', (_q, res, [cid]) => { removeChannel(cid); json(res, { ok: true }); });
+on('GET', '/api/channels/:id/items', (_q, res, [cid]) => {
+  const ch = db.channels.find((c) => c.id === cid);
+  json(res, ch ? readItems(ch.threadId) : []);
+});
+on('POST', '/api/channels/:id/post', async (req, res, [cid]) => {
+  const ch = db.channels.find((c) => c.id === cid);
+  if (!ch) throw new HttpError(404, 'canal não encontrado');
+  const text = String((await body(req)).text || '').trim();
+  if (!text) throw new HttpError(400, 'mensagem vazia');
+  postToChannel(ch, text);
+  json(res, { ok: true });
+});
+
 // ── Agentes ──
 on('POST', '/api/agents', async (req, res) => {
   const b = await body(req);
   if (!b.name) throw new HttpError(400, 'falta o nome');
-  const a = newAgent(pick<Agent>(b, AGENT_KEYS) as Agent);
+  const a = newAgent({ engine: db.settings.defaultEngine, effort: db.settings.defaultEffort, ...pick<Agent>(b, AGENT_KEYS) } as Agent);
+  logActivity({ kind: 'agent', text: `Criou ${a.name}`, agentId: a.id });
   save();
   json(res, a);
 });
@@ -110,6 +213,8 @@ on('DELETE', '/api/agents/:id', async (_q, res, [aid]) => {
   if (a.central) throw new HttpError(400, 'o Clipy não pode ser apagado');
   resetAgent(a.id);
   db.agents = db.agents.filter((x) => x.id !== a.id);
+  logActivity({ kind: 'agent', text: `Apagou ${a.name}` });
+  for (const c of db.channels) c.memberIds = c.memberIds.filter((m) => m !== a.id);
   for (const t of db.teams) if (t.chiefId === a.id) { t.chiefId = null; bus.emit({ type: 'team', team: t }); }
   db.routines = db.routines.filter((r) => r.agentId !== a.id);
   save();
@@ -247,7 +352,11 @@ on('PATCH', '/api/threads/:id', async (req, res, [tid]) => {
 on('POST', '/api/threads/:id/stop', (_q, res, [tid]) => { stop(tid); json(res, { ok: true }); });
 on('POST', '/api/threads/:id/approve', async (req, res, [tid]) => {
   const b = await body(req);
-  answer(tid, b.itemId, b.decision === 'deny' ? 'deny' : b.decision === 'always' ? 'always' : 'allow');
+  const decision = b.decision === 'deny' ? 'deny' : b.decision === 'always' ? 'always' : 'allow';
+  const owner = findThread(tid);
+  const asked = readItems(tid).find((x) => x.id === b.itemId);
+  if (asked?.kind === 'approval') logActivity({ kind: 'approval', text: `${decision === 'deny' ? 'Recusaste' : decision === 'always' ? 'Permitiste sempre' : 'Permitiste'}: ${asked.title}`, agentId: owner?.agentId });
+  answer(tid, b.itemId, decision);
   json(res, { ok: true });
 });
 

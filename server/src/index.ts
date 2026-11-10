@@ -9,7 +9,7 @@ import { bus } from './bus.ts';
 import { sendFile } from './files.ts';
 import { handleMcp } from './mcp.ts';
 import { startRoutines, stopRoutines } from './routines.ts';
-import { setMcpBase, shutdown } from './runtime.ts';
+import { setMcpBase, shutdown, sweepArchive } from './runtime.ts';
 import { ensureCentral } from './seed.ts';
 import { db, HOME, save } from './store.ts';
 
@@ -66,9 +66,11 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
   const url = `http://${host}:${port}`;
   setMcpBase(url);
   startRoutines();
+  sweepArchive();
+  const sweep = setInterval(sweepArchive, 3_600_000);
   return {
     url, server,
-    close: () => { stopRoutines(); shutdown(); save(true); wss.close(); server.close(); },
+    close: () => { clearInterval(sweep); stopRoutines(); shutdown(); save(true); wss.close(); server.close(); },
   };
 }
 
