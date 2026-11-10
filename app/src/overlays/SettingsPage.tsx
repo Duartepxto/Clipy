@@ -1,6 +1,6 @@
 // Definições gerais (como no Orbit): abrem no palco, nunca por cima do mapa.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Settings, ThemeId } from '../../../shared/types.ts';
+import type { PhoneAccess, Settings, ThemeId } from '../../../shared/types.ts';
 import { desktop, isDesktop, isMac, openPath } from '../bridge.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
@@ -36,6 +36,7 @@ const SECTIONS: { id: string; label: string; icon: IconName }[] = [
   { id: 'aparencia', label: 'Aparência', icon: 'sparkle' },
   { id: 'chat', label: 'Chat e avisos', icon: 'chat' },
   { id: 'dados', label: 'Dados e cópias', icon: 'folder' },
+  { id: 'telemovel', label: 'Telemóvel', icon: 'phone' },
   { id: 'ajuda', label: 'Ajuda e sobre', icon: 'info' },
 ];
 
@@ -47,7 +48,9 @@ const SECTIONS: { id: string; label: string; icon: IconName }[] = [
 export function AppearancePage() {
   const [cur, setCur] = useState('aparencia');
   const body = useRef<HTMLDivElement>(null);
+  const startTab = useStore((s) => s.ui.settingsTab);
   const go = (id: string) => { setCur(id); body.current?.querySelector(`#sec-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  useEffect(() => { const t = SECTIONS.find((x) => x.id === startTab); if (t && t.id !== 'aparencia') setTimeout(() => go(t.id), 120); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
   const onScroll = () => {
     const el = body.current;
     if (!el) return;
@@ -69,6 +72,7 @@ export function AppearancePage() {
           <section id="sec-aparencia" className="set-sec"><h2 className="set-h">Aparência</h2><p className="set-lead">Escolhe o céu por trás dos teus agentes.</p><Visual /></section>
           <section id="sec-chat" className="set-sec"><h2 className="set-h">Chat e avisos</h2><ChatAvisos /></section>
           <section id="sec-dados" className="set-sec"><h2 className="set-h">Dados e cópias</h2><p className="set-lead">Tudo fica no teu computador.</p><Uso /><Atividade /><Copias /></section>
+          <section id="sec-telemovel" className="set-sec"><h2 className="set-h">Telemóvel</h2><Telemovel /></section>
           <section id="sec-ajuda" className="set-sec"><h2 className="set-h">Ajuda e sobre</h2><Sobre /></section>
         </div>
       </section>
@@ -193,6 +197,89 @@ export function Chaves() {
         </Row>
       ))}
       <p className="hint">As chaves só valem para conversas novas. Servidores MCP são por agente: abre o agente → Apps.</p>
+    </>
+  );
+}
+
+interface PairInfo { display: string; expiresAt: number; links: { url: string; kind: string; svg: string }[] }
+const KIND: Record<string, string> = { lan: 'Rede de casa', tailscale: 'Tailscale (fora de casa)' };
+const seenAgo = (t: number | null) => {
+  if (!t) return 'ainda não ligou';
+  const s = (Date.now() - t) / 1000;
+  return s < 90 ? 'ligado agora' : s < 3600 ? `visto há ${Math.round(s / 60)} min` : s < 86400 ? `visto há ${Math.round(s / 3600)} h` : `visto a ${new Date(t).toLocaleDateString()}`;
+};
+
+export function Telemovel() {
+  const [acc, setAcc] = useState<PhoneAccess | null>(null);
+  const [pair, setPair] = useState<PairInfo | null>(null);
+  const [pick, setPick] = useState(0);
+  const [left, setLeft] = useState(0);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const known = useRef(0);
+  const load = () => api<PhoneAccess>('GET', '/api/phone-access').then(setAcc).catch(() => undefined);
+  useEffect(() => { void load(); const t = setInterval(load, 3000); return () => clearInterval(t); }, []);
+  // quando um telemóvel novo aparece, o código já serviu
+  useEffect(() => {
+    if (acc && known.current && acc.devices.length > known.current) setPair(null);
+    if (acc) known.current = acc.devices.length;
+  }, [acc]);
+  useEffect(() => {
+    if (!pair) return;
+    const tick = () => { const l = Math.max(0, Math.round((pair.expiresAt - Date.now()) / 1000)); setLeft(l); if (!l) setPair(null); };
+    tick();
+    const t = setInterval(tick, 1000);
+    return () => clearInterval(t);
+  }, [pair]);
+  const toggle = async (enabled: boolean) => {
+    setErr(null); setBusy(true);
+    try { setAcc(await api<PhoneAccess>('POST', '/api/phone-access', { enabled })); if (!enabled) setPair(null); }
+    catch (e) { setErr((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  const start = async () => {
+    setErr(null); setBusy(true);
+    try { setPair(await api<PairInfo>('POST', '/api/phone-access/pair')); setPick(0); }
+    catch (e) { setErr((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  const link = pair?.links[pick];
+  return (
+    <>
+      <p className="set-lead">Fala com os teus agentes e aprova pedidos a partir do telemóvel. A app abre no navegador e instala-se no ecrã principal.</p>
+      <Row title="Acesso do telemóvel" hint="Abre uma porta só para os teus telemóveis, protegida por uma chave de cada aparelho. Funciona na tua rede ou pelo Tailscale (cifrado, para fora de casa); nada passa por servidores do Clipy. Não uses em Wi‑Fi público.">
+        <Toggle on={!!acc?.enabled} label="Acesso do telemóvel" onChange={(v) => void toggle(v)} />
+      </Row>
+      {err && <p className="hint warn">{err}</p>}
+      {acc?.enabled && (
+        <>
+          {!acc.urls.length && <p className="hint warn">Não encontrei nenhuma rede. Liga o computador ao Wi‑Fi e volta aqui.</p>}
+          <Row title="Emparelhar um telemóvel" hint="Gera um código que vale 5 minutos e serve uma vez.">
+            <button className="btn primary" disabled={busy || !acc.urls.length} onClick={() => void start()}>{pair ? 'Novo código' : 'Emparelhar'}</button>
+          </Row>
+          {pair && link && (
+            <div className="pair-box">
+              <div className="pair-qr" dangerouslySetInnerHTML={{ __html: link.svg }} />
+              <div className="pair-info">
+                <span className="sp-k">Código</span>
+                <b className="pair-code">{pair.display}</b>
+                <span className="hint">Expira em {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
+                {pair.links.length > 1 && <div className="seg small">{pair.links.map((l, i) => <button key={l.url} className={i === pick ? 'on' : ''} onClick={() => setPick(i)}>{KIND[l.kind] || l.kind}</button>)}</div>}
+                <p className="hint">Aponta a câmara do telemóvel ao QR, ou abre <code>{link.url}</code> no navegador e escreve o código.</p>
+              </div>
+            </div>
+          )}
+          <div className="sp-k">Telemóveis emparelhados</div>
+          {!acc.devices.length && <p className="hint">Ainda nenhum.</p>}
+          {acc.devices.map((d) => (
+            <div key={d.id} className="set-card">
+              <span className="engine-ic"><Icon name="phone" size={18} /></span>
+              <div><b>{d.name}</b><span>{seenAgo(d.lastSeen)} · emparelhado a {new Date(d.createdAt).toLocaleDateString()}</span></div>
+              <button className="btn sm" onClick={async () => { try { setAcc(await api<PhoneAccess>('DELETE', `/api/phone-access/devices/${d.id}`)); } catch (e) { setErr((e as Error).message); } }}>Remover</button>
+            </div>
+          ))}
+        </>
+      )}
     </>
   );
 }

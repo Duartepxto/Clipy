@@ -1,0 +1,16 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import '../../brand/tokens.css';
+import '../../app/src/themes.css';
+import './styles.css';
+import { App } from './App.tsx';
+import { connect } from './store.ts';
+
+connect();
+// com o teclado aberto o ecrã visível encolhe: a app acompanha para o compositor ficar sempre à vista
+const vv = window.visualViewport;
+const fit = () => { document.documentElement.style.setProperty('--vvh', `${Math.round(vv?.height ?? window.innerHeight)}px`); if (vv && vv.offsetTop) window.scrollTo(0, 0); };
+vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit); fit();
+// a app guarda o essencial para abrir sem rede (a ligação ao computador é que traz os dados)
+if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

@@ -25,5 +25,9 @@ if (!process.argv.includes('--server-only')) {
   if (!existsSync(app)) throw new Error('Corre primeiro: pnpm --filter @clipy/app build');
   rmSync(join(out, 'app'), { recursive: true, force: true });
   cpSync(app, join(out, 'app'), { recursive: true });
+  const phone = join(root, 'phone', 'dist');
+  if (!existsSync(phone)) throw new Error('Corre primeiro: pnpm --filter @clipy/phone build');
+  rmSync(join(out, 'phone'), { recursive: true, force: true });
+  cpSync(phone, join(out, 'phone'), { recursive: true });
 }
 console.log('servidor empacotado em desktop/dist');

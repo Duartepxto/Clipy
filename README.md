@@ -40,6 +40,8 @@ Um agente pede ajuda a outro com `clipy_ask_agent`; o pedido e a resposta viajam
 
 - **Chat ao estilo do Claude:** markdown, código com copiar, passos de trabalho recolhíveis, raciocínio, aprovações no próprio fio da conversa.
 - **“Quer mostrar-te”:** o agente põe no palco uma página, um PDF, uma imagem, código ou o ecrã do computador, à escala real.
+- **No telemóvel:** abre uma app (PWA, sem lojas) com as equipas, os canais, as mensagens diretas e as aprovações, ao estilo de uma app de chat. Emparelha por QR, funciona na rede de casa ou pelo Tailscale, e cada telemóvel tem a sua chave que revogas no computador. Em **Definições → Telemóvel**.
+- **Perguntas:** o agente pergunta-te com opções (`clipy_ask_user`) e espera pela resposta, no computador ou no telemóvel.
 - **Rotinas:** trabalho agendado que cada agente faz sozinho.
 - **Cinco temas** com fundo animado: Brasa, Noite estrelada, Pôr do sol, Aurora e Oceano.
 - **Tour guiado** pelo próprio Clipy na primeira vez.
@@ -63,6 +65,7 @@ git clone https://github.com/Duartepxto/Clipy && cd Clipy
 pnpm install
 pnpm dev                 # servidor (8877) + app (http://127.0.0.1:5277)
 pnpm dev:desktop         # a janela de desktop (Electron)
+pnpm dev:phone           # a app do telemóvel (http://127.0.0.1:5278, precisa do acesso do telemóvel ligado)
 pnpm test                # testes do servidor
 pnpm package:win         # instalador Windows  (ou package:mac num Mac)
 ```
@@ -73,13 +76,16 @@ pnpm package:win         # instalador Windows  (ou package:mac num Mac)
 |---|---|
 | [`server/`](server/) | Servidor local: drivers do Claude Code e do OpenCode, runtime, MCP próprio, canais, rotinas, API e WebSocket |
 | [`app/`](app/) | Interface (React + Vite): mapa, agentes, chat, definições, temas |
+| [`phone/`](phone/) | App do telemóvel (PWA em React): lista de equipas, canais, DMs, aprovações e conversa. O desenho de referência está em [`design/phone/`](design/phone/) |
 | [`desktop/`](desktop/) | App Electron para Windows e Mac |
 | [`shared/`](shared/) | Tipos partilhados entre servidor e app |
 | [`brand/`](brand/) | Marca: logótipo, ícones, tokens, fontes e o motor de partículas ([BRAND.md](brand/BRAND.md)) |
 | [`design/prototype/`](design/prototype/) | Protótipo de referência |
 | [`scripts/`](scripts/) | Desenvolvimento, empacotamento e gravação dos GIFs |
 
-Como funciona por dentro: cada conversa tem a sua sessão de engine (`claude -p` em stream-json, ou `opencode acp`). Os agentes recebem um servidor MCP do Clipy com `clipy_show`, `clipy_status`, `clipy_ask_agent`, `clipy_list_agents` e, o Clipy central, `clipy_propose`.
+Como funciona por dentro: cada conversa tem a sua sessão de engine (`claude -p` em stream-json, ou `opencode acp`). Os agentes recebem um servidor MCP do Clipy com `clipy_show`, `clipy_status`, `clipy_ask_agent`, `clipy_ask_user`, `clipy_list_agents` e, o Clipy central, `clipy_propose`.
+
+O telemóvel fala com o computador por uma porta própria (8878, só ligada se o pedires) que serve a app e um subconjunto pequeno da API, sempre com a chave do aparelho. Detalhes em [`server/src/phone.ts`](server/src/phone.ts); o teste de ponta a ponta é `node scripts/phone-e2e.mjs` com o servidor de desenvolvimento a correr.
 
 ## Roadmap
 
@@ -87,7 +93,7 @@ Como funciona por dentro: cada conversa tem a sua sessão de engine (`claude -p`
 |---|---|
 | v0.1 · marca | Nome, logótipo em partículas, tokens, mascote vivo ✅ |
 | **v0.2 · app de desktop** | Mapa, agentes, chat, canais, definições, temas, tour ✅ |
-| v0.3 · telemóvel | App própria (lista, não canvas), aprovações no ecrã de bloqueio |
+| **v0.3 · telemóvel** | App própria (lista, não canvas), emparelhar por QR, aprovações e perguntas ✅ (PWA). Falta: apps nativas com Live Activities no ecrã de bloqueio |
 | v1.0 | Site, trailer, Codex e mais engines |
 
 ## Licença

@@ -6,7 +6,7 @@ import { isAbsolute, resolve } from 'node:path';
 import type { Artifact, Proposal, ProposedAgent, Shape } from '../../shared/types.ts';
 import { bus } from './bus.ts';
 import { mimeOf } from './files.ts';
-import { addItem, askUser, createThread, resolveToken, send, setLabel, waitTurn } from './runtime.ts';
+import { addItem, askQuestion, askUser, createThread, resolveToken, send, setLabel, waitTurn } from './runtime.ts';
 import { db, findAgent, save } from './store.ts';
 import { id, now } from './util.ts';
 
@@ -54,6 +54,24 @@ const tools: Tool[] = [
       bus.emit({ type: 'artifact', artifact: art });
       addItem(ctx.threadId, { kind: 'artifact', artifactId: art.id });
       return art.look ? `Pedi ao utilizador que veja "${art.title}".` : `Mostrei "${art.title}" ao utilizador.`;
+    },
+  },
+  {
+    name: 'clipy_ask_user',
+    description: 'Faz uma pergunta ao utilizador com 2 a 5 opções e espera pela resposta dele (aparece no computador e no telemóvel). Usa quando precisas mesmo de uma decisão; não uses para coisas que podes decidir sozinho.',
+    inputSchema: {
+      type: 'object',
+      properties: { question: { type: 'string' }, options: { type: 'array', items: { type: 'string' }, description: 'Opções curtas (2 a 5)' } },
+      required: ['question', 'options'],
+    },
+    async run(a, ctx) {
+      const options = (Array.isArray(a.options) ? a.options : []).map((o: unknown) => String(o).trim().slice(0, 60)).filter(Boolean).slice(0, 5);
+      if (options.length < 2) throw new Error('Dá pelo menos 2 opções.');
+      const answerText = await Promise.race([
+        askQuestion(ctx.threadId, String(a.question || '').slice(0, 200), options),
+        new Promise<string>((ok) => setTimeout(() => ok('(o utilizador ainda não respondeu — continua com a tua melhor opção)'), 20 * 60_000)),
+      ]);
+      return `O utilizador escolheu: ${answerText}`;
     },
   },
   {

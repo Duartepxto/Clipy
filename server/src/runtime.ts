@@ -226,6 +226,7 @@ function onEngine(run: Run, e: EngineEvent) {
       for (const [, itemId] of run.approvals) {
         const it = getItem(tid, itemId);
         if (it?.kind === 'approval' && it.status === 'pending') emitItem(tid, { ...it, status: 'expired' });
+        else if (it?.kind === 'question' && it.status === 'pending') emitItem(tid, { ...it, status: 'expired' });
       }
       run.approvals.clear();
       for (const [, itemId] of run.tools) {
@@ -359,6 +360,40 @@ export function askUser(threadId: string, title: string, detail: string): Promis
   const item = addItem(threadId, { kind: 'approval', reqId, tool: 'clipy_ask_agent', title, detail, status: 'pending' });
   if (run) { run.approvals.set(reqId, item.id); refreshLive(run.agentId); }
   return new Promise((ok) => customAsk.set(reqId, ok));
+}
+
+const customQuestion = new Map<string, (a: string) => void>();
+
+/** O agente pergunta-te algo com opções; resolve com a opção que escolheres (ou texto livre). */
+export function askQuestion(threadId: string, title: string, options: string[]): Promise<string> {
+  const run = runs.get(threadId);
+  const reqId = id('q_');
+  const item = addItem(threadId, { kind: 'question', reqId, title, options, status: 'pending' });
+  if (run) { run.approvals.set(reqId, item.id); refreshLive(run.agentId); }
+  return new Promise((ok) => customQuestion.set(reqId, ok));
+}
+
+export function answerQuestion(threadId: string, itemId: string, answerText: string) {
+  const run = runs.get(threadId);
+  const item = getItem(threadId, itemId);
+  if (!item || item.kind !== 'question' || item.status !== 'pending') return;
+  emitItem(threadId, { ...item, status: 'answered', answer: answerText.slice(0, 400) });
+  const cb = customQuestion.get(item.reqId);
+  customQuestion.delete(item.reqId);
+  if (run) { run.approvals.delete(item.reqId); refreshLive(run.agentId); }
+  cb?.(answerText);
+}
+
+/** Tudo o que está à espera de ti (aprovações e perguntas), para o telemóvel e a caixa de entrada. */
+export function pendingItems(): { threadId: string; agentId: string; item: Item }[] {
+  const out: { threadId: string; agentId: string; item: Item }[] = [];
+  for (const run of runs.values()) {
+    for (const itemId of run.approvals.values()) {
+      const it = getItem(run.threadId, itemId);
+      if (it && ((it.kind === 'approval' && it.status === 'pending') || (it.kind === 'question' && it.status === 'pending'))) out.push({ threadId: run.threadId, agentId: run.agentId, item: it });
+    }
+  }
+  return out;
 }
 
 export function answer(threadId: string, itemId: string, decision: 'allow' | 'deny' | 'always') {

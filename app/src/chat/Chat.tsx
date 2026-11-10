@@ -5,7 +5,7 @@ import { Icon } from '../ui/Icon.tsx';
 import { closeFocus, loadThread, sendMessage, setColW, setThread, useStore } from '../store.ts';
 import { ToolRail } from '../agent/Tools.tsx';
 import { Composer } from './Composer.tsx';
-import { Approval, ArtifactCard, AssistantText, group, Handoff, Notice, ProposalCard, Thinking, ToolGroup, TurnMeta, UserMsg } from './Items.tsx';
+import { Approval, ArtifactCard, Question, AssistantText, group, Handoff, Notice, ProposalCard, Thinking, ToolGroup, TurnMeta, UserMsg } from './Items.tsx';
 
 const EMPTY: Item[] = [];
 const STATE_TEXT: Record<string, string> = { idle: 'livre', work: 'a trabalhar', talk: 'a responder', ask: 'precisa de ti', sleep: 'a dormir', happy: 'terminou', stalled: 'parado' };
@@ -99,6 +99,7 @@ export function ChatColumn({ agent }: { agent: Agent }) {
             case 'text': return it.text.trim() ? <AssistantText key={it.id} text={it.text} streaming={it.streaming} /> : null;
             case 'thinking': return it.text.trim() ? <Thinking key={it.id} text={it.text} streaming={it.streaming} /> : null;
             case 'approval': return <Approval key={it.id} item={it} threadId={threadId!} agent={agent} />;
+            case 'question': return <Question key={it.id} item={it} threadId={threadId!} agent={agent} />;
             case 'artifact': return <ArtifactCard key={it.id} id={it.artifactId} agent={agent} />;
             case 'proposal': return <ProposalCard key={it.id} id={it.proposalId} />;
             case 'handoff': return <Handoff key={it.id} item={it} />;

@@ -1,0 +1,270 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import Markdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import type { Agent, Artifact, Item } from '../../shared/types.ts';
+import { Face } from '../../app/src/ui/Face.tsx';
+import { BackBtn, Icon, STATE_TEXT, stateOf } from './ui.tsx';
+import {
+  agentOf, answerQuestion, channelOf, decide, decideProposal, keyThread, loadItems, pickThread, sendMessage, stopRun, threadOf, useStore, withToken,
+} from './store.ts';
+
+const fmtTime = (ts: number) => {
+  const d = new Date(ts), n = new Date();
+  if (d.toDateString() === n.toDateString()) return d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+  const days = Math.round((n.getTime() - d.getTime()) / 86_400_000);
+  return days <= 1 ? 'Ontem' : days < 7 ? d.toLocaleDateString('pt-PT', { weekday: 'short' }) : d.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' });
+};
+
+/** O detalhe de um pedido vem como JSON da ferramenta: mostra-se como linhas legíveis. */
+export function detailLines(detail: string, max = 14): string[] {
+  try {
+    const o = JSON.parse(detail);
+    if (o && typeof o === 'object' && !Array.isArray(o)) {
+      const out: string[] = [];
+      // o que mais interessa primeiro: onde, e o que se corre
+      const first = (k: string) => (/^(path|filePath|file_path|command|url|pattern)$/.test(k) ? 0 : 1);
+      for (const [k, v] of Object.entries(o as Record<string, unknown>).sort((a, b) => first(a[0]) - first(b[0]))) {
+        const text = typeof v === 'string' ? v : JSON.stringify(v);
+        const lines = text.split(String.fromCharCode(10));
+        if (/^(content|newString|new_string|text)$/.test(k)) out.push(`${k}:`, ...lines.slice(0, 6).map((l) => `+ ${l}`), ...(lines.length > 6 ? [`  … mais ${lines.length - 6} linhas`] : []));
+        else if (/^(oldString|old_string)$/.test(k)) out.push(`${k}:`, ...lines.slice(0, 6).map((l) => `- ${l}`));
+        else out.push(`${k}: ${text.length > 140 ? `${text.slice(0, 140)}…` : text}`);
+      }
+      while (out.length && /^[+-] ?$/.test(out[out.length - 1])) out.pop();
+      return out.slice(0, max);
+    }
+  } catch { /* não é JSON */ }
+  return detail.split(String.fromCharCode(10)).slice(0, max);
+}
+
+type Approval = Extract<Item, { kind: 'approval' }>;
+type Question = Extract<Item, { kind: 'question' }>;
+
+export function ApprovalCard({ threadId, item, bare }: { threadId: string; item: Approval; bare?: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const lines = item.detail ? detailLines(item.detail) : [];
+  const act = async (d: 'allow' | 'deny' | 'always') => { setBusy(true); try { await decide(threadId, item.id, d); } finally { setBusy(false); } };
+  const tone = (l: string) => (l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : '');
+  return (
+    <div className={bare ? 'inner' : 'card appr'}>
+      {!bare && <div className="kick amber">APROVAÇÃO</div>}
+      <div className="card-t">{item.title}</div>
+      {lines.length > 0 && <pre className="diff">{lines.map((l, i) => <div key={i} className={tone(l)}>{l}</div>)}</pre>}
+      {item.status === 'pending' ? (
+        <>
+          <div className="btns">
+            <button className="btn solid" disabled={busy} onClick={() => void act('allow')}>Permitir</button>
+            <button className="btn" disabled={busy} onClick={() => void act('deny')}>Recusar</button>
+          </div>
+          <button className="link" disabled={busy} onClick={() => void act('always')}>Permitir sempre esta ferramenta</button>
+        </>
+      ) : <div className={`done ${item.status}`}>{item.status === 'allowed' ? (item.always ? '✓ Permitido sempre' : '✓ Permitido') : item.status === 'denied' ? '✕ Recusado' : 'Já não era preciso'}</div>}
+    </div>
+  );
+}
+
+export function QuestionCard({ threadId, item, bare }: { threadId: string; item: Question; bare?: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const pick = async (a: string) => { setBusy(true); try { await answerQuestion(threadId, item.id, a); } finally { setBusy(false); } };
+  return (
+    <div className={bare ? 'inner' : 'card ques'}>
+      {!bare && <div className="kick blue">PERGUNTA</div>}
+      <div className="card-t">{item.title}</div>
+      <div className="opts">
+        {item.options.map((o) => (
+          <button key={o} disabled={busy || item.status !== 'pending'} className={`opt ${item.answer === o ? 'on' : item.status === 'answered' ? 'off' : ''}`} onClick={() => void pick(o)}>{o}</button>
+        ))}
+      </div>
+      {item.status === 'expired' && <div className="done expired">Já não era preciso</div>}
+    </div>
+  );
+}
+
+function ArtifactCard({ art, agent }: { art: Artifact; agent: Agent | null }) {
+  const [view, setView] = useState(false);
+  const name = art.path?.split(/[\\/]/).pop() || '';
+  const src = art.kind === 'file' ? withToken(`./api/artifacts/${art.id}/raw/${encodeURIComponent(name)}`) : '';
+  const isImg = /^image\//.test(art.mime || '');
+  return (
+    <>
+      <div className="card art">
+        <span className="art-ic"><Icon d="M6 3.5h8l4 4v13H6z M14 3.5v4h4" size={20} /></span>
+        <div className="art-t"><small>{agent?.name || 'O agente'} mostra-te</small><b>{art.title}</b>{art.note && <span>{art.note}</span>}</div>
+        {art.kind === 'file' && <button className="btn solid sm" onClick={() => setView(true)}>Ver</button>}
+        {art.kind === 'url' && <a className="btn solid sm" href={art.url} target="_blank" rel="noreferrer">Abrir</a>}
+        {art.kind === 'screen' && <span className="art-note">só no computador</span>}
+      </div>
+      {view && (
+        <div className="sheet" role="dialog" aria-label={art.title}>
+          <header className="bar"><button className="back" onClick={() => setView(false)} aria-label="Fechar"><Icon d="M6 6l12 12 M18 6L6 18" size={22} /></button><b>{art.title}</b></header>
+          <div className="viewer">{isImg ? <img src={src} alt={art.title} /> : <iframe title={art.title} src={src} sandbox="allow-scripts" />}</div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function ProposalCard({ id }: { id: string }) {
+  const p = useStore((s) => s.proposals.find((x) => x.id === id));
+  const [busy, setBusy] = useState(false);
+  if (!p) return null;
+  const act = async (ok: boolean) => { setBusy(true); try { await decideProposal(p.id, ok); } finally { setBusy(false); } };
+  return (
+    <div className="card appr">
+      <div className="kick amber">PROPOSTA</div>
+      <div className="card-t">{p.summary}</div>
+      <div className="chips">{p.agents.map((a) => <span key={a.name} style={{ color: a.color }}>{a.name}</span>)}</div>
+      {p.status === 'pending'
+        ? <div className="btns"><button className="btn solid" disabled={busy} onClick={() => void act(true)}>Criar</button><button className="btn" disabled={busy} onClick={() => void act(false)}>Agora não</button></div>
+        : <div className={`done ${p.status === 'accepted' ? 'allowed' : 'denied'}`}>{p.status === 'accepted' ? '✓ Criado no computador' : '✕ Recusado'}</div>}
+    </div>
+  );
+}
+
+// ── mensagens ──
+type Row =
+  | { k: 'text'; id: string; who: string; ts: number; text: string; streaming?: boolean }
+  | { k: 'tools'; id: string; who: string; ts: number; items: Extract<Item, { kind: 'tool' }>[] }
+  | { k: 'item'; id: string; who: string; ts: number; item: Item }
+  | { k: 'dots'; id: string; who: string; ts: number };
+
+function ToolRun({ items }: { items: Extract<Item, { kind: 'tool' }>[] }) {
+  const [open, setOpen] = useState(false);
+  const running = items.find((t) => t.status === 'running');
+  const failed = items.some((t) => t.status === 'error');
+  const label = running ? running.title : items.length === 1 ? items[0].title : `${items.length} passos · ${items[items.length - 1].title}`;
+  return (
+    <div className="tools">
+      <button className="tool" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        {running ? <span className="spin" /> : <span className={failed ? 'x' : 'ok'}>{failed ? '!' : '✓'}</span>}
+        <span className="tool-l">{label}</span>
+        {items.length > 1 && <Icon d={open ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} size={14} />}
+      </button>
+      {open && items.length > 1 && <div className="tool-list">{items.map((t) => <div key={t.id}><span className={t.status === 'error' ? 'x' : t.status === 'running' ? 'spin' : 'ok'}>{t.status === 'error' ? '!' : t.status === 'running' ? '' : '✓'}</span>{t.title}</div>)}</div>}
+    </div>
+  );
+}
+
+function Threads({ agent, onClose }: { agent: Agent; onClose: () => void }) {
+  const threads = useStore((s) => s.threads.filter((t) => t.agentId === agent.id && !t.archived).sort((a, b) => b.updatedAt - a.updatedAt));
+  const cur = useStore((s) => threadOf(s, agent.id));
+  const label = (t: (typeof threads)[number]) => (t.origin?.kind === 'routine' ? 'rotina · ' : t.origin?.kind === 'agent' ? 'de um colega · ' : '') + fmtTime(t.updatedAt);
+  return (
+    <div className="sheet low" role="dialog" aria-label="Conversas" onClick={onClose}>
+      <div className="threads" onClick={(e) => e.stopPropagation()}>
+        <div className="threads-h">Conversas com {agent.name}</div>
+        <button className={`thr ${cur === null ? 'on' : ''}`} onClick={() => { pickThread(agent.id, null); onClose(); }}><b>＋ Nova conversa</b></button>
+        {threads.map((t) => <button key={t.id} className={`thr ${t.id === cur ? 'on' : ''}`} onClick={() => { pickThread(agent.id, t.id); onClose(); }}><b>{t.title}</b><span>{label(t)}</span></button>)}
+      </div>
+    </div>
+  );
+}
+
+export function Chat({ cid }: { cid: string }) {
+  const s = useStore((x) => x);
+  const ch = channelOf(s, cid);
+  const dm = ch ? null : agentOf(s, cid);
+  const tid = keyThread(s, cid);
+  const items = (tid && s.items[tid]) || [];
+  const running = !!dm && !!tid && !!s.live[dm.id]?.runningThreads.includes(tid);
+  const typingIds = ch ? ch.memberIds.filter((m) => s.live[m]?.runningThreads.length) : running ? [dm!.id] : [];
+  const [draft, setDraft] = useState('');
+  const [threads, setThreads] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const stick = useRef(true);
+  const ta = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => { if (tid) void loadItems(tid, true); }, [tid]);
+
+  const rows = useMemo<Row[]>(() => {
+    const out: Row[] = [];
+    const owner = dm?.id || '';
+    for (const it of items) {
+      const who = it.kind === 'user' ? 'you' : it.kind === 'text' && it.from ? it.from : owner || (ch?.leadId ?? '');
+      if (it.kind === 'text') { if (it.text.trim()) out.push({ k: 'text', id: it.id, who, ts: it.ts, text: it.text, streaming: it.streaming }); }
+      else if (it.kind === 'user') out.push({ k: 'text', id: it.id, who: 'you', ts: it.ts, text: it.text });
+      else if (it.kind === 'tool') {
+        const last = out[out.length - 1];
+        if (last && last.k === 'tools') last.items.push(it); else out.push({ k: 'tools', id: it.id, who, ts: it.ts, items: [it] });
+      } else if (['approval', 'question', 'artifact', 'proposal', 'handoff', 'notice'].includes(it.kind)) out.push({ k: 'item', id: it.id, who, ts: it.ts, item: it });
+    }
+    const last = items[items.length - 1];
+    const streaming = last && last.kind === 'text' && last.streaming;
+    if (typingIds.length && !streaming) out.push({ k: 'dots', id: 'dots', who: typingIds[0], ts: Date.now() });
+    return out;
+  }, [items, typingIds.join(','), dm?.id]);
+
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el && stick.current) el.scrollTop = el.scrollHeight;
+  }, [rows.length, items[items.length - 1]]);
+
+  const name = (id: string) => (id === 'you' ? s.profile.name || 'Tu' : agentOf(s, id)?.name || 'Agente');
+  const send = async () => {
+    const t = draft.trim();
+    if (!t) return;
+    setDraft(''); setErr(null); stick.current = true;
+    if (ta.current) ta.current.style.height = 'auto';
+    try { await sendMessage(cid, t); } catch (e) { setErr((e as Error).message); setDraft(t); }
+  };
+  const status = ch ? ch.memberIds.map((m) => agentOf(s, m)?.name).filter(Boolean).join(' · ') : dm ? (s.live[dm.id]?.label || (dm.tagline && stateOf(s, dm.id) === 'idle' ? dm.tagline : STATE_TEXT[stateOf(s, dm.id)])) : '';
+  const typingName = typingIds.length ? `${typingIds.map((i) => agentOf(s, i)?.name).filter(Boolean).slice(0, 2).join(' e ')} a escrever…` : null;
+  if (!ch && !dm) return <div className="screen"><header className="bar"><BackBtn /><b>Conversa</b></header><p className="empty">Esta conversa já não existe.</p></div>;
+
+  return (
+    <div className="screen chat">
+      <header className="bar chat-h">
+        <BackBtn />
+        {dm && <span className="h-face"><Face shape={dm.shape} color={dm.color} size={42} state={stateOf(s, dm.id)} chief={s.teams.find((t) => t.id === dm.teamId)?.chiefId === dm.id} /></span>}
+        {ch && <span className="hash">#</span>}
+        <div className="h-t">
+          <b>{ch ? ch.name : dm!.name}</b>
+          <span className={typingName || stateOf(s, dm?.id || '') === 'work' ? 'live' : ''}>{typingName || status}</span>
+        </div>
+        {dm && <button className="icon-btn" onClick={() => setThreads(true)} aria-label="Conversas"><Icon d="M4.5 5.5h15v10h-9l-4.5 3.5v-3.5h-1.5z" size={20} /></button>}
+      </header>
+
+      <div className="msgs" ref={scroller} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
+        {!rows.length && <div className="empty-chat">{dm && <Face shape={dm.shape} color={dm.color} size={96} state={stateOf(s, dm.id)} />}<h3>{dm ? `Fala com ${dm.name}` : `#${ch!.name}`}</h3><p>{dm ? dm.tagline || dm.role : 'Escreve para os membros do canal.'}</p></div>}
+        {rows.map((r, i) => {
+          const prev = rows[i - 1];
+          const head = !prev || prev.who !== r.who || r.ts - prev.ts > 10 * 60_000;
+          const a = r.who === 'you' ? null : agentOf(s, r.who);
+          const color = r.who === 'you' ? 'var(--c-text-soft)' : a?.color;
+          const mine = r.who === 'you';
+          return (
+            <div key={r.id} className={`msg ${head && i > 0 ? 'gap' : ''} ${mine ? 'mine' : ''}`}>
+              <div className="m-av">{head && !mine && a && <Face shape={a.shape} color={a.color} size={38} state={stateOf(s, a.id)} paused={r.k !== 'dots'} />}</div>
+              <div className="m-b">
+                {head && !mine && <div className="m-h"><b style={{ color }}>{name(r.who)}</b><span>{fmtTime(r.ts)}</span></div>}
+                {r.k === 'text' && (mine ? <div className="bubble">{r.text}</div> : <div className={`md ${r.streaming ? 'streaming' : ''}`}><Markdown remarkPlugins={[remarkGfm]}>{r.text}</Markdown></div>)}
+                {r.k === 'tools' && <ToolRun items={r.items} />}
+                {r.k === 'dots' && <div className="dots"><i /><i /><i /></div>}
+                {r.k === 'item' && r.item.kind === 'approval' && <ApprovalCard threadId={tid!} item={r.item} />}
+                {r.k === 'item' && r.item.kind === 'question' && <QuestionCard threadId={tid!} item={r.item} />}
+                {r.k === 'item' && r.item.kind === 'artifact' && (() => { const art = s.artifacts.find((x) => x.id === (r.item as Extract<Item, { kind: 'artifact' }>).artifactId); return art ? <ArtifactCard art={art} agent={a} /> : null; })()}
+                {r.k === 'item' && r.item.kind === 'proposal' && <ProposalCard id={r.item.proposalId} />}
+                {r.k === 'item' && r.item.kind === 'handoff' && <div className="note-row">↗ Pediu a {name(r.item.toAgentId)}: {r.item.text.slice(0, 90)}</div>}
+                {r.k === 'item' && r.item.kind === 'notice' && <div className={`notice ${r.item.tone}`}>{r.item.text}</div>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {err && <div className="err-bar">{err}</div>}
+      <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+        <textarea
+          ref={ta} rows={1} value={draft} enterKeyHint="send" placeholder={ch ? `Mensagem em #${ch.name}` : `Mensagem para ${dm!.name}`}
+          onChange={(e) => { setDraft(e.target.value); e.target.style.height = 'auto'; e.target.style.height = Math.min(120, e.target.scrollHeight) + 'px'; }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }}
+        />
+        {running && !draft.trim() && tid
+          ? <button type="button" className="send stop" aria-label="Parar" onClick={() => void stopRun(tid)}><i /></button>
+          : <button type="submit" className="send" disabled={!draft.trim()} aria-label="Enviar"><Icon d="M12 19V5 M6 11l6-6 6 6" size={20} /></button>}
+      </form>
+      {threads && dm && <Threads agent={dm} onClose={() => setThreads(false)} />}
+    </div>
+  );
+}

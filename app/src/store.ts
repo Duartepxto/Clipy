@@ -47,7 +47,7 @@ export interface State {
 }
 
 const DEFAULT_CLIENT_SETTINGS: Settings = {
-  aboutMe: '', defaultEngine: 'claude', defaultEffort: 'medium', parallelThreads: 4, autoRetry: true, archiveAfterDays: 0, launchAtLogin: false,
+  aboutMe: '', defaultEngine: 'claude', defaultEffort: 'medium', parallelThreads: 4, autoRetry: true, archiveAfterDays: 0, launchAtLogin: false, phoneAccess: false,
   theme: 'brasa', font: 'geist', fontSize: 14, toolSteps: 'collapsed', sendKey: 'enter', sounds: true, notifications: true, reduceMotion: false, keys: {},
 };
 
@@ -329,7 +329,7 @@ function openFromHash() {
   const h = new URLSearchParams(location.hash.slice(1));
   const art = h.get('artifact');
   const ag = h.get('agent');
-  if (h.has('settings')) setTimeout(() => setUi({ settings: true }), 50);
+  if (h.has('settings')) setTimeout(() => setUi({ settings: true, settingsTab: h.get('settings') || 'aparencia' }), 50);
   else if (h.has('newagent')) setTimeout(() => setUi({ newAgent: { teamId: null } }), 50);
   else if (h.get('channel')) setTimeout(() => openChannel(h.get('channel')!), 50);
   else if (art) setTimeout(() => showArtifact(art), 50);

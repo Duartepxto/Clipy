@@ -8,8 +8,10 @@ import { createChannel, postToChannel, removeChannel } from './channels.ts';
 import { bus } from './bus.ts';
 import { detectEngines } from './engines/index.ts';
 import { isSecretName, listDir, readText, safeJoin, sendFile } from './files.ts';
+import { createPairing, phoneAccess, startPhone, stopPhone } from './phone.ts';
+import { removeDevice } from './devices.ts';
 import { rescheduled, runRoutine } from './routines.ts';
-import { allLive, answer, resetAgent, send, stop } from './runtime.ts';
+import { allLive, answer, answerQuestion, pendingItems, resetAgent, send, stop } from './runtime.ts';
 import { ensureCentral, newAgent, newTeam, seedStarter } from './seed.ts';
 import { db, DEFAULT_SETTINGS, findAgent, findTeam, findThread, HOME, logActivity, readActivity, readItems, readKeys, save, writeKeys } from './store.ts';
 import { id, now, writeAtomic } from './util.ts';
@@ -96,7 +98,7 @@ on('PATCH', '/api/settings', async (req, res) => {
   const b = await body(req);
   const changed: string[] = [];
   for (const k of Object.keys(DEFAULT_SETTINGS) as (keyof typeof DEFAULT_SETTINGS)[]) {
-    if (b[k] === undefined || typeof b[k] !== typeof DEFAULT_SETTINGS[k]) continue;
+    if (k === 'phoneAccess' || b[k] === undefined || typeof b[k] !== typeof DEFAULT_SETTINGS[k]) continue;
     (db.settings as Record<string, unknown>)[k] = b[k];
     changed.push(k);
   }
@@ -437,6 +439,38 @@ on('POST', '/api/threads/:id/approve', async (req, res, [tid]) => {
   if (asked?.kind === 'approval') logActivity({ kind: 'approval', text: `${decision === 'deny' ? 'Recusaste' : decision === 'always' ? 'Permitiste sempre' : 'Permitiste'}: ${asked.title}`, agentId: owner?.agentId });
   answer(tid, b.itemId, decision);
   json(res, { ok: true });
+});
+
+on('POST', '/api/threads/:id/answer', async (req, res, [tid]) => {
+  const b = await body(req);
+  if (typeof b.itemId !== 'string' || typeof b.answer !== 'string' || !b.answer.trim()) throw new HttpError(400, 'falta a resposta');
+  answerQuestion(tid, b.itemId, b.answer.trim());
+  json(res, { ok: true });
+});
+on('GET', '/api/pending', (_q, res) => json(res, pendingItems()));
+
+// ── Telemóvel: emparelhar, ver aparelhos, revogar ──
+on('GET', '/api/phone-access', (_q, res) => json(res, phoneAccess()));
+on('POST', '/api/phone-access', async (req, res) => {
+  const b = await body(req);
+  const enabled = !!b.enabled;
+  if (enabled) {
+    try { await startPhone(); } catch (e) { throw new HttpError(500, (e as NodeJS.ErrnoException).code === 'EADDRINUSE' ? 'A porta do telemóvel está ocupada por outra app.' : (e as Error).message); }
+  } else stopPhone();
+  db.settings.phoneAccess = enabled;
+  save();
+  bus.emit({ type: 'settings', settings: publicSettings() });
+  json(res, phoneAccess());
+});
+on('POST', '/api/phone-access/pair', async (_q, res) => {
+  if (!phoneAccess().enabled) throw new HttpError(400, 'Liga primeiro o acesso do telemóvel.');
+  json(res, await createPairing());
+});
+on('DELETE', '/api/phone-access/devices/:id', (_q, res, [did]) => {
+  if (!removeDevice(did)) throw new HttpError(404, 'aparelho não encontrado');
+  logActivity({ kind: 'settings', text: 'Removeste um telemóvel' });
+  bus.emit({ type: 'phone' });
+  json(res, phoneAccess());
 });
 
 // ── Propostas do Clipy ──

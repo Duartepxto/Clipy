@@ -120,6 +120,28 @@ export function AssistantText({ text, streaming }: { text: string; streaming?: b
   );
 }
 
+/** O detalhe de um pedido vem como JSON da ferramenta: mostra-se como linhas legíveis. */
+function detailLines(detail: string, max = 14): string[] {
+  try {
+    const o = JSON.parse(detail);
+    if (o && typeof o === 'object' && !Array.isArray(o)) {
+      const out: string[] = [];
+      // o que mais interessa primeiro: onde, e o que se corre
+      const first = (k: string) => (/^(path|filePath|file_path|command|url|pattern)$/.test(k) ? 0 : 1);
+      for (const [k, v] of Object.entries(o as Record<string, unknown>).sort((a, b) => first(a[0]) - first(b[0]))) {
+        const text = typeof v === 'string' ? v : JSON.stringify(v);
+        const lines = text.split(String.fromCharCode(10));
+        if (/^(content|newString|new_string|text)$/.test(k)) out.push(`${k}:`, ...lines.slice(0, 6).map((l) => `+ ${l}`), ...(lines.length > 6 ? [`  … mais ${lines.length - 6} linhas`] : []));
+        else if (/^(oldString|old_string)$/.test(k)) out.push(`${k}:`, ...lines.slice(0, 6).map((l) => `- ${l}`));
+        else out.push(`${k}: ${text.length > 140 ? `${text.slice(0, 140)}…` : text}`);
+      }
+      while (out.length && /^[+-] ?$/.test(out[out.length - 1])) out.pop();
+      return out.slice(0, max);
+    }
+  } catch { /* não é JSON */ }
+  return detail.split(String.fromCharCode(10)).slice(0, max);
+}
+
 export function Approval({ item, threadId, agent }: { item: Extract<Item, { kind: 'approval' }>; threadId: string; agent: Agent }) {
   const decide = (decision: 'allow' | 'deny' | 'always') => api('POST', `/api/threads/${threadId}/approve`, { itemId: item.id, decision });
   const pending = item.status === 'pending';
@@ -127,7 +149,7 @@ export function Approval({ item, threadId, agent }: { item: Extract<Item, { kind
     <div className={`card approval ${pending ? 'pending' : ''}`}>
       <div className="card-k" style={{ color: pending ? 'var(--c-amber)' : 'var(--c-text-3)' }}>{pending ? `${agent.name.toUpperCase()} PRECISA DE TI` : 'PEDIDO'}</div>
       <div className="card-t">{item.title}</div>
-      {item.detail && <pre className="card-pre">{item.detail}</pre>}
+      {item.detail && <pre className="card-pre">{detailLines(item.detail, 20).join(String.fromCharCode(10))}</pre>}
       {pending ? (
         <div className="card-actions">
           <button className="btn primary" onClick={() => decide('allow')}>Permitir</button>
@@ -139,6 +161,26 @@ export function Approval({ item, threadId, agent }: { item: Extract<Item, { kind
           {item.status === 'allowed' ? (item.always ? '✓ Permitido sempre' : '✓ Permitido') : item.status === 'denied' ? '✕ Recusado' : 'Expirou'}
         </div>
       )}
+    </div>
+  );
+}
+
+export function Question({ item, threadId, agent }: { item: Extract<Item, { kind: 'question' }>; threadId: string; agent: Agent }) {
+  const [text, setText] = useState('');
+  const pending = item.status === 'pending';
+  const answer = (a: string) => { if (a.trim()) void api('POST', `/api/threads/${threadId}/answer`, { itemId: item.id, answer: a.trim() }); };
+  return (
+    <div className={`card approval ${pending ? 'pending' : ''}`}>
+      <div className="card-k" style={{ color: pending ? 'var(--c-amber)' : 'var(--c-text-3)' }}>{pending ? `${agent.name.toUpperCase()} PERGUNTA` : 'PERGUNTA'}</div>
+      <div className="card-t">{item.title}</div>
+      {pending ? (
+        <>
+          <div className="card-actions wrap">{item.options.map((o) => <button key={o} className="btn" onClick={() => answer(o)}>{o}</button>)}</div>
+          <form className="ask-free" onSubmit={(e) => { e.preventDefault(); answer(text); setText(''); }}>
+            <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Ou escreve outra resposta…" />
+          </form>
+        </>
+      ) : <div className="card-st" style={{ color: item.status === 'answered' ? 'var(--c-mint)' : 'var(--c-text-3)' }}>{item.status === 'answered' ? `✓ ${item.answer}` : 'Já não era preciso'}</div>}
     </div>
   );
 }

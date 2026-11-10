@@ -89,6 +89,7 @@ export type Item =
       id: string; ts: number; kind: 'approval'; reqId: string; tool: string; title: string; detail: string;
       status: 'pending' | 'allowed' | 'denied' | 'expired'; always?: boolean;
     }
+  | { id: string; ts: number; kind: 'question'; reqId: string; title: string; options: string[]; status: 'pending' | 'answered' | 'expired'; answer?: string }
   | { id: string; ts: number; kind: 'artifact'; artifactId: string }
   | { id: string; ts: number; kind: 'proposal'; proposalId: string }
   | { id: string; ts: number; kind: 'handoff'; toAgentId: string; fromAgentId: string; text: string; threadId?: string }
@@ -173,6 +174,21 @@ export interface EngineInfo {
   signedIn: boolean | null;
 }
 
+/** Um telemóvel emparelhado (a chave nunca sai do servidor). */
+export interface PairedDevice {
+  id: string;
+  name: string;
+  createdAt: number;
+  lastSeen: number | null;
+}
+
+export interface PhoneAccess {
+  enabled: boolean;
+  port: number;
+  urls: { url: string; kind: 'lan' | 'tailscale' }[];
+  devices: PairedDevice[];
+}
+
 export interface Profile {
   name: string;
   onboarded: boolean;
@@ -192,6 +208,8 @@ export interface Settings {
   autoRetry: boolean;
   archiveAfterDays: number;
   launchAtLogin: boolean;
+  /** deixa emparelhar telemóveis (abre uma porta só para eles, com chave por aparelho) */
+  phoneAccess: boolean;
   // aparência
   theme: ThemeId;
   font: 'geist' | 'system' | 'mono';
@@ -252,4 +270,5 @@ export type ServerEvent =
   | { type: 'channel'; channel: Channel }
   | { type: 'channel:removed'; id: string }
   | { type: 'handoff'; from: string; to: string; text?: string }
-  | { type: 'engines'; engines: EngineInfo[] };
+  | { type: 'engines'; engines: EngineInfo[] }
+  | { type: 'phone' };

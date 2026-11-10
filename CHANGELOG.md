@@ -12,7 +12,9 @@ Primeira versão utilizável de ponta a ponta: mapa, agentes reais, chat, ferram
 - **Caixa de escrever** ao estilo do Claude: menu +, ditado, modo, modelo, esforço e anel de contexto e uso.
 - **Pedir para ver**: `clipy_show` com `look` abre-te o resultado ou avisa-te.
 - Temas com céu animado, definições arrumadas (úteis no Clipy, o resto na roda do canto), introdução em partículas e onboarding.
-- Instaladores Windows e macOS (CI) e 6 testes do servidor.
+- **App do telemóvel** (PWA, `phone/`): barra de equipas, canais e mensagens diretas, aprovações, conversa com passos de trabalho, cartões de aprovação e de pergunta, propostas e ficheiros mostrados. Emparelha por QR ou código (uso único, 5 min), uma chave por aparelho que se revoga no computador, só ligada quando o utilizador quer. Funciona na rede de casa ou pelo Tailscale.
+- `clipy_ask_user`: o agente faz uma pergunta com opções e espera pela tua resposta, no computador ou no telemóvel.
+- Instaladores Windows e macOS (CI) e testes do servidor (11), mais um teste de ponta a ponta do telemóvel (`scripts/phone-e2e.mjs`).
 
 ## v0.1.0 — marca · 2026-11-10
 

@@ -8,12 +8,13 @@ import { handleApi, snapshot } from './api.ts';
 import { bus } from './bus.ts';
 import { sendFile } from './files.ts';
 import { handleMcp } from './mcp.ts';
+import { setPhoneDir, startPhone, stopPhone } from './phone.ts';
 import { startRoutines, stopRoutines } from './routines.ts';
 import { setMcpBase, shutdown, sweepArchive } from './runtime.ts';
 import { ensureCentral } from './seed.ts';
 import { db, HOME, save } from './store.ts';
 
-export interface StartOptions { port?: number; appDir?: string | null; host?: string }
+export interface StartOptions { port?: number; appDir?: string | null; host?: string; phoneDir?: string | null }
 
 const ALLOWED_ORIGIN = /^(https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?|file:\/\/|null)$/;
 
@@ -66,11 +67,13 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
   const url = `http://${host}:${port}`;
   setMcpBase(url);
   startRoutines();
+  setPhoneDir(o.phoneDir ?? process.env.CLIPY_PHONE_DIR ?? (appDir ? join(appDir, '..', 'phone') : null));
+  if (db.settings.phoneAccess) startPhone().catch((e) => console.error('telemóvel:', (e as Error).message));
   sweepArchive();
   const sweep = setInterval(sweepArchive, 3_600_000);
   return {
     url, server,
-    close: () => { clearInterval(sweep); stopRoutines(); shutdown(); save(true); wss.close(); server.close(); },
+    close: () => { clearInterval(sweep); stopRoutines(); stopPhone(); shutdown(); save(true); wss.close(); server.close(); },
   };
 }
 

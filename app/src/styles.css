@@ -756,3 +756,12 @@ code, .mono { font-family: var(--f-mono); font-size: .92em; }
 .subtabs button.on { background: color-mix(in srgb, var(--c, var(--c-text)) 14%, var(--c-surface-2)); }
 
 .sp-body.set-content { padding-top: 22px; }
+
+/* telemóvel: emparelhar */
+.pair-box { display: flex; gap: 22px; align-items: center; padding: 18px; border-radius: 16px; background: var(--c-card); border: 1px solid var(--c-line-strong); flex-wrap: wrap; animation: pop .3s; }
+.pair-qr { width: 176px; height: 176px; border-radius: 12px; overflow: hidden; flex: none; background: #f2ede3; }
+.pair-qr svg { width: 100%; height: 100%; display: block; }
+.pair-info { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 6px; }
+.pair-code { font: 700 30px var(--f-mono); letter-spacing: .12em; color: var(--c-text); user-select: all; }
+.card-actions.wrap { flex-wrap: wrap; }
+.ask-free input { width: 100%; margin-top: 8px; padding: 9px 12px; border-radius: 10px; background: var(--c-night); border: 1px solid var(--c-line-strong); font-size: 13px; }

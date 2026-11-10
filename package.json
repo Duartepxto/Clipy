@@ -7,26 +7,31 @@
   "author": "Duarte Peixoto",
   "homepage": "https://github.com/Duartepxto/Clipy",
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "packageManager": "pnpm@12.15.0",
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:server": "node --watch server/src/index.ts",
     "dev:app": "pnpm --filter @clipy/app dev",
+    "dev:phone": "pnpm --filter @clipy/phone dev",
     "dev:desktop": "pnpm --filter @clipy/desktop dev",
-    "typecheck": "tsc -p server && tsc -p app",
+    "typecheck": "tsc -p server && tsc -p app && tsc -p phone",
     "test": "node --test \"server/test/*.test.ts\"",
-    "build": "pnpm --filter @clipy/app build && node scripts/bundle-server.mjs",
+    "build": "pnpm --filter @clipy/app build && pnpm --filter @clipy/phone build && node scripts/bundle-server.mjs",
     "package:win": "pnpm build && pnpm --filter @clipy/desktop package:win",
     "package:mac": "pnpm build && pnpm --filter @clipy/desktop package:mac"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",
+    "@types/qrcode": "^1.5.6",
     "@types/ws": "^8.18.1",
     "esbuild": "^0.25.12",
     "typescript": "^5.9.3"
   },
   "dependencies": {
+    "qrcode": "^1.5.4",
     "ws": "^8.18.3"
   }
 }
