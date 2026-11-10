@@ -1,13 +1,16 @@
 // Estado da app: espelho do servidor (via WebSocket) + estado de interface.
 import { useRef, useSyncExternalStore } from 'react';
-import type { Agent, Artifact, EngineInfo, Item, Live, Profile, Proposal, Routine, ServerEvent, SystemKey, Team, Thread } from '../../shared/types.ts';
+import type { Agent, Artifact, Channel, EngineInfo, Item, Live, Profile, Proposal, Routine, ServerEvent, Settings, SystemKey, Team, Thread } from '../../shared/types.ts';
 
 export type Panel = SystemKey;
 
 /** Dados a viajar no mapa: uma cadeia de agentes (ex. Clipy → Chief → agente). */
-export interface Flow { id: number; path: string[]; color: string; at: number; kind: 'ask' | 'reply' | 'handoff' }
+export interface Flow { id: number; path: string[]; color: string; at: number; kind: 'ask' | 'reply' | 'handoff'; label: string }
 
 export interface UiState {
+  newChannel: boolean;
+  channel: string | null;       // canal aberto na coluna
+  settingsTab: string;          // separador das definições
   focus: string | null;          // agente em foco no mapa
   panel: Panel | null;           // painel aberto no palco (ao lado da coluna)
   chatOpen: boolean;
@@ -31,6 +34,8 @@ export interface State {
   artifacts: Artifact[];
   proposals: Proposal[];
   routines: Routine[];
+  channels: Channel[];
+  settings: Settings;
   live: Record<string, Live>;
   engines: EngineInfo[];
   host: { platform: string; home: string; version: string };
@@ -39,13 +44,18 @@ export interface State {
   ui: UiState;
 }
 
+const DEFAULT_CLIENT_SETTINGS: Settings = {
+  aboutMe: '', defaultEngine: 'claude', defaultEffort: 'medium', parallelThreads: 4, autoRetry: true, archiveAfterDays: 0, launchAtLogin: false,
+  theme: 'brasa', font: 'geist', fontSize: 14, toolSteps: 'collapsed', sendKey: 'enter', sounds: true, notifications: true, reduceMotion: false, keys: {},
+};
+
 let state: State = {
   connected: false, loaded: false,
   profile: { name: '', onboarded: false, createdAt: 0 },
-  teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [], live: {}, engines: [],
+  teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [], channels: [], settings: DEFAULT_CLIENT_SETTINGS, live: {}, engines: [],
   host: { platform: '', home: '', version: '' },
   items: {}, flows: [],
-  ui: { focus: null, panel: null, chatOpen: false, thread: {}, stage: null, palette: false, inbox: false, settings: false, newAgent: null, recipient: null, seen: loadSeen() },
+  ui: { newChannel: false, channel: null, settingsTab: 'perfil', focus: null, panel: null, chatOpen: false, thread: {}, stage: null, palette: false, inbox: false, settings: false, newAgent: null, recipient: null, seen: loadSeen() },
 };
 
 function loadSeen(): Record<string, true> {
@@ -104,9 +114,10 @@ const upsert = <T extends { id: string }>(list: T[], x: T) => {
 };
 
 let flowSeq = 0;
-function pushFlow(path: string[], color: string, kind: Flow['kind']) {
+const brief = (s: string, n = 34) => { const c = s.replace(/[`*_#>]/g, '').replace(/\s+/g, ' ').trim(); return c.length > n ? c.slice(0, n - 1) + '…' : c; };
+function pushFlow(path: string[], color: string, kind: Flow['kind'], label: string) {
   if (path.length < 2) return;
-  const f: Flow = { id: ++flowSeq, path, color, at: Date.now(), kind };
+  const f: Flow = { id: ++flowSeq, path, color, at: Date.now(), kind, label };
   setState((s) => ({ flows: [...s.flows.filter((x) => Date.now() - x.at < 5000), f] }));
 }
 
@@ -124,8 +135,11 @@ function flowFor(threadId: string, item: Item) {
   if (!t) return;
   const a = state.agents.find((x) => x.id === t.agentId);
   if (!a) return;
-  if (item.kind === 'user' && !item.from) pushFlow(routeTo(a.id), '#ffb04d', 'ask');
-  else if (item.kind === 'turn' && t.origin?.kind !== 'agent') pushFlow(routeTo(a.id).reverse(), a.color, 'reply');
+  if (item.kind === 'user' && !item.from) pushFlow(routeTo(a.id), '#ffb04d', 'ask', `“${brief(item.text, 30)}”`);
+  else if (item.kind === 'turn' && t.origin?.kind !== 'agent') {
+    const last = [...(state.items[threadId] || [])].reverse().find((x) => x.kind === 'text');
+    pushFlow(routeTo(a.id).reverse(), a.color, 'reply', last && last.kind === 'text' ? brief(last.text) : 'resposta');
+  }
 }
 
 // ── Voz: lê as respostas dos agentes que têm "ler em voz alta" ligado ──
@@ -169,10 +183,13 @@ function onEvent(e: ServerEvent) {
     case 'routine': setState((s) => ({ routines: upsert(s.routines, e.routine) })); break;
     case 'routine:removed': setState((s) => ({ routines: s.routines.filter((r) => r.id !== e.id) })); break;
     case 'profile': setState(() => ({ profile: e.profile })); break;
+    case 'settings': setState(() => ({ settings: e.settings })); break;
+    case 'channel': setState((s) => ({ channels: upsert(s.channels, e.channel) })); break;
+    case 'channel:removed': setState((s) => ({ channels: s.channels.filter((c) => c.id !== e.id), ui: s.ui.channel === e.id ? { ...s.ui, channel: null } : s.ui })); break;
     case 'engines': setState(() => ({ engines: e.engines })); break;
     case 'handoff': {
       const from = state.agents.find((a) => a.id === e.from);
-      pushFlow([e.from, e.to], from?.color || '#fff', 'handoff');
+      pushFlow([e.from, e.to], from?.color || (state.channels.some((c) => c.id === e.from) ? '#7db4ff' : '#fff'), 'handoff', e.text ? brief(e.text) : '');
       break;
     }
   }
@@ -183,7 +200,9 @@ const prevState: Record<string, string> = {};
 function notifyLive(agentId: string, l: Live) {
   const before = prevState[agentId];
   prevState[agentId] = l.state;
-  if (before === l.state || document.hasFocus() || typeof Notification === 'undefined') return;
+  if (before === l.state) return;
+  if (l.state === 'ask' && state.settings.sounds) chime();
+  if (document.hasFocus() || !state.settings.notifications || typeof Notification === 'undefined') return;
   const a = state.agents.find((x) => x.id === agentId);
   if (!a) return;
   const body = l.state === 'ask' ? `${a.name} precisa de ti.` : l.state === 'happy' && before === 'work' || before === 'talk' && l.state === 'happy' ? `${a.name} terminou.` : l.state === 'stalled' ? `${a.name} parou com um erro.` : null;
@@ -191,6 +210,21 @@ function notifyLive(agentId: string, l: Live) {
   const show = () => { const n = new Notification('Clipy', { body, silent: l.state !== 'ask' }); n.onclick = () => { window.focus(); openAgent(agentId); }; };
   if (Notification.permission === 'granted') show();
   else if (Notification.permission !== 'denied') void Notification.requestPermission().then((p) => p === 'granted' && show());
+}
+
+/** Som suave (WebAudio, sem ficheiros) para quando um agente precisa de ti. */
+let audio: AudioContext | null = null;
+function chime() {
+  try {
+    audio ||= new AudioContext();
+    const t = audio.currentTime;
+    [660, 880].forEach((f, i) => {
+      const o = audio!.createOscillator(), g = audio!.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t + i * 0.12); g.gain.linearRampToValueAtTime(0.07, t + i * 0.12 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.12 + 0.5);
+      o.connect(g).connect(audio!.destination); o.start(t + i * 0.12); o.stop(t + i * 0.12 + 0.55);
+    });
+  } catch { /* sem áudio */ }
 }
 
 let ws: WebSocket | null = null;
@@ -221,11 +255,17 @@ export function openAgent(agentId: string, panel: Panel | null = null) {
   const threads = state.threads.filter((t) => t.agentId === agentId).sort((a, b) => b.updatedAt - a.updatedAt);
   const current = state.ui.thread[agentId] !== undefined ? state.ui.thread[agentId] : threads[0]?.id ?? null;
   if (current) void loadThread(current);
-  setUi((u) => ({ focus: agentId, chatOpen: true, panel, stage: null, recipient: agentId, thread: { ...u.thread, [agentId]: current }, palette: false, inbox: false }));
+  setUi((u) => ({ channel: null, settings: false, focus: agentId, chatOpen: true, panel, stage: null, recipient: agentId, thread: { ...u.thread, [agentId]: current }, palette: false, inbox: false }));
 }
 
 export function closeFocus() {
-  setUi({ focus: null, panel: null, stage: null, chatOpen: false });
+  setUi({ focus: null, panel: null, stage: null, chatOpen: false, channel: null, newChannel: false });
+}
+
+export function openChannel(channelId: string) {
+  const ch = state.channels.find((c) => c.id === channelId);
+  if (ch) void loadThread(ch.threadId);
+  setUi({ channel: channelId, focus: null, panel: null, stage: null, chatOpen: false, settings: false, newAgent: null, palette: false, inbox: false });
 }
 
 export function setThread(agentId: string, threadId: string | null) {

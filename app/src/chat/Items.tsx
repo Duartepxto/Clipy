@@ -43,7 +43,8 @@ function summary(items: ToolItem[]): string {
 export function ToolGroup({ items }: { items: ToolItem[] }) {
   const running = items.find((i) => i.status === 'running');
   const failed = items.some((i) => i.status === 'error');
-  const [open, setOpen] = useState(false);
+  const mode = useStore((s) => s.settings.toolSteps);
+  const [open, setOpen] = useState(mode === 'expanded');
   return (
     <div className={`tools ${open ? 'open' : ''}`}>
       <button className="tools-head" onClick={() => setOpen((v) => !v)}>

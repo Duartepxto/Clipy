@@ -6,6 +6,7 @@ interface DesktopBridge {
   openPath(p: string): Promise<void>;
   openExternal(url: string): Promise<void>;
   revealPath(p: string): Promise<void>;
+  setLaunchAtLogin?(on: boolean): Promise<void>;
 }
 
 declare global { interface Window { clipy?: DesktopBridge } }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
-import { api, openAgent, setThread, setUi, showArtifact, useStore } from '../store.ts';
+import { api, openAgent, openChannel, setThread, setUi, showArtifact, useStore } from '../store.ts';
 import { startTour } from './Tour.tsx';
 
 // ── ⌘K: procurar qualquer coisa ──
@@ -12,6 +12,7 @@ export function Palette() {
   const threads = useStore((s) => s.threads);
   const artifacts = useStore((s) => s.artifacts);
   const teams = useStore((s) => s.teams);
+  const channels = useStore((s) => s.channels);
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
   const close = () => setUi({ palette: false });
@@ -19,6 +20,7 @@ export function Palette() {
     const t = q.trim().toLowerCase();
     const m = (s: string) => !t || s.toLowerCase().includes(t);
     const out: Hit[] = [];
+    for (const c of channels) if (m(`#${c.name} canal`)) out.push({ id: c.id, icon: 'chat', title: `#${c.name}`, sub: 'canal', run: () => openChannel(c.id) });
     for (const a of agents) if (m(a.name + ' ' + a.role)) out.push({ id: a.id, face: a, title: a.name, sub: a.role, run: () => openAgent(a.id) });
     for (const th of [...threads].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 40)) {
       const a = agents.find((x) => x.id === th.agentId);
@@ -28,6 +30,7 @@ export function Palette() {
     const actions: Hit[] = [
       { id: 'new', icon: 'plus', title: 'Novo agente', sub: 'ação', run: () => setUi({ newAgent: { teamId: null } }) },
       { id: 'team', icon: 'users', title: 'Nova equipa', sub: 'ação', run: () => setUi({ newAgent: { teamId: '__new' } }) },
+      { id: 'chan', icon: 'chat', title: 'Novo canal', sub: 'ação', run: () => setUi({ newChannel: true, newAgent: null, settings: false }) },
       { id: 'settings', icon: 'gear', title: 'Definições', sub: 'ação', run: () => setUi({ settings: true }) },
       { id: 'engines', icon: 'retry', title: 'Procurar engines outra vez', sub: 'ação', run: () => void api('POST', '/api/engines/refresh') },
       { id: 'tour', icon: 'sparkle', title: 'Ver o tour do Clipy', sub: 'ação', run: startTour },
@@ -35,7 +38,7 @@ export function Palette() {
     out.push(...actions.filter((a) => m(a.title)));
     for (const tm of teams) if (t && m(tm.name)) { const c = agents.find((a) => a.id === tm.chiefId); if (c) out.push({ id: tm.id, icon: 'users', title: tm.name, sub: 'equipa', run: () => openAgent(c.id) }); }
     return out.slice(0, 30);
-  }, [q, agents, threads, artifacts, teams]);
+  }, [q, agents, threads, artifacts, teams, channels]);
   useEffect(() => setSel(0), [q]);
   return (
     <div className="scrim" onPointerDown={close}>

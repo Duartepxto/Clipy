@@ -239,5 +239,5 @@ export type ServerEvent =
   | { type: 'settings'; settings: Settings }
   | { type: 'channel'; channel: Channel }
   | { type: 'channel:removed'; id: string }
-  | { type: 'handoff'; from: string; to: string }
+  | { type: 'handoff'; from: string; to: string; text?: string }
   | { type: 'engines'; engines: EngineInfo[] };

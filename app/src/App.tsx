@@ -4,13 +4,16 @@ import { ActivityPanel, AppsPanel, ApprovalsPanel, BrowserPanel, ComputerPanel, 
 import { Sheet } from './agent/Sheet.tsx';
 import { isDesktop, isMac } from './bridge.ts';
 import { ChatColumn } from './chat/Chat.tsx';
+import { ChannelColumn, NewChannel } from './chat/Channel.tsx';
 import { MapView } from './map/MapView.tsx';
 import { NewAgent } from './overlays/NewAgent.tsx';
 import { Onboarding } from './overlays/Onboarding.tsx';
-import { Inbox, Palette, Settings } from './overlays/Overlays.tsx';
+import { Inbox, Palette } from './overlays/Overlays.tsx';
+import { SettingsPage } from './overlays/SettingsPage.tsx';
 import { Tour, tourDone } from './overlays/Tour.tsx';
 import { Stage } from './stage/Stage.tsx';
 import { Face } from './ui/Face.tsx';
+import { IntroCanvas } from './ui/IntroCanvas.tsx';
 import { Icon } from './ui/Icon.tsx';
 import { closeFocus, getState, openAgent, sendMessage, setUi, useStore } from './store.ts';
 
@@ -24,9 +27,21 @@ export function App() {
   const agents = useStore((s) => s.agents);
   const artifacts = useStore((s) => s.artifacts);
   const live = useStore((s) => s.live);
+  const channels = useStore((s) => s.channels);
   const focus = agents.find((a) => a.id === ui.focus) || null;
   const [narrow, setNarrow] = useState(window.innerWidth < 900);
   const [tour, setTour] = useState(false);
+  const [splashMin, setSplashMin] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSplashMin(true), 2100); return () => clearTimeout(t); }, []);
+  const settings = useStore((s) => s.settings);
+
+  // tema, tipo de letra e tamanho vêm das definições
+  useEffect(() => {
+    document.documentElement.dataset.theme = settings.theme;
+    document.body.dataset.font = settings.font;
+    document.body.style.setProperty('--fs', `${settings.fontSize}px`);
+    document.documentElement.dataset.motion = settings.reduceMotion ? 'reduce' : 'full';
+  }, [settings.theme, settings.font, settings.fontSize, settings.reduceMotion]);
 
   // o tour começa sozinho na primeira vez que o mapa aparece
   useEffect(() => {
@@ -54,7 +69,9 @@ export function App() {
         const u = getState().ui;
         if (u.palette) setUi({ palette: false });
         else if (u.inbox) setUi({ inbox: false });
+        else if (u.newChannel) setUi({ newChannel: false });
         else if (u.newAgent) setUi({ newAgent: null });
+        else if (u.channel) setUi({ channel: null });
         else if (u.settings) setUi({ settings: false });
         else if (u.stage) setUi({ stage: null });
         else if (u.panel) setUi({ panel: null });
@@ -65,21 +82,31 @@ export function App() {
     return () => window.removeEventListener('keydown', k);
   }, []);
 
-  if (!loaded) return <div className="boot"><Face shape="clip" color="#e6e8eb" size={120} state={connected ? 'work' : 'sleep'} /><span>{connected ? 'A carregar…' : 'A ligar ao Clipy…'}</span></div>;
+  if (!loaded || (onboarded && !splashMin)) {
+    return (
+      <div className="splash">
+        <div className="splash-drag" />
+        <IntroCanvas mode="boot" still={settings.reduceMotion} />
+      </div>
+    );
+  }
   if (!onboarded) return <><TitleBar title="Bem-vindo" /><Onboarding /></>;
 
-  const column = ui.newAgent ? <NewAgent teamId={ui.newAgent.teamId} />
-    : ui.settings ? <Settings />
+  const channel = ui.channel ? channels.find((c) => c.id === ui.channel) || null : null;
+  const column = ui.newChannel ? <NewChannel />
+    : ui.newAgent ? <NewAgent teamId={ui.newAgent.teamId} />
+    : channel ? <ChannelColumn channel={channel} />
     : focus && ui.chatOpen ? <ChatColumn agent={focus} />
     : null;
   const colW = column ? (narrow ? window.innerWidth : COL_W) : 0;
   const art = ui.stage ? artifacts.find((a) => a.id === ui.stage!.artifactId) : null;
   const artAgent = art ? agents.find((a) => a.id === art.agentId) : null;
   const pending = Object.values(live).reduce((n, l) => n + (l.pending || 0), 0);
-  const title = focus ? focus.name : ui.newAgent ? 'Novo agente' : 'Mapa da equipa';
+  const title = focus ? focus.name : ui.newAgent ? 'Novo agente' : ui.newChannel ? 'Novo canal' : channel ? `#${channel.name}` : ui.settings ? 'Definições' : 'Mapa da equipa';
 
   let stage: React.ReactNode = null;
-  if (art && artAgent) stage = <Stage artifact={art} agent={artAgent} />;
+  if (ui.settings) stage = <SettingsPage />;
+  else if (art && artAgent) stage = <Stage artifact={art} agent={artAgent} />;
   else if (focus && ui.panel) {
     const P = { profile: Sheet, engine: EnginePanel, memory: MemoryPanel, skills: SkillsPanel, voice: VoicePanel, usage: UsagePanel, threads: ThreadsPanel,
       computer: ComputerPanel, browser: BrowserPanel, apps: AppsPanel, approvals: ApprovalsPanel, routines: RoutinesPanel, shown: ShownPanel, activity: ActivityPanel }[ui.panel];
@@ -91,8 +118,8 @@ export function App() {
       <TitleBar title={title} pending={pending} />
       <main className="main">
         <MapView rightInset={narrow ? 0 : colW} />
-        {stage && <div className="stage-slot" style={{ right: narrow ? 0 : colW }}>{stage}</div>}
-        {!focus && !ui.newAgent && !ui.settings && <MapComposer />}
+        {stage && (ui.settings ? stage : <div className="stage-slot" style={{ right: narrow ? 0 : colW }}>{stage}</div>)}
+        {!focus && !ui.newAgent && !ui.newChannel && !ui.settings && <MapComposer />}
         {column && <div className="column-slot" data-tour="column" style={{ width: colW }}>{column}</div>}
         {!connected && <div className="offline">Ligação ao Clipy perdida — a tentar outra vez…</div>}
       </main>
@@ -112,7 +139,7 @@ function TitleBar({ title, pending = 0 }: { title: string; pending?: number }) {
       <div className="tb-crumb">clipy<span>—</span><b>{title}</b></div>
       {onboarded && (
         <div className="tb-right">
-          <button onClick={() => setUi({ newAgent: { teamId: null }, settings: false })}><Icon name="plus" size={13} stroke={2} />Novo</button>
+          <button onClick={() => setUi({ newAgent: { teamId: null }, settings: false, newChannel: false })}><Icon name="plus" size={13} stroke={2} />Novo</button>
           <button data-tour="search" onClick={() => setUi({ palette: true })}><Icon name="search" size={13} stroke={2} />Procurar<kbd>{isMac ? '⌘K' : 'Ctrl K'}</kbd></button>
           <i className="tb-sep" />
           <button data-tour="bell" className={`icon bell ${ui.inbox ? 'on' : ''}`} title="Precisa de ti" onClick={() => setUi((u) => ({ inbox: !u.inbox }))}><Icon name="bell" size={15} />{pending > 0 && <em>{pending}</em>}</button>

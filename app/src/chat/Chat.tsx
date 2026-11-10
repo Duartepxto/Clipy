@@ -35,6 +35,7 @@ export function ChatColumn({ agent }: { agent: Agent }) {
   const lastUser = [...items].reverse().find((i) => i.kind === 'user');
   const streamingText = items.some((i) => (i.kind === 'text' || i.kind === 'thinking') && i.streaming);
   const st = live?.state || 'idle';
+  const toolSteps = useStore((s) => s.settings.toolSteps);
 
   return (
     <aside className="column" aria-label={`Conversa com ${agent.name}`}>
@@ -74,7 +75,7 @@ export function ChatColumn({ agent }: { agent: Agent }) {
           </div>
         )}
         {blocks.map((b) => {
-          if (b.kind === 'tools') return <ToolGroup key={b.id} items={b.items} />;
+          if (b.kind === 'tools') return toolSteps === 'hidden' && !b.items.some((t) => t.status === 'running') ? null : <ToolGroup key={b.id} items={b.items} />;
           const it = b.item;
           switch (it.kind) {
             case 'user': return <UserMsg key={it.id} text={it.text} from={it.from} files={it.files} onRetry={it === lastUser && !running ? () => void sendMessage(agent.id, it.text, it.files) : undefined} />;
@@ -118,6 +119,7 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
   const ta = useRef<HTMLTextAreaElement>(null);
   const engines = useStore((s) => s.engines);
   const eng = engines.find((e) => e.id === agent.engine);
+  const sendKey = useStore((s) => s.settings.sendKey);
   const model = eng?.models.find((m) => m.id === agent.model)?.name.replace(/\s*\(.*\)/, '') || agent.model;
 
   useLayoutEffect(() => {
@@ -154,7 +156,11 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
           value={text}
           placeholder={running ? `Escreve para ${agent.name} — fica na fila…` : `Responde a ${agent.name}…`}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void submit(); } }}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+            const send = sendKey === 'enter' ? !e.shiftKey : e.ctrlKey || e.metaKey;
+            if (send) { e.preventDefault(); void submit(); }
+          }}
         />
         <div className="composer-bar">
           <button className="icon-btn" title="Anexar ficheiros" onClick={async () => { const f = await pickFiles(); if (f.length) setFiles((x) => [...new Set([...x, ...f])]); }}><Icon name="attach" size={16} /></button>

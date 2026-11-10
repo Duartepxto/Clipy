@@ -1,0 +1,295 @@
+// Definições gerais (como no Orbit): abrem no palco, nunca por cima do mapa.
+import { useEffect, useState, type ReactNode } from 'react';
+import type { Settings, ThemeId } from '../../../shared/types.ts';
+import { desktop, isDesktop, isMac, openPath } from '../bridge.ts';
+import { Face } from '../ui/Face.tsx';
+import { Icon, type IconName } from '../ui/Icon.tsx';
+import { api, setUi, useStore } from '../store.ts';
+import { startTour } from './Tour.tsx';
+
+const TABS: { id: string; label: string; icon: IconName }[] = [
+  { id: 'perfil', label: 'Perfil', icon: 'users' },
+  { id: 'geral', label: 'Geral', icon: 'sliders' },
+  { id: 'aparencia', label: 'Aparência', icon: 'sparkle' },
+  { id: 'engines', label: 'Engines', icon: 'terminal' },
+  { id: 'ligacoes', label: 'Chaves e ligações', icon: 'globe' },
+  { id: 'telemovel', label: 'Telemóvel', icon: 'phone' },
+  { id: 'uso', label: 'Uso', icon: 'gauge' },
+  { id: 'atividade', label: 'Atividade', icon: 'clock' },
+  { id: 'skills', label: 'Skills', icon: 'code' },
+  { id: 'copias', label: 'Cópias de segurança', icon: 'folder' },
+  { id: 'sobre', label: 'Ajuda e sobre', icon: 'info' },
+];
+
+const patch = (p: Partial<Settings>) => api('PATCH', '/api/settings', p);
+
+function Row({ title, hint, children, stack }: { title: string; hint?: string; children: ReactNode; stack?: boolean }) {
+  return (
+    <div className={`set-line ${stack ? 'stack' : ''}`}>
+      <div className="set-line-t"><b>{title}</b>{hint && <span>{hint}</span>}</div>
+      <div className="set-line-c">{children}</div>
+    </div>
+  );
+}
+function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+  return <button className={`switch ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}><i /></button>;
+}
+function Seg<T extends string>({ value, options, onChange }: { value: T; options: { id: T; name: string }[]; onChange: (v: T) => void }) {
+  return <div className="seg small">{options.map((o) => <button key={o.id} className={value === o.id ? 'on' : ''} onClick={() => onChange(o.id)}>{o.name}</button>)}</div>;
+}
+
+const THEMES: { id: ThemeId; name: string; sub: string; colors: [string, string, string] }[] = [
+  { id: 'brasa', name: 'Brasa', sub: 'o original, quente e escuro', colors: ['#0f0e0c', '#2a2823', '#ffb04d'] },
+  { id: 'noite', name: 'Noite estrelada', sub: 'azul profundo com estrelas', colors: ['#070b1a', '#1e2b5e', '#ffc46b'] },
+  { id: 'por-do-sol', name: 'Pôr do sol', sub: 'laranja, rosa e roxo', colors: ['#170c17', '#ff7a3d', '#ff4f7a'] },
+  { id: 'aurora', name: 'Aurora', sub: 'verdes e turquesas', colors: ['#05100f', '#29f2a6', '#6a5cff'] },
+  { id: 'oceano', name: 'Oceano', sub: 'azuis-petróleo e bolhas', colors: ['#04121c', '#16415c', '#5fd0f0'] },
+];
+
+export function SettingsPage() {
+  const tab = useStore((s) => s.ui.settingsTab);
+  return (
+    <div className="stage-slot settings-slot" style={{ right: 0 }}>
+      <section className="settings-page">
+        <nav className="set-nav">
+          <div className="set-nav-h">Definições</div>
+          {TABS.map((t) => <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setUi({ settingsTab: t.id })}><Icon name={t.icon} size={15} />{t.label}</button>)}
+        </nav>
+        <div className="set-body">
+          <button className="icon-btn set-x" onClick={() => setUi({ settings: false })} aria-label="Fechar"><Icon name="x" size={16} /></button>
+          {tab === 'perfil' && <Perfil />}
+          {tab === 'geral' && <Geral />}
+          {tab === 'aparencia' && <Aparencia />}
+          {tab === 'engines' && <Engines />}
+          {tab === 'ligacoes' && <Chaves />}
+          {tab === 'telemovel' && <Telemovel />}
+          {tab === 'uso' && <Uso />}
+          {tab === 'atividade' && <Atividade />}
+          {tab === 'skills' && <Skills />}
+          {tab === 'copias' && <Copias />}
+          {tab === 'sobre' && <Sobre />}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Perfil() {
+  const profile = useStore((s) => s.profile);
+  const s = useStore((s) => s.settings);
+  const [name, setName] = useState(profile.name);
+  const [about, setAbout] = useState(s.aboutMe);
+  return (
+    <>
+      <h2>Perfil</h2>
+      <p className="set-lead">O que os teus agentes sabem sobre ti.</p>
+      <Row title="O teu nome" hint="Como os agentes te tratam."><input className="set-input" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name !== profile.name && void api('PATCH', '/api/profile', { name })} /></Row>
+      <Row title="Sobre ti" hint="Vai no contexto de todos os agentes: profissão, preferências, língua, como gostas de ser tratado." stack>
+        <textarea className="set-area" rows={6} value={about} placeholder="Ex.: Sou designer e programador em Lisboa. Gosto de respostas curtas e diretas, em português de Portugal." onChange={(e) => setAbout(e.target.value)} onBlur={() => about !== s.aboutMe && void patch({ aboutMe: about })} />
+      </Row>
+    </>
+  );
+}
+
+function Geral() {
+  const s = useStore((s) => s.settings);
+  const engines = useStore((s) => s.engines);
+  return (
+    <>
+      <h2>Geral</h2>
+      <p className="set-lead">Como a app e os agentes novos se comportam.</p>
+      <Row title="Engine dos agentes novos"><Seg value={s.defaultEngine} options={engines.map((e) => ({ id: e.id, name: e.name }))} onChange={(v) => void patch({ defaultEngine: v })} /></Row>
+      <Row title="Esforço dos agentes novos"><Seg value={s.defaultEffort} options={[{ id: 'low', name: 'baixo' }, { id: 'medium', name: 'médio' }, { id: 'high', name: 'alto' }, { id: 'max', name: 'máximo' }]} onChange={(v) => void patch({ defaultEffort: v })} /></Row>
+      <Row title="Conversas em paralelo" hint="Quantos agentes trabalham ao mesmo tempo. Os outros esperam a vez ('na fila').">
+        <div className="slider"><input type="range" min={1} max={12} value={s.parallelThreads} onChange={(e) => void patch({ parallelThreads: Number(e.target.value) })} /><b>{s.parallelThreads}</b></div>
+      </Row>
+      <Row title="Tentar outra vez se falhar" hint="Repete uma vez, após 3 segundos, quando uma resposta falha por um erro passageiro."><Toggle on={s.autoRetry} label="Repetição automática" onChange={(v) => void patch({ autoRetry: v })} /></Row>
+      <Row title="Arquivar conversas antigas" hint="As conversas continuam em disco; só saem das listas.">
+        <Seg value={String(s.archiveAfterDays)} options={[{ id: '0', name: 'nunca' }, { id: '30', name: '30 dias' }, { id: '90', name: '90 dias' }, { id: '180', name: '6 meses' }]} onChange={(v) => void patch({ archiveAfterDays: Number(v) })} />
+      </Row>
+      {isDesktop && <Row title="Abrir o Clipy ao iniciar sessão"><Toggle on={s.launchAtLogin} label="Abrir ao iniciar" onChange={(v) => { void patch({ launchAtLogin: v }); void desktop?.setLaunchAtLogin?.(v); }} /></Row>}
+    </>
+  );
+}
+
+function Aparencia() {
+  const s = useStore((s) => s.settings);
+  return (
+    <>
+      <h2>Aparência</h2>
+      <p className="set-lead">Escolhe o céu por trás dos teus agentes.</p>
+      <div className="themes">
+        {THEMES.map((t) => (
+          <button key={t.id} className={`theme-card ${s.theme === t.id ? 'on' : ''}`} onClick={() => void patch({ theme: t.id })}>
+            <span className="theme-prev" style={{ background: `linear-gradient(160deg, ${t.colors[0]} 45%, ${t.colors[1]}), ${t.colors[0]}` }}>
+              <i style={{ background: t.colors[2], boxShadow: `0 0 18px ${t.colors[2]}` }} />
+              <Face shape="clip" color="#e6e8eb" size={52} paused />
+            </span>
+            <b>{t.name}</b><span>{t.sub}</span>
+          </button>
+        ))}
+      </div>
+      <Row title="Tipo de letra"><Seg value={s.font} options={[{ id: 'geist', name: 'Geist' }, { id: 'system', name: 'Do sistema' }, { id: 'mono', name: 'Monoespaçada' }]} onChange={(v) => void patch({ font: v })} /></Row>
+      <Row title="Tamanho do texto"><div className="slider"><input type="range" min={12} max={18} value={s.fontSize} onChange={(e) => void patch({ fontSize: Number(e.target.value) })} /><b>{s.fontSize}px</b></div></Row>
+      <Row title="Passos de trabalho no chat" hint="As ferramentas que o agente usa entre as respostas.">
+        <Seg value={s.toolSteps} options={[{ id: 'collapsed', name: 'Recolhidos' }, { id: 'expanded', name: 'Abertos' }, { id: 'hidden', name: 'Escondidos' }]} onChange={(v) => void patch({ toolSteps: v })} />
+      </Row>
+      <Row title="Enviar mensagens com"><Seg value={s.sendKey} options={[{ id: 'enter', name: 'Enter' }, { id: 'mod-enter', name: isMac ? '⌘ Enter' : 'Ctrl Enter' }]} onChange={(v) => void patch({ sendKey: v })} /></Row>
+      <Row title="Notificações do sistema" hint="Quando um agente precisa de ti, termina ou falha e a janela não está à frente."><Toggle on={s.notifications} label="Notificações" onChange={(v) => void patch({ notifications: v })} /></Row>
+      <Row title="Sons" hint="Um som suave quando um agente precisa de ti."><Toggle on={s.sounds} label="Sons" onChange={(v) => void patch({ sounds: v })} /></Row>
+      <Row title="Reduzir movimento" hint="Pára o céu, as partículas e as animações."><Toggle on={s.reduceMotion} label="Reduzir movimento" onChange={(v) => void patch({ reduceMotion: v })} /></Row>
+    </>
+  );
+}
+
+function Engines() {
+  const engines = useStore((s) => s.engines);
+  const [busy, setBusy] = useState(false);
+  return (
+    <>
+      <h2>Engines</h2>
+      <p className="set-lead">O Clipy usa as CLIs de agentes que já tens, com as tuas contas. Não guarda palavras-passe.</p>
+      {engines.map((e) => (
+        <div key={e.id} className="set-card">
+          <span className="engine-ic"><Icon name={e.id === 'claude' ? 'sparkle' : 'terminal'} size={18} /></span>
+          <div><b>{e.name}</b><span>{e.installed ? `instalado · v${e.version} · ${Math.max(0, e.models.length - 1)} modelos` : 'não encontrado neste computador'}</span><em>{e.signInHint}</em></div>
+          <span className={`pill ${e.installed ? 'allowed' : 'denied'}`}>{e.installed ? 'pronto' : 'em falta'}</span>
+        </div>
+      ))}
+      <button className="btn" disabled={busy} onClick={async () => { setBusy(true); try { await api('POST', '/api/engines/refresh'); } finally { setBusy(false); } }}>{busy ? 'A procurar…' : 'Procurar outra vez'}</button>
+      <p className="hint">Para instalar: <code>npm i -g @anthropic-ai/claude-code</code> ou <code>npm i -g opencode-ai</code>.</p>
+    </>
+  );
+}
+
+const KEYS: { name: string; label: string; hint: string }[] = [
+  { name: 'ANTHROPIC_API_KEY', label: 'Anthropic', hint: 'Claude Code com chave de API em vez de subscrição' },
+  { name: 'OPENAI_API_KEY', label: 'OpenAI', hint: 'modelos da OpenAI no OpenCode' },
+  { name: 'OPENROUTER_API_KEY', label: 'OpenRouter', hint: 'muitos modelos com uma só chave' },
+  { name: 'GEMINI_API_KEY', label: 'Google Gemini', hint: 'modelos Gemini no OpenCode' },
+  { name: 'GROQ_API_KEY', label: 'Groq', hint: 'inferência rápida' },
+];
+function Chaves() {
+  const keys = useStore((s) => s.settings.keys);
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  return (
+    <>
+      <h2>Chaves e ligações</h2>
+      <p className="set-lead">Chaves de API para as engines. Ficam num ficheiro só teu em <code>~/.clipy/keys.json</code>; a app nunca as volta a mostrar.</p>
+      {KEYS.map((k) => (
+        <Row key={k.name} title={k.label} hint={k.hint}>
+          {keys[k.name]
+            ? <><span className="pill allowed">definida</span><button className="btn sm" onClick={() => void api('PUT', '/api/settings/keys', { name: k.name, value: '' })}>Apagar</button></>
+            : <><input className="set-input" type="password" autoComplete="off" placeholder="colar chave" value={draft[k.name] || ''} onChange={(e) => setDraft({ ...draft, [k.name]: e.target.value })} />
+              <button className="btn sm primary" disabled={!draft[k.name]} onClick={async () => { await api('PUT', '/api/settings/keys', { name: k.name, value: draft[k.name] }); setDraft({ ...draft, [k.name]: '' }); }}>Guardar</button></>}
+        </Row>
+      ))}
+      <p className="hint">As chaves só valem para conversas novas. Servidores MCP são por agente: abre o agente → Apps.</p>
+    </>
+  );
+}
+
+function Telemovel() {
+  return (
+    <>
+      <h2>Telemóvel</h2>
+      <p className="set-lead">Em breve.</p>
+      <div className="set-card soon">
+        <span className="engine-ic"><Icon name="phone" size={18} /></span>
+        <div><b>A app de telemóvel ainda não existe</b><span>Vai emparelhar por QR com este computador e mostrar os agentes numa lista, com aprovações no ecrã de bloqueio e animações quando um agente trabalha ou precisa de ti.</span></div>
+      </div>
+    </>
+  );
+}
+
+function Uso() {
+  const agents = useStore((s) => s.agents);
+  const [u, setU] = useState<Record<string, { turns: number; tokens: number; costUsd: number }> | null>(null);
+  useEffect(() => { void api<typeof u>('GET', '/api/usage').then(setU); }, []);
+  const rows = agents.map((a) => ({ a, ...(u?.[a.id] || { turns: 0, tokens: 0, costUsd: 0 }) })).sort((x, y) => y.tokens - x.tokens || y.turns - x.turns);
+  const tot = rows.reduce((t, r) => ({ turns: t.turns + r.turns, tokens: t.tokens + r.tokens, cost: t.cost + r.costUsd }), { turns: 0, tokens: 0, cost: 0 });
+  const max = Math.max(1, ...rows.map((r) => r.tokens || r.turns * 1000));
+  return (
+    <>
+      <h2>Uso</h2>
+      <p className="set-lead">Últimos 7 dias, como as engines reportam.</p>
+      <div className="stats">
+        <div><b>{tot.turns}</b><span>respostas</span></div>
+        <div><b>{Math.round(tot.tokens / 1000)}k</b><span>tokens</span></div>
+        <div><b>{tot.cost ? `$${tot.cost.toFixed(2)}` : '—'}</b><span>custo reportado</span></div>
+      </div>
+      {rows.map(({ a, turns, tokens }) => (
+        <div key={a.id} className="use-row">
+          <Face shape={a.shape} color={a.color} size={30} paused />
+          <b style={{ color: a.color }}>{a.name}</b>
+          <div className="bar"><i style={{ width: `${((tokens || turns * 1000) / max) * 100}%`, background: a.color }} /></div>
+          <span>{turns} resp. · {Math.round(tokens / 1000)}k</span>
+        </div>
+      ))}
+      <p className="hint">Em subscrições o custo não é reportado; contam-se tokens.</p>
+    </>
+  );
+}
+
+function Atividade() {
+  const [list, setList] = useState<{ id: string; ts: number; kind: string; text: string }[] | null>(null);
+  useEffect(() => { void api<typeof list>('GET', '/api/activity').then(setList); }, []);
+  return (
+    <>
+      <h2>Atividade</h2>
+      <p className="set-lead">O que mudou e o que aprovaste.</p>
+      {list && !list.length && <p className="hint">Ainda sem registos.</p>}
+      {list?.map((e) => (
+        <div key={e.id} className="tl-row"><span className="tl-ic"><Icon name={e.kind === 'approval' ? 'check' : e.kind === 'agent' ? 'users' : e.kind === 'channel' ? 'chat' : 'sliders'} size={13} /></span><span className="tl-text">{e.text}</span><em>{new Date(e.ts).toLocaleString()}</em></div>
+      ))}
+    </>
+  );
+}
+
+function Skills() {
+  const [list, setList] = useState<{ name: string; description: string; path: string }[] | null>(null);
+  useEffect(() => { void api<typeof list>('GET', '/api/skills').then(setList); }, []);
+  return (
+    <>
+      <h2>Skills</h2>
+      <p className="set-lead">Saberes que as engines carregam quando precisam, em <code>~/.claude/skills</code>.</p>
+      {list && !list.length && <p className="hint">Nenhuma skill instalada. Uma skill é uma pasta com um ficheiro <code>SKILL.md</code>.</p>}
+      {list?.map((k) => <div key={k.path} className="app-row"><span className="app-ic"><Icon name="code" size={15} /></span><div><b>{k.name}</b><span>{k.description || 'sem descrição'}</span></div></div>)}
+    </>
+  );
+}
+
+function Copias() {
+  const [msg, setMsg] = useState<string | null>(null);
+  const [dir, setDir] = useState('');
+  useEffect(() => { void api<{ home: string }>('GET', '/api/data-dir').then((d) => setDir(d.home)); }, []);
+  return (
+    <>
+      <h2>Cópias de segurança</h2>
+      <p className="set-lead">Tudo o que o Clipy guarda fica no teu computador, em <code>{dir}</code>.</p>
+      <Row title="Exportar tudo" hint="Agentes, equipas, conversas, rotinas e definições num ficheiro JSON na pasta Transferências. Não inclui chaves de API.">
+        <button className="btn" onClick={async () => { const r = await api<{ file: string }>('POST', '/api/backup'); setMsg(r.file); }}>Exportar</button>
+      </Row>
+      {msg && <p className="hint ok">Guardado em {msg}</p>}
+      {isDesktop && dir && <Row title="Pasta de dados"><button className="btn" onClick={() => openPath(dir)}>Abrir pasta</button></Row>}
+    </>
+  );
+}
+
+function Sobre() {
+  const host = useStore((s) => s.host);
+  return (
+    <>
+      <h2>Ajuda e sobre</h2>
+      <Row title="Tour do Clipy" hint="O Clipy mostra-te a app outra vez."><button className="btn" onClick={startTour}>Ver o tour</button></Row>
+      <div className="set-card">
+        <Face shape="clip" color="#e6e8eb" size={64} />
+        <div><b>Clipy v{host.version}</b><span>Agents that stick with you.</span><em>Os dados ficam no teu computador. Nada sai dele além do que as próprias engines enviam aos seus fornecedores.</em></div>
+      </div>
+      <div className="sp-k">Atalhos</div>
+      {[[`${isMac ? '⌘' : 'Ctrl'} K`, 'procurar qualquer coisa'], [`${isMac ? '⌘' : 'Ctrl'} N`, 'novo agente'], ['Esc', 'voltar'], ['← ↑ → ↓', 'mover o mapa'], ['+ / −', 'aproximar / afastar'], ['0', 'enquadrar tudo'], [`${isMac ? '⌘' : 'Ctrl'} ⇧ Espaço`, 'trazer o Clipy para a frente']].map(([k, d]) => (
+        <div key={k} className="set-row"><kbd>{k}</kbd><span>{d}</span></div>
+      ))}
+    </>
+  );
+}

@@ -8,4 +8,5 @@ contextBridge.exposeInMainWorld('clipy', {
   openPath: (p) => ipcRenderer.invoke('clipy:openPath', p),
   revealPath: (p) => ipcRenderer.invoke('clipy:revealPath', p),
   openExternal: (u) => ipcRenderer.invoke('clipy:openExternal', u),
+  setLaunchAtLogin: (on) => ipcRenderer.invoke('clipy:launchAtLogin', !!on),
 });

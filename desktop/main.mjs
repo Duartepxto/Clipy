@@ -104,6 +104,8 @@ ipcMain.handle('clipy:openPath', (_e, p) => (typeof p === 'string' ? shell.openP
 ipcMain.handle('clipy:revealPath', (_e, p) => { if (typeof p === 'string') shell.showItemInFolder(p); });
 ipcMain.handle('clipy:openExternal', (_e, u) => { if (typeof u === 'string' && /^https?:\/\//.test(u)) return shell.openExternal(u); });
 
+ipcMain.handle('clipy:launchAtLogin', (_e, on) => { app.setLoginItemSettings({ openAtLogin: !!on }); });
+
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 
 app.whenReady().then(async () => {
