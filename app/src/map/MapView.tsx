@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Agent, FaceState } from '../../../shared/types.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon } from '../ui/Icon.tsx';
-import { api, closeFocus, getState, openAgent, openChannel, setUi, showArtifact, useStore } from '../store.ts';
+import { api, closeFocus, getState, LIVE_PANELS, openAgent, openChannel, setUi, showArtifact, useStore } from '../store.ts';
 import { focusLayout, Revolver } from '../agent/Revolver.tsx';
 import { Sky } from '../ui/Sky.tsx';
 import { FlowsCanvas } from './FlowsCanvas.tsx';
@@ -62,7 +62,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
   const pos = (id: string) => chPos[id] || posAgent(id);
   const focus = ui.focus ? agents.find((a) => a.id === ui.focus) : null;
   const mapW = size.w - rightInset;
-  const panelOpen = !!ui.panel && !ui.stage;
+  const panelOpen = !!ui.panel && LIVE_PANELS.has(ui.panel) && !ui.stage;
   const fl = focusLayout(mapW, size.h, panelOpen);
 
   useLayoutEffect(() => {

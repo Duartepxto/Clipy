@@ -17,7 +17,14 @@ import { Stage } from './stage/Stage.tsx';
 import { Face } from './ui/Face.tsx';
 import { Opening } from './overlays/Opening.tsx';
 import { Icon } from './ui/Icon.tsx';
-import { api, closeFocus, colMax, getState, openAgent, sendMessage, setColW, setUi, showArtifact, useStore } from './store.ts';
+import { api, closeFocus, colMax, getState, LIVE_PANELS, openAgent, sendMessage, setColW, setUi, showArtifact, useStore } from './store.ts';
+import type { Agent } from '../../shared/types.ts';
+
+type PanelC = (p: { agent: Agent }) => React.ReactElement;
+const PANELS: Record<string, PanelC> = {
+  profile: ProfileTabsPanel, engine: EnginePanel, computer: ComputerPanel, apps: AppsTabsPanel, approvals: ApprovalsPanel, routines: RoutinesPanel,
+  memory: MemoryPanel, activity: ActivityTabsPanel, me: MePanel, keys: KeysPanel, files: FilesPanel, editor: EditorPanel, term: TermPanel, browser: BrowserPanel, phone: PhonePanel,
+} as Record<string, PanelC>;
 
 export function App() {
   const loaded = useStore((s) => s.loaded);
@@ -106,10 +113,14 @@ export function App() {
   if (!opened) return <div className="splash"><div className="splash-drag" /><Opening ready={connected} still={settings.reduceMotion} onDone={() => setOpened(true)} /></div>;
 
   const channel = ui.channel ? channels.find((c) => c.id === ui.channel) || null : null;
+  // definições do agente abrem no sítio do chat; ferramentas vivas (browser, telemóvel…) abrem ao lado
+  const P = focus && ui.panel ? PANELS[ui.panel as string] : undefined;
+  const inColumn = !!(P && !LIVE_PANELS.has(ui.panel as string) && !ui.stage);
   const column = ui.settings ? null
     : ui.newChannel ? <NewChannel />
     : ui.newAgent ? <NewAgent teamId={ui.newAgent.teamId} />
     : channel ? <ChannelColumn channel={channel} />
+    : focus && inColumn && P ? <div className="col-sys" key={ui.panel} style={{ ['--c' as string]: focus.color }}><P agent={focus} /></div>
     : focus && ui.chatOpen ? <ChatColumn agent={focus} />
     : null;
   const colW = column ? (narrow ? win.w : Math.min(ui.colW, colMax())) : 0;
@@ -119,16 +130,13 @@ export function App() {
   const title = focus ? focus.name : ui.newAgent ? 'Novo agente' : ui.newChannel ? 'Novo canal' : channel ? `#${channel.name}` : ui.settings ? 'Definições' : 'Mapa da equipa';
 
   // com um sistema aberto, o agente e o revólver ficam à esquerda e o painel abre ao lado
-  const beside = focus && ui.panel && !art && !ui.settings ? focusLayout(win.w - colW, win.h - 42, true) : null;
+  const besidePanel = !!(focus && P && !inColumn && !art && !ui.settings);
+  const beside = besidePanel ? focusLayout(win.w - colW, win.h - 42, true) : null;
   const sideOk = beside && beside.wide ? beside : null;
   let stage: React.ReactNode = null;
   if (ui.settings) stage = <AppearancePage />;
   else if (art && artAgent) stage = <Stage artifact={art} agent={artAgent} />;
-  else if (focus && ui.panel) {
-    const P = { profile: ProfileTabsPanel, engine: EnginePanel, computer: ComputerPanel, apps: AppsTabsPanel, approvals: ApprovalsPanel, routines: RoutinesPanel,
-      memory: MemoryPanel, activity: ActivityTabsPanel, me: MePanel, keys: KeysPanel, files: FilesPanel, editor: EditorPanel, term: TermPanel, browser: BrowserPanel, phone: PhonePanel }[ui.panel as string] as ((p: { agent: typeof focus }) => React.ReactElement) | undefined;
-    if (P) stage = <P key={ui.panel} agent={focus} />;
-  }
+  else if (besidePanel && P && focus) stage = <P key={ui.panel} agent={focus} />;
 
   return (
     <div className="app">
@@ -137,7 +145,7 @@ export function App() {
         <MapView rightInset={narrow ? 0 : colW} />
         {stage && (ui.settings ? stage : sideOk
           ? <div className="stage-slot beside" style={{ left: sideOk.panelLeft, right: colW, ['--c' as string]: focus?.color }}>{stage}</div>
-          : <div className={`stage-slot ${focus && ui.panel && !art ? 'has-strip' : ''}`} style={{ right: narrow ? 0 : colW, ['--c' as string]: focus?.color }}>{focus && ui.panel && !art && <SystemStrip agent={focus} />}{stage}</div>)}
+          : <div className={`stage-slot ${besidePanel ? 'has-strip' : ''}`} style={{ right: narrow ? 0 : colW, ['--c' as string]: focus?.color }}>{besidePanel && focus && <SystemStrip agent={focus} />}{stage}</div>)}
         {!focus && !ui.newAgent && !ui.newChannel && !ui.settings && <MapComposer />}
         {column && (
           <div className="column-slot" data-tour="column" style={{ width: colW }}>

@@ -138,6 +138,10 @@ code, .mono { font-family: var(--f-mono); font-size: .92em; }
 .column-slot { position: absolute; top: 0; right: 0; bottom: 0; z-index: 40; animation: slidein .45s cubic-bezier(.2,.8,.2,1); }
 @keyframes slidein { from { transform: translateX(40px); opacity: 0; } }
 .column { height: 100%; display: flex; flex-direction: column; background: var(--c-panel); border-left: 1px solid var(--c-line-soft); }
+/* um sistema de definições no sítio do chat: o mesmo fundo e a mesma borda da coluna, sem cartão */
+.col-sys { height: 100%; display: flex; flex-direction: column; background: var(--c-panel); border-left: 1px solid var(--c-line-soft); animation: colswap .22s cubic-bezier(.2,.8,.2,1); }
+.col-sys > .panel { flex: 1; min-height: 0; border: 0; border-radius: 0; box-shadow: none; background: none; animation: none; }
+@keyframes colswap { from { opacity: 0; transform: translateY(6px); } }
 .col-head { flex: none; height: 60px; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 12px; border-bottom: 1px solid var(--c-surface-2); position: relative; }
 .col-head.chat-head { height: auto; flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
 .ch-top { display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 10px 0 14px; }
