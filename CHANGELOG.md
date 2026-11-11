@@ -1,5 +1,18 @@
 # Changelog
 
+## Por lançar — a app arrumada · 2026-11-11
+
+### Adicionado
+- **App para Android** (`android/`): app nativa leve que liga ao teu computador, lembra-se dele e tem página própria quando ele não responde. Instala-se pelo QR em Definições → Telemóvel (o computador serve a APK) e liga-se pelo QR "App Android" (`clipy://pair`). `pnpm android` compila-a.
+- **Envios no mapa como enxame de partículas**: saem num leque, seguem a linha com rasto, uma pílula viaja com eles a dizer o que vai lá dentro, e à chegada há anel, faíscas e "recebido". Quem recebe dá uma volta e acende-se.
+- **Legenda por baixo de quem fala**: o que o agente está a dizer ou a fazer aparece por baixo do nome, com um indicador de voz na cor dele.
+- **Os agentes olham para o rato**: a cabeça e os olhos seguem o cursor; sem rato voltam a olhar em frente.
+
+### Mudado
+- **As definições de um agente abrem no sítio do chat** (Perfil, Engine, Computador, Apps, Aprovações, Rotinas, Memória, Atividade); fechar traz o chat de volta. As ferramentas vivas (browser, ficheiros, editor, comandos, telemóvel) continuam a abrir ao lado.
+- **Um só desenho para todos os painéis** (como no Orbit): voltar ao chat, rótulo, valor atual em grande, secções, mosaicos, pílulas, linhas e interruptores. O Perfil deixou de ser uma ficha à parte.
+- Estados escolhidos neutros em toda a app; o âmbar ficou só para o que precisa de ti. Ícones do revólver iguais aos dos painéis. Datas em português.
+
 ## v0.2.0 — a app · 2026-11-10
 
 Primeira versão utilizável de ponta a ponta: mapa, agentes reais, chat, ferramentas e instaladores.
