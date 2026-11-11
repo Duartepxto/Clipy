@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { FilesPanel, RoutinesPanel } from './agent/Panels.tsx';
+import { FilesPanel } from './agent/Panels.tsx';
 import { EditorPanel, PhonePanel, TermPanel } from './agent/Tools.tsx';
-import { ActivityTabsPanel, AppsTabsPanel, ApprovalsPanel, BrowserPanel, ComputerPanel, EnginePanel, MemoryPanel, ProfileTabsPanel } from './agent/SystemPanels.tsx';
+import { ActivityTabsPanel, AppsTabsPanel, ApprovalsPanel, BrowserPanel, ComputerPanel, EnginePanel, MemoryPanel, ProfileTabsPanel, RoutinesPanel } from './agent/SystemPanels.tsx';
 import { isDesktop, isMac } from './bridge.ts';
 import { ChatColumn } from './chat/Chat.tsx';
 import { ChannelColumn, NewChannel } from './chat/Channel.tsx';

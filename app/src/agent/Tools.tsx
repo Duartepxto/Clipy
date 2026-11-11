@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { Agent, SystemKey } from '../../../shared/types.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { api, setUi, showArtifact, useStore } from '../store.ts';
-import { CommandsList, PanelHead } from './SystemPanels.tsx';
+import { Panel } from '../ui/kit.tsx';
+import { CommandsList } from './SystemPanels.tsx';
 
 interface Tool { key: SystemKey | 'screen'; label: string; icon: IconName; hint: string }
 const TOOLS: Tool[] = [
@@ -41,10 +42,9 @@ export function ToolRail({ agent }: { agent: Agent }) {
 }
 
 export const TermPanel = ({ agent }: { agent: Agent }) => (
-  <section className="panel">
-    <PanelHead icon="terminal" title="Comandos" sub="o que correu neste computador" />
+  <Panel icon="terminal" kicker="Comandos" title="O que correu" desc={`Comandos que ${agent.name} correu neste computador. Toca num para abrir a conversa.`}>
     <CommandsList agent={agent} />
-  </section>
+  </Panel>
 );
 
 // ── Editor de texto ──
@@ -82,8 +82,7 @@ export function EditorPanel({ agent }: { agent: Agent }) {
   };
   const crumbs = dir ? dir.split('/') : [];
   return (
-    <section className="panel">
-      <PanelHead icon="edit" title="Editor" sub={file || 'escolhe um ficheiro de texto'} />
+    <Panel icon="edit" kicker="Editor" title={file ? file.split('/').pop() : 'Escolhe um ficheiro'} fill>
       <div className="files">
         <div className="tree">
           <div className="crumbs">
@@ -124,7 +123,7 @@ export function EditorPanel({ agent }: { agent: Agent }) {
           )}
         </div>
       </div>
-    </section>
+    </Panel>
   );
 }
 
@@ -159,10 +158,8 @@ export function PhonePanel({ agent }: { agent: Agent }) {
     return () => { off = true; clearInterval(t); if (url) URL.revokeObjectURL(url); };
   }, [on]);
   return (
-    <section className="panel">
-      <PanelHead icon="phone" title="Telemóvel" sub={on ? info!.devices[0] : `onde ${agent.name} pode testar apps`}>
-        <button className="btn sm" onClick={() => setTick((n) => n + 1)}>Procurar</button>
-      </PanelHead>
+    <Panel icon="phone" kicker="Telemóvel" title={on ? info!.devices[0] : info === null ? 'A procurar…' : 'Nenhum ligado'} fill
+      actions={<button className="btn sm ghost" onClick={() => setTick((n) => n + 1)}>Procurar</button>}>
       <div className="phone-stage">
         <div className={`phone-frame ${on ? 'live' : ''}`}>
           <i className="phone-notch" />
@@ -177,6 +174,6 @@ export function PhonePanel({ agent }: { agent: Agent }) {
           </div>
         )}
       </div>
-    </section>
+    </Panel>
   );
 }

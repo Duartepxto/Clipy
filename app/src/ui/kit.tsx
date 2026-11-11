@@ -1,0 +1,137 @@
+// O kit dos painéis: uma só gramática para todos os sistemas, na coluna ou ao lado.
+// Voltar → ícone, rótulo em mono e o valor atual em grande → uma linha → secções
+// com rótulos em mono, linhas chave/valor, mosaicos, pílulas e interruptores.
+// Cinzentos neutros; a cor é só a do agente (o ícone do cabeçalho e o que está escolhido).
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import { Icon, type IconName } from './Icon.tsx';
+import { LIVE_PANELS, setUi, useStore } from '../store.ts';
+
+const Embedded = createContext(false);
+
+export interface PanelProps {
+  icon: IconName;
+  kicker: string;
+  title: ReactNode;
+  desc?: ReactNode;
+  /** botões à direita, na linha de cima */
+  actions?: ReactNode;
+  tabs?: { id: string; label: string; render: () => ReactNode }[];
+  children?: ReactNode;
+  /** o corpo ocupa a altura toda sem padding (editor, ficheiros, telemóvel) */
+  fill?: boolean;
+}
+
+export function Panel({ icon, kicker, title, desc, actions, tabs, children, fill }: PanelProps) {
+  const embedded = useContext(Embedded);
+  const panel = useStore((s) => s.ui.panel);
+  const [tab, setTab] = useState(tabs?.[0]?.id);
+  if (embedded) {
+    return (
+      <div className={`kp-embed ${fill ? 'fill' : ''}`}>
+        {(actions || desc) && <div className="kp-bar">{desc && <p className="kp-desc">{desc}</p>}<span className="grow" />{actions}</div>}
+        <div className={`kp-body ${fill ? 'fill' : ''}`}>{children}</div>
+      </div>
+    );
+  }
+  const live = !!panel && LIVE_PANELS.has(panel);
+  const cur = tabs?.find((t) => t.id === tab) || tabs?.[0];
+  return (
+    <section className={`panel kp ${fill ? 'fill' : ''}`}>
+      <div className="kp-top">
+        {!live && <button className="kp-back" onClick={() => setUi({ panel: null, chatOpen: true })}><Icon name="back" size={13} />Voltar ao chat</button>}
+        <span className="grow" />
+        {actions}
+        <button className="icon-btn" onClick={() => setUi({ panel: null })} aria-label="Fechar" title="Fechar (Esc)"><Icon name="x" size={15} /></button>
+      </div>
+      <header className="kp-head">
+        <span className="kp-ic"><Icon name={icon} size={20} /></span>
+        <div className="kp-ttl"><span className="kp-kick">{kicker}</span><h2>{title}</h2></div>
+      </header>
+      {desc && <p className="kp-desc">{desc}</p>}
+      {tabs && tabs.length > 1 && (
+        <div className="kp-tabs" role="tablist">
+          {tabs.map((t) => <button key={t.id} role="tab" aria-selected={t.id === cur?.id} className={t.id === cur?.id ? 'on' : ''} onClick={() => setTab(t.id)}>{t.label}</button>)}
+        </div>
+      )}
+      {cur ? (
+        <Embedded.Provider value={true}><div className="kp-tabbody" key={cur.id}>{cur.render()}</div></Embedded.Provider>
+      ) : (
+        <div className={`kp-body ${fill ? 'fill' : ''}`}>{children}</div>
+      )}
+    </section>
+  );
+}
+
+/** Uma secção: rótulo em mono por cima. */
+export function Sec({ label, aside, children }: { label?: string; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="kp-sec">
+      {(label || aside) && <div className="kp-sec-h">{label && <span>{label}</span>}<span className="grow" />{aside}</div>}
+      {children}
+    </div>
+  );
+}
+
+/** Linhas chave/valor separadas por filetes. */
+export function Rows({ children }: { children: ReactNode }) { return <div className="kp-rows">{children}</div>; }
+export function Row({ label, hint, children, onClick }: { label: ReactNode; hint?: ReactNode; children?: ReactNode; onClick?: () => void }) {
+  const inner = <><span className="kp-row-l"><b>{label}</b>{hint && <em>{hint}</em>}</span><span className="kp-row-v">{children}</span></>;
+  return onClick ? <button className="kp-row link" onClick={onClick}>{inner}<Icon name="chevron" size={13} /></button> : <div className="kp-row">{inner}</div>;
+}
+
+/** Interruptor numa linha. */
+export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label?: string }) {
+  return <button className={`switch ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}><i /></button>;
+}
+export function Toggle({ label, hint, on, onChange }: { label: ReactNode; hint?: ReactNode; on: boolean; onChange: (v: boolean) => void }) {
+  return <Row label={label} hint={hint}><Switch on={on} onChange={onChange} /></Row>;
+}
+
+/** Escolha entre poucas opções grandes, com ícone. */
+export function Tiles<T extends string>({ value, options, onChange, cols }: { value: T; options: { id: T; label: string; icon?: IconName; sub?: string; tone?: 'danger' }[]; onChange: (v: T) => void; cols?: number }) {
+  return (
+    <div className="kp-tiles" style={{ gridTemplateColumns: `repeat(${cols || Math.min(3, options.length)}, minmax(0, 1fr))` }}>
+      {options.map((o) => (
+        <button key={o.id} className={`kp-tile ${value === o.id ? 'on' : ''} ${o.tone || ''}`} aria-pressed={value === o.id} onClick={() => onChange(o.id)}>
+          {o.icon && <Icon name={o.icon} size={18} />}
+          <b>{o.label}</b>
+          {o.sub && <span>{o.sub}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Escolha entre níveis, em pílulas. */
+export function Pills<T extends string>({ value, options, onChange }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
+  return (
+    <div className="kp-pills">
+      {options.map((o) => <button key={o.id} className={value === o.id ? 'on' : ''} aria-pressed={value === o.id} onClick={() => onChange(o.id)}>{o.label}</button>)}
+    </div>
+  );
+}
+
+/** Campo com rótulo por cima. */
+export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+  return <label className="kp-field"><span>{label}</span>{children}{hint && <em>{hint}</em>}</label>;
+}
+
+/** Linha de lista: ícone, título, meta e o que ficar à direita. */
+export function Item({ icon, title, meta, right, onClick, tone }: { icon?: ReactNode; title: ReactNode; meta?: ReactNode; right?: ReactNode; onClick?: () => void; tone?: 'bad' | 'warn' | 'good' }) {
+  const inner = <>{icon && <span className="kp-item-ic">{icon}</span>}<span className="kp-item-t"><b>{title}</b>{meta && <em>{meta}</em>}</span>{right && <span className="kp-item-r">{right}</span>}</>;
+  return onClick ? <button className={`kp-item ${tone || ''}`} onClick={onClick}>{inner}</button> : <div className={`kp-item ${tone || ''}`}>{inner}</div>;
+}
+
+export function Empty({ icon, children }: { icon: IconName; children: ReactNode }) {
+  return <div className="kp-empty"><Icon name={icon} size={22} /><p>{children}</p></div>;
+}
+
+/** Confirmação na linha, com a opção segura primeiro. */
+export function Confirm({ text, yes, onYes, onNo }: { text: ReactNode; yes: string; onYes: () => void; onNo: () => void }) {
+  return (
+    <div className="kp-confirm">
+      <p>{text}</p>
+      <div><button className="btn sm" onClick={onNo}>Cancelar</button><button className="btn sm danger" onClick={onYes}>{yes}</button></div>
+    </div>
+  );
+}

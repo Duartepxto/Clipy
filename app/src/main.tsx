@@ -4,6 +4,7 @@ import '../../brand/tokens.css';
 import './themes.css';
 import './styles.css';
 import './systems.css';
+import './kit.css';
 import { App } from './App.tsx';
 import { connect } from './store.ts';
 
