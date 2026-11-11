@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O clipe da marca (o mesmo desenho do favicon), centrado na zona segura do ícone adaptativo -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:translateX="54"
+        android:translateY="54.5"
+        android:rotation="-12">
+        <group
+            android:scaleX="0.2"
+            android:scaleY="0.2"
+            android:translateY="-16.3">
+            <path
+                android:pathData="M -10 130 L -10 0 A 10 10 0 0 1 10 0 L 10 175 A 23 23 0 0 1 -36 175 L -36 0 A 36 36 0 0 1 36 0 L 36 120"
+                android:strokeColor="#F1E7D0"
+                android:strokeWidth="13"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round"
+                android:fillColor="#00000000" />
+        </group>
+    </group>
+</vector>

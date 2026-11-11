@@ -22,6 +22,7 @@
     "typecheck": "tsc -p server && tsc -p app && tsc -p phone && tsc -p site",
     "test": "node --test \"server/test/*.test.ts\"",
     "build": "pnpm --filter @clipy/app build && pnpm --filter @clipy/phone build && node scripts/bundle-server.mjs",
+    "android": "node scripts/android.mjs",
     "package:win": "pnpm build && pnpm --filter @clipy/desktop package:win",
     "package:mac": "pnpm build && pnpm --filter @clipy/desktop package:mac"
   },

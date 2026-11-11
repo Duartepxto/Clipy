@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ligar o Clipy</title>
+<link rel="stylesheet" href="clipy.css">
+</head>
+<body>
+<main>
+  <svg class="clip" viewBox="-60 -60 120 270" aria-hidden="true"><path d="M -10 130 L -10 0 A 10 10 0 0 1 10 0 L 10 175 A 23 23 0 0 1 -36 175 L -36 0 A 36 36 0 0 1 36 0 L 36 120" /></svg>
+  <h1>Liga ao teu computador</h1>
+  <p class="lead">No Clipy do computador abre <b>Definições → Telemóvel</b> e carrega em <b>Emparelhar</b>.</p>
+
+  <ol class="steps">
+    <li><span>1</span><div><b>Lê o QR “App Android”</b> com a câmara do telemóvel. Abre já aqui, ligado.</div></li>
+    <li><span>2</span><div><b>Ou escreve</b> o endereço e o código que aparecem por baixo do QR.</div></li>
+  </ol>
+
+  <form id="f" autocomplete="off">
+    <label><span>Endereço</span><input id="u" inputmode="url" placeholder="192.168.1.20:8878" autocapitalize="off" spellcheck="false"></label>
+    <label><span>Código</span><input id="c" placeholder="ABCD-1234" autocapitalize="characters" spellcheck="false" maxlength="9"></label>
+    <button type="submit">Ligar</button>
+    <p class="err" id="err" hidden></p>
+  </form>
+
+  <p class="foot">O telemóvel tem de estar na mesma rede Wi-Fi, ou no teu Tailscale para quando estás fora de casa.</p>
+</main>
+<script>
+  const f = document.getElementById('f'), u = document.getElementById('u'), c = document.getElementById('c'), err = document.getElementById('err');
+  try { const s = window.ClipyAndroid && ClipyAndroid.server(); if (s) u.value = s.replace(/^https?:\/\//, ''); } catch (e) {}
+  c.addEventListener('input', () => { const v = c.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); c.value = v.length > 4 ? v.slice(0, 4) + '-' + v.slice(4) : v; });
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const addr = u.value.trim(), code = c.value.replace(/[^A-Z0-9]/gi, '');
+    if (!addr) { err.textContent = 'Falta o endereço do computador.'; err.hidden = false; u.focus(); return; }
+    if (code.length !== 8) { err.textContent = 'O código tem 8 letras e números.'; err.hidden = false; c.focus(); return; }
+    err.hidden = true;
+    document.querySelector('button').textContent = 'A ligar…';
+    if (window.ClipyAndroid) ClipyAndroid.connect(addr, code);
+  });
+</script>
+</body>
+</html>

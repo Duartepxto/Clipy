@@ -58,14 +58,18 @@ export function phoneAccess(): PhoneAccess {
 }
 
 /** Cria um código e os QR codes (um por endereço) para o telemóvel abrir já emparelhado. */
-export async function createPairing(): Promise<{ code: string; display: string; expiresAt: number; links: { url: string; kind: string; svg: string }[] }> {
+export async function createPairing(): Promise<{ code: string; display: string; expiresAt: number; apk: boolean; links: { url: string; kind: string; svg: string; app: string; apk: string }[] }> {
   const { code, expiresAt } = createPairingCode();
-  const links = await Promise.all(lanUrls().map(async (u) => {
-    const link = `${u.url}/#pair=${code}`;
-    const svg = await QRCode.toString(link, { type: 'svg', margin: 1, color: { dark: '#0f0e0c', light: '#f2ede3' } });
-    return { url: u.url, kind: u.kind, svg };
-  }));
-  return { code, display: formatCode(code), expiresAt, links };
+  const qr = (s: string) => QRCode.toString(s, { type: 'svg', margin: 1, color: { dark: '#0f0e0c', light: '#f2ede3' } });
+  const links = await Promise.all(lanUrls().map(async (u) => ({
+    url: u.url, kind: u.kind,
+    // no navegador: a app web; na app Android: clipy://pair abre já ligada; e a APK para instalar
+    svg: await qr(`${u.url}/#pair=${code}`),
+    app: await qr(`clipy://pair?u=${encodeURIComponent(u.url)}&c=${code}`),
+    apk: await qr(`${u.url}/clipy.apk`),
+  })));
+  const apk = !!phoneDirectory && existsSync(join(phoneDirectory, 'clipy.apk'));
+  return { code, display: formatCode(code), expiresAt, apk, links };
 }
 
 let phone: Server | null = null;

@@ -201,7 +201,8 @@ export function Chaves() {
   );
 }
 
-interface PairInfo { display: string; expiresAt: number; links: { url: string; kind: string; svg: string }[] }
+interface PairInfo { display: string; expiresAt: number; apk?: boolean; links: { url: string; kind: string; svg: string; app?: string; apk?: string }[] }
+type Via = 'app' | 'install' | 'web';
 const KIND: Record<string, string> = { lan: 'Rede de casa', tailscale: 'Tailscale (fora de casa)' };
 const seenAgo = (t: number | null) => {
   if (!t) return 'ainda não ligou';
@@ -213,6 +214,7 @@ export function Telemovel() {
   const [acc, setAcc] = useState<PhoneAccess | null>(null);
   const [pair, setPair] = useState<PairInfo | null>(null);
   const [pick, setPick] = useState(0);
+  const [via, setVia] = useState<Via>('app');
   const [left, setLeft] = useState(0);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -246,7 +248,7 @@ export function Telemovel() {
   const link = pair?.links[pick];
   return (
     <>
-      <p className="set-lead">Fala com os teus agentes e aprova pedidos a partir do telemóvel. A app abre no navegador e instala-se no ecrã principal.</p>
+      <p className="set-lead">Fala com os teus agentes e aprova pedidos a partir do telemóvel. No Android há uma app; noutros telemóveis abre no navegador e fica no ecrã principal.</p>
       <Row title="Acesso do telemóvel" hint="Abre uma porta só para os teus telemóveis, protegida por uma chave de cada aparelho. Funciona na tua rede ou pelo Tailscale (cifrado, para fora de casa); nada passa por servidores do Clipy. Não uses em Wi‑Fi público.">
         <Toggle on={!!acc?.enabled} label="Acesso do telemóvel" onChange={(v) => void toggle(v)} />
       </Row>
@@ -258,16 +260,34 @@ export function Telemovel() {
             <button className="btn primary" disabled={busy || !acc.urls.length} onClick={() => void start()}>{pair ? 'Novo código' : 'Emparelhar'}</button>
           </Row>
           {pair && link && (
-            <div className="pair-box">
-              <div className="pair-qr" dangerouslySetInnerHTML={{ __html: link.svg }} />
-              <div className="pair-info">
-                <span className="sp-k">Código</span>
-                <b className="pair-code">{pair.display}</b>
-                <span className="hint">Expira em {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
-                {pair.links.length > 1 && <div className="seg small">{pair.links.map((l, i) => <button key={l.url} className={i === pick ? 'on' : ''} onClick={() => setPick(i)}>{KIND[l.kind] || l.kind}</button>)}</div>}
-                <p className="hint">Aponta a câmara do telemóvel ao QR, ou abre <code>{link.url}</code> no navegador e escreve o código.</p>
+            <>
+              <div className="seg small">
+                {pair.apk && link.app && <button className={via === 'app' ? 'on' : ''} onClick={() => setVia('app')}>App Android</button>}
+                {pair.apk && link.apk && <button className={via === 'install' ? 'on' : ''} onClick={() => setVia('install')}>Instalar no Android</button>}
+                <button className={via === 'web' || !pair.apk ? 'on' : ''} onClick={() => setVia('web')}>Navegador</button>
               </div>
-            </div>
+              <div className="pair-box">
+                <div className="pair-qr" dangerouslySetInnerHTML={{ __html: (pair.apk && via === 'app' && link.app) || (pair.apk && via === 'install' && link.apk) || link.svg }} />
+                <div className="pair-info">
+                  {via === 'install' && pair.apk ? (
+                    <>
+                      <span className="sp-k">Instalar a app</span>
+                      <p className="hint">Lê o QR com a câmara e descarrega <code>clipy.apk</code>. O Android pede para autorizar instalações desta origem uma vez. Depois volta a <b>App Android</b> para ligar.</p>
+                    </>
+                  ) : (
+                    <>
+                      <span className="sp-k">Código</span>
+                      <b className="pair-code">{pair.display}</b>
+                      <span className="hint">Expira em {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
+                      <p className="hint">{via === 'app' && pair.apk
+                        ? <>Com a app Clipy instalada, lê o QR com a câmara: abre já ligada. Ou escreve na app <code>{link.url.replace('http://', '')}</code> e o código.</>
+                        : <>Aponta a câmara ao QR, ou abre <code>{link.url}</code> no navegador e escreve o código.</>}</p>
+                    </>
+                  )}
+                  {pair.links.length > 1 && <div className="seg small">{pair.links.map((l, i) => <button key={l.url} className={i === pick ? 'on' : ''} onClick={() => setPick(i)}>{KIND[l.kind] || l.kind}</button>)}</div>}
+                </div>
+              </div>
+            </>
           )}
           <div className="sp-k">Telemóveis emparelhados</div>
           {!acc.devices.length && <p className="hint">Ainda nenhum.</p>}

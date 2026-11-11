@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sem ligação</title>
+<link rel="stylesheet" href="clipy.css">
+</head>
+<body>
+<main>
+  <svg class="clip sleepy" viewBox="-60 -60 120 270" aria-hidden="true"><path d="M -10 130 L -10 0 A 10 10 0 0 1 10 0 L 10 175 A 23 23 0 0 1 -36 175 L -36 0 A 36 36 0 0 1 36 0 L 36 120" /></svg>
+  <h1>O computador não responde</h1>
+  <p class="lead">Tentei <b class="mono" id="s">o teu computador</b>.</p>
+  <ul class="checks">
+    <li>O Clipy está aberto no computador.</li>
+    <li>Em <b>Definições → Telemóvel</b>, “Acesso do telemóvel” está ligado.</li>
+    <li>O telemóvel está na mesma rede Wi-Fi, ou no teu Tailscale.</li>
+  </ul>
+  <div class="row">
+    <button onclick="window.ClipyAndroid && ClipyAndroid.retry()">Tentar outra vez</button>
+    <button class="ghost" onclick="window.ClipyAndroid && ClipyAndroid.forget()">Mudar de computador</button>
+  </div>
+</main>
+<script>
+  try { const s = window.ClipyAndroid && ClipyAndroid.server(); if (s) document.getElementById('s').textContent = s.replace(/^https?:\/\//, ''); } catch (e) {}
+  // volta a tentar sozinho de 6 em 6 segundos
+  setInterval(() => { if (document.visibilityState === 'visible' && window.ClipyAndroid) ClipyAndroid.retry(); }, 6000);
+</script>
+</body>
+</html>
