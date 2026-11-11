@@ -62,7 +62,9 @@ export function MapView({ rightInset }: { rightInset: number }) {
   const pos = (id: string) => chPos[id] || posAgent(id);
   const focus = ui.focus ? agents.find((a) => a.id === ui.focus) : null;
   const mapW = size.w - rightInset;
-  const panelOpen = !!ui.panel && LIVE_PANELS.has(ui.panel) && !ui.stage;
+  // uma ferramenta viva ocupa o lugar do agente e do revólver; o agente vai para o canto do painel
+  const livePanel = !!ui.panel && LIVE_PANELS.has(ui.panel) && !ui.stage;
+  const panelOpen = false;
   const fl = focusLayout(mapW, size.h, panelOpen);
 
   useLayoutEffect(() => {
@@ -280,8 +282,9 @@ export function MapView({ rightInset }: { rightInset: number }) {
 
       </div>
       <FlowsCanvas flows={flows} cam={cam} size={size} pos={(id) => (nodes.has(id) || drag[id] || chPos[id] ? pos(id) : null)} colorOf={(id) => agents.find((a) => a.id === id)?.color || '#fff'} hotLinks={hotLinks} />
-      {focus && !portrait && arrived && (
+      {focus && !portrait && arrived && !livePanel && (
         <Revolver
+          hub={!!ui.settings}
           agent={focus}
           at={{ x: size.w / 2 + cam.x + pos(focus.id).x * cam.k, y: size.h / 2 + cam.y + pos(focus.id).y * cam.k }}
           R={fl.R}

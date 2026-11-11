@@ -9,21 +9,19 @@ import { MapView } from './map/MapView.tsx';
 import { NewAgent } from './overlays/NewAgent.tsx';
 import { Onboarding } from './overlays/Onboarding.tsx';
 import { Inbox, Palette } from './overlays/Overlays.tsx';
-import { AppearancePage } from './overlays/SettingsPage.tsx';
-import { KeysPanel, MePanel } from './overlays/GlobalPanels.tsx';
-import { focusLayout, SystemStrip } from './agent/Revolver.tsx';
+import { SettingsColumn } from './overlays/SettingsPage.tsx';
 import { Tour, tourDone } from './overlays/Tour.tsx';
 import { Stage } from './stage/Stage.tsx';
 import { Face } from './ui/Face.tsx';
 import { Opening } from './overlays/Opening.tsx';
 import { Icon } from './ui/Icon.tsx';
-import { api, closeFocus, colMax, getState, LIVE_PANELS, openAgent, sendMessage, setColW, setUi, showArtifact, useStore } from './store.ts';
+import { api, closeFocus, closeSettings, colMax, getState, LIVE_PANELS, openAgent, openSettings, sendMessage, setColW, setUi, showArtifact, useStore } from './store.ts';
 import type { Agent } from '../../shared/types.ts';
 
 type PanelC = (p: { agent: Agent }) => React.ReactElement;
 const PANELS: Record<string, PanelC> = {
   profile: ProfileTabsPanel, engine: EnginePanel, computer: ComputerPanel, apps: AppsTabsPanel, approvals: ApprovalsPanel, routines: RoutinesPanel,
-  memory: MemoryPanel, activity: ActivityTabsPanel, me: MePanel, keys: KeysPanel, files: FilesPanel, editor: EditorPanel, term: TermPanel, browser: BrowserPanel, phone: PhonePanel,
+  memory: MemoryPanel, activity: ActivityTabsPanel, files: FilesPanel, editor: EditorPanel, term: TermPanel, browser: BrowserPanel, phone: PhonePanel,
 } as Record<string, PanelC>;
 
 export function App() {
@@ -98,7 +96,7 @@ export function App() {
         else if (u.newChannel) setUi({ newChannel: false });
         else if (u.newAgent) setUi({ newAgent: null });
         else if (u.channel) setUi({ channel: null });
-        else if (u.settings) setUi({ settings: false });
+        else if (u.settings) closeFocus();
         else if (u.stage) setUi({ stage: null });
         else if (u.panel) setUi({ panel: null });
         else if (u.focus) closeFocus();
@@ -116,7 +114,7 @@ export function App() {
   // definições do agente abrem no sítio do chat; ferramentas vivas (browser, telemóvel…) abrem ao lado
   const P = focus && ui.panel ? PANELS[ui.panel as string] : undefined;
   const inColumn = !!(P && !LIVE_PANELS.has(ui.panel as string) && !ui.stage);
-  const column = ui.settings ? null
+  const column = ui.settings ? <SettingsColumn tab={ui.settingsTab} />
     : ui.newChannel ? <NewChannel />
     : ui.newAgent ? <NewAgent teamId={ui.newAgent.teamId} />
     : channel ? <ChannelColumn channel={channel} />
@@ -127,25 +125,20 @@ export function App() {
   const art = ui.stage ? artifacts.find((a) => a.id === ui.stage!.artifactId) : null;
   const artAgent = art ? agents.find((a) => a.id === art.agentId) : null;
   const pending = Object.values(live).reduce((n, l) => n + (l.pending || 0), 0);
-  const title = focus ? focus.name : ui.newAgent ? 'Novo agente' : ui.newChannel ? 'Novo canal' : channel ? `#${channel.name}` : ui.settings ? 'Definições' : 'Mapa da equipa';
+  const title = ui.settings ? 'Definições' : focus ? focus.name : ui.newAgent ? 'Novo agente' : ui.newChannel ? 'Novo canal' : channel ? `#${channel.name}` : ui.settings ? 'Definições' : 'Mapa da equipa';
 
-  // com um sistema aberto, o agente e o revólver ficam à esquerda e o painel abre ao lado
-  const besidePanel = !!(focus && P && !inColumn && !art && !ui.settings);
-  const beside = besidePanel ? focusLayout(win.w - colW, win.h - 42, true) : null;
-  const sideOk = beside && beside.wide ? beside : null;
+  // uma ferramenta viva (browser, ficheiros, telemóvel…) ocupa o lugar do agente; o chat fica
+  const livePanel = !!(focus && P && !inColumn && !art && !ui.settings);
   let stage: React.ReactNode = null;
-  if (ui.settings) stage = <AppearancePage />;
-  else if (art && artAgent) stage = <Stage artifact={art} agent={artAgent} />;
-  else if (besidePanel && P && focus) stage = <P key={ui.panel} agent={focus} />;
+  if (art && artAgent) stage = <Stage artifact={art} agent={artAgent} />;
+  else if (livePanel && P && focus) stage = <P key={ui.panel} agent={focus} />;
 
   return (
     <div className="app">
       <TitleBar title={title} pending={pending} />
       <main className="main">
         <MapView rightInset={narrow ? 0 : colW} />
-        {stage && (ui.settings ? stage : sideOk
-          ? <div className="stage-slot beside" style={{ left: sideOk.panelLeft, right: colW, ['--c' as string]: focus?.color }}>{stage}</div>
-          : <div className={`stage-slot ${besidePanel ? 'has-strip' : ''}`} style={{ right: narrow ? 0 : colW, ['--c' as string]: focus?.color }}>{besidePanel && focus && <SystemStrip agent={focus} />}{stage}</div>)}
+        {stage && <div className={`stage-slot ${livePanel ? 'live' : ''}`} style={{ right: narrow ? 0 : colW, ['--c' as string]: focus?.color }}>{stage}</div>}
         {!focus && !ui.newAgent && !ui.newChannel && !ui.settings && <MapComposer />}
         {column && (
           <div className="column-slot" data-tour="column" style={{ width: colW }}>
@@ -176,7 +169,7 @@ function TitleBar({ title, pending = 0 }: { title: string; pending?: number }) {
           <button data-tour="search" title="Procurar" onClick={() => setUi({ palette: true })}><Icon name="search" size={13} stroke={2} /><span className="lbl">Procurar</span><kbd>{isMac ? '⌘K' : 'Ctrl K'}</kbd></button>
           <i className="tb-sep" />
           <button data-tour="bell" className={`icon bell ${ui.inbox ? 'on' : ''}`} title="Precisa de ti" onClick={() => setUi((u) => ({ inbox: !u.inbox }))}><Icon name="bell" size={15} />{pending > 0 && <em>{pending}</em>}</button>
-          <button className={`icon ${ui.settings ? 'on' : ''}`} title="Definições" onClick={() => setUi((u) => ({ settings: !u.settings, newAgent: null }))}><Icon name="gear" size={15} /></button>
+          <button className={`icon ${ui.settings ? 'on' : ''}`} title="Definições" onClick={() => (ui.settings ? closeSettings() : openSettings())}><Icon name="gear" size={15} /></button>
         </div>
       )}
     </header>

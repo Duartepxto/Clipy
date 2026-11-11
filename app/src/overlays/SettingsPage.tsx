@@ -1,216 +1,144 @@
-// Definições gerais (como no Orbit): abrem no palco, nunca por cima do mapa.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+// As definições (como o "You" do Orbit): à volta do Clipy, cada uma abre na coluna
+// com o mesmo kit dos painéis dos agentes. Nada abre por cima do mapa.
+import { useEffect, useRef, useState } from 'react';
 import type { PhoneAccess, Settings, ThemeId } from '../../../shared/types.ts';
 import { desktop, isDesktop, isMac, openPath } from '../bridge.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
-import { api, setUi, useStore } from '../store.ts';
+import { Empty, Field, Item, Panel, Pills, Row, Rows, Sec, Tiles, Toggle } from '../ui/kit.tsx';
+import { api, closeFocus, useStore } from '../store.ts';
 import { startTour } from './Tour.tsx';
 
 const patch = (p: Partial<Settings>) => api('PATCH', '/api/settings', p);
+const back = { label: 'Mapa da equipa', onClick: closeFocus };
+const P = (props: Omit<Parameters<typeof Panel>[0], 'back' | 'onClose'>) => <Panel {...props} back={back} onClose={closeFocus} />;
 
-function Row({ title, hint, children, stack }: { title: string; hint?: string; children: ReactNode; stack?: boolean }) {
-  return (
-    <div className={`set-line ${stack ? 'stack' : ''}`}>
-      <div className="set-line-t"><b>{title}</b>{hint && <span>{hint}</span>}</div>
-      <div className="set-line-c">{children}</div>
-    </div>
-  );
-}
-function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
-  return <button className={`switch ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}><i /></button>;
-}
-function Seg<T extends string>({ value, options, onChange }: { value: T; options: { id: T; name: string }[]; onChange: (v: T) => void }) {
-  return <div className="seg small">{options.map((o) => <button key={o.id} className={value === o.id ? 'on' : ''} onClick={() => onChange(o.id)}>{o.name}</button>)}</div>;
+/** A página certa para o sistema escolhido à volta do Clipy. */
+export function SettingsColumn({ tab }: { tab: string }) {
+  const page = ({ conta: Conta, engines: Engines, chaves: Chaves, telemovel: Telemovel, aparencia: Aparencia, chat: ChatAvisos, agentes: Agentes, uso: Uso, dados: Dados, sobre: Sobre } as Record<string, () => React.ReactElement>)[tab] || Conta;
+  const Page = page;
+  return <div className="col-sys" key={tab}><Page /></div>;
 }
 
-const THEMES: { id: ThemeId; name: string; sub: string; colors: [string, string, string] }[] = [
-  { id: 'brasa', name: 'Brasa', sub: 'o original, quente e escuro', colors: ['#0f0e0c', '#2a2823', '#ffb04d'] },
-  { id: 'noite', name: 'Noite estrelada', sub: 'azul profundo com estrelas', colors: ['#070b1a', '#1e2b5e', '#ffc46b'] },
-  { id: 'por-do-sol', name: 'Pôr do sol', sub: 'laranja, rosa e roxo', colors: ['#170c17', '#ff7a3d', '#ff4f7a'] },
-  { id: 'aurora', name: 'Aurora', sub: 'verdes e turquesas', colors: ['#05100f', '#29f2a6', '#6a5cff'] },
-  { id: 'oceano', name: 'Oceano', sub: 'azuis-petróleo e bolhas', colors: ['#04121c', '#16415c', '#5fd0f0'] },
-];
-
-const SECTIONS: { id: string; label: string; icon: IconName }[] = [
-  { id: 'aparencia', label: 'Aparência', icon: 'sparkle' },
-  { id: 'chat', label: 'Chat e avisos', icon: 'chat' },
-  { id: 'dados', label: 'Dados e cópias', icon: 'folder' },
-  { id: 'telemovel', label: 'Telemóvel', icon: 'phone' },
-  { id: 'ajuda', label: 'Ajuda e sobre', icon: 'info' },
-];
-
-/**
- * A página da roda no canto: aparência e tudo o que não pertence a um agente.
- * As preferências úteis (nome, engines, chaves) ficam no Clipy; cada agente
- * tem as suas próprias definições à volta dele.
- */
-export function AppearancePage() {
-  const [cur, setCur] = useState('aparencia');
-  const body = useRef<HTMLDivElement>(null);
-  const startTab = useStore((s) => s.ui.settingsTab);
-  const go = (id: string) => { setCur(id); body.current?.querySelector(`#sec-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-  useEffect(() => { const t = SECTIONS.find((x) => x.id === startTab); if (t && t.id !== 'aparencia') setTimeout(() => go(t.id), 120); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
-  const onScroll = () => {
-    const el = body.current;
-    if (!el) return;
-    const secs = SECTIONS.map((x) => el.querySelector(`#sec-${x.id}`) as HTMLElement | null);
-    let idx = 0;
-    secs.forEach((e, i) => { if (e && e.offsetTop - el.scrollTop < 140) idx = i; });
-    setCur(SECTIONS[idx].id);
-  };
-  return (
-    <div className="stage-slot settings-slot" style={{ right: 0 }}>
-      <section className="settings-page appearance">
-        <nav className="set-nav">
-          <div className="set-nav-h">Definições</div>
-          {SECTIONS.map((x) => <button key={x.id} className={cur === x.id ? 'on' : ''} onClick={() => go(x.id)}><Icon name={x.icon} size={15} />{x.label}</button>)}
-          <p className="hint set-nav-note">As preferências dos agentes estão no Clipy e em cada agente, à volta dele.</p>
-        </nav>
-        <div className="set-body" ref={body} onScroll={onScroll}>
-          <button className="icon-btn set-x" onClick={() => setUi({ settings: false })} aria-label="Fechar"><Icon name="x" size={16} /></button>
-          <section id="sec-aparencia" className="set-sec"><h2 className="set-h">Aparência</h2><p className="set-lead">Escolhe o céu por trás dos teus agentes.</p><Visual /></section>
-          <section id="sec-chat" className="set-sec"><h2 className="set-h">Chat e avisos</h2><ChatAvisos /></section>
-          <section id="sec-dados" className="set-sec"><h2 className="set-h">Dados e cópias</h2><p className="set-lead">Tudo fica no teu computador.</p><Uso /><Atividade /><Copias /></section>
-          <section id="sec-telemovel" className="set-sec"><h2 className="set-h">Telemóvel</h2><Telemovel /></section>
-          <section id="sec-ajuda" className="set-sec"><h2 className="set-h">Ajuda e sobre</h2><Sobre /></section>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-export function Perfil() {
+// ── Sobre ti ──
+function Conta() {
   const profile = useStore((s) => s.profile);
   const s = useStore((s) => s.settings);
   const [name, setName] = useState(profile.name);
   const [about, setAbout] = useState(s.aboutMe);
+  useEffect(() => setName(profile.name), [profile.name]);
   return (
-    <>
-      <h3 className="set-sub">Perfil</h3>
-      <p className="set-lead">O que os teus agentes sabem sobre ti.</p>
-      <Row title="O teu nome" hint="Como os agentes te tratam."><input className="set-input" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name !== profile.name && void api('PATCH', '/api/profile', { name })} /></Row>
-      <Row title="Sobre ti" hint="Vai no contexto de todos os agentes: profissão, preferências, língua, como gostas de ser tratado." stack>
-        <textarea className="set-area" rows={6} value={about} placeholder="Ex.: Sou designer e programador em Lisboa. Gosto de respostas curtas e diretas, em português de Portugal." onChange={(e) => setAbout(e.target.value)} onBlur={() => about !== s.aboutMe && void patch({ aboutMe: about })} />
-      </Row>
-    </>
+    <P icon="users" kicker="Sobre ti" title={profile.name || 'Sem nome'} desc="O que todos os teus agentes sabem sobre ti.">
+      <Field label="O teu nome"><input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name !== profile.name && void api('PATCH', '/api/profile', { name })} /></Field>
+      <Field label="Sobre ti" hint="Profissão, preferências, língua, como gostas que te respondam. Vai no contexto de todos os agentes.">
+        <textarea rows={7} value={about} placeholder="Ex.: Sou designer e programador em Lisboa. Gosto de respostas curtas e diretas, em português de Portugal." onChange={(e) => setAbout(e.target.value)} onBlur={() => about !== s.aboutMe && void patch({ aboutMe: about })} />
+      </Field>
+    </P>
   );
 }
 
-export function Geral() {
-  const s = useStore((s) => s.settings);
+// ── Engines ──
+const ENGINE_META: Record<string, { by: string; mark: string; tint: string; install: string; site: string }> = {
+  claude: { by: 'Anthropic', mark: '✳', tint: '#d97757', install: 'npm i -g @anthropic-ai/claude-code', site: 'https://docs.anthropic.com/claude-code' },
+  opencode: { by: 'SST · código aberto', mark: '▌', tint: '#e8e6e3', install: 'npm i -g opencode-ai', site: 'https://opencode.ai' },
+};
+function Engines() {
   const engines = useStore((s) => s.engines);
-  return (
-    <>
-      <h3 className="set-sub">Geral</h3>
-      <p className="set-lead">Como a app e os agentes novos se comportam.</p>
-      <Row title="Engine dos agentes novos"><Seg value={s.defaultEngine} options={engines.map((e) => ({ id: e.id, name: e.name }))} onChange={(v) => void patch({ defaultEngine: v })} /></Row>
-      <Row title="Esforço dos agentes novos"><Seg value={s.defaultEffort} options={[{ id: 'low', name: 'baixo' }, { id: 'medium', name: 'médio' }, { id: 'high', name: 'alto' }, { id: 'max', name: 'máximo' }]} onChange={(v) => void patch({ defaultEffort: v })} /></Row>
-      <Row title="Conversas em paralelo" hint="Quantos agentes trabalham ao mesmo tempo. Os outros esperam a vez ('na fila').">
-        <div className="slider"><input type="range" min={1} max={12} value={s.parallelThreads} onChange={(e) => void patch({ parallelThreads: Number(e.target.value) })} /><b>{s.parallelThreads}</b></div>
-      </Row>
-      <Row title="Tentar outra vez se falhar" hint="Repete uma vez, após 3 segundos, quando uma resposta falha por um erro passageiro."><Toggle on={s.autoRetry} label="Repetição automática" onChange={(v) => void patch({ autoRetry: v })} /></Row>
-      <Row title="Arquivar conversas antigas" hint="As conversas continuam em disco; só saem das listas.">
-        <Seg value={String(s.archiveAfterDays)} options={[{ id: '0', name: 'nunca' }, { id: '30', name: '30 dias' }, { id: '90', name: '90 dias' }, { id: '180', name: '6 meses' }]} onChange={(v) => void patch({ archiveAfterDays: Number(v) })} />
-      </Row>
-      {isDesktop && <Row title="Abrir o Clipy ao iniciar sessão"><Toggle on={s.launchAtLogin} label="Abrir ao iniciar" onChange={(v) => { void patch({ launchAtLogin: v }); void desktop?.setLaunchAtLogin?.(v); }} /></Row>}
-    </>
-  );
-}
-
-function Visual() {
-  const s = useStore((s) => s.settings);
-  return (
-    <>
-      <div className="themes">
-        {THEMES.map((t) => (
-          <button key={t.id} className={`theme-card ${s.theme === t.id ? 'on' : ''}`} onClick={() => void patch({ theme: t.id })}>
-            <span className="theme-prev" style={{ background: `linear-gradient(160deg, ${t.colors[0]} 45%, ${t.colors[1]}), ${t.colors[0]}` }}>
-              <i style={{ background: t.colors[2], boxShadow: `0 0 18px ${t.colors[2]}` }} />
-              <Face shape="clip" color="#e6e8eb" size={52} paused />
-            </span>
-            <b>{t.name}</b><span>{t.sub}</span>
-          </button>
-        ))}
-      </div>
-      <Row title="Tipo de letra"><Seg value={s.font} options={[{ id: 'geist', name: 'Geist' }, { id: 'system', name: 'Do sistema' }, { id: 'mono', name: 'Monoespaçada' }]} onChange={(v) => void patch({ font: v })} /></Row>
-      <Row title="Tamanho do texto"><div className="slider"><input type="range" min={12} max={18} value={s.fontSize} onChange={(e) => void patch({ fontSize: Number(e.target.value) })} /><b>{s.fontSize}px</b></div></Row>
-      <Row title="Reduzir movimento" hint="Pára o céu, as partículas e as animações."><Toggle on={s.reduceMotion} label="Reduzir movimento" onChange={(v) => void patch({ reduceMotion: v })} /></Row>
-    </>
-  );
-}
-
-function ChatAvisos() {
-  const s = useStore((s) => s.settings);
-  return (
-    <>
-      <Row title="Passos de trabalho" hint="As ferramentas que o agente usa entre as respostas.">
-        <Seg value={s.toolSteps} options={[{ id: 'collapsed', name: 'Recolhidos' }, { id: 'expanded', name: 'Abertos' }, { id: 'hidden', name: 'Escondidos' }]} onChange={(v) => void patch({ toolSteps: v })} />
-      </Row>
-      <Row title="Enviar mensagens com"><Seg value={s.sendKey} options={[{ id: 'enter', name: 'Enter' }, { id: 'mod-enter', name: isMac ? '⌘ Enter' : 'Ctrl Enter' }]} onChange={(v) => void patch({ sendKey: v })} /></Row>
-      <Row title="Notificações do sistema" hint="Quando um agente precisa de ti, termina ou falha e a janela não está à frente."><Toggle on={s.notifications} label="Notificações" onChange={(v) => void patch({ notifications: v })} /></Row>
-      <Row title="Sons" hint="Um som suave quando um agente precisa de ti."><Toggle on={s.sounds} label="Sons" onChange={(v) => void patch({ sounds: v })} /></Row>
-    </>
-  );
-}
-
-export function Engines() {
-  const engines = useStore((s) => s.engines);
+  const agents = useStore((s) => s.agents);
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const ready = engines.filter((e) => e.installed && e.signedIn !== false).length;
+  const refresh = async () => { setBusy(true); try { await api('POST', '/api/engines/refresh'); } finally { setBusy(false); } };
   return (
-    <>
-      <h3 className="set-sub">Engines</h3>
-      <p className="set-lead">O Clipy usa as CLIs de agentes que já tens, com as tuas contas. Não guarda palavras-passe.</p>
-      {engines.map((e) => (
-        <div key={e.id} className="set-card">
-          <span className="engine-ic"><Icon name={e.id === 'claude' ? 'sparkle' : 'terminal'} size={18} /></span>
-          <div><b>{e.name}</b><span>{e.installed ? `instalado · v${e.version} · ${Math.max(0, e.models.length - 1)} modelos` : 'não encontrado neste computador'}</span><em>{e.signInHint}</em></div>
-          <span className={`pill ${e.installed && e.signedIn !== false ? 'allowed' : 'denied'}`}>{!e.installed ? 'em falta' : e.signedIn === false ? 'sem sessão' : 'pronto'}</span>
-        </div>
-      ))}
-      <button className="btn" disabled={busy} onClick={async () => { setBusy(true); try { await api('POST', '/api/engines/refresh'); } finally { setBusy(false); } }}>{busy ? 'A procurar…' : 'Procurar outra vez'}</button>
-      <p className="hint">Para instalar: <code>npm i -g @anthropic-ai/claude-code</code> ou <code>npm i -g opencode-ai</code>.</p>
-    </>
+    <P icon="cpu" kicker="Engines" title={`${ready} de ${engines.length} prontas`} desc="As CLIs de agentes que já tens, com as tuas contas. O Clipy não guarda palavras-passe."
+      actions={<button className="btn sm ghost" disabled={busy} onClick={() => void refresh()}><Icon name="retry" size={13} />{busy ? 'A procurar…' : 'Procurar outra vez'}</button>}>
+      <div className="kp-cards">
+        {engines.map((e) => {
+          const m = ENGINE_META[e.id] || { by: '', mark: e.name[0], tint: '#999', install: '', site: '' };
+          const st = !e.installed ? { t: 'Não instalada', c: 'bad' } : e.signedIn === false ? { t: 'Sem sessão', c: 'warn' } : { t: 'Pronta', c: 'good' };
+          const users = agents.filter((a) => a.engine === e.id).length;
+          const isOpen = open === e.id;
+          return (
+            <div key={e.id} className={`kp-card ${isOpen ? 'open' : ''}`}>
+              <button className="kp-card-h" onClick={() => setOpen(isOpen ? null : e.id)} aria-expanded={isOpen}>
+                <span className="kp-logo" style={{ color: m.tint }}>{m.mark}</span>
+                <span className="kp-card-t"><b>{e.name}</b><em>{m.by}</em></span>
+                <Icon name="chevDown" size={14} />
+              </button>
+              <div className="kp-card-f">
+                <span className={`kp-status ${st.c}`}><i />{st.t}</span>
+                <span className="kp-mono">{e.installed ? `v${e.version}` : '—'}</span>
+              </div>
+              {isOpen && (
+                <div className="kp-card-more">
+                  <Rows>
+                    <Row label="Modelos">{Math.max(0, e.models.length - 1)}</Row>
+                    <Row label="Agentes a usar">{users}</Row>
+                  </Rows>
+                  {e.signInHint && <p className={e.signedIn === false ? 'kp-note warn' : 'kp-note'}>{e.signInHint}</p>}
+                  {!e.installed && m.install && <Field label="Para instalar, num terminal"><input className="mono" readOnly value={m.install} onFocus={(ev) => ev.currentTarget.select()} /></Field>}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <p className="kp-note">Os agentes novos usam a engine e o esforço que escolheres em <b>Agentes</b>; cada agente pode mudar na sua Engine.</p>
+    </P>
   );
 }
 
-const KEYS: { name: string; label: string; hint: string }[] = [
-  { name: 'ANTHROPIC_API_KEY', label: 'Anthropic', hint: 'Claude Code com chave de API em vez de subscrição' },
-  { name: 'OPENAI_API_KEY', label: 'OpenAI', hint: 'modelos da OpenAI no OpenCode' },
-  { name: 'OPENROUTER_API_KEY', label: 'OpenRouter', hint: 'muitos modelos com uma só chave' },
-  { name: 'GEMINI_API_KEY', label: 'Google Gemini', hint: 'modelos Gemini no OpenCode' },
-  { name: 'GROQ_API_KEY', label: 'Groq', hint: 'inferência rápida' },
+// ── Chaves ──
+const KEYS: { name: string; label: string; hint: string; group: 'engines' | 'voz' }[] = [
+  { name: 'ANTHROPIC_API_KEY', label: 'Anthropic', hint: 'Claude Code com chave em vez de subscrição', group: 'engines' },
+  { name: 'OPENAI_API_KEY', label: 'OpenAI', hint: 'modelos OpenAI no OpenCode e o ditado', group: 'engines' },
+  { name: 'OPENROUTER_API_KEY', label: 'OpenRouter', hint: 'muitos modelos com uma só chave', group: 'engines' },
+  { name: 'GEMINI_API_KEY', label: 'Google Gemini', hint: 'modelos Gemini no OpenCode', group: 'engines' },
+  { name: 'GROQ_API_KEY', label: 'Groq', hint: 'inferência rápida', group: 'engines' },
 ];
-export function Chaves() {
-  const keys = useStore((s) => s.settings.keys);
-  const [draft, setDraft] = useState<Record<string, string>>({});
+function KeyRow({ k }: { k: typeof KEYS[number] }) {
+  const set = useStore((s) => !!s.settings.keys[k.name]);
+  const [draft, setDraft] = useState('');
+  const [edit, setEdit] = useState(false);
+  const save = async () => { await api('PUT', '/api/settings/keys', { name: k.name, value: draft }); setDraft(''); setEdit(false); };
   return (
-    <>
-      <h3 className="set-sub">Chaves e ligações</h3>
-      <p className="set-lead">Chaves de API para as engines. Ficam num ficheiro só teu em <code>~/.clipy/keys.json</code>; a app nunca as volta a mostrar.</p>
-      {KEYS.map((k) => (
-        <Row key={k.name} title={k.label} hint={k.hint}>
-          {keys[k.name]
-            ? <><span className="pill allowed">definida</span><button className="btn sm" onClick={() => void api('PUT', '/api/settings/keys', { name: k.name, value: '' })}>Apagar</button></>
-            : <><input className="set-input" type="password" autoComplete="off" placeholder="colar chave" value={draft[k.name] || ''} onChange={(e) => setDraft({ ...draft, [k.name]: e.target.value })} />
-              <button className="btn sm primary" disabled={!draft[k.name]} onClick={async () => { await api('PUT', '/api/settings/keys', { name: k.name, value: draft[k.name] }); setDraft({ ...draft, [k.name]: '' }); }}>Guardar</button></>}
-        </Row>
-      ))}
-      <p className="hint">As chaves só valem para conversas novas. Servidores MCP são por agente: abre o agente → Apps.</p>
-    </>
+    <div className="kp-key">
+      <Row label={k.label} hint={k.hint}>
+        {set && !edit ? <><span className="kp-status good"><i />Guardada</span><button className="btn sm ghost" onClick={() => void api('PUT', '/api/settings/keys', { name: k.name, value: '' })}>Apagar</button></>
+          : !edit ? <button className="btn sm" onClick={() => setEdit(true)}><Icon name="plus" size={13} />Adicionar</button> : null}
+      </Row>
+      {edit && (
+        <div className="kp-key-edit">
+          <input className="kp-input mono" type="password" autoFocus autoComplete="off" placeholder={`Cola a chave ${k.label}`} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && draft) void save(); if (e.key === 'Escape') setEdit(false); }} />
+          <button className="btn sm ghost" onClick={() => setEdit(false)}>Cancelar</button>
+          <button className="btn sm primary" disabled={!draft} onClick={() => void save()}>Guardar</button>
+        </div>
+      )}
+    </div>
+  );
+}
+function Chaves() {
+  const n = useStore((s) => Object.values(s.settings.keys).filter(Boolean).length);
+  return (
+    <P icon="key" kicker="Chaves" title={n ? `${n} ${n === 1 ? 'chave guardada' : 'chaves guardadas'}` : 'Nenhuma chave'} desc="Só precisas delas para usar APIs em vez das tuas subscrições. Ficam em ~/.clipy/keys.json e a app nunca as volta a mostrar.">
+      <Sec label="Fornecedores">
+        <div className="kp-keys">{KEYS.map((k) => <KeyRow key={k.name} k={k} />)}</div>
+      </Sec>
+      <p className="kp-note">Valem para as conversas novas. As apps (MCP) são de cada agente: abre o agente → Apps.</p>
+    </P>
   );
 }
 
+// ── Telemóvel ──
 interface PairInfo { display: string; expiresAt: number; apk?: boolean; links: { url: string; kind: string; svg: string; app?: string; apk?: string }[] }
 type Via = 'app' | 'install' | 'web';
-const KIND: Record<string, string> = { lan: 'Rede de casa', tailscale: 'Tailscale (fora de casa)' };
+const KIND: Record<string, string> = { lan: 'Rede de casa', tailscale: 'Tailscale' };
 const seenAgo = (t: number | null) => {
   if (!t) return 'ainda não ligou';
   const s = (Date.now() - t) / 1000;
-  return s < 90 ? 'ligado agora' : s < 3600 ? `visto há ${Math.round(s / 60)} min` : s < 86400 ? `visto há ${Math.round(s / 3600)} h` : `visto a ${new Date(t).toLocaleDateString()}`;
+  return s < 90 ? 'ligado agora' : s < 3600 ? `visto há ${Math.round(s / 60)} min` : s < 86400 ? `visto há ${Math.round(s / 3600)} h` : `visto a ${new Date(t).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' })}`;
 };
-
-export function Telemovel() {
+function Telemovel() {
   const [acc, setAcc] = useState<PhoneAccess | null>(null);
   const [pair, setPair] = useState<PairInfo | null>(null);
   const [pick, setPick] = useState(0);
@@ -221,7 +149,6 @@ export function Telemovel() {
   const known = useRef(0);
   const load = () => api<PhoneAccess>('GET', '/api/phone-access').then(setAcc).catch(() => undefined);
   useEffect(() => { void load(); const t = setInterval(load, 3000); return () => clearInterval(t); }, []);
-  // quando um telemóvel novo aparece, o código já serviu
   useEffect(() => {
     if (acc && known.current && acc.devices.length > known.current) setPair(null);
     if (acc) known.current = acc.devices.length;
@@ -241,70 +168,132 @@ export function Telemovel() {
   };
   const start = async () => {
     setErr(null); setBusy(true);
-    try { setPair(await api<PairInfo>('POST', '/api/phone-access/pair')); setPick(0); }
+    try { const p = await api<PairInfo>('POST', '/api/phone-access/pair'); setPair(p); setPick(0); setVia(p.apk ? 'app' : 'web'); }
     catch (e) { setErr((e as Error).message); }
     finally { setBusy(false); }
   };
   const link = pair?.links[pick];
+  const n = acc?.devices.length || 0;
+  const qr = pair && link ? ((via === 'app' && link.app) || (via === 'install' && link.apk) || link.svg) : '';
   return (
-    <>
-      <p className="set-lead">Fala com os teus agentes e aprova pedidos a partir do telemóvel. No Android há uma app; noutros telemóveis abre no navegador e fica no ecrã principal.</p>
-      <Row title="Acesso do telemóvel" hint="Abre uma porta só para os teus telemóveis, protegida por uma chave de cada aparelho. Funciona na tua rede ou pelo Tailscale (cifrado, para fora de casa); nada passa por servidores do Clipy. Não uses em Wi‑Fi público.">
-        <Toggle on={!!acc?.enabled} label="Acesso do telemóvel" onChange={(v) => void toggle(v)} />
-      </Row>
-      {err && <p className="hint warn">{err}</p>}
+    <P icon="phone" kicker="Telemóvel" title={n ? `${n} ${n === 1 ? 'telemóvel' : 'telemóveis'}` : 'Nenhum ainda'}
+      desc="Fala com os agentes e aprova pedidos fora do computador. Na tua rede ou pelo Tailscale; nada passa por servidores do Clipy.">
+      <Rows>
+        <Toggle label="Acesso do telemóvel" hint="Uma porta só para os teus telemóveis, com uma chave por aparelho. Não uses em Wi-Fi público." on={!!acc?.enabled} onChange={(v) => !busy && void toggle(v)} />
+      </Rows>
+      {err && <p className="kp-note warn">{err}</p>}
       {acc?.enabled && (
         <>
-          {!acc.urls.length && <p className="hint warn">Não encontrei nenhuma rede. Liga o computador ao Wi‑Fi e volta aqui.</p>}
-          <Row title="Emparelhar um telemóvel" hint="Gera um código que vale 5 minutos e serve uma vez.">
-            <button className="btn primary" disabled={busy || !acc.urls.length} onClick={() => void start()}>{pair ? 'Novo código' : 'Emparelhar'}</button>
-          </Row>
-          {pair && link && (
-            <>
-              <div className="seg small">
-                {pair.apk && link.app && <button className={via === 'app' ? 'on' : ''} onClick={() => setVia('app')}>App Android</button>}
-                {pair.apk && link.apk && <button className={via === 'install' ? 'on' : ''} onClick={() => setVia('install')}>Instalar no Android</button>}
-                <button className={via === 'web' || !pair.apk ? 'on' : ''} onClick={() => setVia('web')}>Navegador</button>
-              </div>
-              <div className="pair-box">
-                <div className="pair-qr" dangerouslySetInnerHTML={{ __html: (pair.apk && via === 'app' && link.app) || (pair.apk && via === 'install' && link.apk) || link.svg }} />
-                <div className="pair-info">
-                  {via === 'install' && pair.apk ? (
-                    <>
-                      <span className="sp-k">Instalar a app</span>
-                      <p className="hint">Lê o QR com a câmara e descarrega <code>clipy.apk</code>. O Android pede para autorizar instalações desta origem uma vez. Depois volta a <b>App Android</b> para ligar.</p>
-                    </>
-                  ) : (
-                    <>
-                      <span className="sp-k">Código</span>
-                      <b className="pair-code">{pair.display}</b>
-                      <span className="hint">Expira em {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
-                      <p className="hint">{via === 'app' && pair.apk
-                        ? <>Com a app Clipy instalada, lê o QR com a câmara: abre já ligada. Ou escreve na app <code>{link.url.replace('http://', '')}</code> e o código.</>
-                        : <>Aponta a câmara ao QR, ou abre <code>{link.url}</code> no navegador e escreve o código.</>}</p>
-                    </>
-                  )}
-                  {pair.links.length > 1 && <div className="seg small">{pair.links.map((l, i) => <button key={l.url} className={i === pick ? 'on' : ''} onClick={() => setPick(i)}>{KIND[l.kind] || l.kind}</button>)}</div>}
+          {!acc.urls.length && <p className="kp-note warn">Não encontrei nenhuma rede. Liga o computador ao Wi-Fi e volta aqui.</p>}
+          <Sec label="Ligar um telemóvel" aside={<button className="btn sm primary" disabled={busy || !acc.urls.length} onClick={() => void start()}>{pair ? 'Novo código' : 'Emparelhar'}</button>}>
+            {!pair && <p>Gera um código que vale 5 minutos e serve uma vez.</p>}
+            {pair && link && (
+              <>
+                <Pills value={pair.apk ? via : 'web'} onChange={setVia} options={[...(pair.apk ? [{ id: 'app' as Via, label: 'App Android' }, { id: 'install' as Via, label: 'Instalar no Android' }] : []), { id: 'web' as Via, label: 'Navegador / iPhone' }]} />
+                <div className="kp-pair">
+                  <div className="kp-qr" dangerouslySetInnerHTML={{ __html: qr }} />
+                  <div className="kp-pair-t">
+                    {via === 'install' && pair.apk ? (
+                      <p>Lê o QR com a câmara e instala o <b>clipy.apk</b>. O Android pede uma vez para autorizar esta origem. Depois volta a <b>App Android</b>.</p>
+                    ) : (
+                      <>
+                        <span className="kp-kick">Código</span>
+                        <b className="kp-code">{pair.display}</b>
+                        <span className="kp-mono" style={{ color: 'var(--c-text-3)' }}>expira em {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
+                        <p>{via === 'app' && pair.apk ? <>Com a app instalada, lê o QR: abre já ligada. Ou escreve na app <b className="kp-mono">{link.url.replace('http://', '')}</b> e o código.</> : <>Lê o QR, ou abre <b className="kp-mono">{link.url}</b> no navegador e escreve o código.</>}</p>
+                      </>
+                    )}
+                  </div>
                 </div>
-              </div>
-            </>
-          )}
-          <div className="sp-k">Telemóveis emparelhados</div>
-          {!acc.devices.length && <p className="hint">Ainda nenhum.</p>}
-          {acc.devices.map((d) => (
-            <div key={d.id} className="set-card">
-              <span className="engine-ic"><Icon name="phone" size={18} /></span>
-              <div><b>{d.name}</b><span>{seenAgo(d.lastSeen)} · emparelhado a {new Date(d.createdAt).toLocaleDateString()}</span></div>
-              <button className="btn sm" onClick={async () => { try { setAcc(await api<PhoneAccess>('DELETE', `/api/phone-access/devices/${d.id}`)); } catch (e) { setErr((e as Error).message); } }}>Remover</button>
-            </div>
-          ))}
+                {pair.links.length > 1 && <Pills value={String(pick)} onChange={(v) => setPick(Number(v))} options={pair.links.map((l, i) => ({ id: String(i), label: KIND[l.kind] || l.kind }))} />}
+              </>
+            )}
+          </Sec>
+          <Sec label="Emparelhados">
+            {!n && <p>Ainda nenhum.</p>}
+            <div className="kp-list">{acc.devices.map((d) => (
+              <Item key={d.id} icon={<Icon name="phone" size={14} />} title={d.name} meta={`${seenAgo(d.lastSeen)} · desde ${new Date(d.createdAt).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' })}`}
+                right={<span role="button" tabIndex={0} className="btn sm ghost" onClick={async () => { try { setAcc(await api<PhoneAccess>('DELETE', `/api/phone-access/devices/${d.id}`)); } catch (e) { setErr((e as Error).message); } }}>Remover</span>} />
+            ))}</div>
+          </Sec>
         </>
       )}
-    </>
+    </P>
   );
 }
 
-export function Uso() {
+// ── Aparência ──
+const THEMES: { id: ThemeId; name: string; sub: string; colors: [string, string, string] }[] = [
+  { id: 'brasa', name: 'Brasa', sub: 'O original, quente e escuro', colors: ['#0f0e0c', '#2a2823', '#ffb04d'] },
+  { id: 'noite', name: 'Noite estrelada', sub: 'Azul profundo com estrelas', colors: ['#070b1a', '#1e2b5e', '#ffc46b'] },
+  { id: 'por-do-sol', name: 'Pôr do sol', sub: 'Laranja, rosa e roxo', colors: ['#170c17', '#ff7a3d', '#ff4f7a'] },
+  { id: 'aurora', name: 'Aurora', sub: 'Verdes e turquesas', colors: ['#05100f', '#29f2a6', '#6a5cff'] },
+  { id: 'oceano', name: 'Oceano', sub: 'Azuis-petróleo e bolhas', colors: ['#04121c', '#16415c', '#5fd0f0'] },
+];
+function Aparencia() {
+  const s = useStore((s) => s.settings);
+  const cur = THEMES.find((t) => t.id === s.theme) || THEMES[0];
+  return (
+    <P icon="sparkle" kicker="Aparência" title={cur.name} desc="O céu por trás dos teus agentes muda a app toda.">
+      <div className="kp-themes">
+        {THEMES.map((t) => (
+          <button key={t.id} className={`kp-theme ${s.theme === t.id ? 'on' : ''}`} onClick={() => void patch({ theme: t.id })} aria-pressed={s.theme === t.id}>
+            <span className="kp-theme-prev" style={{ background: `radial-gradient(120% 90% at 50% 120%, ${t.colors[2]}55, transparent 60%), linear-gradient(160deg, ${t.colors[0]} 45%, ${t.colors[1]})` }}>
+              <Face shape="clip" color="#e6e8eb" size={40} paused />
+            </span>
+            <span className="kp-theme-t"><b>{t.name}</b><em>{s.theme === t.id ? 'em uso' : t.sub}</em></span>
+          </button>
+        ))}
+      </div>
+      <Rows>
+        <Row label="Tipo de letra"><Pills value={s.font} options={[{ id: 'geist', label: 'Geist' }, { id: 'system', label: 'Sistema' }, { id: 'mono', label: 'Mono' }]} onChange={(v) => void patch({ font: v })} /></Row>
+        <Row label="Tamanho do texto"><div className="kp-range"><input type="range" min={12} max={18} value={s.fontSize} onChange={(e) => void patch({ fontSize: Number(e.target.value) })} /><b className="kp-mono">{s.fontSize}px</b></div></Row>
+        <Toggle label="Reduzir movimento" hint="Pára o céu, as partículas e as animações." on={s.reduceMotion} onChange={(v) => void patch({ reduceMotion: v })} />
+      </Rows>
+    </P>
+  );
+}
+
+// ── Chat e avisos ──
+function ChatAvisos() {
+  const s = useStore((s) => s.settings);
+  return (
+    <P icon="chat" kicker="Chat e avisos" title={s.notifications ? 'Avisos ligados' : 'Sem avisos'}>
+      <Sec label="Passos de trabalho">
+        <Tiles value={s.toolSteps} onChange={(v) => void patch({ toolSteps: v })} options={[{ id: 'collapsed', label: 'Recolhidos', icon: 'chevDown' }, { id: 'expanded', label: 'Abertos', icon: 'clipboard' }, { id: 'hidden', label: 'Escondidos', icon: 'eye' }]} />
+        <p>As ferramentas que o agente usa entre as respostas.</p>
+      </Sec>
+      <Rows>
+        <Row label="Enviar com"><Pills value={s.sendKey} options={[{ id: 'enter', label: 'Enter' }, { id: 'mod-enter', label: isMac ? '⌘ Enter' : 'Ctrl Enter' }]} onChange={(v) => void patch({ sendKey: v })} /></Row>
+        <Toggle label="Notificações do sistema" hint="Quando um agente precisa de ti, acaba ou falha e a janela está escondida." on={s.notifications} onChange={(v) => void patch({ notifications: v })} />
+        <Toggle label="Sons" hint="Um som suave quando um agente precisa de ti." on={s.sounds} onChange={(v) => void patch({ sounds: v })} />
+      </Rows>
+    </P>
+  );
+}
+
+// ── Agentes (comportamento por omissão) ──
+function Agentes() {
+  const s = useStore((s) => s.settings);
+  const engines = useStore((s) => s.engines);
+  return (
+    <P icon="sliders" kicker="Agentes" title={`${s.parallelThreads} a trabalhar ao mesmo tempo`} desc="Como trabalham os teus agentes e com o que começam os novos.">
+      <Sec label="Agentes novos">
+        <Tiles value={s.defaultEngine} onChange={(v) => void patch({ defaultEngine: v })} options={engines.map((e) => ({ id: e.id, label: e.name, icon: 'cpu' as IconName, sub: e.installed ? 'instalada' : 'não instalada' }))} />
+        <Pills value={s.defaultEffort} options={[{ id: 'low', label: 'Esforço baixo' }, { id: 'medium', label: 'Médio' }, { id: 'high', label: 'Alto' }, { id: 'max', label: 'Máximo' }]} onChange={(v) => void patch({ defaultEffort: v })} />
+      </Sec>
+      <Rows>
+        <Row label="Conversas em paralelo" hint="As outras esperam a vez."><div className="kp-range"><input type="range" min={1} max={12} value={s.parallelThreads} onChange={(e) => void patch({ parallelThreads: Number(e.target.value) })} /><b className="kp-mono">{s.parallelThreads}</b></div></Row>
+        <Toggle label="Tentar outra vez se falhar" hint="Repete uma vez, 3 s depois, quando o erro é passageiro." on={s.autoRetry} onChange={(v) => void patch({ autoRetry: v })} />
+        <Row label="Arquivar conversas paradas"><Pills value={String(s.archiveAfterDays)} options={[{ id: '0', label: 'Nunca' }, { id: '30', label: '30 dias' }, { id: '90', label: '90' }, { id: '180', label: '180' }]} onChange={(v) => void patch({ archiveAfterDays: Number(v) })} /></Row>
+        {isDesktop && <Toggle label="Abrir o Clipy ao iniciar sessão" on={s.launchAtLogin} onChange={(v) => { void patch({ launchAtLogin: v }); void desktop?.setLaunchAtLogin?.(v); }} />}
+      </Rows>
+    </P>
+  );
+}
+
+// ── Uso ──
+function Uso() {
   const agents = useStore((s) => s.agents);
   const [u, setU] = useState<Record<string, { turns: number; tokens: number; costUsd: number }> | null>(null);
   useEffect(() => { void api<typeof u>('GET', '/api/usage').then(setU); }, []);
@@ -312,73 +301,70 @@ export function Uso() {
   const tot = rows.reduce((t, r) => ({ turns: t.turns + r.turns, tokens: t.tokens + r.tokens, cost: t.cost + r.costUsd }), { turns: 0, tokens: 0, cost: 0 });
   const max = Math.max(1, ...rows.map((r) => r.tokens || r.turns * 1000));
   return (
-    <>
-      <h3 className="set-sub">Uso</h3>
-      <p className="set-lead">Últimos 7 dias, como as engines reportam.</p>
-      <div className="stats">
+    <P icon="gauge" kicker="Uso · 7 dias" title={tot.cost ? `$${tot.cost.toFixed(2)}` : `${Math.round(tot.tokens / 1000)}k tokens`} desc="Como as engines reportam. Em subscrições não há custo, só tokens.">
+      <div className="kp-stats">
         <div><b>{tot.turns}</b><span>respostas</span></div>
         <div><b>{Math.round(tot.tokens / 1000)}k</b><span>tokens</span></div>
-        <div><b>{tot.cost ? `$${tot.cost.toFixed(2)}` : '—'}</b><span>custo reportado</span></div>
+        <div><b>{tot.cost ? `$${tot.cost.toFixed(2)}` : '—'}</b><span>custo</span></div>
       </div>
-      {rows.map(({ a, turns, tokens }) => (
-        <div key={a.id} className="use-row">
-          <Face shape={a.shape} color={a.color} size={30} paused />
-          <b style={{ color: a.color }}>{a.name}</b>
-          <div className="bar"><i style={{ width: `${((tokens || turns * 1000) / max) * 100}%`, background: a.color }} /></div>
-          <span>{turns} resp. · {Math.round(tokens / 1000)}k</span>
-        </div>
-      ))}
-      <p className="hint">Em subscrições o custo não é reportado; contam-se tokens.</p>
-    </>
+      <Sec label="Por agente">
+        <div className="kp-list">{rows.map(({ a, turns, tokens }) => (
+          <div key={a.id} className="kp-use">
+            <Face shape={a.shape} color={a.color} size={28} paused />
+            <b>{a.name}</b>
+            <span className="kp-bar"><i style={{ width: `${((tokens || turns * 1000) / max) * 100}%`, background: a.color }} /></span>
+            <em className="kp-mono">{turns} · {Math.round(tokens / 1000)}k</em>
+          </div>
+        ))}</div>
+      </Sec>
+    </P>
   );
 }
 
-export function Atividade() {
-  const [list, setList] = useState<{ id: string; ts: number; kind: string; text: string }[] | null>(null);
-  useEffect(() => { void api<typeof list>('GET', '/api/activity').then(setList); }, []);
-  return (
-    <>
-      <h3 className="set-sub">Atividade</h3>
-      <p className="set-lead">O que mudou e o que aprovaste.</p>
-      {list && !list.length && <p className="hint">Ainda sem registos.</p>}
-      {list?.map((e) => (
-        <div key={e.id} className="tl-row"><span className="tl-ic"><Icon name={e.kind === 'approval' ? 'check' : e.kind === 'agent' ? 'users' : e.kind === 'channel' ? 'chat' : 'sliders'} size={13} /></span><span className="tl-text">{e.text}</span><em>{new Date(e.ts).toLocaleString()}</em></div>
-      ))}
-    </>
-  );
-}
-
-export function Copias() {
+// ── Dados ──
+function Dados() {
   const [msg, setMsg] = useState<string | null>(null);
   const [dir, setDir] = useState('');
-  useEffect(() => { void api<{ home: string }>('GET', '/api/data-dir').then((d) => setDir(d.home)); }, []);
+  const [list, setList] = useState<{ id: string; ts: number; kind: string; text: string }[] | null>(null);
+  useEffect(() => { void api<{ home: string }>('GET', '/api/data-dir').then((d) => setDir(d.home)); void api<typeof list>('GET', '/api/activity').then(setList); }, []);
   return (
-    <>
-      <h3 className="set-sub">Cópias de segurança</h3>
-      <p className="set-lead">Tudo o que o Clipy guarda fica no teu computador, em <code>{dir}</code>.</p>
-      <Row title="Exportar tudo" hint="Agentes, equipas, conversas, rotinas e definições num ficheiro JSON na pasta Transferências. Não inclui chaves de API.">
-        <button className="btn" onClick={async () => { const r = await api<{ file: string }>('POST', '/api/backup'); setMsg(r.file); }}>Exportar</button>
-      </Row>
-      {msg && <p className="hint ok">Guardado em {msg}</p>}
-      {isDesktop && dir && <Row title="Pasta de dados"><button className="btn" onClick={() => openPath(dir)}>Abrir pasta</button></Row>}
-    </>
+    <P icon="folder" kicker="Dados" title="No teu computador" desc="Agentes, conversas, rotinas e definições ficam só aqui.">
+      <Rows>
+        <Row label="Pasta de dados" hint={<span className="kp-mono">{dir}</span>}>{isDesktop && dir && <button className="btn sm ghost" onClick={() => openPath(dir)}>Abrir</button>}</Row>
+        <Row label="Exportar tudo" hint="Um JSON na pasta Transferências, sem chaves de API."><button className="btn sm" onClick={async () => { const r = await api<{ file: string }>('POST', '/api/backup'); setMsg(r.file); }}>Exportar</button></Row>
+      </Rows>
+      {msg && <p className="kp-note">Guardado em <span className="kp-mono">{msg}</span></p>}
+      <Sec label="Registo">
+        {list && !list.length && <Empty icon="clipboard">Ainda sem registos.</Empty>}
+        <div className="kp-list">{list?.slice(0, 60).map((e) => (
+          <Item key={e.id} icon={<Icon name={e.kind === 'approval' ? 'shield' : e.kind === 'agent' ? 'users' : e.kind === 'channel' ? 'chat' : 'sliders'} size={14} />} title={e.text}
+            right={new Date(e.ts).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} />
+        ))}</div>
+      </Sec>
+    </P>
   );
 }
 
-export function Sobre() {
+// ── Sobre ──
+function Sobre() {
   const host = useStore((s) => s.host);
+  const mod = isMac ? '⌘' : 'Ctrl';
   return (
-    <>
-      <h3 className="set-sub">Ajuda e sobre</h3>
-      <Row title="Tour do Clipy" hint="O Clipy mostra-te a app outra vez."><button className="btn" onClick={startTour}>Ver o tour</button></Row>
-      <div className="set-card">
-        <Face shape="clip" color="#e6e8eb" size={64} />
-        <div><b>Clipy v{host.version}</b><span>Agents that stick with you.</span><em>Os dados ficam no teu computador. Nada sai dele além do que as próprias engines enviam aos seus fornecedores.</em></div>
+    <P icon="info" kicker="Sobre" title={`Clipy v${host.version}`}>
+      <div className="kp-about">
+        <Face shape="clip" color="#e6e8eb" size={72} state="happy" />
+        <div><b>Agents that stick with you.</b><p>Nada sai do teu computador além do que as próprias engines enviam aos seus fornecedores.</p></div>
       </div>
-      <div className="sp-k">Atalhos</div>
-      {[[`${isMac ? '⌘' : 'Ctrl'} K`, 'procurar qualquer coisa'], [`${isMac ? '⌘' : 'Ctrl'} N`, 'novo agente'], ['Esc', 'voltar'], ['← ↑ → ↓', 'mover o mapa'], ['+ / −', 'aproximar / afastar'], ['0', 'enquadrar tudo'], [`${isMac ? '⌘' : 'Ctrl'} ⇧ Espaço`, 'trazer o Clipy para a frente']].map(([k, d]) => (
-        <div key={k} className="set-row"><kbd>{k}</kbd><span>{d}</span></div>
-      ))}
-    </>
+      <Rows>
+        <Row label="Tour do Clipy" hint="Mostra-te a app outra vez."><button className="btn sm" onClick={startTour}>Ver o tour</button></Row>
+      </Rows>
+      <Sec label="Atalhos">
+        <div className="kp-keys-list">
+          {[[`${mod} K`, 'Procurar qualquer coisa'], [`${mod} N`, 'Novo agente'], ['Esc', 'Voltar'], ['← ↑ → ↓', 'Mover o mapa'], ['+ −', 'Aproximar e afastar'], ['0', 'Enquadrar tudo'], [`${mod} ⇧ Espaço`, 'Trazer o Clipy para a frente']].map(([k, d]) => (
+            <div key={k}><span>{d}</span><kbd>{k}</kbd></div>
+          ))}
+        </div>
+      </Sec>
+    </P>
   );
 }

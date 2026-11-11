@@ -1,13 +1,13 @@
 // Os sistemas que rodeiam um agente em foco: oito câmaras de revólver, cada
 // uma com ícone, nome, valor e estado ao vivo. Os sistemas parecidos estão
 // juntos em separadores (ex.: Atividade = atividade, conversas, o que mostrou,
-// uso). O Clipy (agente central) leva ainda as duas definições gerais úteis.
+// uso). O Clipy (agente central) leva ainda a entrada para as definições.
 import type { Agent, SystemKey } from '../../../shared/types.ts';
 import type { IconName } from '../ui/Icon.tsx';
 import type { State } from '../store.ts';
 
 export interface AgentSystem {
-  key: SystemKey;
+  key: SystemKey | string;
   icon: IconName;
   label: string;
   value: string;
@@ -51,8 +51,28 @@ export function agentSystems(a: Agent, s: State, f: Facts): AgentSystem[] {
     { key: 'memory', icon: 'read', label: 'Memória', value: a.engine === 'opencode' ? 'AGENTS.md' : 'CLAUDE.md', status: f.memoryLines === undefined ? 'notas que lê sempre' : f.memoryLines ? `${f.memoryLines} linhas` : 'vazia' },
     { key: 'activity', icon: 'clipboard', label: 'Atividade', value: busy ? 'A trabalhar' : l?.state === 'stalled' ? 'Parou com erro' : threads.length ? `${threads.length} ${threads.length === 1 ? 'conversa' : 'conversas'}` : 'Livre', status: unseen ? `${unseen} por ver` : f.weekTurns ? `${f.weekTurns} respostas na semana` : 'conversas e o que mostrou', tone: l?.state === 'stalled' ? 'bad' : unseen ? 'warn' : busy ? 'good' : undefined },
     ...(a.central ? [
-      { key: 'me', icon: 'sliders', label: 'Preferências', value: s.profile.name || 'sem nome', status: `${s.settings.parallelThreads} agentes em paralelo`, global: true },
-      { key: 'keys', icon: 'key', label: 'Engines e chaves', value: `${s.engines.filter((e) => e.installed).length} de ${s.engines.length} engines`, status: `${Object.values(s.settings.keys).filter(Boolean).length} chaves`, global: true },
+      { key: 'settings', icon: 'gear', label: 'Definições', value: 'Tu e a app', status: 'engines, chaves, aspeto…', global: true },
     ] as AgentSystem[] : []),
+  ];
+}
+
+/** As definições, à volta do Clipy quando abres a roda (como o "You" do Orbit). */
+export const SETTINGS_KEYS = ['conta', 'engines', 'chaves', 'telemovel', 'aparencia', 'chat', 'agentes', 'uso', 'dados', 'sobre'] as const;
+export type SettingsKey = typeof SETTINGS_KEYS[number];
+const THEME_NAME: Record<string, string> = { brasa: 'Brasa', noite: 'Noite estrelada', 'por-do-sol': 'Pôr do sol', aurora: 'Aurora', oceano: 'Oceano' };
+export function settingsSystems(s: State): AgentSystem[] {
+  const ready = s.engines.filter((e) => e.installed && e.signedIn !== false).length;
+  const keys = Object.values(s.settings.keys).filter(Boolean).length;
+  return [
+    { key: 'conta', icon: 'users', label: 'Sobre ti', value: s.profile.name || 'Sem nome', status: s.settings.aboutMe ? 'os agentes conhecem-te' : 'conta-lhes quem és' },
+    { key: 'engines', icon: 'cpu', label: 'Engines', value: `${ready} de ${s.engines.length} prontas`, status: s.engines.map((e) => e.name).join(' · '), tone: ready ? undefined : 'warn' },
+    { key: 'chaves', icon: 'key', label: 'Chaves', value: keys ? `${keys} ${keys === 1 ? 'chave' : 'chaves'}` : 'Nenhuma', status: 'APIs e ditado' },
+    { key: 'telemovel', icon: 'phone', label: 'Telemóvel', value: s.settings.phoneAccess ? 'Acesso ligado' : 'Desligado', status: 'Android e navegador' },
+    { key: 'aparencia', icon: 'sparkle', label: 'Aparência', value: THEME_NAME[s.settings.theme] || s.settings.theme, status: `${s.settings.fontSize}px${s.settings.reduceMotion ? ' · sem movimento' : ''}` },
+    { key: 'chat', icon: 'chat', label: 'Chat e avisos', value: s.settings.notifications ? 'Avisos ligados' : 'Sem avisos', status: s.settings.sendKey === 'enter' ? 'Enter envia' : 'Ctrl Enter envia' },
+    { key: 'agentes', icon: 'sliders', label: 'Agentes', value: `${s.settings.parallelThreads} em paralelo`, status: `novos no ${s.engines.find((e) => e.id === s.settings.defaultEngine)?.name || s.settings.defaultEngine}` },
+    { key: 'uso', icon: 'gauge', label: 'Uso', value: 'Últimos 7 dias', status: 'por agente' },
+    { key: 'dados', icon: 'folder', label: 'Dados', value: 'No teu computador', status: 'cópias e registo' },
+    { key: 'sobre', icon: 'info', label: 'Sobre', value: `Clipy v${s.host.version}`, status: 'atalhos e tour' },
   ];
 }

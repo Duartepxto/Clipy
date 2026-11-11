@@ -7,8 +7,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Agent, FaceState } from '../../../shared/types.ts';
 import { Icon } from '../ui/Icon.tsx';
-import { api, setUi, useStore } from '../store.ts';
-import { agentSystems, type AgentSystem, type Facts } from './systems.ts';
+import { api, openSettings, setUi, useStore } from '../store.ts';
+import { agentSystems, settingsSystems, type AgentSystem, type Facts } from './systems.ts';
 
 const STATE_TEXT: Record<FaceState, string> = {
   idle: 'livre', work: 'a trabalhar', talk: 'a responder', ask: 'precisa de ti', sleep: 'a dormir', happy: 'terminou', stalled: 'parado',
@@ -57,16 +57,17 @@ function sideOf(deg: number): Side {
   return c >= 0 ? 'r' : 'l';
 }
 
-export function Revolver({ agent, at, R, labels, compact = false }: { agent: Agent; at: { x: number; y: number }; R: number; labels: boolean; compact?: boolean }) {
+export function Revolver({ agent, at, R, labels, compact = false, hub = false }: { agent: Agent; at: { x: number; y: number }; R: number; labels: boolean; compact?: boolean; hub?: boolean }) {
   const state = useStore((s) => s);
   const facts = useFacts(agent);
-  const panel = useStore((s) => s.ui.panel);
+  const panel = useStore((s) => (s.ui.settings ? s.ui.settingsTab : s.ui.panel));
   const live = state.live[agent.id];
   const team = state.teams.find((t) => t.id === agent.teamId);
   const st = live?.state || 'idle';
 
-  const items = useMemo(() => agentSystems(agent, state, facts), [agent, state, facts]);
-  const slots: (AgentSystem | null)[] = useMemo(() => [null, ...items], [items]);
+  // no centro de definições, as câmaras são as definições e não há ranhura vazia
+  const items = useMemo(() => (hub ? settingsSystems(state) : agentSystems(agent, state, facts)), [agent, state, facts, hub]);
+  const slots: (AgentSystem | null)[] = useMemo(() => (hub ? items : [null, ...items]), [items, hub]);
   const n = slots.length, step = 360 / n;
   const sel = Math.max(0, slots.findIndex((s) => s && s.key === panel));
 
@@ -95,12 +96,14 @@ export function Revolver({ agent, at, R, labels, compact = false }: { agent: Age
 
   const open = (i: number) => {
     const s = slots[((i % n) + n) % n];
-    setUi((u) => ({ panel: s ? s.key : null, stage: null, chatOpen: u.chatOpen || !!s }));
+    if (hub) { if (s) setUi({ settingsTab: s.key }); return; }
+    if (s?.key === 'settings') { openSettings(); return; }
+    setUi((u) => ({ panel: s ? (s.key as typeof u.panel) : null, stage: null, chatOpen: u.chatOpen || !!s }));
   };
   // rodar com a roda/setas salta a ranhura vazia: só se fecha um sistema clicando na ranhura, no X ou com Esc
   const spin = (d: number) => {
     let i = (((sel + d) % n) + n) % n;
-    if (i === 0) i = (((i + d) % n) + n) % n;
+    if (i === 0 && !hub) i = (((i + d) % n) + n) % n;
     open(i);
   };
 
@@ -152,7 +155,7 @@ export function Revolver({ agent, at, R, labels, compact = false }: { agent: Age
     if (!d) return;
     setDragging(false);
     if (d.moved) open(Math.round(-rotRef.current / step));
-    else if (d.click !== null) open(d.click === sel ? 0 : d.click);
+    else if (d.click !== null) open(d.click === sel && !hub ? 0 : d.click);
   };
 
   const showText = labels && settled && !dragging;
@@ -200,8 +203,8 @@ export function Revolver({ agent, at, R, labels, compact = false }: { agent: Age
       {live?.system && <div className="receive" style={{ ['--c' as string]: agent.color }}><i /><i /></div>}
 
       <div className="rev-name">
-        <h2>{agent.name}</h2>
-        <div className="rev-role" style={{ color: agent.color }}>{agent.central ? 'AGENTE CENTRAL' : `${team && team.chiefId === agent.id ? 'CHIEF · ' : ''}${(team?.name || agent.role).toUpperCase()}`}</div>
+        <h2>{hub ? 'Tu' : agent.name}</h2>
+        <div className="rev-role" style={{ color: agent.color }}>{hub ? 'DEFINIÇÕES' : agent.central ? 'AGENTE CENTRAL' : `${team && team.chiefId === agent.id ? 'CHIEF · ' : ''}${(team?.name || agent.role).toUpperCase()}`}</div>
         <div className="rev-state" style={{ color: STATE_COLOR[st] || 'var(--c-text-3)' }}><i style={{ background: STATE_COLOR[st] || 'var(--c-text-3)' }} />{live?.label || STATE_TEXT[st]}</div>
       </div>
     </div>
@@ -218,7 +221,7 @@ export function SystemStrip({ agent }: { agent: Agent }) {
     <div className="sys-strip" role="tablist" aria-label="Sistemas" style={{ ['--c' as string]: agent.color }}>
       {items.map((it) => (
         <button key={it.key} role="tab" aria-selected={it.key === panel} className={`ss ${it.key === panel ? 'on' : ''} ${it.tone || ''}`} title={`${it.label}: ${it.value}`} aria-label={`${it.label}: ${it.value}`}
-          onClick={() => setUi({ panel: it.key, stage: null })}>
+          onClick={() => (it.key === 'settings' ? openSettings() : setUi({ panel: it.key as never, stage: null }))}>
           <Icon name={it.icon} size={17} />
           {it.tone === 'warn' && <em />}
         </button>

@@ -4,6 +4,8 @@
 // Cinzentos neutros; a cor é só a do agente (o ícone do cabeçalho e o que está escolhido).
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from './Icon.tsx';
+import { Face } from './Face.tsx';
+import type { FaceState } from '../../../shared/types.ts';
 import { LIVE_PANELS, setUi, useStore } from '../store.ts';
 
 const Embedded = createContext(false);
@@ -19,9 +21,13 @@ export interface PanelProps {
   children?: ReactNode;
   /** o corpo ocupa a altura toda sem padding (editor, ficheiros, telemóvel) */
   fill?: boolean;
+  /** ligação de voltar própria (ex.: definições → mapa) */
+  back?: { label: string; onClick: () => void };
+  /** o × fecha isto em vez do painel */
+  onClose?: () => void;
 }
 
-export function Panel({ icon, kicker, title, desc, actions, tabs, children, fill }: PanelProps) {
+export function Panel({ icon, kicker, title, desc, actions, tabs, children, fill, back, onClose }: PanelProps) {
   const embedded = useContext(Embedded);
   const panel = useStore((s) => s.ui.panel);
   const [tab, setTab] = useState(tabs?.[0]?.id);
@@ -38,10 +44,12 @@ export function Panel({ icon, kicker, title, desc, actions, tabs, children, fill
   return (
     <section className={`panel kp ${fill ? 'fill' : ''}`}>
       <div className="kp-top">
-        {!live && <button className="kp-back" onClick={() => setUi({ panel: null, chatOpen: true })}><Icon name="back" size={13} />Voltar ao chat</button>}
+        {live && <LiveWho />}
+        {back ? <button className="kp-back" onClick={back.onClick}><Icon name="back" size={13} />{back.label}</button>
+          : !live && <button className="kp-back" onClick={() => setUi({ panel: null, chatOpen: true })}><Icon name="back" size={13} />Voltar ao chat</button>}
         <span className="grow" />
         {actions}
-        <button className="icon-btn" onClick={() => setUi({ panel: null })} aria-label="Fechar" title="Fechar (Esc)"><Icon name="x" size={15} /></button>
+        <button className="icon-btn" onClick={onClose || (() => setUi({ panel: null }))} aria-label="Fechar" title="Fechar (Esc)"><Icon name="x" size={15} /></button>
       </div>
       <header className="kp-head">
         <span className="kp-ic"><Icon name={icon} size={20} /></span>
@@ -133,5 +141,20 @@ export function Confirm({ text, yes, onYes, onNo }: { text: ReactNode; yes: stri
       <p>{text}</p>
       <div><button className="btn sm" onClick={onNo}>Cancelar</button><button className="btn sm danger" onClick={onYes}>{yes}</button></div>
     </div>
+  );
+}
+
+const STATE_TEXT: Record<FaceState, string> = { idle: 'livre', work: 'a trabalhar', talk: 'a responder', ask: 'precisa de ti', sleep: 'a dormir', happy: 'terminou', stalled: 'parou com um erro' };
+/** O agente no canto de uma ferramenta viva: a mesma cara, pequena, com o estado em que está. */
+function LiveWho() {
+  const agent = useStore((s) => s.agents.find((a) => a.id === s.ui.focus));
+  const live = useStore((s) => (s.ui.focus ? s.live[s.ui.focus] : undefined));
+  if (!agent) return null;
+  const st: FaceState = live?.state || 'idle';
+  return (
+    <button className={`kp-who ${st}`} onClick={() => setUi({ panel: null })} title="Voltar ao agente">
+      <Face id={agent.id} shape={agent.shape} color={agent.color} size={34} state={st} />
+      <span><b style={{ color: agent.color }}>{agent.name}</b><em>{live?.label || STATE_TEXT[st]}</em></span>
+    </button>
   );
 }

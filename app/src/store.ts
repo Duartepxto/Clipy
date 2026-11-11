@@ -303,7 +303,16 @@ export function openAgent(agentId: string, panel: Panel | null = null) {
 }
 
 export function closeFocus() {
-  setUi({ focus: null, panel: null, stage: null, chatOpen: false, channel: null, newChannel: false });
+  setUi({ focus: null, panel: null, stage: null, chatOpen: false, channel: null, newChannel: false, settings: false });
+}
+
+/** As definições vivem à volta do Clipy: a câmara voa até ele e a página abre na coluna. */
+export function openSettings(tab?: string) {
+  const central = state.agents.find((a) => a.central);
+  setUi((u) => ({ settings: true, settingsTab: tab || (u.settingsTab && u.settingsTab !== 'perfil' ? u.settingsTab : 'conta'), focus: central?.id ?? u.focus, panel: null, stage: null, channel: null, newAgent: null, newChannel: false, palette: false, inbox: false }));
+}
+export function closeSettings() {
+  setUi((u) => ({ settings: false, chatOpen: !!u.focus }));
 }
 
 export function openChannel(channelId: string) {
@@ -342,7 +351,7 @@ function openFromHash() {
   const h = new URLSearchParams(location.hash.slice(1));
   const art = h.get('artifact');
   const ag = h.get('agent');
-  if (h.has('settings')) setTimeout(() => setUi({ settings: true, settingsTab: h.get('settings') || 'aparencia' }), 50);
+  if (h.has('settings')) setTimeout(() => openSettings(h.get('settings') || 'conta'), 50);
   else if (h.has('newagent')) setTimeout(() => setUi({ newAgent: { teamId: null } }), 50);
   else if (h.get('channel')) setTimeout(() => openChannel(h.get('channel')!), 50);
   else if (art) setTimeout(() => showArtifact(art), 50);

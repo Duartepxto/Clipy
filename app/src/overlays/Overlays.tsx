@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
-import { api, openAgent, openChannel, setThread, setUi, showArtifact, useStore } from '../store.ts';
+import { api, openAgent, openChannel, openSettings, setThread, setUi, showArtifact, useStore } from '../store.ts';
 import { startTour } from './Tour.tsx';
 
 // ── ⌘K: procurar qualquer coisa ──
-interface Hit { id: string; icon?: IconName; face?: { shape: string; color: string }; title: string; sub: string; run: () => void }
+interface Hit { id: string; icon?: IconName; face?: { shape: string; color: string }; title: string; sub: string; run: () => void; group?: string }
+const GROUP: Record<string, string> = { canal: 'Canais', agente: 'Agentes', conversa: 'Conversas', mostrado: 'Mostrado', ação: 'Ações', equipa: 'Equipas' };
+const groupOf = (h: Hit) => h.group || (h.face ? 'agente' : h.sub === 'canal' ? 'canal' : h.sub.startsWith('conversa') ? 'conversa' : h.sub.startsWith('mostrado') ? 'mostrado' : h.sub === 'equipa' ? 'equipa' : 'ação');
 
 export function Palette() {
   const agents = useStore((s) => s.agents);
@@ -31,7 +33,7 @@ export function Palette() {
       { id: 'new', icon: 'plus', title: 'Novo agente', sub: 'ação', run: () => setUi({ newAgent: { teamId: null } }) },
       { id: 'team', icon: 'users', title: 'Nova equipa', sub: 'ação', run: () => setUi({ newAgent: { teamId: '__new' } }) },
       { id: 'chan', icon: 'chat', title: 'Novo canal', sub: 'ação', run: () => setUi({ newChannel: true, newAgent: null, settings: false }) },
-      { id: 'settings', icon: 'gear', title: 'Definições', sub: 'ação', run: () => setUi({ settings: true }) },
+      { id: 'settings', icon: 'gear', title: 'Definições', sub: 'ação', run: () => openSettings() },
       { id: 'engines', icon: 'retry', title: 'Procurar engines outra vez', sub: 'ação', run: () => void api('POST', '/api/engines/refresh') },
       { id: 'tour', icon: 'sparkle', title: 'Ver o tour do Clipy', sub: 'ação', run: startTour },
     ];
@@ -52,10 +54,13 @@ export function Palette() {
           }} /><kbd>esc</kbd></div>
         <div className="pal-list">
           {hits.map((h, i) => (
-            <button key={h.id} className={i === sel ? 'on' : ''} onMouseEnter={() => setSel(i)} onClick={() => { h.run(); close(); }}>
-              {h.face ? <Face shape={h.face.shape as never} color={h.face.color} size={26} paused /> : <span className="pal-ic"><Icon name={h.icon!} size={15} /></span>}
-              <b>{h.title}</b><span>{h.sub}</span>
-            </button>
+            <div key={h.id} className="pal-row">
+              {(i === 0 || groupOf(hits[i - 1]) !== groupOf(h)) && <div className="pal-group">{GROUP[groupOf(h)]}</div>}
+              <button className={i === sel ? 'on' : ''} onMouseEnter={() => setSel(i)} onClick={() => { h.run(); close(); }} ref={(el) => { if (i === sel) el?.scrollIntoView({ block: 'nearest' }); }}>
+                {h.face ? <span className="pal-ic"><Face shape={h.face.shape as never} color={h.face.color} size={26} paused /></span> : <span className="pal-ic"><Icon name={h.icon!} size={15} /></span>}
+                <b>{h.title}</b><em>{groupOf(h) === 'ação' ? '' : h.sub}</em>
+              </button>
+            </div>
           ))}
           {!hits.length && <div className="hint pad">Nada encontrado.</div>}
         </div>
@@ -107,34 +112,3 @@ export function Inbox() {
 }
 
 // ── Definições gerais ──
-export function Settings() {
-  const profile = useStore((s) => s.profile);
-  const engines = useStore((s) => s.engines);
-  const host = useStore((s) => s.host);
-  const [name, setName] = useState(profile.name);
-  const [checking, setChecking] = useState(false);
-  return (
-    <aside className="column settings">
-      <header className="col-head"><b className="col-h">Definições</b><span className="grow" /><button className="icon-btn" onClick={() => setUi({ settings: false })} aria-label="Fechar"><Icon name="x" size={15} /></button></header>
-      <div className="col-body pad">
-        <label className="field"><span>O teu nome</span><input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name !== profile.name && void api('PATCH', '/api/profile', { name })} /></label>
-        <div className="field">
-          <span>Engines</span>
-          {engines.map((e) => (
-            <div key={e.id} className="set-row"><Icon name={e.installed ? 'check' : 'info'} size={14} className={e.installed ? 'ok' : 'err'} /><b>{e.name}</b><span>{e.installed ? `v${e.version} · ${e.models.length - 1} modelos` : 'não instalado'}</span></div>
-          ))}
-          <button className="btn sm" disabled={checking} onClick={async () => { setChecking(true); try { await api('POST', '/api/engines/refresh'); } finally { setChecking(false); } }}>{checking ? 'A procurar…' : 'Procurar outra vez'}</button>
-        </div>
-        <div className="field"><span>Atalhos</span>
-          <div className="set-row"><kbd>Ctrl/⌘ K</kbd><span>procurar qualquer coisa</span></div>
-          <div className="set-row"><kbd>Ctrl/⌘ N</kbd><span>novo agente</span></div>
-          <div className="set-row"><kbd>Esc</kbd><span>voltar ao mapa</span></div>
-        </div>
-        <div className="field"><span>Ajuda</span><button className="btn sm" onClick={startTour}>Ver o tour do Clipy outra vez</button></div>
-        <div className="field"><span>Sobre</span>
-          <p className="hint">Clipy v{host.version} · os dados ficam em <code>{host.home}{host.platform === 'win32' ? '\\' : '/'}.clipy</code> e as pastas dos agentes em <code>Clipy</code>. Nada sai do teu computador além do que as próprias engines enviam aos seus fornecedores.</p>
-        </div>
-      </div>
-    </aside>
-  );
-}

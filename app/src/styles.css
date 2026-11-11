@@ -423,8 +423,10 @@ code, .mono { font-family: var(--f-mono); font-size: .92em; }
 .pal-list { overflow: auto; padding: 6px; }
 .pal-list button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 10px; text-align: left; font-size: 13.5px; }
 .pal-list button.on { background: var(--c-surface-3); }
-.pal-list b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pal-list span { color: var(--c-text-3); font-size: 12px; white-space: nowrap; margin-left: auto; }
+.pal-list b { min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pal-list em { font-style: normal; color: var(--c-text-3); font-size: 12px; white-space: nowrap; margin-left: auto; padding-left: 12px; }
+.pal-group { padding: 10px 10px 4px; font: 500 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--c-text-4); }
+.pal-row:first-child .pal-group { padding-top: 4px; }
 .pal-ic { width: 26px; height: 26px; display: grid; place-items: center; color: var(--c-text-3); flex: none; }
 .inbox { position: fixed; top: 46px; right: 52px; width: 320px; max-height: 70vh; overflow: auto; padding: 8px; border-radius: 16px; background: var(--c-surface-1); border: 1px solid var(--c-line-strong); box-shadow: 0 30px 80px rgba(0,0,0,.65); z-index: 100; animation: pop .2s; }
 .inbox-h { font: 500 10.5px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--c-text-3); padding: 6px 8px 8px; }
