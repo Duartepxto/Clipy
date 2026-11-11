@@ -139,6 +139,9 @@ function pushFlow(path: string[], color: string, kind: Flow['kind'], label: stri
   setState((s) => ({ flows: [...s.flows.filter((x) => Date.now() - x.at < 5000), f] }));
 }
 
+// só em desenvolvimento: para testar e gravar as animações sem mandar mensagens reais
+if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as Record<string, unknown>).__clipy = { pushFlow, routeTo: (id: string) => routeTo(id), getState: () => state };
+
 /** O caminho que um pedido faz no mapa: tu (Clipy) → Chief da equipa → agente. */
 function routeTo(agentId: string): string[] {
   const central = state.agents.find((a) => a.central);

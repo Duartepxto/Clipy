@@ -264,7 +264,11 @@ export function MapView({ rightInset }: { rightInset: number }) {
                 </div>
               )}
               {!!l?.pending && <span className="node-badge" title="Precisa de ti">{l.pending}</span>}
-              {l?.bubble && (st === 'work' || st === 'talk') && !isFocus && <div className="node-bubble">{l.bubble}</div>}
+              {l?.bubble && (st === 'work' || st === 'talk') && !isFocus && (
+                <div className={`node-caption ${st}`} key={l.bubble} style={{ ['--c' as string]: a.color }}>
+                  <i className="cap-wave" aria-hidden="true"><b /><b /><b /></i><span>{l.bubble}</span>
+                </div>
+              )}
               {art && !isFocus && (
                 <button className="node-art" onPointerDown={(e) => e.stopPropagation()} onClick={() => showArtifact(art.id)}>
                   <Icon name="eye" size={13} /> <span><b>{a.name}</b> quer mostrar-te <i>{art.title}</i></span>
