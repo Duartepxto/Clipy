@@ -221,8 +221,10 @@ export function drawAgent(self, ctx, W, props, t, now) {
   C = C.map((v) => Math.round(v));
   const bob = hap ? -Math.abs(Math.sin(t * 7)) * R * 0.1 : ask ? Math.sin(t * 4 + seed) * R * 0.04 : slp ? Math.sin(t + seed) * R * 0.03 : talk ? Math.sin(t * 9) * R * 0.015 : Math.sin(t * 1.5 + seed) * R * 0.03;
   const cy0 = W * (chief ? 0.54 : 0.5) + bob;
-  const yaw = 0.3 * Math.sin(t * 0.7 + seed) + (work ? 0.3 * Math.sin(t * 1.7) : 0) + (hap ? 0.22 * Math.sin(t * 9) : 0) + (bad ? 0.04 * Math.sin(t * 30) : 0) + (p.yaw || 0);
-  const pit = 0.2 + 0.06 * Math.sin(t * 0.9 + seed) + (slp ? 0.12 : 0) + (p.pitch || 0);
+  // o rato: a cabeça e os olhos viram-se para o cursor (suavizado em mountAgent)
+  const am = p.aim && !slp && !bad ? p.aim : null, ax = am ? am.x : 0, ay = am ? am.y : 0;
+  const yaw = (am ? 0.12 : 0.3) * Math.sin(t * 0.7 + seed) + (work ? 0.3 * Math.sin(t * 1.7) * (am ? 0.5 : 1) : 0) + (hap ? 0.22 * Math.sin(t * 9) : 0) + (bad ? 0.04 * Math.sin(t * 30) : 0) + (p.yaw || 0) + ax * 0.62;
+  const pit = 0.2 + 0.06 * Math.sin(t * 0.9 + seed) + (slp ? 0.12 : 0) + (p.pitch || 0) - ay * 0.34;
   const roll = slp ? 0.2 + 0.03 * Math.sin(t) : ask ? 0.06 * Math.sin(t * 5) : talk ? 0.04 * Math.sin(t * 3) : 0.03 * Math.sin(t * 0.6 + seed);
   const cr = Math.cos(roll), sr = Math.sin(roll), cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit);
   const rot = (x, y, z) => {
@@ -234,12 +236,12 @@ export function drawAgent(self, ctx, W, props, t, now) {
     st, t,
     ry: (ask ? 0.24 : work ? 0.1 : 0.19) * Math.max(bl, 0.04),
     rx: ask ? 0.13 : 0.115,
-    lx: st === 'idle' ? 0.025 * Math.sin(t * 0.5 + seed) + (p.look || 0) : p.look || 0,
+    lx: (st === 'idle' ? 0.025 * Math.sin(t * 0.5 + seed) + (p.look || 0) : p.look || 0) + ax * 0.11,
     ecx: 0.33, ecy: -0.09 + (ask ? -0.08 : work ? 0.05 : 0),
     mo: talk ? 0.03 + 0.07 * Math.abs(Math.sin(t * 11)) * Math.abs(Math.sin(t * 3.7 + 1)) : 0,
     pupil: shape === 'clip',
-    gx: shape === 'clip' ? 0.05 * clamp(p.gaze ? p.gaze.x : 0.6 + 0.4 * Math.sin(t * 0.4 + seed), -1, 1) : 0,
-    gy: shape === 'clip' ? 0.06 * clamp(p.gaze ? p.gaze.y : 0.25, -1, 1) : 0,
+    gx: shape === 'clip' ? 0.05 * clamp(p.gaze ? p.gaze.x : am ? ax : 0.6 + 0.4 * Math.sin(t * 0.4 + seed), -1, 1) : 0,
+    gy: shape === 'clip' ? 0.06 * clamp(p.gaze ? p.gaze.y : am ? ay : 0.25, -1, 1) : 0,
   };
   if (F.pupil) { F.ry *= 1.25; F.rx *= 1.12; F.ecx = 0.3; }
   // sombra no chão e brilho
@@ -379,9 +381,19 @@ export function drawAgent(self, ctx, W, props, t, now) {
   }
 }
 
+// posição do rato, partilhada por todos os agentes (um só ouvinte)
+const MOUSE = { x: 0, y: 0, on: false, last: 0, n: 0 };
+function trackMouse() {
+  if (MOUSE.n++ > 0 || typeof window === 'undefined') return;
+  window.addEventListener('pointermove', (e) => { MOUSE.x = e.clientX; MOUSE.y = e.clientY; MOUSE.on = true; MOUSE.last = performance.now(); }, { passive: true });
+  document.addEventListener('pointerleave', () => { MOUSE.on = false; });
+}
+
 /** Monta um agente animado num <canvas>. */
 export function mountAgent(canvas, initial = {}) {
   let props = { shape: 'clip', state: 'idle', size: 110, ...initial };
+  trackMouse();
+  const aim = { x: 0, y: 0 };
   const self = { t0: performance.now() };
   const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let visible = true, raf = 0;
@@ -394,7 +406,18 @@ export function mountAgent(canvas, initial = {}) {
   const io = 'IntersectionObserver' in window ? new IntersectionObserver((e) => { visible = e[0].isIntersecting; }) : null;
   io && io.observe(canvas);
   const frame = (ms) => {
-    if (visible) drawAgent(self, canvas.getContext('2d'), canvas.width, props, props.paused || reduce ? 1.7 : ms / 1000, ms);
+    if (visible) {
+      // alvo: direção do cursor em relação ao centro do agente; sem rato há 6 s volta a olhar em frente
+      let tx = 0, ty = 0;
+      if (MOUSE.on && !reduce && !props.aimOff && ms - MOUSE.last < 6000) {
+        const r = canvas.getBoundingClientRect(), reach = Math.max(260, r.width * 3);
+        tx = clamp((MOUSE.x - (r.left + r.width / 2)) / reach, -1, 1);
+        ty = clamp((MOUSE.y - (r.top + r.height / 2)) / reach, -1, 1);
+      }
+      aim.x += (tx - aim.x) * 0.12; aim.y += (ty - aim.y) * 0.12;
+      const live = Math.abs(aim.x) + Math.abs(aim.y) > 0.004;
+      drawAgent(self, canvas.getContext('2d'), canvas.width, live ? { ...props, aim } : props, props.paused || reduce ? 1.7 : ms / 1000, ms);
+    }
     raf = requestAnimationFrame(frame);
   };
   raf = requestAnimationFrame(frame);
