@@ -213,17 +213,20 @@ export function drawAgent(self, ctx, W, props, t, now) {
   const frac = sz <= 36 ? 0.34 : sz <= 72 ? 0.62 : 1;
   const asm = p.assemble ? clamp((now - self.t0 - 150) / 1900, 0, 1) : 1;
   ctx.clearRect(0, 0, W, W);
-  const cx0 = W / 2, R = W * (chief ? 0.27 : 0.3);
+  // recebeu alguma coisa: uma volta completa a abrandar, um clarão e um pequeno salto (0..1, decai em ~0,9 s)
+  const kk = clamp(p.kickK || 0, 0, 1);
+  const cx0 = W / 2, R = W * (chief ? 0.27 : 0.3) * (1 + 0.07 * Math.sin(kk * Math.PI));
   const ask = st === 'ask', work = st === 'work', slp = st === 'sleep', bad = st === 'stalled', hap = st === 'happy', talk = st === 'talk';
   let C = rgb(p.color || '#f1e7d0');
   if (ask) { const k = 0.3 + 0.22 * Math.sin(t * 5); C = C.map((v, j) => v + ([255, 160, 40][j] - v) * k); }
   if (bad) C = C.map((v, j) => v + ([255, 93, 108][j] - v) * 0.7);
+  if (kk > 0) C = C.map((v) => v + (255 - v) * 0.45 * kk);
   C = C.map((v) => Math.round(v));
   const bob = hap ? -Math.abs(Math.sin(t * 7)) * R * 0.1 : ask ? Math.sin(t * 4 + seed) * R * 0.04 : slp ? Math.sin(t + seed) * R * 0.03 : talk ? Math.sin(t * 9) * R * 0.015 : Math.sin(t * 1.5 + seed) * R * 0.03;
   const cy0 = W * (chief ? 0.54 : 0.5) + bob;
   // o rato: a cabeça e os olhos viram-se para o cursor (suavizado em mountAgent)
   const am = p.aim && !slp && !bad ? p.aim : null, ax = am ? am.x : 0, ay = am ? am.y : 0;
-  const yaw = (am ? 0.12 : 0.3) * Math.sin(t * 0.7 + seed) + (work ? 0.3 * Math.sin(t * 1.7) * (am ? 0.5 : 1) : 0) + (hap ? 0.22 * Math.sin(t * 9) : 0) + (bad ? 0.04 * Math.sin(t * 30) : 0) + (p.yaw || 0) + ax * 0.62;
+  const yaw = (am ? 0.12 : 0.3) * Math.sin(t * 0.7 + seed) + (work ? 0.3 * Math.sin(t * 1.7) * (am ? 0.5 : 1) : 0) + (hap ? 0.22 * Math.sin(t * 9) : 0) + (bad ? 0.04 * Math.sin(t * 30) : 0) + (p.yaw || 0) + ax * 0.62 + (kk > 0 ? Math.PI * 2 * (1 - Math.pow(kk, 2.2)) : 0);
   const pit = 0.2 + 0.06 * Math.sin(t * 0.9 + seed) + (slp ? 0.12 : 0) + (p.pitch || 0) - ay * 0.34;
   const roll = slp ? 0.2 + 0.03 * Math.sin(t) : ask ? 0.06 * Math.sin(t * 5) : talk ? 0.04 * Math.sin(t * 3) : 0.03 * Math.sin(t * 0.6 + seed);
   const cr = Math.cos(roll), sr = Math.sin(roll), cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit);
@@ -416,7 +419,8 @@ export function mountAgent(canvas, initial = {}) {
       }
       aim.x += (tx - aim.x) * 0.12; aim.y += (ty - aim.y) * 0.12;
       const live = Math.abs(aim.x) + Math.abs(aim.y) > 0.004;
-      drawAgent(self, canvas.getContext('2d'), canvas.width, live ? { ...props, aim } : props, props.paused || reduce ? 1.7 : ms / 1000, ms);
+      const kickK = props.kick && !reduce ? clamp(1 - (ms - props.kick) / 900, 0, 1) : 0;
+      drawAgent(self, canvas.getContext('2d'), canvas.width, live || kickK ? { ...props, aim: live ? aim : null, kickK } : props, props.paused || reduce ? 1.7 : ms / 1000, ms);
     }
     raf = requestAnimationFrame(frame);
   };

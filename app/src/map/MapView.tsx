@@ -255,7 +255,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
             <div key={a.id} className={`node ${isFocus ? 'focused' : ''}`} style={{ left: p.x, top: p.y, opacity: dim ? 0.1 : 1, zIndex: isFocus ? 5 : 2 }}>
               <div className="node-glow" style={{ background: `radial-gradient(circle at 50% 50%, ${a.color}${st === 'work' || st === 'talk' ? '30' : '18'}, transparent 62%)` }} />
               <div className="node-hit" data-tour={tourMark} style={{ width: size, height: size }} onPointerDown={(e) => onDown(e, a.id)} role="button" tabIndex={0} aria-label={`Abrir ${a.name}`} onKeyDown={(e) => e.key === 'Enter' && openAgent(a.id)}>
-                <Face shape={a.shape} state={st} color={a.color} size={size} chief={!!n?.chief} />
+                <Face id={a.id} shape={a.shape} state={st} color={a.color} size={size} chief={!!n?.chief} />
               </div>
               {!isFocus && (
                 <div className="node-label">

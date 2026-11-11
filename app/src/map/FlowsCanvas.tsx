@@ -211,6 +211,8 @@ export function FlowsCanvas(props: FlowsProps) {
           const last = i === pts.length - 1;
           if (!sim.burst.has(i) && !still) {
             sim.burst.add(i);
+            // o agente que recebe reage (gira e acende-se)
+            window.dispatchEvent(new CustomEvent('clipy:kick', { detail: f.path[i] }));
             const k = last ? 16 : 7;
             for (let s = 0; s < k; s++) {
               const a = Math.random() * 6.283, v = (last ? 2.4 : 1.6) + Math.random() * 2.6;
