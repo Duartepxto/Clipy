@@ -7,6 +7,7 @@ import { App } from './App.tsx';
 import { connect } from './store.ts';
 
 connect();
+document.body.classList.add('grain');
 // com o teclado aberto o ecrã visível encolhe: a app acompanha para o compositor ficar sempre à vista
 const vv = window.visualViewport;
 const fit = () => { document.documentElement.style.setProperty('--vvh', `${Math.round(vv?.height ?? window.innerHeight)}px`); if (vv && vv.offsetTop) window.scrollTo(0, 0); };

@@ -8,4 +8,5 @@ import { App } from './App.tsx';
 import { connect } from './store.ts';
 
 connect();
+document.body.classList.add('grain');
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

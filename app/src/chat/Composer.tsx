@@ -10,6 +10,16 @@ import { api, sendMessage, setUi, useStore } from '../store.ts';
 // ── menu flutuante: fecha ao clicar fora ou com Esc ──
 function Pop({ open, onClose, children, align = 'left', className = '' }: { open: boolean; onClose: () => void; children: React.ReactNode; align?: 'left' | 'right'; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(open);
+  const [closing, setClosing] = useState(false);
+  useEffect(() => {
+    if (open) { setMounted(true); setClosing(false); return; }
+    if (!mounted) return;
+    setClosing(true);
+    const t = setTimeout(() => { setMounted(false); setClosing(false); }, 140);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const down = (e: PointerEvent) => { if (!ref.current?.parentElement?.contains(e.target as Node)) onClose(); };
@@ -18,8 +28,8 @@ function Pop({ open, onClose, children, align = 'left', className = '' }: { open
     window.addEventListener('keydown', key, true);
     return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('keydown', key, true); };
   }, [open, onClose]);
-  if (!open) return null;
-  return <div ref={ref} className={`cpop ${align} ${className}`}>{children}</div>;
+  if (!mounted) return null;
+  return <div ref={ref} className={`cpop ${align} ${className} ${closing ? 'closing' : ''}`}>{children}</div>;
 }
 
 const MODES: { id: ApprovalLevel; name: string; short: string; desc: string }[] = [

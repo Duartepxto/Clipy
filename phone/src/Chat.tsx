@@ -46,7 +46,7 @@ export function ApprovalCard({ threadId, item, bare }: { threadId: string; item:
   const act = async (d: 'allow' | 'deny' | 'always') => { setBusy(true); try { await decide(threadId, item.id, d); } finally { setBusy(false); } };
   const tone = (l: string) => (l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : '');
   return (
-    <div className={bare ? 'inner' : 'card appr'}>
+    <div className={bare ? 'inner' : `card appr ${item.status === 'allowed' ? 'confirm-pulse' : ''}`}>
       {!bare && <div className="kick amber">APROVAÇÃO</div>}
       <div className="card-t">{item.title}</div>
       {lines.length > 0 && <pre className="diff">{lines.map((l, i) => <div key={i} className={tone(l)}>{l}</div>)}</pre>}

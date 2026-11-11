@@ -146,7 +146,7 @@ export function Approval({ item, threadId, agent }: { item: Extract<Item, { kind
   const decide = (decision: 'allow' | 'deny' | 'always') => api('POST', `/api/threads/${threadId}/approve`, { itemId: item.id, decision });
   const pending = item.status === 'pending';
   return (
-    <div className={`card approval ${pending ? 'pending' : ''}`}>
+    <div className={`card approval ${pending ? 'pending' : ''} ${item.status === 'allowed' ? 'confirm-pulse' : ''}`}>
       <div className="card-k" style={{ color: pending ? 'var(--c-amber)' : 'var(--c-text-3)' }}>{pending ? `${agent.name.toUpperCase()} PRECISA DE TI` : 'PEDIDO'}</div>
       <div className="card-t">{item.title}</div>
       {item.detail && <pre className="card-pre">{detailLines(item.detail, 20).join(String.fromCharCode(10))}</pre>}

@@ -1,7 +1,7 @@
 /* Temas do Clipy. Todas as cores da interface vêm destes tokens. */
 :root, [data-theme="brasa"] {
   --c-panel: #12110e; --c-card: #14130f; --c-pop: #181712; --c-code: #0c0b09; --c-night-hi: #16140f;
-  --c-line-soft: #211f1a; --c-bubble: #24221c; --c-text-soft: #cfc8b9; --c-text-4: #615c52; --c-warm: #f6d9b0;
+  --c-line-soft: #211f1a; --c-bubble: #24221c; --c-text-soft: #cfc8b9; --c-text-4: #7d776b; --c-warm: #f6d9b0;
   --sky: none;
 }
 
@@ -9,7 +9,7 @@
 [data-theme="noite"] {
   --c-night: #070b1a; --c-night-hi: #0d1530; --c-panel: #0a1024; --c-card: #0c1330; --c-pop: #101a3c; --c-code: #060a18;
   --c-surface-1: #0f1736; --c-surface-2: #16204a; --c-surface-3: #1e2b5e; --c-line: #1c2756; --c-line-soft: #151e44; --c-line-strong: #2c3a78;
-  --c-bubble: #1a2554; --c-text: #eaeeff; --c-text-2: #a2aedd; --c-text-3: #6f7bb0; --c-text-4: #56618f; --c-text-soft: #c8d0f2; --c-warm: #ffe2b0;
+  --c-bubble: #1a2554; --c-text: #eaeeff; --c-text-2: #a2aedd; --c-text-3: #8793c6; --c-text-4: #707cae; --c-text-soft: #c8d0f2; --c-warm: #ffe2b0;
   --c-amber: #ffc46b; --c-clip: #e6ebff;
   --sky: radial-gradient(ellipse at 50% 120%, #1b2a6b55, transparent 60%), radial-gradient(ellipse at 20% 0%, #2a1f6a33, transparent 55%);
 }
@@ -18,7 +18,7 @@
 [data-theme="por-do-sol"] {
   --c-night: #170c17; --c-night-hi: #2a1220; --c-panel: #1d0f1c; --c-card: #221220; --c-pop: #2b1727; --c-code: #130910;
   --c-surface-1: #261326; --c-surface-2: #331a2d; --c-surface-3: #422238; --c-line: #3a1f33; --c-line-soft: #2c1727; --c-line-strong: #593049;
-  --c-bubble: #3a1f33; --c-text: #fff0e6; --c-text-2: #d9aa9a; --c-text-3: #a06f6a; --c-text-4: #86585a; --c-text-soft: #f2cdbd; --c-warm: #ffd9a8;
+  --c-bubble: #3a1f33; --c-text: #fff0e6; --c-text-2: #d9aa9a; --c-text-3: #b98780; --c-text-4: #9d7072; --c-text-soft: #f2cdbd; --c-warm: #ffd9a8;
   --c-amber: #ffb35c; --c-clip: #fff1e6;
   --sky: radial-gradient(ellipse at 50% 108%, #ff7a3d66, #ff4f7a33 32%, transparent 62%), radial-gradient(ellipse at 80% 0%, #7a3dff22, transparent 55%);
 }
@@ -27,7 +27,7 @@
 [data-theme="aurora"] {
   --c-night: #05100f; --c-night-hi: #0a1d1b; --c-panel: #08151a; --c-card: #0a1a1d; --c-pop: #0d2024; --c-code: #040c0c;
   --c-surface-1: #0c1c20; --c-surface-2: #12292d; --c-surface-3: #1a3a3e; --c-line: #153035; --c-line-soft: #0f2427; --c-line-strong: #25505a;
-  --c-bubble: #16363a; --c-text: #e8fff6; --c-text-2: #94c9bb; --c-text-3: #60958a; --c-text-4: #4a7a72; --c-text-soft: #c2eadc; --c-warm: #d6ffc4;
+  --c-bubble: #16363a; --c-text: #e8fff6; --c-text-2: #94c9bb; --c-text-3: #78aca0; --c-text-4: #628f86; --c-text-soft: #c2eadc; --c-warm: #d6ffc4;
   --c-amber: #ffd166; --c-clip: #e9fff8;
   --sky: radial-gradient(ellipse at 30% -10%, #29f2a655, transparent 55%), radial-gradient(ellipse at 75% 0%, #6a5cff44, transparent 50%), radial-gradient(ellipse at 50% 100%, #0e8f8a22, transparent 60%);
 }
@@ -36,7 +36,7 @@
 [data-theme="oceano"] {
   --c-night: #04121c; --c-night-hi: #072636; --c-panel: #071a27; --c-card: #081f2e; --c-pop: #0b2638; --c-code: #030d15;
   --c-surface-1: #0a2231; --c-surface-2: #0f3045; --c-surface-3: #16415c; --c-line: #123a52; --c-line-soft: #0c2c40; --c-line-strong: #1f5878;
-  --c-bubble: #123a52; --c-text: #e6f7ff; --c-text-2: #8fc1d9; --c-text-3: #5b90ab; --c-text-4: #46758e; --c-text-soft: #bfe3f2; --c-warm: #cdf1ff;
+  --c-bubble: #123a52; --c-text: #e6f7ff; --c-text-2: #8fc1d9; --c-text-3: #76a9c4; --c-text-4: #5d8ea8; --c-text-soft: #bfe3f2; --c-warm: #cdf1ff;
   --c-amber: #ffc857; --c-clip: #eaf8ff;
   --sky: radial-gradient(ellipse at 50% 120%, #0f9fbf44, transparent 60%), radial-gradient(ellipse at 20% 0%, #1e5fa844, transparent 55%);
 }

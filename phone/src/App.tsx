@@ -76,10 +76,10 @@ function Home() {
           </button>
         )}
         {chans.length > 0 && <div className="sect">CANAIS</div>}
-        {chans.map((c) => {
+        {chans.map((c, ci) => {
           const u = unreadOf(s, c.id);
           return (
-            <button key={c.id} className="row" onClick={() => open({ kind: 'chat', key: c.id })}>
+            <button key={c.id} className="row" style={{ animationDelay: `${ci * 30}ms` }} onClick={() => open({ kind: 'chat', key: c.id })}>
               <span className="hash">#</span>
               <div className="row-t"><b style={{ fontWeight: u ? 650 : 500 }}>{c.name}</b><span>{lastOf(s, c.id)}</span></div>
               <Badge n={u} />
@@ -87,11 +87,11 @@ function Home() {
           );
         })}
         <div className="sect">{isHome ? 'MENSAGENS DIRETAS' : 'AGENTES'}</div>
-        {agents.map((a) => {
+        {agents.map((a, ai) => {
           const u = unreadOf(s, a.id);
           const st = stateOf(s, a.id);
           return (
-            <button key={a.id} className="row" onClick={() => open({ kind: 'chat', key: a.id })}>
+            <button key={a.id} className="row" style={{ animationDelay: `${ai * 30}ms` }} onClick={() => open({ kind: 'chat', key: a.id })}>
               <span className="row-face"><Face shape={a.shape} color={a.color} size={44} state={st} chief={s.teams.find((t) => t.id === a.teamId)?.chiefId === a.id} /></span>
               <div className="row-t">
                 <div className="row-n"><b style={{ fontWeight: u ? 700 : 600 }}>{a.name}</b><em style={{ color: a.color }}>{roleOf(a)}</em></div>
@@ -101,7 +101,9 @@ function Home() {
             </button>
           );
         })}
-        {!agents.length && <p className="empty">Ainda não há agentes. Cria-os no computador.</p>}
+        {!agents.length && (s.status === 'online' ? <p className="empty">Ainda não há agentes. Cria-os no computador.</p> : (
+          <div className="skel" aria-label="A carregar" role="status">{[0, 1, 2, 3].map((i) => <div key={i} style={{ animationDelay: `${i * 0.12}s` }}><i /><span><b /><u /></span></div>)}</div>
+        ))}
       </main>
     </div>
   );
