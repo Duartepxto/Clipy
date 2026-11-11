@@ -14,6 +14,9 @@ Primeira versão utilizável de ponta a ponta: mapa, agentes reais, chat, ferram
 - Temas com céu animado, definições arrumadas (úteis no Clipy, o resto na roda do canto), introdução em partículas e onboarding.
 - **App do telemóvel** (PWA, `phone/`): barra de equipas, canais e mensagens diretas, aprovações, conversa com passos de trabalho, cartões de aprovação e de pergunta, propostas e ficheiros mostrados. Emparelha por QR ou código (uso único, 5 min), uma chave por aparelho que se revoga no computador, só ligada quando o utilizador quer. Funciona na rede de casa ou pelo Tailscale.
 - `clipy_ask_user`: o agente faz uma pergunta com opções e espera pela tua resposta, no computador ou no telemóvel.
+- **Clipy em arame:** nova abertura e primeiro arranque: as partículas viram um clipe de metal nítido (vetorial), com brilho a correr e olhos que seguem o rato (`brand/mascot/clip-wire.js`, usado na app, no site e no trailer).
+- **Site** (`site/`) com vídeos reais da app, personagens vivas e temas que mudam a página, e **trailer** de 1 min em 1080p60 com banda sonora sintetizada (`scripts/render-trailer.mjs`).
+- **Gravações** da app real para o README e o site (`scripts/record.mjs`, `scripts/encode.mjs`).
 - Instaladores Windows e macOS (CI) e testes do servidor (11), mais um teste de ponta a ponta do telemóvel (`scripts/phone-e2e.mjs`).
 
 ## v0.1.0 — marca · 2026-11-10

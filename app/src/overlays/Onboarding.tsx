@@ -1,17 +1,17 @@
 import { useState } from 'react';
 import type { EngineId } from '../../../shared/types.ts';
-import { Face } from '../ui/Face.tsx';
+import { IntroCanvas } from '../ui/IntroCanvas.tsx';
 import { api, useStore } from '../store.ts';
-import { Intro } from './Tour.tsx';
 import { Opening } from './Opening.tsx';
 
 /**
- * Primeiro arranque: o clipe forma-se de partículas, pergunta o nome e abre.
+ * Primeiro arranque: o clipe forma-se em arame e, quando abre os olhos, apresenta-se
+ * e pergunta o nome. Depois a abertura leva-te ao mapa.
  */
 export function Onboarding() {
   const engines = useStore((s) => s.engines);
   const reduce = useStore((s) => s.settings.reduceMotion);
-  const [intro, setIntro] = useState(true);
+  const [awake, setAwake] = useState(false);
   const [name, setName] = useState('');
   const [started, setStarted] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -19,28 +19,33 @@ export function Onboarding() {
   const installed = engines.filter((e) => e.installed);
   // prefere uma engine que já tenha sessão iniciada; senão a primeira instalada
   const engine: EngineId = (installed.find((e) => e.signedIn) || installed.find((e) => e.id === 'claude') || installed[0])?.id || 'claude';
+  const found = installed.map((e) => e.name);
 
   const finish = async () => {
     try { await api('POST', '/api/onboard', { name: name.trim(), engine, template: 'starter' }); }
     catch (e) { setError((e as Error).message); setStarted(false); }
   };
+  const go = () => { if (name.trim()) setStarted(true); };
 
-  if (intro) return <Intro onDone={() => setIntro(false)} />;
   if (started) return <div className="splash in-onb"><Opening minMs={3200} still={reduce} onDone={() => void finish()} /></div>;
 
   return (
-    <div className="onboard">
-      <div className="onb-card">
-        <div className="onb-hero"><Face shape="clip" color="#e6e8eb" size={170} state="idle" assemble /></div>
-        <div className="onb-body">
-          <label className="field"><span>Como te chamas?</span><input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && name.trim() && setStarted(true)} placeholder="O teu nome" /></label>
-          {error && <p className="hint warn">{error}</p>}
-        </div>
-        <div className="onb-foot">
-          <span />
-          <button className="btn primary" disabled={!name.trim()} onClick={() => setStarted(true)}>Continuar</button>
-        </div>
-      </div>
+    <div className={`welcome ${awake ? 'awake' : ''}`}>
+      <div className="wel-art"><IntroCanvas frac={0.7} cy={0.5} maxH={430} still={reduce} onFormed={() => setAwake(true)} /></div>
+      <form className="wel-copy" onSubmit={(e) => { e.preventDefault(); go(); }}>
+        <span className="wel-kick">BEM-VINDO</span>
+        <h1>Olá. Eu sou o Clipy.</h1>
+        <p>Vou juntar uma equipa de agentes à tua volta. Trabalham no teu computador, com as tuas contas, e mostram-te o que estão a fazer.</p>
+        <label className="wel-field">
+          <span>Como te chamas?</span>
+          <input autoFocus={awake} value={name} onChange={(e) => setName(e.target.value)} placeholder="O teu nome" maxLength={40} />
+        </label>
+        <button className="btn primary wel-go" disabled={!name.trim()}>Começar</button>
+        <p className="wel-note">
+          {found.length ? <>Encontrei {found.join(' e ')} neste computador.</> : <>Não encontrei o Claude Code nem o OpenCode. Podes instalar depois; o Clipy explica como.</>}
+        </p>
+        {error && <p className="hint warn">{error}</p>}
+      </form>
     </div>
   );
 }

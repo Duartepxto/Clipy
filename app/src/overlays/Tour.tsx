@@ -1,7 +1,6 @@
 // Tour guiado: o Clipy voa até cada parte da app, olha para ela e explica.
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { Face } from '../ui/Face.tsx';
-import { Opening } from './Opening.tsx';
 import { closeFocus, getState, openAgent, setUi, useStore } from '../store.ts';
 
 interface Step {
@@ -117,12 +116,6 @@ export function Tour({ onEnd }: { onEnd: () => void }) {
       </div>
     </div>
   );
-}
-
-/** Introdução no primeiro arranque: o clipe forma-se e diz "olá" em várias línguas. Passa sozinha. */
-export function Intro({ onDone }: { onDone: () => void }) {
-  const still = useStore((s) => s.settings.reduceMotion) || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  return <Opening minMs={4400} still={still} onDone={onDone} />;
 }
 
 export function startTour() {

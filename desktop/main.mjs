@@ -9,6 +9,13 @@ const here = dirname(fileURLToPath(import.meta.url));
 const devUrl = process.env.CLIPY_DEV_URL || null;
 const isMac = process.platform === 'darwin';
 
+// a gravar, a janela nunca pode abrandar mesmo atrás de outras (o Windows pára de pintar janelas tapadas)
+if (process.env.CLIPY_RECORD || process.env.CLIPY_CAPTURE) {
+  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+  app.commandLine.appendSwitch('disable-renderer-backgrounding');
+  app.commandLine.appendSwitch('disable-background-timer-throttling');
+  app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+}
 if (!app.requestSingleInstanceLock()) app.quit();
 app.setAppUserModelId('com.clipy.app');
 
@@ -52,12 +59,13 @@ function createWindow(url) {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      backgroundThrottling: !(process.env.CLIPY_RECORD || process.env.CLIPY_CAPTURE),
     },
   });
   win.once('ready-to-show', () => win.show());
   // fechar a janela não pára os agentes nem as rotinas: o Clipy fica na bandeja (Windows/Linux)
   win.on('close', (e) => {
-    if (quitting || isMac || process.env.CLIPY_CAPTURE) return;
+    if (quitting || isMac || process.env.CLIPY_CAPTURE || process.env.CLIPY_RECORD) return;
     e.preventDefault();
     win.hide();
     if (!tray) return;
@@ -87,9 +95,31 @@ function createWindow(url) {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, target) => {
-    if (!target.startsWith(url)) { e.preventDefault(); if (/^https?:\/\//.test(target)) void shell.openExternal(target); }
+    if (!target.startsWith(url) && !(process.env.CLIPY_LOAD && target.startsWith(new URL(process.env.CLIPY_LOAD).origin))) { e.preventDefault(); if (/^https?:\/\//.test(target)) void shell.openExternal(target); }
   });
-  void win.loadURL(url + (process.env.CLIPY_OPEN || ''));
+  // CLIPY_RECORD=pasta grava cada fotograma pintado (para vídeos do site e do trailer);
+  // CLIPY_SCRIPT=ficheiro.json corre passos [ms, código] na página durante a gravação
+  if (process.env.CLIPY_RECORD) {
+    win.webContents.once('did-finish-load', () => {
+      setTimeout(async () => {
+        const { mkdirSync, readFileSync, promises: fsp } = await import('node:fs');
+        const dir = process.env.CLIPY_RECORD;
+        mkdirSync(dir, { recursive: true });
+        const t0 = Date.now();
+        let n = 0;
+        win.webContents.beginFrameSubscription(false, (image) => {
+          const ms = Date.now() - t0;
+          void fsp.writeFile(join(dir, `${String(ms).padStart(7, '0')}-${String(n++).padStart(5, '0')}.jpg`), image.toJPEG(90));
+        });
+        // um fotograma de partida mesmo que nada mude
+        win.webContents.invalidate();
+        const steps = process.env.CLIPY_SCRIPT ? JSON.parse(readFileSync(process.env.CLIPY_SCRIPT, 'utf8')) : [];
+        for (const [at, code] of steps) setTimeout(() => { win.webContents.executeJavaScript(code).catch(() => undefined); }, at);
+        setTimeout(() => { win.webContents.endFrameSubscription(); if (process.env.CLIPY_CAPTURE_QUIT) { quitting = true; app.quit(); } }, Number(process.env.CLIPY_RECORD_MS) || 8000);
+      }, Number(process.env.CLIPY_RECORD_DELAY) || 3000);
+    });
+  }
+  void win.loadURL(process.env.CLIPY_LOAD || url + (process.env.CLIPY_OPEN || ''));
 }
 
 function menu() {

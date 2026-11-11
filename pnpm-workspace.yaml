@@ -2,13 +2,16 @@ packages:
   - "."
   - "app"
   - "phone"
+  - "site"
   - "desktop"
   - "brand"
 onlyBuiltDependencies:
   - electron
   - esbuild
   - "@resvg/resvg-js"
+  - ffmpeg-static
 allowBuilds:
   electron: true
   esbuild: true
   "@resvg/resvg-js": true
+  ffmpeg-static: true

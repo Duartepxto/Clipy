@@ -32,7 +32,8 @@ export function App() {
   const [win, setWin] = useState({ w: window.innerWidth, h: window.innerHeight });
   const narrow = win.w < 900;
   const [tour, setTour] = useState(false);
-  const [opened, setOpened] = useState(false);
+  // #noopen salta a abertura (gravações e ligações diretas)
+  const [opened, setOpened] = useState(() => location.hash.includes('noopen'));
   const firstRun = useRef(false);
   useEffect(() => {
     if (loaded && !onboarded) firstRun.current = true;

@@ -47,6 +47,17 @@ pip install fonttools brotli
 pnpm --filter @clipy/brand build
 ```
 
+## O clipe em arame (abertura, site e trailer)
+
+`mascot/clip-wire.js` desenha o Clipy grande: as partículas voam até ao desenho do
+clipe e viram **arame de metal vetorial** (sombreado de cilindro, aresta escura,
+brilho no topo e uma luz que corre pelo arame), com **olhos vetoriais** que piscam e
+seguem o rato. Nítido a qualquer tamanho, sem grão.
+
+- `createIntro(canvas, { frac, cy, maxH })` — tempo real (app, site).
+- `renderIntro(ctx, W, H, t, opts, gaze)` — um fotograma determinístico para o trailer.
+- Regra: o clipe grande é sempre arame; as partículas só aparecem a formar ou a desfazer.
+
 ## Mascote vivo
 
 `mascot/clipy-particles.js` é o motor de personagens de partículas em canvas 2D,

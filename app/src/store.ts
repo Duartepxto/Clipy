@@ -183,7 +183,14 @@ function onEvent(e: ServerEvent) {
     case 'agent:removed': setState((s) => ({ agents: s.agents.filter((a) => a.id !== e.id), ui: s.ui.focus === e.id ? { ...s.ui, focus: null, panel: null } : s.ui })); break;
     case 'team': setState((s) => ({ teams: upsert(s.teams, e.team) })); break;
     case 'team:removed': setState((s) => ({ teams: s.teams.filter((t) => t.id !== e.id) })); break;
-    case 'thread': setState((s) => ({ threads: e.thread.archived ? s.threads.filter((t) => t.id !== e.thread.id) : upsert(s.threads, e.thread) })); break;
+    case 'thread': {
+      const isNew = !state.threads.some((t) => t.id === e.thread.id);
+      setState((s) => ({ threads: e.thread.archived ? s.threads.filter((t) => t.id !== e.thread.id) : upsert(s.threads, e.thread) }));
+      // uma conversa nova tua (ex.: começada no telemóvel) aparece logo se estiveres a olhar para uma conversa vazia desse agente
+      const a = e.thread.agentId;
+      if (isNew && (!e.thread.origin || e.thread.origin.kind === 'user') && state.ui.focus === a && !state.ui.thread[a]) setThread(a, e.thread.id);
+      break;
+    }
     case 'item': {
       const list = state.items[e.threadId];
       const isNew = !list?.some((x) => x.id === e.item.id);

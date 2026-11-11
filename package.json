@@ -16,6 +16,8 @@
     "dev:server": "node --watch server/src/index.ts",
     "dev:app": "pnpm --filter @clipy/app dev",
     "dev:phone": "pnpm --filter @clipy/phone dev",
+    "dev:site": "pnpm --filter @clipy/site dev",
+    "build:site": "pnpm --filter @clipy/site build",
     "dev:desktop": "pnpm --filter @clipy/desktop dev",
     "typecheck": "tsc -p server && tsc -p app && tsc -p phone",
     "test": "node --test \"server/test/*.test.ts\"",
@@ -28,6 +30,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/ws": "^8.18.1",
     "esbuild": "^0.25.12",
+    "ffmpeg-static": "^5.3.0",
     "typescript": "^5.9.3"
   },
   "dependencies": {
