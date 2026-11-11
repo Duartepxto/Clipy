@@ -50,7 +50,7 @@ function createWindow(url) {
     show: false,
     backgroundColor: '#0f0e0c',
     title: 'Clipy',
-    icon: join(here, 'build', isMac ? 'icon.png' : 'icon.ico'),
+    icon: join(here, 'assets', isMac ? 'icon.png' : 'icon.ico'),
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
     trafficLightPosition: { x: 16, y: 14 },
     titleBarOverlay: isMac ? undefined : { color: '#0f0e0c', symbolColor: '#a09a8d', height: 42 },
@@ -159,7 +159,8 @@ app.whenReady().then(async () => {
 
   server = await startLocalServer();
   if (!isMac) {
-    tray = new Tray(nativeImage.createFromPath(join(here, 'build', 'icon.png')).resize({ width: 20, height: 20 }));
+    // tray.png e tray@2x.png: o Electron escolhe o tamanho certo para o ecrã
+    tray = new Tray(nativeImage.createFromPath(join(here, 'assets', 'tray.png')));
     tray.setToolTip('Clipy');
     tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Abrir o Clipy', click: showWindow }, { type: 'separator' }, { label: 'Sair', click: () => { quitting = true; app.quit(); } }]));
     tray.on('click', showWindow);

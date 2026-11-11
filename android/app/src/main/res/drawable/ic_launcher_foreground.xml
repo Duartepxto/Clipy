@@ -20,6 +20,12 @@
                 android:strokeLineCap="round"
                 android:strokeLineJoin="round"
                 android:fillColor="#00000000" />
+            <path
+                android:pathData="M -29.2 12 a 6.2 8.6 0 1 0 12.4 0 a 6.2 8.6 0 1 0 -12.4 0 Z M 16.8 12 a 6.2 8.6 0 1 0 12.4 0 a 6.2 8.6 0 1 0 -12.4 0 Z"
+                android:fillColor="#FFFAF0" />
+            <path
+                android:pathData="M -25.2 13.6 a 3.6 3.6 0 1 0 7.2 0 a 3.6 3.6 0 1 0 -7.2 0 Z M 20.8 13.6 a 3.6 3.6 0 1 0 7.2 0 a 3.6 3.6 0 1 0 -7.2 0 Z"
+                android:fillColor="#16130E" />
         </group>
     </group>
 </vector>
