@@ -25,16 +25,23 @@ fios, margem mínima à volta igual a um olho.
 
 | Ficheiro | Uso |
 |---|---|
-| `logo/clipy-lockup.svg` | Principal: clipe real inclinado + `clipy`, fundo escuro |
-| `logo/clipy-lockup-ink.svg` | Uma cor, fundo claro |
-| `logo/clipy-mark.svg` | Símbolo real (aço, luz de cima à esquerda) |
-| `logo/clipy-mark-flat.svg` / `-ink` | Símbolo plano, uma cor |
+| `logo/clipy-lockup.svg` / `@2x.png` | Principal: o clipe metálico com olhos + `clipy`, fundo escuro |
+| `logo/clipy-lockup-ink.svg` / `@2x.png` | O mesmo para fundos claros (o README escolhe pelo tema do GitHub) |
 | `logo/clipy-wordmark.svg` / `-ink` | Só o nome |
-| `icons/clipy-icon.svg` | Ícone de app (Windows, web) |
-| `icons/clipy-icon-mac.svg` | Ícone macOS: superelipse de 824 px dentro de 1024, com sombra |
-| `icons/favicon.svg` + `icons/png/*` + `icons/clipy.ico` | Tamanhos pequenos: clipe compacto com mais folga entre fios |
+| `icons/clipy-icon.svg` | Ícone da app: fundo preto quente com luz âmbar e o clipe metálico com olhos |
+| `icons/clipy-icon-mac.svg` | macOS: o mesmo dentro da grelha da Apple (824 px em 1024, com sombra) |
+| `icons/favicon.svg` | 16–32 px: só o clipe, arame mais grosso, sem olhos nem brilhos |
+| `icons/clipy-maskable.svg` | PWA/Android: a figura dentro da zona segura |
+| `icons/tray.svg` / `tray-template.svg` | Bandeja: clipe claro, e o "template" preto do macOS |
+| `icons/installer-side.svg` | Imagem lateral do instalador do Windows (164 × 314) |
 
-**Sistema responsivo**: real (≥ 64 px) → plano (24–64 px) → compacto (≤ 32 px).
+O script põe cada tamanho no sítio certo: `desktop/build` (executável, atalhos e
+instalador), `desktop/assets` (janela e bandeja da app instalada), `app/public`,
+`phone/public` (PWA e iPhone), `site/public`. O Android usa o mesmo desenho em vetor
+(`android/app/src/main/res/drawable/ic_launcher_foreground.xml`), com ícone adaptativo
+e monocromático.
+
+**Sistema responsivo**: metálico com olhos (≥ 40 px) → só o clipe, arame grosso (≤ 32 px).
 A wordmark é Bricolage Grotesque 720 em minúsculas, tracking −2%.
 
 **Não fazer:** desenhar o clipe com arame grosso de cartoon, pôr-lhe
@@ -43,8 +50,7 @@ sobrancelhas, boca ou braços, mudar as proporções, ou usar sombras duras.
 Gerar tudo outra vez:
 
 ```bash
-pip install fonttools brotli
-pnpm --filter @clipy/brand build
+pnpm --filter @clipy/brand build:icons   # ícones e logótipo (precisa só do Node)
 ```
 
 ## O clipe em arame (abertura, site e trailer)
