@@ -15,3 +15,4 @@ allowBuilds:
   esbuild: true
   "@resvg/resvg-js": true
   ffmpeg-static: true
+  electron-winstaller: false

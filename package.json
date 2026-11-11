@@ -19,7 +19,7 @@
     "dev:site": "pnpm --filter @clipy/site dev",
     "build:site": "pnpm --filter @clipy/site build",
     "dev:desktop": "pnpm --filter @clipy/desktop dev",
-    "typecheck": "tsc -p server && tsc -p app && tsc -p phone",
+    "typecheck": "tsc -p server && tsc -p app && tsc -p phone && tsc -p site",
     "test": "node --test \"server/test/*.test.ts\"",
     "build": "pnpm --filter @clipy/app build && pnpm --filter @clipy/phone build && node scripts/bundle-server.mjs",
     "package:win": "pnpm build && pnpm --filter @clipy/desktop package:win",
