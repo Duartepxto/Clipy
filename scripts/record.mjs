@@ -49,7 +49,7 @@ async function prep() {
     await j('POST', '/api/onboard', { name: 'Ana', engine: 'opencode', template: 'starter' });
     const A = await agentsByName();
     for (const a of Object.values(A)) await j('PATCH', `/api/agents/${a.id}`, { engine: 'opencode', model: MODEL, approvals: 'auto' });
-    await j('PATCH', '/api/settings', { theme: 'noite' });
+    await j('PATCH', '/api/settings', { theme: 'brasa' });
     await j('POST', '/api/channels', { name: 'lançamento', memberIds: [A.Max.id, A.Nova.id, A.Iris.id], rule: 'everyone' });
     // ficheiros que os agentes vão usar
     writeFileSync(join(A.Max.cwd, 'dashboard.html'), DASHBOARD);
@@ -67,7 +67,7 @@ async function prep() {
 const click = (text) => `(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === ${JSON.stringify(text)}); if (b) b.click(); return !!b; })()`;
 const clickWhen = (text, ms = 400) => `(() => { const t = setInterval(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === ${JSON.stringify(text)} && !x.disabled); if (b) { b.click(); clearInterval(t); } }, ${ms}); setTimeout(() => clearInterval(t), 40000); })()`;
 // aprova o primeiro pedido pendente quando aparecer (cartão do chat no computador)
-const approveWhen = () => `(() => { const t = setInterval(() => { const b = document.querySelector('.card.approval.pending .btn.primary'); if (b) { b.scrollIntoView({ block: 'center' }); setTimeout(() => b.click(), 900); clearInterval(t); } }, 300); setTimeout(() => clearInterval(t), 60000); })()`;
+const approveWhen = () => `(() => { const seen = new WeakSet(); const t = setInterval(() => { const b = document.querySelector('.card.approval.pending .btn.primary'); if (b && !seen.has(b)) { seen.add(b); b.scrollIntoView({ block: 'center' }); setTimeout(() => b.click(), 900); } }, 300); setTimeout(() => clearInterval(t), 60000); })()`;
 // escreve na caixa do chat e envia com Enter, como uma pessoa
 const sendUi = (text) => `(() => { const ta = document.querySelector('.composer textarea'); if (!ta) return; ta.focus(); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(ta, ${JSON.stringify(text)}); ta.dispatchEvent(new Event('input', { bubbles: true })); setTimeout(() => ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })), 700); })()`;
 const key = (k) => `document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, bubbles: true }))`;
@@ -99,9 +99,17 @@ const SCENES = {
     open: '#notour&noopen', ms: 18000,
     send: [[300, 'Clipy', 'Usa clipy_ask_agent para perguntar à Nova qual é a capital da Austrália e depois diz-me a resposta numa frase.']],
   },
+  settings: {
+    open: '#notour&noopen&settings=conta', ms: 12000, delay: 3200,
+    script: [[1400, key('ArrowRight')], [2900, key('ArrowRight')], [4400, key('ArrowRight')], [5900, key('ArrowRight')], [7400, key('ArrowRight')], [9000, key('ArrowRight')]],
+  },
+  tools: {
+    open: '#notour&noopen&agent=@Max', ms: 12000, delay: 3200,
+    script: [[1000, aria('Explorador de ficheiros')], [2600, `(() => { const e = [...document.querySelectorAll('.entry')].find((x) => x.textContent.includes('dashboard')); e && e.click(); })()`], [5200, aria('Comandos que correu')], [7200, aria('Páginas que abriu')], [9600, key('Escape')]],
+  },
   themes: {
     open: '#notour&noopen', ms: 9000,
-    themes: [[600, 'por-do-sol'], [2300, 'aurora'], [4000, 'oceano'], [5700, 'brasa'], [7400, 'noite']],
+    themes: [[600, 'noite'], [2300, 'por-do-sol'], [4000, 'aurora'], [5700, 'oceano'], [7400, 'brasa']],
   },
   composer: {
     open: '#notour&noopen&agent=@Max', ms: 9000,

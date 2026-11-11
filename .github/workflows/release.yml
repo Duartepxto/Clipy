@@ -37,12 +37,17 @@ jobs:
       - name: Instalador
         working-directory: desktop
         run: npx electron-builder --${{ matrix.target }} --publish never
+      - name: App Android (já compilada em phone/public)
+        if: matrix.target == 'win'
+        shell: bash
+        run: cp phone/public/clipy.apk "release/Clipy-Android-${GITHUB_REF_NAME#v}.apk" 2>/dev/null || cp phone/public/clipy.apk release/Clipy-Android.apk
       - uses: actions/upload-artifact@v4
         with:
           name: clipy-${{ matrix.target }}
           path: |
             release/*.dmg
             release/*.exe
+            release/*.apk
           if-no-files-found: error
       - name: Anexar à release
         if: startsWith(github.ref, 'refs/tags/')
@@ -51,7 +56,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "Ver CHANGELOG.md"
-          for f in release/*.dmg release/*.exe; do
+          for f in release/*.dmg release/*.exe release/*.apk; do
             [ -f "$f" ] && gh release upload "$GITHUB_REF_NAME" "$f" --clobber
           done
           true

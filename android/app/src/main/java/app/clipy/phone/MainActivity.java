@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(true);
-        s.setUserAgentString(s.getUserAgentString() + " ClipyAndroid/0.2");
+        s.setUserAgentString(s.getUserAgentString() + " ClipyAndroid/0.3");
         web.addJavascriptInterface(new Bridge(), "ClipyAndroid");
 
         web.setWebViewClient(new WebViewClient() {

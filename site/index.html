@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Clipy — agentes que ficam contigo</title>
-  <meta name="description" content="O Clipy junta o Claude Code e o OpenCode numa equipa de agentes de IA que vive num mapa à tua volta. No teu computador, com as tuas contas. Windows, Mac e telemóvel.">
-  <meta name="theme-color" content="#070b1a">
+  <meta name="description" content="O Clipy junta o Claude Code e o OpenCode numa equipa de agentes de IA que vive num mapa à tua volta. No teu computador, com as tuas contas. Windows, Mac, Android e iPhone.">
+  <meta name="theme-color" content="#0f0e0c">
   <meta property="og:title" content="Clipy — agentes que ficam contigo">
   <meta property="og:description" content="A tua equipa de agentes de IA num mapa à tua volta. No teu computador, com as tuas contas.">
   <meta property="og:image" content="./og.png">
@@ -13,24 +13,22 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="./favicon.svg">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Clipy","applicationCategory":"ProductivityApplication","operatingSystem":"Windows, macOS","license":"https://www.apache.org/licenses/LICENSE-2.0","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Clipy","applicationCategory":"ProductivityApplication","operatingSystem":"Windows, macOS, Android, iOS","license":"https://www.apache.org/licenses/LICENSE-2.0","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}</script>
 </head>
-<body data-theme="noite" class="grain">
-  <div class="sky" aria-hidden="true"><i class="stars"></i><i class="stars s2"></i></div>
+<body data-theme="brasa" class="grain">
+  <div class="sky" aria-hidden="true"><i class="glow"></i><i class="dots"></i></div>
 
   <header class="nav" id="nav">
-    <a class="brand" href="#top" aria-label="Clipy">
-      <svg class="mark" viewBox="-50 -50 100 342" aria-hidden="true"><defs><linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f6fb"/><stop offset=".45" stop-color="#c3c9d6"/><stop offset="1" stop-color="#6c7487"/></linearGradient></defs><path d="M-27 190V0A27 27 0 0 1 27 0V250A34.5 34.5 0 0 1-42 250V0A42 42 0 0 1 42 0V165" fill="none" stroke="url(#steel)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <b>clipy</b>
-    </a>
+    <a class="brand" href="#top" aria-label="Clipy"><span class="brand-clip" data-clip="mark"></span><b>clipy</b></a>
     <nav class="links" aria-label="Secções">
       <a href="#equipa">Como funciona</a>
+      <a href="#trailer">Trailer</a>
       <a href="#bolso">Telemóvel</a>
       <a href="#transferir">Transferir</a>
     </nav>
     <a class="gh" href="https://github.com/Duartepxto/Clipy" target="_blank" rel="noopener">
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.49c-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
-      <span>Duartepxto/Clipy</span>
+      <span>GitHub</span>
     </a>
   </header>
 
@@ -38,93 +36,121 @@
     <section class="hero" aria-labelledby="hero-t">
       <canvas id="hero-clip" class="hero-clip" aria-hidden="true"></canvas>
       <div class="hero-copy">
-        <h1 id="hero-t">Agentes que <em>ficam contigo.</em></h1>
-        <p class="lede">O Clipy junta o Claude Code e o OpenCode que já usas numa equipa de agentes que vive num mapa à tua volta. Cada um trabalha no teu computador, com as tuas contas, e mostra-te o que está a fazer.</p>
+        <h1 id="hero-t" class="kinetic"><span class="line">Agentes que</span> <span class="line swap" id="swap"><em>ficam contigo.</em></span></h1>
+        <p class="lede">O Clipy junta o Claude Code e o OpenCode que já usas numa equipa de agentes que vive num mapa à tua volta. Trabalham no teu computador, com as tuas contas, e mostram-te o que estão a fazer.</p>
         <div class="cta">
           <a class="btn primary" data-dl="win" href="https://github.com/Duartepxto/Clipy/releases/latest"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M0 2.3 6.5 1.4v6.2H0zM7.3 1.3 16 0v7.6H7.3zM0 8.4h6.5v6.2L0 13.7zM7.3 8.4H16V16l-8.7-1.2z"/></svg>Transferir para Windows</a>
           <a class="btn" data-dl="mac" href="https://github.com/Duartepxto/Clipy/releases/latest"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M11.2 8.5c0-1.9 1.5-2.7 1.6-2.8-.9-1.3-2.2-1.5-2.7-1.5-1.1-.1-2.2.7-2.8.7-.6 0-1.5-.7-2.4-.6-1.3 0-2.4.7-3.1 1.9-1.3 2.3-.3 5.6.9 7.4.6.9 1.3 1.9 2.3 1.8.9 0 1.3-.6 2.4-.6s1.4.6 2.4.6c1 0 1.6-.9 2.2-1.8.7-1 1-2 1-2.1 0 0-1.8-.7-1.8-3zM9.4 2.9c.5-.6.9-1.5.8-2.4-.8 0-1.7.5-2.3 1.1-.5.5-.9 1.4-.8 2.3.9.1 1.7-.4 2.3-1z"/></svg>Mac</a>
-          <button class="btn ghost" id="play-trailer" type="button"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M4.5 2.6v10.8c0 .5.55.8.97.53l8.4-5.4a.63.63 0 0 0 0-1.06l-8.4-5.4a.63.63 0 0 0-.97.53z"/></svg>Ver o trailer</button>
+          <a class="btn ghost" href="#trailer"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M4.5 2.6v10.8c0 .5.55.8.97.53l8.4-5.4a.63.63 0 0 0 0-1.06l-8.4-5.4a.63.63 0 0 0-.97.53z"/></svg>Ver o trailer</a>
         </div>
         <p class="fine">Grátis e de código aberto · Apache-2.0 · os teus dados não saem do teu computador</p>
       </div>
-      
     </section>
 
-    <section class="strip" aria-label="Engines">
-      <span>Funciona com</span><b>Claude Code</b><i></i><b>OpenCode</b><i></i><span>e os modelos que escolheres</span>
+    <section class="ticker" aria-label="O que tem">
+      <div class="ticker-row" data-speed="1"><span>Mapa da equipa</span><i></i><span>Revólver de sistemas</span><i></i><span>Aprovações</span><i></i><span>Rotinas</span><i></i><span>Memória</span><i></i><span>Telemóvel</span><i></i><span>Canais</span><i></i></div>
+      <div class="ticker-row out" data-speed="-1"><span>Claude Code</span><i></i><span>OpenCode</span><i></i><span>No teu computador</span><i></i><span>Com as tuas contas</span><i></i><span>Sem telemetria</span><i></i><span>Código aberto</span><i></i></div>
     </section>
 
-    <section class="chapter" id="equipa" data-tint="#7db4ff">
+    <section class="chapter" id="equipa">
       <div class="copy">
-        <span class="kicker">A EQUIPA</span>
-        <h2>Uma equipa, não mais um separador.</h2>
-        <p>Tu ao centro, as equipas à volta, cada uma com um Chief. Pedes uma coisa e vês o trabalho viajar pelas linhas até ao agente certo, com uma etiqueta a dizer o que leva, e a resposta voltar pelo mesmo caminho.</p>
+        <span class="kicker" data-scramble>A equipa</span>
+        <h2 class="split">Uma equipa, não mais um separador.</h2>
+        <p>Tu ao centro, as equipas à volta, cada uma com um Chief. Pedes uma coisa e vês o trabalho viajar pela linha até ao agente certo: um enxame de partículas, com uma pílula a dizer o que leva, e a resposta a voltar pelo mesmo caminho.</p>
       </div>
       <figure class="window"><video data-src="./media/map.mp4" muted loop playsinline preload="none"></video></figure>
     </section>
 
-    <section class="chapter flip" id="revolver" data-tint="#ff8a5c">
+    <section class="chapter flip" id="revolver">
       <div class="copy">
-        <span class="kicker">O REVÓLVER</span>
-        <h2>Cada agente, os seus sistemas.</h2>
-        <p>Perfil, engine, computador, apps, aprovações, rotinas, memória e atividade giram à volta dele. Roda com a roda do rato; o que fica à direita abre ao lado, sem tapar o mapa.</p>
+        <span class="kicker" data-scramble>O revólver</span>
+        <h2 class="split">Cada agente, os seus sistemas.</h2>
+        <p>Perfil, engine, computador, apps, aprovações, rotinas, memória e atividade giram à volta dele como as câmaras de um tambor. O que escolhes abre no sítio do chat; fechas e o chat volta.</p>
       </div>
       <figure class="window"><video data-src="./media/revolver.mp4" muted loop playsinline preload="none"></video></figure>
     </section>
 
+    <section class="chapter" id="ferramentas">
+      <div class="copy">
+        <span class="kicker" data-scramble>As ferramentas</span>
+        <h2 class="split">O que fazem, à vista.</h2>
+        <p>Ficheiros, editor, comandos, browser e telemóvel abrem no lugar do agente, que fica no canto com a cara do que está a fazer. O chat não sai do sítio.</p>
+      </div>
+      <figure class="window"><video data-src="./media/tools.mp4" muted loop playsinline preload="none"></video></figure>
+    </section>
+
     <section class="faces-sec" id="caras" aria-labelledby="caras-t">
-      <span class="kicker">AS CARAS</span>
-      <h2 id="caras-t">Sabes o que fazem sem abrir nada.</h2>
-      <p>Cada agente é uma personagem de partículas. A cara diz o que está a fazer. Toca numa para a acordar.</p>
+      <span class="kicker" data-scramble>As caras</span>
+      <h2 id="caras-t" class="split">Sabes o que fazem sem abrir nada.</h2>
+      <p>Cada agente é uma personagem de partículas que olha para o teu rato. A cara diz o que está a fazer. Toca numa para a acordar.</p>
       <div class="faces" id="faces"></div>
     </section>
 
-    <section class="chapter" id="conversa" data-tint="#7cf0c8">
+    <section class="chapter flip" id="conversa">
       <div class="copy">
-        <span class="kicker">A CONVERSA</span>
-        <h2>Tu aprovas o que importa.</h2>
+        <span class="kicker" data-scramble>A conversa</span>
+        <h2 class="split">Tu aprovas o que importa.</h2>
         <p>Vês cada passo do trabalho. Antes de mexer em ficheiros ou correr comandos, o agente pergunta: permitir, recusar ou permitir sempre. Quando precisa de uma decisão, dá-te opções.</p>
         <ul class="ticks"><li>Três níveis de aprovação por agente</li><li>Contexto, modelo e esforço à mão</li><li>Ditado e anexos na caixa de escrever</li></ul>
       </div>
       <figure class="window"><video data-src="./media/chat.mp4" muted loop playsinline preload="none"></video></figure>
     </section>
 
-    <section class="chapter flip" id="mostram" data-tint="#ffb04d">
+    <section class="chapter" id="mostram">
       <div class="copy">
-        <span class="kicker">MOSTRAM-TE</span>
-        <h2>Quando fazem algo, mostram.</h2>
+        <span class="kicker" data-scramble>Mostram-te</span>
+        <h2 class="split">Quando fazem algo, mostram.</h2>
         <p>Uma página, um PDF, uma imagem ou o ecrã do computador, ao lado do agente e à escala real. Se for mesmo importante, pedem-te para olhar.</p>
       </div>
       <figure class="window"><video data-src="./media/show.mp4" muted loop playsinline preload="none"></video></figure>
     </section>
 
-    <section class="chapter" id="entre" data-tint="#c6e86b">
+    <section class="chapter flip" id="entre">
       <div class="copy">
-        <span class="kicker">ENTRE ELES</span>
-        <h2>Falam uns com os outros.</h2>
-        <p>O Clipy pede à Nova, a Nova responde, e tu vês o pedido e a resposta a viajar no mapa. Em canais, vários agentes trabalham contigo e passam a vez com @Nome.</p>
+        <span class="kicker" data-scramble>Entre eles</span>
+        <h2 class="split">Falam uns com os outros.</h2>
+        <p>O Clipy pede à Nova, a Nova responde, e tu vês o pedido e a resposta a viajar no mapa. Quem recebe dá uma volta e acende-se. Em canais, passam a vez com @Nome.</p>
       </div>
       <figure class="window"><video data-src="./media/handoff.mp4" muted loop playsinline preload="none"></video></figure>
     </section>
 
+    <section class="cinema" id="trailer" aria-labelledby="trailer-t">
+      <div class="cinema-stick">
+        <div class="cinema-title"><span class="kicker">Um minuto</span><h2 id="trailer-t">O Clipy em ação.</h2></div>
+        <div class="cinema-frame" id="cinema">
+          <video id="cinema-video" data-src="./media/trailer.mp4" muted loop playsinline preload="none"></video>
+          <button class="cinema-sound" id="cinema-sound" type="button" aria-pressed="false"><span class="on">Com som</span><span class="off">Sem som</span></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" id="definicoes">
+      <div class="copy">
+        <span class="kicker" data-scramble>As definições</span>
+        <h2 class="split">Tudo à volta de ti.</h2>
+        <p>Engines, chaves, telemóvel, aparência, uso e dados giram à volta do Clipy, tal como os sistemas de cada agente. Nada abre por cima do mapa.</p>
+      </div>
+      <figure class="window"><video data-src="./media/settings.mp4" muted loop playsinline preload="none"></video></figure>
+    </section>
+
     <section class="phone-sec" id="bolso" aria-labelledby="bolso-t">
       <div class="copy">
-        <span class="kicker">NO BOLSO</span>
-        <h2 id="bolso-t">E vão contigo.</h2>
-        <p>Emparelha o telemóvel com um QR. Equipas, canais, conversas e aprovações, sem lojas nem contas: a app fala diretamente com o teu computador, em casa ou pelo Tailscale.</p>
-        <ul class="ticks"><li>Uma chave por telemóvel, revogável no computador</li><li>Aprova pedidos onde estiveres</li><li>Instala-se no ecrã principal</li></ul>
+        <span class="kicker" data-scramble>No bolso</span>
+        <h2 id="bolso-t" class="split">E vão contigo.</h2>
+        <p>Uma app para Android que o próprio computador te entrega por QR, e a mesma app no navegador do iPhone. Equipas, canais, conversas e aprovações, sem lojas nem contas: fala diretamente com o teu computador, em casa ou pelo Tailscale.</p>
+        <ul class="ticks"><li>Uma chave por telemóvel, revogável no computador</li><li>Aprova pedidos onde estiveres</li><li>Android nativo · iPhone no ecrã principal</li></ul>
       </div>
       <div class="phone"><video data-src="./media/phone.mp4" muted loop playsinline preload="none"></video><i class="notch"></i></div>
     </section>
 
     <section class="themes-sec" id="ceus" aria-labelledby="ceus-t">
       <div class="copy">
-        <span class="kicker">CINCO CÉUS</span>
-        <h2 id="ceus-t">Escolhe o céu deles.</h2>
+        <span class="kicker" data-scramble>Cinco céus</span>
+        <h2 id="ceus-t" class="split">Escolhe o céu deles.</h2>
         <p>Brasa, Noite estrelada, Pôr do sol, Aurora e Oceano. Experimenta aqui: esta página muda contigo.</p>
         <div class="swatches" role="radiogroup" aria-label="Tema da página">
-          <button role="radio" data-theme="brasa" style="--a:#1a1612;--b:#ffb04d">Brasa</button>
-          <button role="radio" data-theme="noite" aria-checked="true" style="--a:#0d1530;--b:#7db4ff">Noite estrelada</button>
+          <button role="radio" data-theme="brasa" aria-checked="true" style="--a:#1a1612;--b:#ffb04d">Brasa</button>
+          <button role="radio" data-theme="noite" style="--a:#0d1530;--b:#7db4ff">Noite estrelada</button>
           <button role="radio" data-theme="por-do-sol" style="--a:#2a1220;--b:#ff7a5c">Pôr do sol</button>
           <button role="radio" data-theme="aurora" style="--a:#0a1d1b;--b:#5cf0b4">Aurora</button>
           <button role="radio" data-theme="oceano" style="--a:#06202a;--b:#4fc3e8">Oceano</button>
@@ -134,8 +160,8 @@
     </section>
 
     <section class="trust" id="teu" aria-labelledby="teu-t">
-      <span class="kicker">TEU</span>
-      <h2 id="teu-t">Teu, do princípio ao fim.</h2>
+      <span class="kicker" data-scramble>Teu</span>
+      <h2 id="teu-t" class="split">Teu, do princípio ao fim.</h2>
       <div class="cards">
         <article><b>No teu computador</b><p>Agentes, conversas e definições ficam em <code>~/.clipy</code>. Exportas tudo num clique.</p></article>
         <article><b>Com as tuas contas</b><p>Usa as CLIs que já tens, com as tuas sessões. O Clipy nunca guarda palavras-passe.</p></article>
@@ -145,12 +171,13 @@
     </section>
 
     <section class="get" id="transferir" aria-labelledby="get-t">
-      <canvas id="end-clip" class="end-clip" aria-hidden="true"></canvas>
+      <img class="get-icon" src="./icon-512.png" alt="" width="120" height="120">
       <h2 id="get-t">Põe a tua equipa a trabalhar.</h2>
       <p>Windows e Mac, com a app do telemóvel incluída. Precisas de pelo menos uma engine com sessão iniciada: Claude Code ou OpenCode.</p>
       <div class="cta center">
         <a class="btn primary" data-dl="win" href="https://github.com/Duartepxto/Clipy/releases/latest">Transferir para Windows</a>
         <a class="btn" data-dl="mac" href="https://github.com/Duartepxto/Clipy/releases/latest">Transferir para Mac</a>
+        <a class="btn" href="https://github.com/Duartepxto/Clipy/releases/latest">Android (APK)</a>
       </div>
       <div class="terminal" aria-label="A partir do código">
         <code><span>$</span> npm i -g opencode-ai <em># ou: npm i -g @anthropic-ai/claude-code</em></code>
@@ -165,10 +192,7 @@
     </section>
   </main>
 
-  <dialog id="trailer" class="trailer" aria-label="Trailer do Clipy">
-    <button class="close" type="button" aria-label="Fechar">✕</button>
-    <video src="./media/trailer.mp4" controls playsinline preload="none"></video>
-  </dialog>
+  <div class="buddy" id="buddy" aria-hidden="true"><div class="buddy-say" id="buddy-say"></div><div class="buddy-body" data-clip="buddy"></div></div>
 
   <script type="module" src="./src/main.ts"></script>
 </body>

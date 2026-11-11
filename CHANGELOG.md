@@ -1,17 +1,27 @@
 # Changelog
 
-## Por lançar — a app arrumada · 2026-11-11
+## v0.3.0 — a app arrumada · 2026-11-11
 
 ### Adicionado
 - **App para Android** (`android/`): app nativa leve que liga ao teu computador, lembra-se dele e tem página própria quando ele não responde. Instala-se pelo QR em Definições → Telemóvel (o computador serve a APK) e liga-se pelo QR "App Android" (`clipy://pair`). `pnpm android` compila-a.
 - **Envios no mapa como enxame de partículas**: saem num leque, seguem a linha com rasto, uma pílula viaja com eles a dizer o que vai lá dentro, e à chegada há anel, faíscas e "recebido". Quem recebe dá uma volta e acende-se.
 - **Legenda por baixo de quem fala**: o que o agente está a dizer ou a fazer aparece por baixo do nome, com um indicador de voz na cor dele.
 - **Os agentes olham para o rato**: a cabeça e os olhos seguem o cursor; sem rato voltam a olhar em frente.
+- **Definições à volta do Clipy** (como o "You" do Orbit): a roda leva-te ao Clipy e as definições giram à volta dele; cada página abre na coluna (Sobre ti, Engines, Chaves, Telemóvel, Aparência, Chat e avisos, Agentes, Uso, Dados, Sobre). Acabou o cartão por cima do mapa.
+- **Ícones novos** a partir do clipe em arame: app, barra de tarefas, bandeja, instalador (com imagem lateral e atalhos), favicons, PWA, iPhone e Android; logótipo novo em versão clara e escura.
+- **Site novo** na cor da app: título que entra letra a letra, faixas que correm com o scroll, o clipe a passear pelo site, trailer que cresce até ocupar o ecrã.
+- Gravações novas da app (duas cenas novas: ferramentas e definições) e a APK do Android nas releases.
 
 ### Mudado
 - **As definições de um agente abrem no sítio do chat** (Perfil, Engine, Computador, Apps, Aprovações, Rotinas, Memória, Atividade); fechar traz o chat de volta. As ferramentas vivas (browser, ficheiros, editor, comandos, telemóvel) continuam a abrir ao lado.
 - **Um só desenho para todos os painéis** (como no Orbit): voltar ao chat, rótulo, valor atual em grande, secções, mosaicos, pílulas, linhas e interruptores. O Perfil deixou de ser uma ficha à parte.
 - Estados escolhidos neutros em toda a app; o âmbar ficou só para o que precisa de ti. Ícones do revólver iguais aos dos painéis. Datas em português.
+- **As ferramentas vivas ocupam o lugar do agente**, que fica no canto com a cara animada no estado em que está.
+- **Procurar** arrumado: resultados agrupados e alinhados.
+
+### Corrigido
+- Ecrã de boas-vindas: o clipe ficava por cima do texto e do campo do nome.
+- A app instalada não levava os ícones da janela e da bandeja.
 
 ## v0.2.0 — a app · 2026-11-10
 

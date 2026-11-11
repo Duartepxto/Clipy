@@ -16,7 +16,7 @@ import { ensureCentral, newAgent, newTeam, seedStarter } from './seed.ts';
 import { db, DEFAULT_SETTINGS, findAgent, findTeam, findThread, HOME, logActivity, readActivity, readItems, readKeys, save, writeKeys } from './store.ts';
 import { id, now, writeAtomic } from './util.ts';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 const KEY_NAMES = ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY', 'GEMINI_API_KEY', 'GROQ_API_KEY'];
 export function publicSettings(): Settings {

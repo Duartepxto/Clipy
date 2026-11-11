@@ -1,18 +1,25 @@
 <div align="center">
 
-<img src="brand/logo/clipy-lockup@2x.png" alt="Clipy" width="320">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="brand/logo/clipy-lockup-ink@2x.png">
+  <img src="brand/logo/clipy-lockup@2x.png" alt="Clipy" width="300">
+</picture>
 
 **Agentes que ficam contigo.** · *Agents that stick with you.*
 
 A tua equipa de agentes de IA num mapa à tua volta. O Claude Code e o OpenCode que já usas,
 a trabalhar no teu computador, com as tuas contas. Falas com eles, vês o trabalho a passar
-de um para o outro e aprovas o que importa. No Windows, no Mac e no telemóvel.
+de um para o outro e aprovas o que importa. No Windows, no Mac, no Android e no iPhone.
 
-<img src="docs/media/intro.gif" alt="O clipe forma-se em arame, abre os olhos e apresenta-se; depois abre o mapa da equipa" width="760">
+[![Release](https://img.shields.io/github/v/release/Duartepxto/Clipy?label=vers%C3%A3o&color=ffb04d&labelColor=1a1712)](../../releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/Duartepxto/Clipy/ci.yml?branch=main&label=CI&labelColor=1a1712)](../../actions/workflows/ci.yml)
+[![Licença](https://img.shields.io/badge/licen%C3%A7a-Apache--2.0-f1e7d0?labelColor=1a1712)](LICENSE)
+
+<img src="docs/media/intro.gif" alt="O clipe forma-se em arame, abre os olhos e apresenta-se; depois abre o mapa da equipa" width="780">
 
 <sub>Tudo o que vês aqui é a app real, gravada por um script (<code>scripts/record.mjs</code>) com agentes a trabalhar de verdade.</sub>
 
-[**Transferir**](../../releases/latest) · [Ver o trailer](site/public/media/trailer.mp4) · [Site](site/) · [Correr a partir do código](#correr-a-partir-do-código)
+**[Transferir](../../releases/latest)** · [Trailer](site/public/media/trailer.mp4) · [Site](site/) · [Novidades](CHANGELOG.md) · [Correr a partir do código](#correr-a-partir-do-código)
 
 </div>
 
@@ -23,36 +30,42 @@ de um para o outro e aprovas o que importa. No Windows, no Mac e no telemóvel.
 ### Uma equipa à tua volta
 
 Tu ao centro, as equipas à volta, cada uma com um Chief. Cada agente é uma personagem de
-partículas na sua cor, e a cara diz o que está a fazer: a trabalhar, a responder, precisa de
-ti, terminou, parado. Quando pedes algo, um risco de luz leva o pedido pela linha até ao
-agente, com uma etiqueta a dizer o que leva, e a resposta volta pelo mesmo caminho.
+partículas na sua cor que olha para o teu rato, e a cara diz o que está a fazer: a trabalhar,
+a responder, precisa de ti, terminou, parado. Quando pedes algo, um enxame de partículas leva o
+pedido pela linha até ao agente, com uma pílula a dizer o que leva; quem recebe dá uma volta e
+acende-se, e a resposta volta pelo mesmo caminho. Por baixo de quem fala aparece a legenda.
 
-<p align="center"><img src="docs/media/map.gif" alt="Três agentes a trabalhar ao mesmo tempo no mapa, com os pedidos a viajar pelas linhas" width="760"></p>
+<p align="center"><img src="docs/media/map.gif" alt="Três agentes a trabalhar ao mesmo tempo no mapa, com os pedidos a viajar pelas linhas" width="780"></p>
 
 ### Cada agente, os seus sistemas
 
 Clica num agente e a câmara voa até ele. À volta gira o revólver: perfil, engine, computador,
-apps, aprovações, rotinas, memória e atividade. Roda com a roda do rato ou as setas; o que fica
-à direita abre ao lado, e o revólver encolhe para o canto para o painel ter espaço. Os
-sistemas mais usados (ecrã, ficheiros, editor, comandos, browser, telemóvel) estão também em
-ícones no topo do chat.
+apps, aprovações, rotinas, memória e atividade. Roda com a roda do rato ou as setas; o sistema
+escolhido abre no sítio do chat, todos com o mesmo desenho, e ao fechar o chat volta.
 
-<p align="center"><img src="docs/media/revolver.gif" alt="O revólver de sistemas a rodar à volta do Max, com os painéis a abrir ao lado" width="760"></p>
+<p align="center"><img src="docs/media/revolver.gif" alt="O revólver de sistemas a rodar à volta do Max, com cada painel a abrir no sítio do chat" width="780"></p>
+
+### O que fazem, à vista
+
+Ficheiros, editor, comandos, browser e telemóvel estão em ícones no topo do chat. Abrem no
+lugar do agente, que fica no canto com a cara do que está a fazer; o chat não sai do sítio.
+
+<p align="center"><img src="docs/media/tools.gif" alt="As ferramentas do Max: ficheiros, comandos e browser a ocupar o lugar do agente" width="780"></p>
 
 ### Tu aprovas o que importa
 
 Vês cada passo do trabalho. Antes de mexer em ficheiros ou correr comandos, o agente pede:
-permitir, recusar ou permitir sempre (revogável). Cada agente tem o seu nível — pede tudo,
-edita sozinho ou autónomo — e, quando precisa de uma decisão, pergunta-te com opções.
+permitir, recusar ou permitir sempre (revogável). Cada agente tem o seu nível (pede tudo,
+edita sozinho ou autónomo) e, quando precisa de uma decisão, pergunta-te com opções.
 
-<p align="center"><img src="docs/media/chat.gif" alt="O Max pede para criar um ficheiro; aprovado, cria-o e responde" width="760"></p>
+<p align="center"><img src="docs/media/chat.gif" alt="O Max pede para criar um ficheiro; aprovado, cria-o e responde" width="780"></p>
 
 ### Mostram-te o que fizeram
 
 Um agente que fez algo diz-te. **Ver** põe-no ao lado dele, à escala real: uma página, um PDF,
 uma imagem ou o ecrã do computador. Se for mesmo importante, pede-te para olhar.
 
-<p align="center"><img src="docs/media/show.gif" alt="O Max mostra o painel do lançamento ao lado da conversa" width="760"></p>
+<p align="center"><img src="docs/media/show.gif" alt="O Max mostra o painel do lançamento ao lado da conversa" width="780"></p>
 
 ### Falam uns com os outros
 
@@ -60,12 +73,21 @@ Um agente pede trabalho a outro com `clipy_ask_agent`, e tu vês o pedido e a re
 viajar no mapa. Em **canais**, vários agentes trabalham contigo e passam a vez com `@Nome`.
 O Clipy, o agente central, propõe equipas novas num cartão que aprovas.
 
-<p align="center"><img src="docs/media/handoff.gif" alt="O Clipy pergunta à Nova e a resposta volta pelo mapa" width="760"></p>
+<p align="center"><img src="docs/media/handoff.gif" alt="O Clipy pergunta à Nova e a resposta volta pelo mapa" width="780"></p>
+
+### Tudo à volta de ti
+
+A roda no canto leva-te ao Clipy, e as definições giram à volta dele tal como os sistemas de
+cada agente: sobre ti, engines, chaves, telemóvel, aparência, chat e avisos, agentes, uso,
+dados e sobre. Cada página abre na coluna; nada abre por cima do mapa.
+
+<p align="center"><img src="docs/media/settings.gif" alt="As definições a rodar à volta do Clipy, cada uma a abrir na coluna" width="780"></p>
 
 ### Contigo, no bolso
 
-Emparelha o telemóvel com um QR em **Definições → Telemóvel**. Equipas, canais, conversas e
-aprovações numa app de chat feita para o telemóvel, sem lojas nem contas: fala diretamente
+Em **Definições → Telemóvel**, o computador mostra-te um QR para instalar a **app Android**
+(é ele que a serve) e outro para a ligar. No iPhone, a mesma app abre no navegador e fica no
+ecrã principal. Equipas, canais, conversas e aprovações, sem lojas nem contas: fala diretamente
 com o teu computador, em casa ou pelo Tailscale, com uma chave por aparelho que revogas quando
 quiseres.
 
@@ -74,16 +96,15 @@ quiseres.
 ### A caixa de escrever
 
 Anexos, pasta e comandos rápidos no **+**, ditado, modo de aprovação, modelo, esforço e um
-anel de contexto e uso, como nas melhores apps de IA. Os textos passam a ícones quando falta
-espaço.
+anel de contexto e uso. Os textos passam a ícones quando falta espaço.
 
-<p align="center"><img src="docs/media/composer.gif" alt="Os menus da caixa de escrever: adicionar, modo e contexto" width="760"></p>
+<p align="center"><img src="docs/media/composer.gif" alt="Os menus da caixa de escrever: adicionar, modo e contexto" width="780"></p>
 
 ### Cinco céus
 
 Brasa, Noite estrelada, Pôr do sol, Aurora e Oceano, com fundo animado.
 
-<p align="center"><img src="docs/media/themes.gif" alt="O mapa a mudar entre os cinco temas" width="760"></p>
+<p align="center"><img src="docs/media/themes.gif" alt="O mapa a mudar entre os cinco temas" width="780"></p>
 
 ### E mais
 
@@ -95,13 +116,22 @@ Brasa, Noite estrelada, Pôr do sol, Aurora e Oceano, com fundo animado.
 
 ## Instalar
 
-Descarrega o instalador da [última release](../../releases/latest): `.exe` para Windows, `.dmg`
-para Mac. Precisas de pelo menos uma engine instalada e com sessão iniciada:
+| | |
+|---|---|
+| **Windows** | `Clipy-Setup-x.y.z.exe` na [última release](../../releases/latest) |
+| **Mac** | `Clipy-x.y.z-arm64.dmg` (Apple Silicon) ou `-x64.dmg` (Intel) |
+| **Android** | `Clipy-Android-x.y.z.apk` na release, ou pelo QR em Definições → Telemóvel |
+| **iPhone** | Pelo QR "Navegador / iPhone": abre no Safari e adiciona ao ecrã principal |
+
+Precisas de pelo menos uma engine instalada e com sessão iniciada:
 
 ```bash
 npm i -g opencode-ai                 # depois: opencode auth login (os modelos gratuitos funcionam sem conta)
 npm i -g @anthropic-ai/claude-code   # depois: claude  →  /login
 ```
+
+> Os instaladores ainda não são assinados: no Windows, carrega em *Mais informações → Executar
+> mesmo assim*; no Mac, abre com o botão direito → *Abrir*.
 
 ## Correr a partir do código
 
@@ -115,6 +145,7 @@ pnpm dev:desktop         # a janela de desktop (Electron)
 pnpm dev:phone           # a app do telemóvel (5278; liga o acesso do telemóvel nas Definições)
 pnpm dev:site            # o site (http://127.0.0.1:5280)
 pnpm test                # testes do servidor
+pnpm android             # a app Android (precisa do Android Studio) → phone/public/clipy.apk
 pnpm package:win         # instalador Windows  (ou package:mac num Mac)
 ```
 
@@ -127,33 +158,43 @@ node scripts/record.mjs               # grava todas as cenas → docs/media/*.gi
 node scripts/render-trailer.mjs       # o trailer (1080p60, com banda sonora sintetizada) → site/public/media/trailer.mp4
 ```
 
+### Ícones e logótipo
+
+```bash
+pnpm --filter @clipy/brand build:icons   # app, barra, bandeja, instalador, favicons, PWA, iPhone, Android e logótipo
+```
+
 ## Estrutura
 
 | Pasta | Conteúdo |
 |---|---|
 | [`server/`](server/) | Servidor local: drivers do Claude Code e do OpenCode, runtime, MCP próprio, canais, rotinas, telemóvel, API e WebSocket |
-| [`app/`](app/) | A app (React + Vite): mapa, revólver, chat, definições, temas |
+| [`app/`](app/) | A app (React + Vite): mapa, revólver, chat, painéis, definições, temas |
 | [`phone/`](phone/) | A app do telemóvel (PWA em React). Desenho de referência em [`design/phone/`](design/phone/) |
+| [`android/`](android/) | A app Android: uma casca nativa leve que liga ao teu computador |
 | [`site/`](site/) | O site e o trailer (Vite) |
 | [`desktop/`](desktop/) | App Electron para Windows e Mac |
 | [`shared/`](shared/) | Tipos partilhados entre servidor e apps |
-| [`brand/`](brand/) | Marca: logótipo, ícones, tokens, fontes, as personagens de partículas e o clipe em arame ([BRAND.md](brand/BRAND.md)) |
+| [`brand/`](brand/) | Marca: logótipo, ícones, tokens, fontes, as personagens de partículas e o clipe em arame ([BRAND.md](brand/BRAND.md), [regras de design](brand/DESIGN-RULES.md)) |
 | [`scripts/`](scripts/) | Desenvolvimento, empacotamento, gravações e trailer |
 
 **Por dentro:** cada conversa tem a sua sessão de engine (`claude -p` em stream-json, ou
 `opencode acp`). Os agentes recebem um servidor MCP do Clipy com `clipy_show`, `clipy_status`,
 `clipy_ask_agent`, `clipy_ask_user`, `clipy_list_agents` e, o Clipy central, `clipy_propose`.
 O telemóvel fala com o computador por uma porta própria (8878, só ligada se o pedires) que
-serve a app e um subconjunto pequeno da API, sempre com a chave do aparelho
+serve a app, a APK e um subconjunto pequeno da API, sempre com a chave do aparelho
 ([`server/src/phone.ts`](server/src/phone.ts)).
 
-## Roadmap
+## Versões
 
 | Versão | Conteúdo |
 |---|---|
-| v0.1 · marca | Nome, logótipo, tokens, personagens de partículas ✅ |
-| **v0.2 · a app** | Mapa, revólver, chat, aprovações, canais, telemóvel (PWA), site e trailer ✅ |
-| v0.3 | Apps nativas do telemóvel com Live Activities, notificações push, Codex e mais engines |
+| v0.1 · marca | Nome, logótipo, tokens, personagens de partículas |
+| v0.2 · a app | Mapa, revólver, chat, aprovações, canais, telemóvel (PWA), site e trailer |
+| **v0.3 · arrumada** | Um só desenho para todos os painéis, definições à volta do Clipy, ferramentas no lugar do agente, envios em partículas, app Android, ícones novos, site novo |
+| a seguir | Notificações push, Live Activities, Codex e mais engines, trailer novo |
+
+O detalhe de cada versão está no [CHANGELOG](CHANGELOG.md).
 
 ## Licença
 
