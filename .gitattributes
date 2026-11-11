@@ -2,3 +2,7 @@
 *.png binary
 *.ico binary
 *.woff2 binary
+*.bat text eol=crlf
+android/gradlew text eol=lf
+*.apk binary
+*.jar binary
