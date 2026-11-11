@@ -13,8 +13,9 @@ body { color: #f2ede3; font-family: var(--f-sans); -webkit-font-smoothing: antia
 .card { position: absolute; left: 0; top: 0; width: 1040px; height: 650px; border-radius: 20px; overflow: hidden; background: #0a1024; border: 1px solid #2c3a78;
   box-shadow: 0 60px 160px -40px color-mix(in srgb, var(--tint) 55%, transparent), 0 40px 80px -30px #000, inset 0 1px 0 #ffffff1a; transform-origin: 50% 50%; will-change: transform; }
 .card video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card.phone video { object-position: 50% 0; }
 .card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(155deg, #ffffff12, transparent 32%); pointer-events: none; }
-.card.phone { width: 400px; height: 837px; border-radius: 54px; border: 12px solid #191a1f; background: #000; box-shadow: 0 0 0 1.5px #3a3c42, 0 80px 160px -40px color-mix(in srgb, var(--tint) 50%, transparent), 0 40px 80px -30px #000; }
+.card.phone { padding-top: 44px; width: 400px; height: 837px; border-radius: 54px; border: 12px solid #191a1f; background: #000; box-shadow: 0 0 0 1.5px #3a3c42, 0 80px 160px -40px color-mix(in srgb, var(--tint) 50%, transparent), 0 40px 80px -30px #000; }
 .card.phone::after { display: none; }
 .card .notch { position: absolute; top: 12px; left: 50%; width: 110px; height: 30px; margin-left: -55px; border-radius: 16px; background: #000; }
 
