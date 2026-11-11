@@ -118,7 +118,7 @@ const SCENES = {
   phone: {
     phone: true, size: '430x900', ms: 22000, delay: 2500, ask: 'Max',
     send: [[3500, 'Max', 'Cria o ficheiro tarefas.md com 3 tarefas para hoje.']],
-    script: [[800, `(() => { const r = [...document.querySelectorAll('.row')].find((x) => x.textContent.includes('Max')); r && r.click(); })()`], [1500, clickWhen('Permitir', 500)]],
+    script: [[800, `(() => { const r = [...document.querySelectorAll('.row')].find((x) => x.textContent.includes('Max')); r && r.click(); })()`], [1500, `(() => { const t = setInterval(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Permitir'); if (b) { setTimeout(() => b.click(), 1200); clearInterval(t); } }, 300); setTimeout(() => clearInterval(t), 30000); })()`]],
   },
 };
 
