@@ -31,3 +31,21 @@ button.ghost { background: transparent; color: var(--text2); border: 1px solid v
 .err { color: var(--red); font-size: 13px; }
 .foot { margin-top: 8px; font-size: 13px; color: var(--text3); text-wrap: pretty; }
 @media (prefers-reduced-motion: reduce) { main, .clip path { animation: none; stroke-dashoffset: 0; } }
+
+/* ler o QR */
+button.big { height: 56px; font-size: 16px; }
+details { border-top: 1px solid var(--line); padding-top: 14px; }
+summary { cursor: pointer; color: var(--text2); font-size: 14px; padding: 4px 0 14px; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: " ›"; color: var(--text3); }
+details[open] summary::after { content: " ⌄"; }
+.cam { position: fixed; inset: 0; z-index: 10; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+.cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cam-frame { position: relative; width: min(68vw, 300px); aspect-ratio: 1; z-index: 1; }
+.cam-frame i { position: absolute; width: 34px; height: 34px; border: 4px solid var(--ink); }
+.cam-frame i:nth-child(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; border-radius: 12px 0 0 0; }
+.cam-frame i:nth-child(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; border-radius: 0 12px 0 0; }
+.cam-frame i:nth-child(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; border-radius: 0 0 0 12px; }
+.cam-frame i:nth-child(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; border-radius: 0 0 12px 0; }
+.cam-hint { position: relative; z-index: 1; padding: 8px 16px; border-radius: 99px; background: #000a; color: #fff; font-size: 14px; text-align: center; max-width: 86vw; }
+.cam-close { position: relative; z-index: 1; width: auto; padding: 0 28px; background: #000a; color: #fff; border-color: #fff4; }

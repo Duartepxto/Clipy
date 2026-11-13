@@ -22,6 +22,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
   const ui = useStore((s) => s.ui);
   const artifacts = useStore((s) => s.artifacts);
   const flows = useStore((s) => s.flows);
+  const call = useStore((s) => s.call);
   const theme = useStore((s) => s.settings.theme);
   const reduceMotion = useStore((s) => s.settings.reduceMotion);
   const ref = useRef<HTMLDivElement>(null);
@@ -248,7 +249,8 @@ export function MapView({ rightInset }: { rightInset: number }) {
           const tourMark = a.central ? 'central' : a.id === agents.find((x) => !x.central && !teams.some((t) => t.chiefId === x.id))?.id ? 'agent' : undefined;
           const n = nodes.get(a.id);
           const l = live[a.id];
-          const st: FaceState = l?.state || 'idle';
+          const onCall = call?.agentId === a.id;
+          const st: FaceState = onCall ? (call!.state === 'speaking' ? 'talk' : call!.state === 'thinking' ? 'work' : call!.state === 'muted' ? 'sleep' : l?.state || 'idle') : l?.state || 'idle';
           const isFocus = focus?.id === a.id;
           const dim = focus && !isFocus;
           const size = a.central ? 132 : 120;
@@ -266,9 +268,9 @@ export function MapView({ rightInset }: { rightInset: number }) {
                 </div>
               )}
               {!!l?.pending && <span className="node-badge" title="Precisa de ti">{l.pending}</span>}
-              {l?.bubble && (st === 'work' || st === 'talk') && !isFocus && (
-                <div className={`node-caption ${st}`} key={l.bubble} style={{ ['--c' as string]: a.color }}>
-                  <i className="cap-wave" aria-hidden="true"><b /><b /><b /></i><span>{l.bubble}</span>
+              {(onCall ? call!.line : l?.bubble) && (st === 'work' || st === 'talk') && !isFocus && (
+                <div className={`node-caption ${st}`} key={onCall ? call!.line : l?.bubble} style={{ ['--c' as string]: a.color }}>
+                  <i className="cap-wave" aria-hidden="true"><b /><b /><b /></i><span>{onCall ? call!.line : l?.bubble}</span>
                 </div>
               )}
               {art && !isFocus && (

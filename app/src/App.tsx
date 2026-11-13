@@ -11,6 +11,8 @@ import { Onboarding } from './overlays/Onboarding.tsx';
 import { Inbox, Palette } from './overlays/Overlays.tsx';
 import { SettingsColumn } from './overlays/SettingsPage.tsx';
 import { Tour, tourDone } from './overlays/Tour.tsx';
+import { endCall } from './call.ts';
+import { useCallClock } from './chat/Call.tsx';
 import { Stage } from './stage/Stage.tsx';
 import { Face } from './ui/Face.tsx';
 import { Opening } from './overlays/Opening.tsx';
@@ -139,7 +141,7 @@ export function App() {
       <main className="main">
         <MapView rightInset={narrow ? 0 : colW} />
         {stage && <div className={`stage-slot ${livePanel ? 'live' : ''}`} style={{ right: narrow ? 0 : colW, ['--c' as string]: focus?.color }}>{stage}</div>}
-        {!focus && !ui.newAgent && !ui.newChannel && !ui.settings && <MapComposer />}
+        {!focus && !ui.newAgent && !ui.newChannel && !ui.settings && <><PhoneNudge /><MapComposer /></>}
         {column && (
           <div className="column-slot" data-tour="column" style={{ width: colW }}>
             {!narrow && <ColResize />}
@@ -158,10 +160,14 @@ export function App() {
 
 function TitleBar({ title, pending = 0 }: { title: string; pending?: number }) {
   const ui = useStore((s) => s.ui);
+  const call = useStore((s) => s.call);
+  const callAgent = useStore((s) => s.agents.find((a) => a.id === s.call?.agentId));
+  const clock = useCallClock(call?.since);
   const onboarded = useStore((s) => s.profile.onboarded);
   return (
     <header className={`titlebar ${isDesktop ? 'desktop' : ''} ${isMac ? 'mac' : 'win'}`}>
-      <div className="tb-left">{!isMac || !isDesktop ? <span className="tb-brand"><img src="./favicon.svg" alt="" width={18} />clipy</span> : null}</div>
+      <div className="tb-left">{!isMac || !isDesktop ? <span className="tb-brand"><img src="./favicon.svg" alt="" width={18} />clipy</span> : null}
+{call && callAgent && <button className="tb-call" onClick={() => openAgent(callAgent.id)} title="Voltar à chamada"><i />Chamada com {callAgent.name} · {clock}<span role="button" tabIndex={0} aria-label="Desligar" onClick={(e) => { e.stopPropagation(); endCall(); }}>Desligar</span></button>}</div>
       <div className="tb-crumb">clipy<span>—</span><b>{title}</b></div>
       {onboarded && (
         <div className="tb-right">
@@ -173,6 +179,26 @@ function TitleBar({ title, pending = 0 }: { title: string; pending?: number }) {
         </div>
       )}
     </header>
+  );
+}
+
+/** No mapa, enquanto não há nenhum telemóvel emparelhado: um convite discreto que leva ao QR. */
+function PhoneNudge() {
+  const [none, setNone] = useState(false);
+  const [gone, setGone] = useState(() => { try { return localStorage.getItem('clipy.phoneNudge') === '1'; } catch { return false; } });
+  useEffect(() => {
+    if (gone) return;
+    let off = false;
+    api<{ devices: unknown[] }>('GET', '/api/phone-access').then((r) => { if (!off) setNone(r.devices.length === 0); }).catch(() => undefined);
+    return () => { off = true; };
+  }, [gone]);
+  if (gone || !none) return null;
+  const dismiss = () => { setGone(true); try { localStorage.setItem('clipy.phoneNudge', '1'); } catch { /* sem storage */ } };
+  return (
+    <div className="phone-nudge" onPointerDown={(e) => e.stopPropagation()}>
+      <button className="phone-nudge-main" onClick={() => openSettings('telemovel')}><Icon name="phone" size={15} /><span><b>Leva os agentes contigo</b><em>Liga o telemóvel com um QR</em></span></button>
+      <button className="icon-btn" aria-label="Dispensar" onClick={dismiss}><Icon name="x" size={13} /></button>
+    </div>
   );
 }
 

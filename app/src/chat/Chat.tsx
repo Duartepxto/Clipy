@@ -2,8 +2,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Agent, Item } from '../../../shared/types.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon } from '../ui/Icon.tsx';
+import { startCall } from '../call.ts';
 import { closeFocus, loadThread, sendMessage, setColW, setThread, useStore } from '../store.ts';
 import { ToolRail } from '../agent/Tools.tsx';
+import { CallBar, CallView } from './Call.tsx';
 import { Composer } from './Composer.tsx';
 import { Approval, ArtifactCard, Question, AssistantText, group, Handoff, Notice, ProposalCard, Thinking, ToolGroup, TurnMeta, UserMsg } from './Items.tsx';
 
@@ -40,6 +42,10 @@ export function ChatColumn({ agent }: { agent: Agent }) {
   const st = live?.state || 'idle';
   const toolSteps = useStore((s) => s.settings.toolSteps);
   const wide = useStore((s) => s.ui.colW) > 600;
+  const call = useStore((s) => s.call);
+  const mine2 = call?.agentId === agent.id;
+  const [chatOn, setChatOn] = useState(false); // numa chamada: ver a conversa em vez do ecrã de voz
+  useEffect(() => { if (!mine2) setChatOn(false); }, [mine2]);
 
   return (
     <aside className="column" aria-label={`Conversa com ${agent.name}`}>
@@ -56,6 +62,7 @@ export function ChatColumn({ agent }: { agent: Agent }) {
               <em className={st}> · {live?.label || STATE_TEXT[st]}</em>
             </span>
           </div>
+          <button className={`icon-btn call-start ${mine2 ? 'live' : ''}`} title={mine2 ? 'Voltar à chamada' : `Ligar a ${agent.name} (falar)`} onClick={() => (mine2 ? setChatOn(false) : startCall(agent.id))} disabled={!!call && !mine2}><Icon name="call" size={15} /></button>
           <button className="icon-btn" title={wide ? 'Chat mais pequeno' : 'Chat maior'} onClick={() => setColW(wide ? 420 : 780)}><Icon name={wide ? 'zoomOut' : 'fit'} size={15} /></button>
           <button className="icon-btn" title="Fechar" onClick={closeFocus}><Icon name="x" size={15} /></button>
         </div>
@@ -80,7 +87,8 @@ export function ChatColumn({ agent }: { agent: Agent }) {
         )}
       </header>
 
-      <div className="col-body" ref={scroller} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
+      {mine2 && !chatOn && <CallView agent={agent} onChat={() => setChatOn(true)} />}
+      <div className="col-body" hidden={mine2 && !chatOn} ref={scroller} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
         {!items.length && (
           <div className="empty-chat">
             <Face shape={agent.shape} color={agent.color} size={96} state={st} />
@@ -116,7 +124,8 @@ export function ChatColumn({ agent }: { agent: Agent }) {
         )}
       </div>
 
-      <Composer agent={agent} threadId={threadId} running={running} />
+      {mine2 && chatOn && <CallBar agent={agent} onCall={() => setChatOn(false)} />}
+      <div hidden={mine2 && !chatOn} className="call-hide"><Composer agent={agent} threadId={threadId} running={running} /></div>
     </aside>
   );
 }

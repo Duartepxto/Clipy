@@ -40,6 +40,7 @@ let state: State = {
 };
 const subs = new Set<() => void>();
 export const getState = () => state;
+export const subscribeStore = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 function set(p: Partial<State> | ((s: State) => Partial<State>)) {
   state = { ...state, ...(typeof p === 'function' ? p(state) : p) };
   subs.forEach((f) => f());
@@ -216,11 +217,11 @@ export function pickThread(agentId: string, threadId: string | null) {
   if (threadId) void loadItems(threadId, true);
 }
 
-export async function sendMessage(key: string, text: string) {
+export async function sendMessage(key: string, text: string, voice = false) {
   const s = state;
   const ch = channelOf(s, key);
   if (ch) { await call('POST', `/api/channels/${ch.id}/post`, { text }); return; }
-  const r = await call<{ threadId: string }>('POST', '/api/send', { agentId: key, text, threadId: threadOf(s, key) });
+  const r = await call<{ threadId: string }>('POST', '/api/send', { agentId: key, text, threadId: threadOf(s, key), voice });
   if (r.threadId && threadOf(state, key) !== r.threadId) pickThread(key, r.threadId);
 }
 export const stopRun = (threadId: string) => call('POST', `/api/threads/${threadId}/stop`);

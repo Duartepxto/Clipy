@@ -14,6 +14,7 @@ import { authenticate, claimPairing, createPairingCode, formatCode, listDevices,
 import { sendFile } from './files.ts';
 import { pendingItems, send } from './runtime.ts';
 import { db, findAgent } from './store.ts';
+import { hasTranscriptionKey, transcribe } from './voice.ts';
 
 export const PHONE_PORT = Number(process.env.CLIPY_PHONE_PORT) || 8878;
 
@@ -75,6 +76,7 @@ export async function createPairing(): Promise<{ code: string; display: string; 
 let phone: Server | null = null;
 let phoneDirectory: string | null = null;
 export function setPhoneDir(dir: string | null) { phoneDirectory = dir; }
+export const phoneDir = () => phoneDirectory;
 let stopBus: (() => void) | null = null;
 
 const json = (res: ServerResponse, data: unknown, status = 200) => {
@@ -84,10 +86,10 @@ const bearer = (req: IncomingMessage, url: URL) => {
   const h = req.headers.authorization;
   return h?.startsWith('Bearer ') ? h.slice(7) : url.searchParams.get('token');
 };
-const readBody = (req: IncomingMessage) => new Promise<any>((ok, fail) => {
+const readBody = (req: IncomingMessage, limit = 100_000) => new Promise<any>((ok, fail) => {
   let s = '';
   req.setEncoding('utf8');
-  req.on('data', (d) => { s += d; if (s.length > 100_000) req.destroy(); });
+  req.on('data', (d) => { s += d; if (s.length > limit) req.destroy(); });
   req.on('end', () => { try { ok(s ? JSON.parse(s) : {}); } catch { fail(new PairError('JSON inválido')); } });
   req.on('error', fail);
 });
@@ -107,7 +109,9 @@ export async function startPhone(): Promise<void> {
       if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/p/')) {
         const device = authenticate(bearer(req, url));
         if (!device) return json(res, { error: 'sem sessão' }, 401);
-        if (url.pathname === '/p/me') return json(res, { device, name: db.profile.name, version: 1 });
+        if (url.pathname === '/p/me') return json(res, { device, name: db.profile.name, version: 1, voice: hasTranscriptionKey() });
+        // a voz do telemóvel: áudio curto (WAV) transcrito no computador, com a chave dele
+        if (url.pathname === '/p/transcribe' && req.method === 'POST') return json(res, await transcribe(await readBody(req, 12_000_000)));
         if (url.pathname === '/api/snapshot' && req.method === 'GET') return json(res, await phoneSnapshot());
         if (url.pathname === '/api/pending' && req.method === 'GET') return json(res, pendingItems());
         if (url.pathname === '/api/send' && req.method === 'POST') {
@@ -116,7 +120,7 @@ export async function startPhone(): Promise<void> {
           const text = String(b.text || '').trim().slice(0, 20_000);
           if (!findAgent(String(b.agentId || ''))) return json(res, { error: 'agente não encontrado' }, 404);
           if (!text) return json(res, { error: 'mensagem vazia' }, 400);
-          const t = send(b.agentId, text, { threadId: typeof b.threadId === 'string' ? b.threadId : null, files: [] });
+          const t = send(b.agentId, text, { threadId: typeof b.threadId === 'string' ? b.threadId : null, files: [], voice: b.voice === true });
           return json(res, { threadId: t.id });
         }
         if (!ALLOWED.some(([m, re]) => m === req.method && re.test(url.pathname))) return json(res, { error: 'não permitido' }, 404);

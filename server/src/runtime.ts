@@ -312,7 +312,13 @@ export function sweepArchive() {
   if (n) save();
 }
 
-export interface SendOpts { threadId?: string | null; files?: string[]; from?: string; origin?: Thread['origin'] }
+export interface SendOpts { threadId?: string | null; files?: string[]; from?: string; origin?: Thread['origin']; voice?: boolean }
+
+/** Numa chamada de voz o agente responde como quem fala: curto, sem formatação. A transcrição guarda só o que foi dito. */
+const VOICE_HINT = [
+  '(Chamada de voz: responde como se estivesses a falar: frases curtas e naturais, sem markdown, listas, tabelas, código nem emojis,',
+  'no máximo três frases, a menos que te peçam mais. Se precisares de fazer trabalho, diz numa frase o que vais fazer e faz.)',
+].join(' ') + '\n\n';
 
 /** Envia uma mensagem a um agente. Cria uma conversa nova se não houver. */
 export function send(agentId: string, text: string, o: SendOpts = {}): Thread {
@@ -322,15 +328,16 @@ export function send(agentId: string, text: string, o: SendOpts = {}): Thread {
   if (!thread) thread = createThread(agentId, text, o.origin);
   addItem(thread.id, { kind: 'user', text, from: o.from, files: o.files?.length ? o.files : undefined });
   const run = ensureRun(thread);
-  if (run.running) run.queue.push({ text, files: o.files || [] });
+  const prompt = o.voice ? VOICE_HINT + text : text;
+  if (run.running) run.queue.push({ text: prompt, files: o.files || [] });
   else if (activeRuns() >= db.settings.parallelThreads) {
     // vaga cheia: espera a sua vez (e o agente já aparece a trabalhar)
     run.running = true;
     run.held = true;
-    held.push({ run, text, files: o.files || [] });
+    held.push({ run, text: prompt, files: o.files || [] });
     getLive(run.agentId).label = 'na fila';
     refreshLive(run.agentId);
-  } else startTurn(run, text, o.files || []);
+  } else startTurn(run, prompt, o.files || []);
   return thread;
 }
 

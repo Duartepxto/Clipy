@@ -1,5 +1,6 @@
 // Estado da app: espelho do servidor (via WebSocket) + estado de interface.
 import { useRef, useSyncExternalStore } from 'react';
+import type { CallInfo } from '../../shared/call-controller.ts';
 import type { Agent, Artifact, Channel, EngineInfo, Item, Live, Profile, Proposal, Routine, ServerEvent, Settings, SystemKey, Team, Thread } from '../../shared/types.ts';
 
 export type Panel = SystemKey;
@@ -46,6 +47,8 @@ export interface State {
   host: { platform: string; home: string; version: string };
   items: Record<string, Item[]>;
   flows: Flow[];
+  /** chamada de voz em curso (o motor está em call.ts) */
+  call: CallInfo | null;
   ui: UiState;
 }
 
@@ -59,7 +62,7 @@ let state: State = {
   profile: { name: '', onboarded: false, createdAt: 0 },
   teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [], channels: [], settings: DEFAULT_CLIENT_SETTINGS, live: {}, engines: [],
   host: { platform: '', home: '', version: '' },
-  items: {}, flows: [],
+  items: {}, flows: [], call: null,
   ui: { colW: loadColW(), look: null, newChannel: false, channel: null, settingsTab: 'perfil', focus: null, panel: null, chatOpen: false, thread: {}, stage: null, palette: false, inbox: false, settings: false, newAgent: null, recipient: null, seen: loadSeen() },
 };
 
@@ -90,6 +93,7 @@ export function setUi(patch: Partial<UiState> | ((u: UiState) => Partial<UiState
   setState((s) => ({ ui: { ...s.ui, ...(typeof patch === 'function' ? patch(s.ui) : patch) } }));
 }
 const subscribe = (cb: () => void) => { subs.add(cb); return () => { subs.delete(cb); }; };
+export const subscribeStore = subscribe;
 
 function shallowEqual(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
@@ -140,7 +144,7 @@ function pushFlow(path: string[], color: string, kind: Flow['kind'], label: stri
 }
 
 // só em desenvolvimento: para testar e gravar as animações sem mandar mensagens reais
-if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as Record<string, unknown>).__clipy = { pushFlow, routeTo: (id: string) => routeTo(id), getState: () => state };
+if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as Record<string, unknown>).__clipy = { pushFlow, routeTo: (id: string) => routeTo(id), getState: () => state, setState };
 
 /** O caminho que um pedido faz no mapa: tu (Clipy) → Chief da equipa → agente. */
 function routeTo(agentId: string): string[] {
@@ -166,7 +170,7 @@ function flowFor(threadId: string, item: Item) {
 // ── Voz: lê as respostas dos agentes que têm "ler em voz alta" ligado ──
 const spoken = new Set<string>();
 function speakItem(threadId: string, item: Item) {
-  if (item.kind !== 'text' || item.streaming || spoken.has(item.id) || typeof speechSynthesis === 'undefined') return;
+  if (item.kind !== 'text' || item.streaming || spoken.has(item.id) || typeof speechSynthesis === 'undefined' || state.call) return;
   const t = state.threads.find((x) => x.id === threadId);
   const a = t && state.agents.find((x) => x.id === t.agentId);
   if (!a?.speak) return;
@@ -326,9 +330,9 @@ export function setThread(agentId: string, threadId: string | null) {
   setUi((u) => ({ thread: { ...u.thread, [agentId]: threadId } }));
 }
 
-export async function sendMessage(agentId: string, text: string, files: string[] = []) {
+export async function sendMessage(agentId: string, text: string, files: string[] = [], voice = false) {
   const threadId = state.ui.thread[agentId] ?? null;
-  const r = await api<{ threadId: string }>('POST', '/api/send', { agentId, threadId, text, files });
+  const r = await api<{ threadId: string }>('POST', '/api/send', { agentId, threadId, text, files, voice });
   if (r.threadId !== threadId) {
     setState((s) => ({ items: { ...s.items, [r.threadId]: s.items[r.threadId] || [] } }));
     setUi((u) => ({ thread: { ...u.thread, [agentId]: r.threadId } }));

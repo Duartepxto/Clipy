@@ -8,15 +8,17 @@ import { createChannel, postToChannel, removeChannel } from './channels.ts';
 import { bus } from './bus.ts';
 import { detectEngines } from './engines/index.ts';
 import { isSecretName, listDir, readText, safeJoin, sendFile } from './files.ts';
-import { createPairing, phoneAccess, startPhone, stopPhone } from './phone.ts';
+import * as android from './android.ts';
+import { createPairing, phoneAccess, phoneDir, startPhone, stopPhone } from './phone.ts';
 import { removeDevice } from './devices.ts';
 import { rescheduled, runRoutine } from './routines.ts';
 import { allLive, answer, answerQuestion, pendingItems, resetAgent, send, stop } from './runtime.ts';
 import { ensureCentral, newAgent, newTeam, seedStarter } from './seed.ts';
 import { db, DEFAULT_SETTINGS, findAgent, findTeam, findThread, HOME, logActivity, readActivity, readItems, readKeys, save, writeKeys } from './store.ts';
-import { id, now, writeAtomic } from './util.ts';
+import { HttpError, id, now, writeAtomic } from './util.ts';
+import { transcribe } from './voice.ts';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 const KEY_NAMES = ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY', 'GEMINI_API_KEY', 'GROQ_API_KEY'];
 export function publicSettings(): Settings {
@@ -30,11 +32,6 @@ export async function snapshot(): Promise<Snapshot> {
     artifacts: db.artifacts, proposals: db.proposals, routines: db.routines, channels: db.channels, settings: publicSettings(), live: allLive(),
     engines: await detectEngines(), host: { platform: platform(), home: homedir(), version: VERSION },
   };
-}
-
-class HttpError extends Error {
-  status: number;
-  constructor(status: number, msg: string) { super(msg); this.status = status; }
 }
 
 function body(req: IncomingMessage): Promise<any> {
@@ -280,39 +277,48 @@ on('PUT', '/api/agents/:id/file', async (req, res, [aid]) => {
   json(res, { ok: true });
 });
 
-// ── Ditado na nuvem: só se houver uma chave OpenAI; o áudio não fica guardado ──
-on('POST', '/api/transcribe', async (req, res) => {
-  const b = await body(req);
-  const key = readKeys().OPENAI_API_KEY || process.env.OPENAI_API_KEY;
-  if (!key) throw new HttpError(400, 'Falta a chave OpenAI (Clipy → Engines e chaves) para ditar neste computador.');
-  const audio = Buffer.from(String(b.audio || ''), 'base64');
-  if (audio.length < 800) throw new HttpError(400, 'Áudio demasiado curto.');
-  const form = new FormData();
-  form.append('file', new Blob([audio], { type: String(b.mime || 'audio/webm') }), 'ditado.webm');
-  form.append('model', 'gpt-4o-mini-transcribe');
-  if (b.lang) form.append('language', String(b.lang).slice(0, 2));
-  const r = await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form });
-  const out = await r.json().catch(() => ({})) as { text?: string; error?: { message?: string } };
-  if (!r.ok) throw new HttpError(502, out.error?.message || 'A transcrição falhou.');
-  json(res, { text: String(out.text || '').trim() });
-});
+// ── Ditado e chamadas na nuvem: só se houver uma chave OpenAI; o áudio não fica guardado ──
+on('POST', '/api/transcribe', async (req, res) => json(res, await transcribe(await body(req))));
 
-// ── Telemóvel: ecrã de um emulador/telemóvel Android ligado por adb ──
-const adb = (args: string[]) => new Promise<Buffer>((ok, bad) => {
-  execFile('adb', args, { timeout: 6000, maxBuffer: 24 * 1024 * 1024, encoding: 'buffer' }, (e, out) => (e ? bad(e) : ok(out)));
+// ── Telemóvel: emuladores e telemóveis Android ligados por adb ──
+const serialOf = (b: { serial?: unknown }) => String(b.serial || '');
+const apkPath = () => (phoneDir() ? join(phoneDir()!, 'clipy.apk') : '');
+on('GET', '/api/phone', async (_q, res) => json(res, { ...(await android.status()), clipyApk: !!apkPath() && existsSync(apkPath()) }));
+on('POST', '/api/phone/accel', async (_q, res) => json(res, await android.checkAccel()));
+on('GET', '/api/phone/screen', async (_q, res, _p, url) => {
+  const serial = url.searchParams.get('serial') || (await android.firstDevice()) || '';
+  try { const png = await android.screen(serial); res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store', 'Content-Length': png.length }).end(png); }
+  catch { throw new HttpError(404, 'sem telemóvel ligado'); }
 });
-on('GET', '/api/phone', async (_q, res) => {
+on('POST', '/api/phone/start', async (req, res) => {
+  const b = await body(req);
+  try { await android.startAvd(String(b.avd || '')); } catch (e) { throw new HttpError(400, (e as Error).message); }
+  json(res, await android.status(true));
+});
+on('POST', '/api/phone/stop', async (req, res) => {
+  await android.stopEmulator(serialOf(await body(req)));
+  json(res, await android.status(true));
+});
+on('POST', '/api/phone/input', async (req, res) => {
+  const b = await body(req);
+  try { await android.input(serialOf(b), b as android.PhoneInput); } catch (e) { throw new HttpError(400, (e as Error).message); }
+  json(res, { ok: true });
+});
+on('POST', '/api/phone/install', async (req, res) => {
+  try { await android.installApk(serialOf(await body(req)), apkPath()); } catch (e) { throw new HttpError(400, (e as Error).message); }
+  json(res, { ok: true });
+});
+// instala (se faltar), liga o acesso do telemóvel, emparelha e abre o Clipy no aparelho
+on('POST', '/api/phone/connect', async (req, res) => {
+  const serial = serialOf(await body(req));
   try {
-    const out = (await adb(['devices'])).toString('utf8').split(String.fromCharCode(10)).slice(1).map((l) => l.trim().split(/\s+/)).filter((p) => p[1] === 'device');
-    json(res, { adb: true, devices: out.map((p) => p[0]) });
-  } catch { json(res, { adb: false, devices: [] }); }
+    if (!phoneAccess().enabled) { await startPhone(); db.settings.phoneAccess = true; save(); bus.emit({ type: 'settings', settings: publicSettings() }); }
+    const pair = await createPairing();
+    const url = await android.openClipy(serial, pair.code, phoneAccess().port);
+    json(res, { ok: true, url });
+  } catch (e) { throw new HttpError(400, (e as Error).message); }
 });
-on('GET', '/api/phone/screen', async (_q, res) => {
-  try {
-    const png = await adb(['exec-out', 'screencap', '-p']);
-    res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store', 'Content-Length': png.length }).end(png);
-  } catch { throw new HttpError(404, 'sem telemóvel ligado'); }
-});
+on('POST', '/api/phone/create', (_q, res) => json(res, android.createEmulator()));
 
 on('GET', '/api/agents/:id/raw/*', (_q, res, [aid, rel]) => {
   const a = needAgent(aid);
@@ -416,7 +422,7 @@ on('POST', '/api/send', async (req, res) => {
   const text = String(b.text || '').trim();
   if (!text) throw new HttpError(400, 'mensagem vazia');
   const files = Array.isArray(b.files) ? b.files.filter((f: unknown) => typeof f === 'string' && isAbsolute(f as string) && existsSync(f as string)) : [];
-  const t = send(b.agentId, text, { threadId: b.threadId || null, files });
+  const t = send(b.agentId, text, { threadId: b.threadId || null, files, voice: b.voice === true });
   json(res, { threadId: t.id });
 });
 on('GET', '/api/threads/:id/items', (_q, res, [tid]) => json(res, readItems(tid)));

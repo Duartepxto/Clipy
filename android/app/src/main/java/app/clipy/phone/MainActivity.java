@@ -9,6 +9,9 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
@@ -21,20 +24,28 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+
 /**
  * O Clipy no telemóvel: uma janela para a app do telemóvel que o teu computador serve
  * (na rede de casa ou no Tailscale). Lembra-se do computador; se ele não responder,
- * mostra uma página própria em vez do erro do browser.
+ * mostra uma página própria em vez do erro do browser. Também dá à app duas coisas que
+ * um navegador não dá numa ligação http: reconhecimento de voz (para as chamadas com os
+ * agentes) e a câmara (para ler o QR do computador).
  */
 public class MainActivity extends Activity {
     private static final String SETUP = "file:///android_asset/setup.html";
     private static final String OFFLINE = "file:///android_asset/offline.html";
-    private static final int FILES = 7, MIC = 8;
+    private static final int FILES = 7, MIC = 8, CAM = 9, WEBPERM = 10;
 
     private WebView web;
     private SharedPreferences prefs;
     private ValueCallback<Uri[]> pendingFiles;
-    private PermissionRequest pendingPermission;
+    private PermissionRequest pendingWebPermission;
+    private SpeechRecognizer recognizer;
+    private String pendingListenLang;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -51,7 +62,7 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(true);
-        s.setUserAgentString(s.getUserAgentString() + " ClipyAndroid/0.3");
+        s.setUserAgentString(s.getUserAgentString() + " ClipyAndroid/0.4");
         web.addJavascriptInterface(new Bridge(), "ClipyAndroid");
 
         web.setWebViewClient(new WebViewClient() {
@@ -86,20 +97,28 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPermissionRequest(PermissionRequest req) {
-                // só o microfone (ditado), e só do computador emparelhado
+                // a câmara só serve as páginas da própria app (ler o QR); o microfone, só o do computador emparelhado
                 runOnUiThread(() -> {
-                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                        req.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
-                    } else {
-                        pendingPermission = req;
-                        requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, MIC);
+                    boolean own = req.getOrigin() != null && "file".equals(req.getOrigin().getScheme());
+                    ArrayList<String> grant = new ArrayList<>(), need = new ArrayList<>();
+                    for (String r : req.getResources()) {
+                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) { grant.add(r); if (!has(Manifest.permission.RECORD_AUDIO)) need.add(Manifest.permission.RECORD_AUDIO); }
+                        else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r) && own) { grant.add(r); if (!has(Manifest.permission.CAMERA)) need.add(Manifest.permission.CAMERA); }
                     }
+                    if (grant.isEmpty()) { req.deny(); return; }
+                    if (need.isEmpty()) { req.grant(grant.toArray(new String[0])); return; }
+                    pendingWebPermission = req;
+                    requestPermissions(need.toArray(new String[0]), WEBPERM);
                 });
             }
         });
 
         if (state != null) web.restoreState(state);
         else open(getIntent());
+    }
+
+    private boolean has(String perm) {
+        return Build.VERSION.SDK_INT < 23 || checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED;
     }
 
     /** Abre o que o link pede (clipy://pair), o computador guardado, ou o ecrã de ligar. */
@@ -121,6 +140,49 @@ public class MainActivity extends Activity {
         prefs.edit().putString("server", u).apply();
         String c = code == null ? "" : code.replaceAll("[^A-Za-z0-9]", "").toUpperCase();
         web.loadUrl(u + "/" + (c.isEmpty() ? "" : "#pair=" + c));
+    }
+
+    // ── reconhecimento de voz (chamadas) ──
+    private void js(String code) { web.post(() -> web.evaluateJavascript(code, null)); }
+    private void heard(String text, boolean fin) { js("window.__clipyHeard && window.__clipyHeard(" + JSONObject.quote(text) + "," + fin + ")"); }
+    private void listenEnd(String why) { js("window.__clipyListenEnd && window.__clipyListenEnd(" + JSONObject.quote(why) + ")"); }
+
+    private void startListening(String lang) {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { listenEnd("unavailable"); return; }
+        if (!has(Manifest.permission.RECORD_AUDIO)) { pendingListenLang = lang; requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, MIC); return; }
+        stopListening();
+        recognizer = SpeechRecognizer.createSpeechRecognizer(this);
+        recognizer.setRecognitionListener(new RecognitionListener() {
+            @Override public void onReadyForSpeech(Bundle p) { }
+            @Override public void onBeginningOfSpeech() { }
+            @Override public void onRmsChanged(float v) { }
+            @Override public void onBufferReceived(byte[] b) { }
+            @Override public void onEndOfSpeech() { }
+            @Override public void onEvent(int t, Bundle b) { }
+            @Override public void onPartialResults(Bundle b) {
+                ArrayList<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (r != null && !r.isEmpty()) heard(r.get(0), false);
+            }
+            @Override public void onResults(Bundle b) {
+                ArrayList<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (r != null && !r.isEmpty()) heard(r.get(0), true);
+                listenEnd("ok");
+            }
+            @Override public void onError(int e) {
+                // 7 sem resultado · 6 silêncio · 8 ocupado · 9 sem permissão · 2/1 rede · 12/13 língua não suportada
+                listenEnd(e == 9 ? "permission" : e == 8 ? "busy" : (e == 12 || e == 13) ? "unavailable" : "none");
+            }
+        });
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        recognizer.startListening(i);
+    }
+
+    private void stopListening() {
+        if (recognizer != null) { try { recognizer.cancel(); recognizer.destroy(); } catch (Exception ignored) { } recognizer = null; }
     }
 
     @Override
@@ -152,10 +214,23 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
-        if (req == MIC && pendingPermission != null) {
-            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) pendingPermission.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
-            else pendingPermission.deny();
-            pendingPermission = null;
+        boolean ok = res.length > 0;
+        for (int r : res) if (r != PackageManager.PERMISSION_GRANTED) ok = false;
+        if (req == WEBPERM && pendingWebPermission != null) {
+            PermissionRequest p = pendingWebPermission;
+            pendingWebPermission = null;
+            if (ok) {
+                ArrayList<String> g = new ArrayList<>();
+                for (String r : p.getResources()) {
+                    if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r) && has(Manifest.permission.RECORD_AUDIO)) g.add(r);
+                    if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r) && has(Manifest.permission.CAMERA)) g.add(r);
+                }
+                if (g.isEmpty()) p.deny(); else p.grant(g.toArray(new String[0]));
+            } else p.deny();
+        } else if (req == MIC && pendingListenLang != null) {
+            String lang = pendingListenLang;
+            pendingListenLang = null;
+            if (ok) startListening(lang); else listenEnd("permission");
         }
     }
 
@@ -163,6 +238,12 @@ public class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         web.saveState(out);
+    }
+
+    @Override
+    protected void onDestroy() {
+        stopListening();
+        super.onDestroy();
     }
 
     @Override
@@ -179,5 +260,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void forget() {
             runOnUiThread(() -> { prefs.edit().remove("server").apply(); web.clearHistory(); web.loadUrl(SETUP); });
         }
+        /** Começa a ouvir uma frase; o resultado volta por window.__clipyHeard e __clipyListenEnd. */
+        @JavascriptInterface public void listen(String lang) { runOnUiThread(() -> startListening(lang)); }
+        @JavascriptInterface public void cancel() { runOnUiThread(MainActivity.this::stopListening); }
     }
 }

@@ -7,27 +7,38 @@
 <link rel="stylesheet" href="clipy.css">
 </head>
 <body>
-<main>
+<main id="main">
   <svg class="clip" viewBox="-60 -60 120 270" aria-hidden="true"><path d="M -10 130 L -10 0 A 10 10 0 0 1 10 0 L 10 175 A 23 23 0 0 1 -36 175 L -36 0 A 36 36 0 0 1 36 0 L 36 120" /></svg>
   <h1>Liga ao teu computador</h1>
-  <p class="lead">No Clipy do computador abre <b>Definições → Telemóvel</b> e carrega em <b>Emparelhar</b>.</p>
+  <p class="lead">No Clipy do computador abre <b>Definições → Telemóvel</b> e carrega em <b>Emparelhar</b>. Aparece um QR.</p>
 
-  <ol class="steps">
-    <li><span>1</span><div><b>Lê o QR “App Android”</b> com a câmara do telemóvel. Abre já aqui, ligado.</div></li>
-    <li><span>2</span><div><b>Ou escreve</b> o endereço e o código que aparecem por baixo do QR.</div></li>
-  </ol>
+  <button id="scan" type="button" class="big">Ler o QR com a câmara</button>
 
-  <form id="f" autocomplete="off">
-    <label><span>Endereço</span><input id="u" inputmode="url" placeholder="192.168.1.20:8878" autocapitalize="off" spellcheck="false"></label>
-    <label><span>Código</span><input id="c" placeholder="ABCD-1234" autocapitalize="characters" spellcheck="false" maxlength="9"></label>
-    <button type="submit">Ligar</button>
-    <p class="err" id="err" hidden></p>
-  </form>
+  <details>
+    <summary>Escrever à mão</summary>
+    <form id="f" autocomplete="off">
+      <label><span>Endereço do computador</span><input id="u" inputmode="url" placeholder="192.168.1.20:8878" autocapitalize="off" spellcheck="false"></label>
+      <label><span>Código</span><input id="c" placeholder="ABCD-1234" autocapitalize="characters" spellcheck="false" maxlength="9"></label>
+      <button type="submit">Ligar</button>
+      <p class="err" id="err" hidden></p>
+    </form>
+  </details>
 
-  <p class="foot">O telemóvel tem de estar na mesma rede Wi-Fi, ou no teu Tailscale para quando estás fora de casa.</p>
+  <p class="foot">O telemóvel tem de estar na mesma rede Wi-Fi do computador, ou no teu Tailscale para quando estás fora de casa.</p>
 </main>
+
+<div id="cam" class="cam" hidden>
+  <video id="v" playsinline muted></video>
+  <div class="cam-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <p id="hint" class="cam-hint">Aponta ao QR do computador</p>
+  <button id="close" type="button" class="ghost cam-close">Cancelar</button>
+</div>
+<canvas id="cv" hidden></canvas>
+
+<script src="jsqr.js"></script>
 <script>
-  const f = document.getElementById('f'), u = document.getElementById('u'), c = document.getElementById('c'), err = document.getElementById('err');
+  const $ = (id) => document.getElementById(id);
+  const f = $('f'), u = $('u'), c = $('c'), err = $('err');
   try { const s = window.ClipyAndroid && ClipyAndroid.server(); if (s) u.value = s.replace(/^https?:\/\//, ''); } catch (e) {}
   c.addEventListener('input', () => { const v = c.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); c.value = v.length > 4 ? v.slice(0, 4) + '-' + v.slice(4) : v; });
   f.addEventListener('submit', (e) => {
@@ -36,8 +47,43 @@
     if (!addr) { err.textContent = 'Falta o endereço do computador.'; err.hidden = false; u.focus(); return; }
     if (code.length !== 8) { err.textContent = 'O código tem 8 letras e números.'; err.hidden = false; c.focus(); return; }
     err.hidden = true;
-    document.querySelector('button').textContent = 'A ligar…';
+    f.querySelector('button').textContent = 'A ligar…';
     if (window.ClipyAndroid) ClipyAndroid.connect(addr, code);
+  });
+
+  // ── ler o QR: o do "App Android" (clipy://pair…) ou o do navegador (http://…/#pair=CÓDIGO) ──
+  function parse(text) {
+    try {
+      const t = String(text).trim();
+      if (/^clipy:/i.test(t)) { const q = new URLSearchParams(t.slice(t.indexOf('?') + 1)); const a = q.get('u'), k = q.get('c'); if (a && k) return { url: a, code: k }; }
+      const m = /^(https?:\/\/[^\s#]+?)\/?#pair=([A-Za-z0-9-]+)/.exec(t);
+      if (m) return { url: m[1], code: m[2] };
+    } catch (e) {}
+    return null;
+  }
+  let stream = null, timer = 0;
+  const stop = () => { clearInterval(timer); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $('cam').hidden = true; $('main').hidden = false; };
+  $('close').addEventListener('click', stop);
+  $('scan').addEventListener('click', async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { err.textContent = 'Esta app não consegue abrir a câmara. Escreve o endereço e o código.'; err.hidden = false; document.querySelector('details').open = true; return; }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false });
+    } catch (e) { err.textContent = 'Permite a câmara para ler o QR, ou escreve o endereço e o código.'; err.hidden = false; document.querySelector('details').open = true; return; }
+    const v = $('v'); v.srcObject = stream; await v.play();
+    $('main').hidden = true; $('cam').hidden = false; $('hint').textContent = 'Aponta ao QR do computador';
+    const cv = $('cv'), ctx = cv.getContext('2d', { willReadFrequently: true });
+    timer = setInterval(() => {
+      if (!v.videoWidth) return;
+      const w = 640, h = Math.round((v.videoHeight / v.videoWidth) * w);
+      cv.width = w; cv.height = h; ctx.drawImage(v, 0, 0, w, h);
+      const r = jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
+      if (!r) return;
+      const p = parse(r.data);
+      if (!p) { $('hint').textContent = 'Esse QR não é do Clipy. Usa o de Definições → Telemóvel.'; return; }
+      clearInterval(timer); $('hint').textContent = 'A ligar…';
+      stream.getTracks().forEach((t) => t.stop());
+      if (window.ClipyAndroid) ClipyAndroid.connect(p.url, p.code);
+    }, 140);
   });
 </script>
 </body>

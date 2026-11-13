@@ -127,53 +127,5 @@ export function EditorPanel({ agent }: { agent: Agent }) {
   );
 }
 
-// ── Telemóvel: o ecrã de um emulador ou telemóvel Android (via adb) ──
-export function PhonePanel({ agent }: { agent: Agent }) {
-  const [info, setInfo] = useState<{ adb: boolean; devices: string[] } | null>(null);
-  const [tick, setTick] = useState(0);
-  const [shot, setShot] = useState<string | null>(null);
-  useEffect(() => {
-    let off = false;
-    const load = () => api<{ adb: boolean; devices: string[] }>('GET', '/api/phone').then((r) => { if (!off) setInfo(r); }).catch(() => { if (!off) setInfo({ adb: false, devices: [] }); });
-    void load();
-    const t = setInterval(load, 6000);
-    return () => { off = true; clearInterval(t); };
-  }, [tick]);
-  const on = !!info?.devices.length;
-  useEffect(() => {
-    if (!on) { setShot(null); return; }
-    let off = false, url: string | null = null;
-    const frame = async () => {
-      try {
-        const r = await fetch(`/api/phone/screen?t=${Date.now()}`);
-        if (!r.ok || off) return;
-        const next = URL.createObjectURL(await r.blob());
-        if (off) { URL.revokeObjectURL(next); return; }
-        if (url) URL.revokeObjectURL(url);
-        url = next; setShot(next);
-      } catch { /* sem ecrã desta vez */ }
-    };
-    void frame();
-    const t = setInterval(frame, 1400);
-    return () => { off = true; clearInterval(t); if (url) URL.revokeObjectURL(url); };
-  }, [on]);
-  return (
-    <Panel icon="phone" kicker="Telemóvel" title={on ? info!.devices[0] : info === null ? 'A procurar…' : 'Nenhum ligado'} fill
-      actions={<button className="btn sm ghost" onClick={() => setTick((n) => n + 1)}>Procurar</button>}>
-      <div className="phone-stage">
-        <div className={`phone-frame ${on ? 'live' : ''}`}>
-          <i className="phone-notch" />
-          {shot ? <img src={shot} alt="Ecrã do telemóvel" /> : <div className="phone-empty"><Icon name="phone" size={30} /><span>{info === null ? 'A procurar…' : 'Sem telemóvel ligado'}</span></div>}
-        </div>
-        {!on && info && (
-          <div className="phone-help">
-            <b>{info.adb ? 'Nenhum telemóvel ou emulador a correr.' : 'O adb não está instalado.'}</b>
-            <p>{info.adb
-              ? 'Liga um telemóvel Android com depuração USB, ou abre um emulador no Android Studio. Quando aparecer, o ecrã dele fica aqui ao vivo.'
-              : 'Instala as “platform-tools” do Android (traz o adb) e liga um telemóvel ou emulador. Depois carrega em Procurar.'}</p>
-          </div>
-        )}
-      </div>
-    </Panel>
-  );
-}
+// ── Telemóvel: emulador Android dentro da app (agent/Emulator.tsx) ──
+export { PhonePanel } from './Emulator.tsx';

@@ -40,7 +40,10 @@ jobs:
       - name: App Android (já compilada em phone/public)
         if: matrix.target == 'win'
         shell: bash
-        run: cp phone/public/clipy.apk "release/Clipy-Android-${GITHUB_REF_NAME#v}.apk" 2>/dev/null || cp phone/public/clipy.apk release/Clipy-Android.apk
+        run: |
+          cp phone/public/clipy.apk "release/Clipy-Android-${GITHUB_REF_NAME#v}.apk" 2>/dev/null || true
+          # nome fixo, para o QR do site apontar sempre para a última versão
+          cp phone/public/clipy.apk release/Clipy-Android.apk
       - uses: actions/upload-artifact@v4
         with:
           name: clipy-${{ matrix.target }}

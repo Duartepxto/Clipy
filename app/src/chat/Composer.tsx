@@ -86,7 +86,7 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
   const base = useRef('');
   const SR = (window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition
     || (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition;
-  const hasKey = useStore((s) => !!s.settings.keys?.OPENAI_API_KEY);
+  const hasKey = useStore((s) => !!(s.settings.keys?.OPENAI_API_KEY || s.settings.keys?.GROQ_API_KEY));
   const [transcribing, setTranscribing] = useState(false);
   const media = useRef<MediaRecorder | null>(null);
   const stopDictation = () => { rec.current?.stop(); if (media.current?.state === 'recording') media.current.stop(); };
@@ -119,7 +119,7 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
     setErr(null);
     if (!SR) {
       if (hasKey) void cloudDictate();
-      else setErr('Para ditar nesta app, junta uma chave OpenAI em Clipy → Engines e chaves.');
+      else setErr('Para ditar nesta app, junta uma chave OpenAI ou Groq em Definições → Chaves.');
       return;
     }
     const r = new SR();
@@ -132,7 +132,7 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
     };
     r.onerror = (e) => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') setErr('Permite o microfone para poderes ditar.');
-      else if (e.error === 'network') { if (hasKey) { setErr(null); void cloudDictate(); } else setErr('O reconhecimento de voz não está disponível aqui. Junta uma chave OpenAI em Clipy → Engines e chaves para ditar.'); }
+      else if (e.error === 'network') { if (hasKey) { setErr(null); void cloudDictate(); } else setErr('O reconhecimento de voz não está disponível aqui. Junta uma chave OpenAI ou Groq em Definições → Chaves para ditar.'); }
       else if (e.error !== 'no-speech' && e.error !== 'aborted') setErr(`Ditado: ${e.error}`);
     };
     r.onend = () => { setListening(false); rec.current = null; };

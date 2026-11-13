@@ -91,10 +91,10 @@ function Engines() {
 // ── Chaves ──
 const KEYS: { name: string; label: string; hint: string; group: 'engines' | 'voz' }[] = [
   { name: 'ANTHROPIC_API_KEY', label: 'Anthropic', hint: 'Claude Code com chave em vez de subscrição', group: 'engines' },
-  { name: 'OPENAI_API_KEY', label: 'OpenAI', hint: 'modelos OpenAI no OpenCode e o ditado', group: 'engines' },
+  { name: 'OPENAI_API_KEY', label: 'OpenAI', hint: 'modelos OpenAI no OpenCode e a voz (ditado e chamadas)', group: 'engines' },
   { name: 'OPENROUTER_API_KEY', label: 'OpenRouter', hint: 'muitos modelos com uma só chave', group: 'engines' },
   { name: 'GEMINI_API_KEY', label: 'Google Gemini', hint: 'modelos Gemini no OpenCode', group: 'engines' },
-  { name: 'GROQ_API_KEY', label: 'Groq', hint: 'inferência rápida', group: 'engines' },
+  { name: 'GROQ_API_KEY', label: 'Groq', hint: 'inferência rápida e voz grátis (ditado e chamadas)', group: 'engines' },
 ];
 function KeyRow({ k }: { k: typeof KEYS[number] }) {
   const set = useStore((s) => !!s.settings.keys[k.name]);

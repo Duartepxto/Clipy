@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.4.0 — falar, emulador e ligação por QR · 2026-11-13
+
+### Adicionado
+- **Chamada de voz com os agentes**, no computador e no telemóvel. Falas, o agente responde em voz alta frase a frase (sem esperar pelo fim), por baixo dele aparece a legenda no mapa e a barra de cima mostra a chamada (com "Desligar"). Pede aprovações e perguntas em voz alta e respondes a falar ("sim", "não", "sempre", ou a opção). Podes silenciar, cortar-lhe a palavra e passar da chamada à conversa sem desligar. O agente responde curto e sem formatação (a transcrição guarda só o que disseste).
+  - Android: reconhecimento de voz do próprio telemóvel, sem chaves.
+  - Computador: grava, deteta o silêncio e transcreve com uma chave **OpenAI ou Groq** (a Groq tem plano grátis). O Electron não traz reconhecimento de voz próprio; o ditado usa o mesmo caminho.
+- **Emulador Android dentro da app**: o ícone do telemóvel no agente abre um emulador (ou um telemóvel por USB). Arranca sem janela, mostra o ecrã a atualizar, deixa tocar e deslizar com o rato, tem Voltar/Início/Recentes/Ligar, escrever texto, **instalar o Clipy** no aparelho e **ligá-lo** a este computador num clique. Se não houver emulador, cria um Pixel 8 com Android 15 (descarrega as ferramentas e o sistema da Google, só quando carregas em "Criar emulador").
+- **A app Android lê o QR com a câmara** para se ligar ao computador, sem escrever nada; aceita o QR "App Android" e o do navegador. Pede à Google o reconhecimento de voz e a câmara só quando precisa.
+- **Convite no mapa** "Leva os agentes contigo" enquanto não há nenhum telemóvel emparelhado, que abre o QR. **QR no site** para descarregar a app Android.
+- A release passa a anexar também `Clipy-Android.apk` (nome fixo, para o QR do site apontar sempre para a última).
+
+### Corrigido
+- O painel do telemóvel nunca encontrava o `adb` quando este não estava no PATH (o caso normal no Windows): agora procura o SDK do Android Studio.
+- Aprovar por voz, ler erros e pedidos em voz alta e cortar a palavra têm testes (18 no total).
+
 ## v0.3.0 — a app arrumada · 2026-11-11
 
 ### Adicionado

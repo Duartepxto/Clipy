@@ -107,3 +107,9 @@ export function firstSentence(s: string, n = 90): string {
   const m = clean.match(/^(.+?[.!?])(\s|$)/);
   return truncate(m ? m[1] : clean, n);
 }
+
+/** Erro com código HTTP: as rotas da API devolvem-no tal como está. */
+export class HttpError extends Error {
+  status: number;
+  constructor(status: number, msg: string) { super(msg); this.status = status; }
+}

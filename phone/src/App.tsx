@@ -1,3 +1,4 @@
+import { CallLayer } from './CallScreen.tsx';
 import { useEffect, useMemo, useState } from 'react';
 import type { Agent, Team } from '../../shared/types.ts';
 import { Face } from '../../app/src/ui/Face.tsx';
@@ -188,6 +189,7 @@ export function App() {
             {view.kind === 'approvals' && <Approvals />}
             {view.kind === 'chat' && <Chat key={view.key} cid={view.key} />}
             {view.kind === 'settings' && <Settings />}
+            <CallLayer />
           </>
         )}
       </div>

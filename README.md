@@ -83,10 +83,24 @@ dados e sobre. Cada página abre na coluna; nada abre por cima do mapa.
 
 <p align="center"><img src="docs/media/settings.gif" alt="As definições a rodar à volta do Clipy, cada uma a abrir na coluna" width="780"></p>
 
+### Fala com eles
+
+O ícone do telefone no chat liga uma **chamada de voz**: falas, o agente responde em voz alta
+à medida que escreve, com a legenda por baixo dele no mapa. Quando precisa de ti lê o pedido e
+tu dizes "sim", "não" ou "sempre". Podes silenciar, cortar-lhe a palavra e ver a conversa sem
+desligar. No Android usa o reconhecimento de voz do telemóvel; no computador transcreve com uma
+chave OpenAI ou Groq (a Groq é grátis) em **Definições → Chaves**.
+
+### Um Android dentro da app
+
+O ícone do telemóvel no agente abre um **emulador Android** (ou o teu telemóvel por USB): vês o
+ecrã, tocas e deslizas com o rato, instalas o Clipy e ligas o aparelho ao computador num clique.
+Se não tens emulador, o Clipy cria um Pixel 8 com Android 15 quando lhe pedires.
+
 ### Contigo, no bolso
 
 Em **Definições → Telemóvel**, o computador mostra-te um QR para instalar a **app Android**
-(é ele que a serve) e outro para a ligar. No iPhone, a mesma app abre no navegador e fica no
+(é ele que a serve) e outro para a ligar: a app lê-o com a câmara, sem escreveres nada. No iPhone, a mesma app abre no navegador e fica no
 ecrã principal. Equipas, canais, conversas e aprovações, sem lojas nem contas: fala diretamente
 com o teu computador, em casa ou pelo Tailscale, com uma chave por aparelho que revogas quando
 quiseres.
@@ -191,7 +205,8 @@ serve a app, a APK e um subconjunto pequeno da API, sempre com a chave do aparel
 |---|---|
 | v0.1 · marca | Nome, logótipo, tokens, personagens de partículas |
 | v0.2 · a app | Mapa, revólver, chat, aprovações, canais, telemóvel (PWA), site e trailer |
-| **v0.3 · arrumada** | Um só desenho para todos os painéis, definições à volta do Clipy, ferramentas no lugar do agente, envios em partículas, app Android, ícones novos, site novo |
+| v0.3 · arrumada | Um só desenho para todos os painéis, definições à volta do Clipy, ferramentas no lugar do agente, envios em partículas, app Android, ícones novos, site novo |
+| **v0.4 · voz e emulador** | Chamadas de voz com os agentes, emulador Android na app, app Android que lê o QR, convite para ligar o telemóvel |
 | a seguir | Notificações push, Live Activities, Codex e mais engines, trailer novo |
 
 O detalhe de cada versão está no [CHANGELOG](CHANGELOG.md).
@@ -199,3 +214,4 @@ O detalhe de cada versão está no [CHANGELOG](CHANGELOG.md).
 ## Licença
 
 Apache-2.0. Fontes (Bricolage Grotesque, Geist, Geist Mono) sob SIL OFL 1.1, em `brand/fonts/`.
+A app Android inclui o [jsQR](https://github.com/cozmo/jsQR) (Apache-2.0) para ler o QR.

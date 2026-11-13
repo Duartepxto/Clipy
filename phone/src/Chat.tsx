@@ -3,6 +3,7 @@ import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { Agent, Artifact, Item } from '../../shared/types.ts';
 import { Face } from '../../app/src/ui/Face.tsx';
+import { startCall } from './call.ts';
 import { BackBtn, Icon, STATE_TEXT, stateOf } from './ui.tsx';
 import {
   agentOf, answerQuestion, channelOf, decide, decideProposal, keyThread, loadItems, pickThread, sendMessage, stopRun, threadOf, useStore, withToken,
@@ -222,6 +223,7 @@ export function Chat({ cid }: { cid: string }) {
           <b>{ch ? ch.name : dm!.name}</b>
           <span className={typingName || stateOf(s, dm?.id || '') === 'work' ? 'live' : ''}>{typingName || status}</span>
         </div>
+        {dm && <button className="icon-btn" onClick={() => { void startCall(dm.id); }} aria-label={`Ligar a ${dm.name}`}><Icon d="M7 3.8h3l1.3 4-2.1 1.5a11.5 11.5 0 0 0 5.5 5.5l1.5-2.1 4 1.3v3a2 2 0 0 1-2.2 2A15.8 15.8 0 0 1 5 6a2 2 0 0 1 2-2.2z" size={20} /></button>}
         {dm && <button className="icon-btn" onClick={() => setThreads(true)} aria-label="Conversas"><Icon d="M4.5 5.5h15v10h-9l-4.5 3.5v-3.5h-1.5z" size={20} /></button>}
       </header>
 

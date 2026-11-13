@@ -196,3 +196,11 @@ button:not(:disabled):active, .btn:not(:disabled):active, a.btn:active { transfo
 /* imagem de partilha (?og): sem animações, tudo no sítio final */
 .og .ch, .og .hero-copy > * { animation: none !important; opacity: 1 !important; transform: none !important; filter: none !important; }
 .og .buddy, .og .btn.primary::after { display: none; }
+
+/* QR da app Android */
+.qr { display: flex; align-items: center; gap: 18px; margin-top: 18px; padding: 14px 20px 14px 14px; border-radius: 18px; border: 1px solid var(--c-line); background: color-mix(in srgb, var(--c-surface-1) 55%, transparent); text-align: left; max-width: 520px; }
+.qr img { width: 112px; height: 112px; border-radius: 10px; flex: none; }
+.qr figcaption { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--c-text-2); }
+.qr figcaption b { color: var(--c-text); font: 650 16px var(--f-display); }
+.qr em { font-style: normal; color: var(--c-text); }
+@media (max-width: 560px) { .qr { flex-direction: column; text-align: center; } }
