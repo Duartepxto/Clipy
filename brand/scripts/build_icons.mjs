@@ -69,7 +69,7 @@ const DEFS = `<defs>
     <stop offset="0" stop-color="#8f8a80"/><stop offset=".38" stop-color="#f7f2e8"/><stop offset=".55" stop-color="#d9d3c6"/><stop offset="1" stop-color="#7c776d"/>
   </linearGradient>
   <linearGradient id="gold" x1="-40" y1="-40" x2="40" y2="200" gradientUnits="userSpaceOnUse">
-    <stop offset="0" stop-color="#fff1cf"/><stop offset=".35" stop-color="#f6cf7e"/><stop offset=".7" stop-color="#d79a3e"/><stop offset="1" stop-color="#a8702a"/>
+    <stop offset="0" stop-color="#ffe2c2"/><stop offset=".35" stop-color="#e6a56a"/><stop offset=".7" stop-color="#b8743f"/><stop offset="1" stop-color="#7c4a27"/>
   </linearGradient>
   <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1815"/><stop offset="1" stop-color="#080807"/></linearGradient>
   <radialGradient id="glow" cx="50%" cy="56%" r="55%"><stop offset="0" stop-color="${AMBER}" stop-opacity=".22"/><stop offset=".55" stop-color="${AMBER}" stop-opacity=".05"/><stop offset="1" stop-color="${AMBER}" stop-opacity="0"/></radialGradient>
@@ -93,7 +93,7 @@ function appIcon({ size = 1024, inset = 0, radius = 0.225, eyes = true, flat = f
 function smallIcon(size) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${size}" height="${size}">${DEFS}
   <rect width="64" height="64" rx="14" fill="url(#bg)"/><rect width="64" height="64" rx="14" fill="url(#glow)"/>
-  <g transform="translate(32 33.5) rotate(-12) scale(.22) translate(0 -81)"><path d="${CLIP}" fill="none" stroke="#f2c46e" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g transform="translate(32 33.5) rotate(-12) scale(.22) translate(0 -81)"><path d="${CLIP}" fill="none" stroke="#e3a46a" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/></g>
 </svg>`;
 }
 
@@ -127,7 +127,7 @@ const svgFiles = {
   'icons/clipy-icon-mac.svg': appIcon({ inset: 100 / 1024, radius: 0.2237 }),
   'icons/favicon.svg': smallIcon(64),
   'icons/clipy-maskable.svg': maskable(512),
-  'icons/tray.svg': trayIcon('#f2c46e'),
+  'icons/tray.svg': trayIcon('#e3a46a'),
   'icons/tray-template.svg': trayIcon('#000'),
   'icons/installer-side.svg': installerSide(),
 };

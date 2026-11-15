@@ -11,7 +11,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // a marca: o mesmo clipe em arame do site
 const CLIP = 'M -10 130 L -10 0 A 10 10 0 0 1 10 0 L 10 175 A 23 23 0 0 1 -36 175 L -36 0 A 36 36 0 0 1 36 0 L 36 120';
 document.querySelectorAll('[data-clip="mark"]').forEach((e) => {
-  e.innerHTML = `<svg viewBox="-55 -55 110 270" aria-hidden="true"><defs><linearGradient id="dlg" x1="-40" y1="0" x2="40" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#a8702a"/><stop offset=".38" stop-color="#fff1cf"/><stop offset=".55" stop-color="#f2c46e"/><stop offset="1" stop-color="#9a6526"/></linearGradient></defs><path d="${CLIP}" fill="none" stroke="url(#dlg)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  e.innerHTML = `<svg viewBox="-55 -55 110 270" aria-hidden="true"><defs><linearGradient id="dlg" x1="-40" y1="0" x2="40" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7c4a27"/><stop offset=".38" stop-color="#ffe2c2"/><stop offset=".55" stop-color="#e3a46a"/><stop offset="1" stop-color="#6e4122"/></linearGradient></defs><path d="${CLIP}" fill="none" stroke="url(#dlg)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 });
 
 // o Clipy dourado, em partículas, dentro do telemóvel desenhado

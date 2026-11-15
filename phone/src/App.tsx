@@ -1,6 +1,6 @@
 import { CallLayer } from './CallScreen.tsx';
 import { startCall } from './call.ts';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Agent } from '../../shared/types.ts';
 import { Face } from '../../app/src/ui/Face.tsx';
 import { Chat, ApprovalCard, QuestionCard } from './Chat.tsx';
@@ -35,6 +35,17 @@ const IC = {
   chev: 'M9 6l6 6-6 6',
 };
 
+/** O Clipy vivo no topo do início (o mesmo motor da intro, sem chão). */
+function HeroClip() {
+  const cv = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const I = (window as unknown as { ClipyIntro?: { mount: (c: HTMLCanvasElement, o: object) => { stop: () => void } } }).ClipyIntro;
+    const it = cv.current && I ? I.mount(cv.current, { frac: 0.82, cy: 0.5, noFloor: true }) : null;
+    return () => it?.stop();
+  }, []);
+  return <canvas ref={cv} className="h-clip" aria-hidden="true" />;
+}
+
 function Home() {
   const s = useStore((x) => x);
   const [q, setQ] = useState('');
@@ -53,7 +64,6 @@ function Home() {
   const chans = s.channels.filter((c) => (s.team === 'home' ? true : c.memberIds.length > 0 && c.memberIds.every((m) => agentOf(s, m)?.teamId === s.team)));
   const roleOf = (a: Agent) => (a.central ? 'Central' : s.teams.find((t) => t.id === a.teamId)?.chiefId === a.id ? 'Chief' : s.teams.find((t) => t.id === a.teamId)?.name || a.role);
   const initial = (s.profile.name || 'Tu').trim().charAt(0).toUpperCase();
-  const big = working.length + asking.length;
 
   return (
     <div className="home">
@@ -65,8 +75,9 @@ function Home() {
         </header>
 
         <section className="h-hero">
+          <HeroClip />
           <span className="h-kick">{greeting(s.profile.name)}</span>
-          <div className="h-big"><b>{big}</b><span>{big ? (asking.length ? `${working.length} a trabalhar · ${asking.length} à tua espera` : 'a trabalhar agora') : 'tudo calmo'}</span></div>
+          <h1 className="h-title">{asking.length ? `${asking.length === 1 ? 'Alguém precisa' : `${asking.length} precisam`} de ti` : working.length ? `${working.length === 1 ? 'Um agente' : `${working.length} agentes`} a trabalhar` : 'Está tudo calmo'}</h1>
           <span className={`h-pc ${s.status}`}><i />{s.status === 'online' ? `Ligado ao ${s.computer ? `PC de ${s.computer}` : 'teu computador'}` : 'A ligar ao computador…'}</span>
         </section>
 
@@ -175,7 +186,7 @@ function Settings() {
         {!sure
           ? <button className="btn danger" onClick={() => setSure(true)}>Esquecer este computador</button>
           : <div className="confirm"><p>Vais ter de emparelhar outra vez com um código novo.</p><div><button className="btn" onClick={() => setSure(false)}>Cancelar</button><button className="btn danger" onClick={forget}>Esquecer</button></div></div>}
-        <p className="note dim">Clipy · {s.agents.length} agentes · v0.5.4</p>
+        <p className="note dim">Clipy · {s.agents.length} agentes · v0.5.5</p>
       </div>
       <TabBar />
     </div>

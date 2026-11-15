@@ -355,3 +355,8 @@ button:not(:disabled):active, .btn:not(:disabled):active, .send:not(:disabled):a
 .splash.out { opacity: 0; transform: scale(1.04); pointer-events: none; }
 .splash-word { position: absolute; left: 0; right: 0; top: calc(44% + 19vh); text-align: center; font: 600 22px var(--f-display); letter-spacing: -.03em; color: #f3e6cc; opacity: 0; animation: splash-word 1s cubic-bezier(.2,.8,.2,1) 2.9s forwards; }
 @keyframes splash-word { from { opacity: 0; transform: translateY(8px); letter-spacing: .1em; } to { opacity: .9; transform: none; letter-spacing: -.03em; } }
+
+/* o Clipy vivo no topo do início, em vez de um número */
+.h-hero { padding: 6px 0 22px; }
+.h-clip { width: 100%; height: 190px; display: block; margin-bottom: 4px; }
+.h-title { font: 700 26px/1.15 var(--f-display); letter-spacing: -.035em; margin-top: 4px; }

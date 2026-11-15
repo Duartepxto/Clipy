@@ -17,7 +17,7 @@ const CLIP = 'M -10 130 L -10 0 A 10 10 0 0 1 10 0 L 10 175 A 23 23 0 0 1 -36 17
 let uid = 0;
 function clipSvg(eyes: boolean) {
   const id = `m${uid++}`;
-  return `<svg viewBox="-55 -55 110 270" aria-hidden="true"><defs><linearGradient id="${id}" x1="-40" y1="0" x2="40" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#a8702a"/><stop offset=".38" stop-color="#fff1cf"/><stop offset=".55" stop-color="#f2c46e"/><stop offset="1" stop-color="#9a6526"/></linearGradient></defs>
+  return `<svg viewBox="-55 -55 110 270" aria-hidden="true"><defs><linearGradient id="${id}" x1="-40" y1="0" x2="40" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7c4a27"/><stop offset=".38" stop-color="#ffe2c2"/><stop offset=".55" stop-color="#e3a46a"/><stop offset="1" stop-color="#6e4122"/></linearGradient></defs>
   <path d="${CLIP}" fill="none" stroke="url(#${id})" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="${CLIP}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" transform="translate(-2.5 -1.5)"/>
   ${eyes ? '<g class="eyes"><g class="eye" style="--x:-23px"><ellipse cx="-23" cy="12" rx="6.4" ry="8.8" fill="#fffaf0"/><circle class="pupil" cx="-23" cy="13.5" r="3.6" fill="#16130e"/></g><g class="eye" style="--x:23px"><ellipse cx="23" cy="12" rx="6.4" ry="8.8" fill="#fffaf0"/><circle class="pupil" cx="23" cy="13.5" r="3.6" fill="#16130e"/></g></g>' : ''}</svg>`;

@@ -95,8 +95,8 @@
     const ASSEMBLE = 2.6, EYES = 2.75, DONE = 3.1;
     let t0 = performance.now(), raf = 0, done = false;
     // dourado: escuro e quente atrás, claro à frente, quase branco onde a luz bate
-    const back = [178, 124, 50], front = [255, 222, 148], hot = [255, 248, 228];
-    const accent = opts.accent || [240, 176, 74];
+    const back = [128, 78, 42], front = [246, 188, 128], hot = [255, 240, 218];
+    const accent = opts.accent || [214, 138, 78];
     const warm = front;
     const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 
@@ -115,7 +115,7 @@
       ctx.fillStyle = halo; ctx.fillRect(0, 0, W, H);
       // uma luz de cima, larga e suave, que revela o clipe
       const spot = smooth((t - 0.6) / 2.2);
-      if (spot > 0) {
+      if (spot > 0 && !opts.noFloor) {
         const top = cy - CLIP_H * S * 1.6, bot = cy + CLIP_H * S * 0.7;
         const lgr = ctx.createLinearGradient(0, top, 0, bot);
         lgr.addColorStop(0, `rgba(255,226,170,${0.10 * spot})`); lgr.addColorStop(1, 'rgba(255,226,170,0)');
@@ -123,6 +123,14 @@
         ctx.beginPath(); ctx.moveTo(cx - CLIP_H * S * 0.12, top); ctx.lineTo(cx + CLIP_H * S * 0.12, top); ctx.lineTo(cx + CLIP_H * S * 0.75, bot); ctx.lineTo(cx - CLIP_H * S * 0.75, bot); ctx.closePath(); ctx.fill(); ctx.filter = 'none';
       }
 
+      // a luz que cai no chão, por baixo do clipe
+      const floorY = cy + 176 * S;
+      if (spot > 0 && !opts.noFloor) {
+        const fp = ctx.createRadialGradient(cx, floorY, 0, cx, floorY, CLIP_H * S * 0.55);
+        fp.addColorStop(0, `rgba(${accent[0]},${accent[1]},${accent[2]},${0.16 * spot})`); fp.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.save(); ctx.translate(cx, floorY); ctx.scale(1, 0.16); ctx.translate(-cx, -floorY);
+        ctx.fillStyle = fp; ctx.beginPath(); ctx.arc(cx, floorY, CLIP_H * S * 0.55, 0, TAU); ctx.fill(); ctx.restore();
+      }
       // rotação: chega a rodar e assenta num balanço lento; segue um pouco o olhar
       const settle = smooth(t / ASSEMBLE);
       const yaw = (1 - settle) * 1.9 + Math.sin(t * 0.42) * 0.17 * settle + gaze.x * 0.14;
@@ -184,8 +192,19 @@
           ctx.fillStyle = g; ctx.fillRect(q[0] - gr, q[1] - gr, gr * 2, gr * 2);
           a = Math.min(1, a * 1.3);
         }
-        ctx.fillStyle = `rgba(${col},${a})`;
-        ctx.beginPath(); ctx.arc(q[0], q[1], sz * 0.62, 0, TAU); ctx.fill();
+        // profundidade de campo: o que está atrás fica maior e desfocado
+        const blur = depth < 0.3 ? (0.3 - depth) / 0.3 : 0;
+        ctx.fillStyle = `rgba(${col},${a * (1 - blur * 0.55)})`;
+        ctx.beginPath(); ctx.arc(q[0], q[1], sz * (0.62 + blur * 0.9), 0, TAU); ctx.fill();
+        // o reflexo no chão, a desvanecer
+        if (!opts.noFloor && u > 0.6) {
+          const ry = 2 * 176 - y, fall = (ry - 176) / 150;
+          if (fall < 1) {
+            const r = proj(x, ry, z);
+            ctx.fillStyle = `rgba(${col},${a * 0.13 * (1 - fall) * (u - 0.6) / 0.4})`;
+            ctx.beginPath(); ctx.arc(r[0], r[1], sz * 0.7, 0, TAU); ctx.fill();
+          }
+        }
       }
 
       // olhos: aparecem quando o clipe está formado, piscam e seguem

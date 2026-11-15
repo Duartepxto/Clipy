@@ -3,7 +3,7 @@
     <stop offset="0" stop-color="#8f8a80"/><stop offset=".38" stop-color="#f7f2e8"/><stop offset=".55" stop-color="#d9d3c6"/><stop offset="1" stop-color="#7c776d"/>
   </linearGradient>
   <linearGradient id="gold" x1="-40" y1="-40" x2="40" y2="200" gradientUnits="userSpaceOnUse">
-    <stop offset="0" stop-color="#fff1cf"/><stop offset=".35" stop-color="#f6cf7e"/><stop offset=".7" stop-color="#d79a3e"/><stop offset="1" stop-color="#a8702a"/>
+    <stop offset="0" stop-color="#ffe2c2"/><stop offset=".35" stop-color="#e6a56a"/><stop offset=".7" stop-color="#b8743f"/><stop offset="1" stop-color="#7c4a27"/>
   </linearGradient>
   <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1815"/><stop offset="1" stop-color="#080807"/></linearGradient>
   <radialGradient id="glow" cx="50%" cy="56%" r="55%"><stop offset="0" stop-color="#ffb04d" stop-opacity=".22"/><stop offset=".55" stop-color="#ffb04d" stop-opacity=".05"/><stop offset="1" stop-color="#ffb04d" stop-opacity="0"/></radialGradient>

@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.5.5 — bronze e palco · 2026-11-15
+
+### Mudado
+- **O Clipy passa a bronze** (logótipo, ícones, intro e site).
+- **Intro melhor:** a luz de cima cai no chão numa poça suave, o clipe reflete-se no chão a desvanecer, e as partículas de trás ficam desfocadas (profundidade de campo), como um objeto num palco.
+- **Início do telemóvel sem o número grande:** no lugar dele fica o Clipy vivo, em partículas, com a saudação e uma frase sobre o que se passa ("Está tudo calmo", "2 agentes a trabalhar", "Alguém precisa de ti").
+
 ## v0.5.4 — o Clipy dourado · 2026-11-15
 
 ### Mudado
