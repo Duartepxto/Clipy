@@ -73,6 +73,8 @@ export interface Thread {
   /** origem: o utilizador, uma rotina ou outro agente */
   origin?: { kind: 'user' } | { kind: 'routine'; routineId: string } | { kind: 'agent'; agentId: string };
   archived?: boolean;
+  /** fixada no topo da lista de conversas */
+  pinned?: boolean;
 }
 
 export type ItemStatus = 'running' | 'ok' | 'error';

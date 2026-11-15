@@ -12,7 +12,7 @@ import * as android from './android.ts';
 import { createPairing, phoneAccess, phoneDir, startPhone, stopPhone } from './phone.ts';
 import { removeDevice } from './devices.ts';
 import { rescheduled, runRoutine } from './routines.ts';
-import { allLive, answer, answerQuestion, pendingItems, resetAgent, send, stop } from './runtime.ts';
+import { allLive, answer, answerQuestion, deleteThread, pendingItems, resetAgent, send, stop } from './runtime.ts';
 import { ensureCentral, newAgent, newTeam, seedStarter } from './seed.ts';
 import { db, DEFAULT_SETTINGS, findAgent, findTeam, findThread, HOME, logActivity, readActivity, readItems, readKeys, save, writeKeys } from './store.ts';
 import { HttpError, id, now, writeAtomic } from './util.ts';
@@ -434,9 +434,17 @@ on('PATCH', '/api/threads/:id', async (req, res, [tid]) => {
   const b = await body(req);
   if (typeof b.title === 'string') t.title = b.title.slice(0, 80);
   if (typeof b.archived === 'boolean') t.archived = b.archived;
+  if (typeof b.pinned === 'boolean') t.pinned = b.pinned;
   save();
   bus.emit({ type: 'thread', thread: t });
   json(res, t);
+});
+on('DELETE', '/api/threads/:id', (_q, res, [tid]) => {
+  const t = findThread(tid);
+  if (!t) throw new HttpError(404, 'conversa não encontrada');
+  if (!deleteThread(tid)) throw new HttpError(409, 'Para a conversa antes de a apagar.');
+  bus.emit({ type: 'thread', thread: { ...t, archived: true } });
+  json(res, { ok: true });
 });
 on('POST', '/api/threads/:id/stop', (_q, res, [tid]) => { stop(tid); json(res, { ok: true }); });
 on('POST', '/api/threads/:id/approve', async (req, res, [tid]) => {

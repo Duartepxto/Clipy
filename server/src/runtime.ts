@@ -3,7 +3,7 @@
 import type { Agent, Item, Live, SystemKey, Thread } from '../../shared/types.ts';
 import { bus } from './bus.ts';
 import { engineName, startEngine, type EngineEvent, type EngineSession } from './engines/index.ts';
-import { db, findAgent, findThread, getItem, putItem, readItems, readKeys, save } from './store.ts';
+import { db, dropItems, findAgent, findThread, getItem, putItem, readItems, readKeys, save } from './store.ts';
 import { firstSentence, id, now, truncate } from './util.ts';
 
 interface Run {
@@ -437,6 +437,18 @@ export function resetAgent(agentId: string) {
 export function shutdown() {
   for (const run of runs.values()) run.engine.close();
   runs.clear();
+}
+
+/** Apaga uma conversa parada: a sessão da engine, a transcrição e a entrada. */
+export function deleteThread(threadId: string): boolean {
+  const run = runs.get(threadId);
+  if (run?.running) return false;
+  if (run) { run.engine.close(); runs.delete(threadId); tokens.delete(run.token); }
+  const i = db.threads.findIndex((t) => t.id === threadId);
+  if (i >= 0) db.threads.splice(i, 1);
+  dropItems(threadId);
+  save();
+  return true;
 }
 
 export function isRunning(threadId: string) { return !!runs.get(threadId)?.running; }

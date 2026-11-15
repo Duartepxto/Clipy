@@ -3,10 +3,11 @@ import type { Agent, Item } from '../../../shared/types.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { startCall } from '../call.ts';
-import { closeFocus, loadThread, sendMessage, setColW, setThread, useStore } from '../store.ts';
+import { api, closeFocus, loadThread, sendMessage, setColW, setThread, useStore } from '../store.ts';
 import { ToolRail } from '../agent/Tools.tsx';
 import { CallBar, CallView } from './Call.tsx';
 import { Composer } from './Composer.tsx';
+import { ChatMenu, OtherActivity, ThreadPicker } from './Threads.tsx';
 import { Approval, ArtifactCard, Question, AssistantText, group, Handoff, Notice, ProposalCard, Thinking, ToolGroup, TurnMeta, UserMsg } from './Items.tsx';
 
 const EMPTY: Item[] = [];
@@ -22,11 +23,14 @@ export function ChatColumn({ agent }: { agent: Agent }) {
   const items = useStore((s) => (threadId ? s.items[threadId] : undefined)) || EMPTY;
   const live = useStore((s) => s.live[agent.id]);
   const threads = useStore((s) => s.threads);
-  const mine = useMemo(() => threads.filter((t) => t.agentId === agent.id).sort((a, b) => b.updatedAt - a.updatedAt), [threads, agent.id]);
+  const mine = useMemo(() => threads.filter((t) => t.agentId === agent.id).sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt - a.updatedAt), [threads, agent.id]);
   const thread = mine.find((t) => t.id === threadId);
   const team = useStore((s) => s.teams.find((t) => t.id === agent.teamId));
   const running = !!threadId && !!live?.runningThreads.includes(threadId);
   const [list, setList] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  useEffect(() => { setList(false); setMenu(false); setRenaming(false); }, [agent.id]);
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
 
@@ -64,27 +68,27 @@ export function ChatColumn({ agent }: { agent: Agent }) {
           </div>
           <button className={`icon-btn call-start ${mine2 ? 'live' : ''}`} title={mine2 ? 'Voltar à chamada' : `Ligar a ${agent.name} (falar)`} onClick={() => (mine2 ? setChatOn(false) : startCall(agent.id))} disabled={!!call && !mine2}><Icon name="call" size={15} /></button>
           <button className="icon-btn" title={wide ? 'Chat mais pequeno' : 'Chat maior'} onClick={() => setColW(wide ? 420 : 780)}><Icon name={wide ? 'zoomOut' : 'fit'} size={15} /></button>
+          <button className={`icon-btn ${menu ? 'on' : ''}`} title="Mais" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}><Icon name="dots" size={15} /></button>
           <button className="icon-btn" title="Fechar" onClick={closeFocus}><Icon name="x" size={15} /></button>
+          {menu && <ChatMenu agent={agent} thread={thread} running={running} onRename={() => setRenaming(true)} onClose={() => setMenu(false)} />}
         </div>
         <div className="ch-bar">
           <ToolRail agent={agent} />
           <span className="grow" />
-          <button className="thread-chip" onClick={() => setList((v) => !v)} title="Conversas">
-            <Icon name="chat" size={13} /><span className="lbl">{thread ? thread.title : 'Nova conversa'}</span><Icon name="chevDown" size={12} />
-          </button>
+          {renaming && thread ? (
+            <form className="thread-rename" onSubmit={(e) => { e.preventDefault(); const v = (new FormData(e.currentTarget).get('t') as string).trim(); if (v) void api('PATCH', `/api/threads/${thread.id}`, { title: v }); setRenaming(false); }}>
+              <input name="t" defaultValue={thread.title} autoFocus maxLength={80} onBlur={(e) => e.currentTarget.form?.requestSubmit()} onKeyDown={(e) => { if (e.key === 'Escape') setRenaming(false); }} />
+            </form>
+          ) : (
+            <button className={`thread-chip ${list ? 'on' : ''}`} onClick={() => setList((v) => !v)} title="Conversas" onDoubleClick={() => thread && setRenaming(true)}>
+              {thread?.pinned ? <Icon name="pin" size={12} /> : <Icon name="chat" size={13} />}<span className="lbl">{thread ? thread.title : 'Nova conversa'}</span>
+              {mine.length > 1 && <em className="tc-n">{mine.length}</em>}<Icon name="chevDown" size={12} />
+            </button>
+          )}
           <button className="icon-btn" title="Nova conversa" onClick={() => { setThread(agent.id, null); setList(false); }}><Icon name="plus" size={15} /></button>
         </div>
-        {list && (
-          <div className="thread-list" onMouseLeave={() => setList(false)}>
-            <button className={!threadId ? 'on' : ''} onClick={() => { setThread(agent.id, null); setList(false); }}><Icon name="plus" size={13} /> Nova conversa</button>
-            {mine.map((t) => (
-              <button key={t.id} className={t.id === threadId ? 'on' : ''} onClick={() => { setThread(agent.id, t.id); setList(false); }}>
-                <span className="tl-title">{t.title}</span>
-                <span className="tl-meta">{t.origin?.kind === 'routine' ? 'rotina · ' : t.origin?.kind === 'agent' ? 'de um colega · ' : ''}{ago(t.updatedAt)}</span>
-              </button>
-            ))}
-          </div>
-        )}
+        {list && <ThreadPicker agent={agent} threadId={threadId} mine={mine} onClose={() => setList(false)} />}
+        <OtherActivity agent={agent} threadId={threadId} mine={mine} />
       </header>
 
       {mine2 && !chatOn && <CallView agent={agent} onChat={() => setChatOn(true)} />}
@@ -130,10 +134,3 @@ export function ChatColumn({ agent }: { agent: Agent }) {
   );
 }
 
-function ago(t: number) {
-  const s = (Date.now() - t) / 1000;
-  if (s < 60) return 'agora';
-  if (s < 3600) return `há ${Math.floor(s / 60)} min`;
-  if (s < 86400) return `há ${Math.floor(s / 3600)} h`;
-  return new Date(t).toLocaleDateString();
-}

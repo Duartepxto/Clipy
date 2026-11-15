@@ -53,6 +53,14 @@ const P: Record<string, string[]> = {
   micOff: ['M4 4l16 16', 'M9 9v-2.5a3 3 0 0 1 5.6-1.5', 'M15 10v1.5a3 3 0 0 1-4.4 2.6', 'M6 11.5a6 6 0 0 0 9 5.2', 'M18 11.5a6 6 0 0 1-.6 2.6', 'M12 17.5v3'],
   stopCircle: ['M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z', 'M9.5 9.5h5v5h-5z'],
   bolt: ['M13 3.5L5.5 13.5H12l-1 7 7.5-10H12z'],
+  pin: ['M9 4h6l-1 5 3 3v1.5H7V12l3-3z', 'M12 13.5V20'],
+  download: ['M12 4v11', 'M7 10.5l5 5 5-5', 'M5 19.5h14'],
+  archive: ['M4 5h16v4H4z', 'M5.5 9v10h13V9', 'M10 13h4'],
+  user: ['M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'M4.5 20a7.5 7.5 0 0 1 15 0'],
+  activity: ['M3.5 12h4l2.5-6 4 12 2.5-6h4'],
+  arrowRight: ['M5 12h14', 'M13 6l6 6-6 6'],
+  image: ['M4 5h16v14H4z', 'M4 16l5-5 4 4 2-2 5 5', 'M15.5 8.5a1 1 0 1 0 0 .1'],
+  grid: ['M4 4h7v7H4z', 'M13 4h7v7h-7z', 'M4 13h7v7H4z', 'M13 13h7v7h-7z'],
 };
 
 export type IconName = keyof typeof P;

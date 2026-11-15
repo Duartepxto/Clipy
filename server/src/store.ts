@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { ActivityEntry, Agent, Artifact, Channel, Item, PairedDevice, Profile, Proposal, Routine, Settings, Team, Thread } from '../../shared/types.ts';
@@ -109,6 +109,12 @@ export function putItem(threadId: string, item: Item): void {
   if ('streaming' in item && item.streaming) return;
   if (item.kind === 'tool' && item.status === 'running') return;
   appendFileSync(threadFile(threadId), JSON.stringify(item) + '\n');
+}
+
+/** Apaga a transcrição de uma conversa (os ficheiros que o agente criou ficam). */
+export function dropItems(threadId: string): void {
+  cache.delete(threadId);
+  rmSync(threadFile(threadId), { force: true });
 }
 
 export function getItem(threadId: string, itemId: string): Item | undefined {
