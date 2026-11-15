@@ -1,5 +1,5 @@
-// O branding todo a partir de um só desenho: o clipe em arame (o da abertura da app),
-// metálico, com dois olhos, inclinado como na marca. Gera os SVG mestres e todos os
+// O branding todo a partir de um só desenho: o clipe feito de partículas (como as personagens),
+// pontos metálicos ao longo do arame, com dois olhos, inclinado como na marca. Gera os SVG mestres e todos os
 // ícones: app (Windows .ico, macOS), barra/bandeja, favicons, PWA, iPhone, Android
 // e a imagem lateral do instalador.
 //   pnpm --filter @clipy/brand build:icons
@@ -20,14 +20,46 @@ mkdirSync(out, { recursive: true });
 const CLIP = 'M -10 130 L -10 0 A 10 10 0 0 1 10 0 L 10 175 A 23 23 0 0 1 -36 175 L -36 0 A 36 36 0 0 1 36 0 L 36 120';
 const AMBER = '#ffb04d';
 
-/** O clipe metálico com olhos, centrado em (0,0), altura ~ h. */
-function clip({ h, eyes = true, flat = false, color = null, look = 0.35 }) {
-  const s = h / 250, sw = 13;
-  const body = color
-    ? `<path d="${CLIP}" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`
-    : `<path d="${CLIP}" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="${sw + 6}" stroke-linecap="round" stroke-linejoin="round" transform="translate(3 6)" filter="url(#soft)"/>
-       <path d="${CLIP}" fill="none" stroke="url(#metal)" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>
-       ${flat ? '' : `<path d="${CLIP}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(-2.6 -1.6)"/>`}`;
+/** O arame do clipe, amostrado: pontos com a direção (para pôr as linhas de partículas de lado). */
+function wirePoints(step) {
+  const P = Math.PI, segs = [
+    ['l', [-10, 130], [-10, 0]], ['a', [0, 0], 10, P, 2 * P], ['l', [10, 0], [10, 175]], ['a', [-13, 175], 23, 0, P],
+    ['l', [-36, 175], [-36, 0]], ['a', [0, 0], 36, P, 2 * P], ['l', [36, 0], [36, 120]],
+  ];
+  const out = [];
+  for (const g of segs) {
+    const len = g[0] === 'l' ? Math.hypot(g[2][0] - g[1][0], g[2][1] - g[1][1]) : Math.abs(g[4] - g[3]) * g[2];
+    const n = Math.max(2, Math.round(len / step));
+    for (let i = 0; i < n; i++) {
+      const u = i / n;
+      if (g[0] === 'l') { const dx = g[2][0] - g[1][0], dy = g[2][1] - g[1][1], l = Math.hypot(dx, dy); out.push([g[1][0] + dx * u, g[1][1] + dy * u, -dy / l, dx / l]); }
+      else { const a = g[3] + (g[4] - g[3]) * u; out.push([g[1][0] + Math.cos(a) * g[2], g[1][1] + Math.sin(a) * g[2], Math.cos(a), Math.sin(a)]); }
+    }
+  }
+  out.push([36, 120, -1, 0]);
+  return out;
+}
+const hash = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+
+/** O clipe feito de partículas: três filas de pontos ao longo do arame, maiores no meio e na luz. */
+function dots(fill) {
+  let d = '';
+  wirePoints(3.9).forEach(([x, y, nx, ny], i) => {
+    for (const [k, off] of [[0, -4.4], [1, 0], [2, 4.4]]) {
+      const j = (hash(i * 3 + k) - 0.5) * 1.1;
+      const px = x + nx * (off + j), py = y + ny * (off + j);
+      const light = 0.5 + 0.5 * Math.cos(((px + 8) / 44) * Math.PI); // mais luz um pouco à esquerda do centro
+      const r = (k === 1 ? 2.25 : 1.75) * (0.82 + 0.3 * light) * (0.9 + hash(i * 7 + k) * 0.2);
+      d += `<circle cx="${px.toFixed(2)}" cy="${py.toFixed(2)}" r="${r.toFixed(2)}"/>`;
+    }
+  });
+  return `<g fill="${fill}">${d}</g>`;
+}
+
+/** O clipe de partículas com olhos, centrado em (0,0), altura ~ h. */
+function clip({ h, eyes = true, color = null, look = 0.35 }) {
+  const s = h / 250;
+  const body = color ? dots(color) : `<g filter="url(#soft)" opacity=".5" transform="translate(3 6)">${dots('#000')}</g>${dots('url(#metal)')}`;
   const eye = (x) => `<ellipse cx="${x}" cy="12" rx="6.2" ry="8.6" fill="${color ? color : '#fffaf0'}"/>${color ? '' : `<circle cx="${x + look * 4}" cy="${12 + 1.6}" r="3.6" fill="#16130e"/><circle cx="${x + look * 4 + 1.3}" cy="${12 - 0.6}" r="1.1" fill="#fff"/>`}`;
   return `<g transform="rotate(-12) scale(${s}) translate(0 -81)">${body}${eyes ? eye(-23) + eye(23) : ''}</g>`;
 }
@@ -36,8 +68,8 @@ const DEFS = `<defs>
   <linearGradient id="metal" x1="-40" y1="0" x2="40" y2="0" gradientUnits="userSpaceOnUse">
     <stop offset="0" stop-color="#8f8a80"/><stop offset=".38" stop-color="#f7f2e8"/><stop offset=".55" stop-color="#d9d3c6"/><stop offset="1" stop-color="#7c776d"/>
   </linearGradient>
-  <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26221b"/><stop offset="1" stop-color="#0c0b09"/></linearGradient>
-  <radialGradient id="glow" cx="50%" cy="56%" r="55%"><stop offset="0" stop-color="${AMBER}" stop-opacity=".30"/><stop offset=".55" stop-color="${AMBER}" stop-opacity=".06"/><stop offset="1" stop-color="${AMBER}" stop-opacity="0"/></radialGradient>
+  <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1815"/><stop offset="1" stop-color="#080807"/></linearGradient>
+  <radialGradient id="glow" cx="50%" cy="56%" r="55%"><stop offset="0" stop-color="${AMBER}" stop-opacity=".16"/><stop offset=".55" stop-color="${AMBER}" stop-opacity=".03"/><stop offset="1" stop-color="${AMBER}" stop-opacity="0"/></radialGradient>
   <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".14"/><stop offset=".3" stop-color="#fff" stop-opacity="0"/></linearGradient>
   <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>
 </defs>`;
@@ -49,9 +81,8 @@ function appIcon({ size = 1024, inset = 0, radius = 0.225, eyes = true, flat = f
   ${inset ? `<rect x="${i}" y="${i + S * 0.012}" width="${w}" height="${w}" rx="${r}" fill="#000" opacity=".35" filter="url(#soft)"/>` : ''}
   <rect x="${i}" y="${i}" width="${w}" height="${w}" rx="${r}" fill="url(#bg)"/>
   <rect x="${i}" y="${i}" width="${w}" height="${w}" rx="${r}" fill="url(#glow)"/>
-  <rect x="${i}" y="${i}" width="${w}" height="${w}" rx="${r}" fill="url(#sheen)"/>
-  <rect x="${i + 1}" y="${i + 1}" width="${w - 2}" height="${w - 2}" rx="${r}" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="${S / 256}"/>
-  <g transform="translate(${S / 2} ${S / 2 + w * 0.02})">${clip({ h: w * 0.72, eyes, flat })}</g>
+    <rect x="${i + 1}" y="${i + 1}" width="${w - 2}" height="${w - 2}" rx="${r}" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="${S / 256}"/>
+  <g transform="translate(${S / 2} ${S / 2 + w * 0.02})">${clip({ h: w * 0.72, eyes })}</g>
 </svg>`;
 }
 
@@ -111,7 +142,7 @@ svgFiles['logo/clipy-lockup-ink.svg'] = lockup(true);
 for (const f of ['logo/clipy-lockup.svg', 'logo/clipy-lockup-ink.svg']) writeFileSync(join(root, f), svgFiles[f]);
 
 const render = (svg, size) => new Resvg(svg, { fitTo: { mode: 'width', value: size }, font: { loadSystemFonts: true, fontDirs: [join(root, 'fonts')], defaultFontFamily: 'Geist' } }).render().asPng();
-const icon = (size) => (size <= 32 ? render(smallIcon(size), size) : render(svgFiles['icons/clipy-icon.svg'], size));
+const icon = (size) => (size <= 64 ? render(smallIcon(size), size) : render(svgFiles['icons/clipy-icon.svg'], size));
 
 const written = {};
 for (const size of [16, 20, 24, 32, 40, 48, 64, 96, 128, 180, 192, 256, 512, 1024]) {
@@ -158,3 +189,12 @@ writeFileSync(join(repo, 'site/public/icon-512.png'), icon(512));
 writeFileSync(join(root, 'logo', 'clipy-lockup@2x.png'), render(svgFiles['logo/clipy-lockup.svg'], 1000));
 writeFileSync(join(root, 'logo', 'clipy-lockup-ink@2x.png'), render(svgFiles['logo/clipy-lockup-ink.svg'], 1000));
 console.log('ícones prontos');
+
+// Android: a frente do ícone adaptativo (o fundo é a cor "night"); o tema monocromático usa o vetor
+{
+  const fg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432 432" width="432" height="432">${DEFS}<g transform="translate(216 220)">${clip({ h: 232 })}</g></svg>`;
+  const dir = join(repo, 'android', 'app', 'src', 'main', 'res', 'drawable-nodpi');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'ic_launcher_fg.png'), render(fg, 432));
+}
+

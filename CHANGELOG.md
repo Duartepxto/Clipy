@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.5.3 — o Clipy é feito de partículas · 2026-11-15
+
+### Mudado
+- **Intro nova, no telemóvel e no computador:** o Clipy é um volume 3D de partículas à volta do arame do clipe. Começa numa nuvem que se junta devagar a rodar; depois respira e balança em perspetiva, cada ponto na sua pequena órbita, com cintilar e alguns pontos mais brilhantes. Os olhos abrem-se e seguem a inclinação do telemóvel (ou o rato). Um toque manda uma onda pelas partículas. Sem flashes, raios nem rastos.
+- **Logótipo e ícones novos:** o clipe desenhado em partículas metálicas (pontos ao longo do arame), sobre um fundo mais escuro e limpo. Vale para a app, o instalador, o favicon, a PWA e o ícone Android; nos tamanhos pequenos fica o traço cheio para se ler.
+- Primeiro ecrã do Android mais sóbrio: fundo mais escuro, botão claro, menos brilho.
+
 ## v0.5.2 — a app do telemóvel nova · 2026-11-15
 
 ### Adicionado
