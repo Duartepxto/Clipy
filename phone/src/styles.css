@@ -379,3 +379,8 @@ button:not(:disabled):active, .btn:not(:disabled):active, .send:not(:disabled):a
 .calm img { opacity: .9; margin-bottom: 10px; filter: drop-shadow(0 10px 24px rgba(0,0,0,.6)); }
 .calm b { font: 650 19px var(--f-display); letter-spacing: -.02em; }
 .calm span { font-size: 14px; color: var(--c-text-3); max-width: 280px; }
+
+/* a interface não é texto para selecionar: um toque demorado num botão não abre o menu de seleção.
+   As mensagens continuam selecionáveis para copiar. */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.md, .bubble, input, textarea, .card p, pre, code { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
