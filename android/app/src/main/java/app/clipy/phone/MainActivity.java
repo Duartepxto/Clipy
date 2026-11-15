@@ -53,7 +53,10 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("clipy", MODE_PRIVATE);
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(11, 10, 8));
-        setContentView(web);
+        root = new android.widget.FrameLayout(this);
+        root.setBackgroundColor(0xFF0B0A08);
+        root.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
         applyInsets();
 
         WebSettings s = web.getSettings();
@@ -191,9 +194,12 @@ public class MainActivity extends Activity {
         open(intent);
     }
 
+    private android.widget.FrameLayout root;
+
     private void applyInsets() {
         // o conteúdo não fica por baixo da barra de estado nem da de navegação
-        web.setOnApplyWindowInsetsListener((View v, WindowInsets in) -> {
+        // (o espaço vai no contentor: a WebView ignora o próprio padding)
+        root.setOnApplyWindowInsetsListener((View v, WindowInsets in) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets b = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
                 v.setPadding(b.left, b.top, b.right, b.bottom);
