@@ -14,13 +14,16 @@ import { setMcpBase, shutdown, sweepArchive } from './runtime.ts';
 import { ensureCentral } from './seed.ts';
 import { db, HOME, save } from './store.ts';
 
-export interface StartOptions { port?: number; appDir?: string | null; host?: string; phoneDir?: string | null }
+import { setCapturer, type Capturer } from './screen.ts';
+
+export interface StartOptions { port?: number; appDir?: string | null; host?: string; phoneDir?: string | null; captureScreen?: Capturer }
 
 const ALLOWED_ORIGIN = /^(https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?|file:\/\/|null)$/;
 
 export async function startServer(o: StartOptions = {}): Promise<{ url: string; server: Server; close: () => void }> {
   const host = o.host || '127.0.0.1';
   const appDir = o.appDir && existsSync(o.appDir) ? o.appDir : null;
+  if (o.captureScreen) setCapturer(o.captureScreen);
   if (db.profile.onboarded) ensureCentral();
 
   const server = createServer(async (req, res) => {

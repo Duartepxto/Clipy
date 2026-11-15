@@ -21,7 +21,7 @@ interface State {
 }
 
 export const DEFAULT_SETTINGS: Omit<Settings, 'keys'> = {
-  aboutMe: '', defaultEngine: 'claude', defaultEffort: 'medium', parallelThreads: 4, autoRetry: true, archiveAfterDays: 0, launchAtLogin: false, phoneAccess: false,
+  aboutMe: '', defaultEngine: 'claude', defaultEffort: 'medium', parallelThreads: 4, autoRetry: true, archiveAfterDays: 0, launchAtLogin: false, phoneAccess: false, phoneScreen: false,
   theme: 'brasa', font: 'geist', fontSize: 14, toolSteps: 'collapsed', sendKey: 'enter', sounds: true, notifications: true, reduceMotion: false,
 };
 

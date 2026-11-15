@@ -1,3 +1,4 @@
+import { useOpenArtifact } from './Shown.tsx';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -6,7 +7,7 @@ import { Face } from '../../app/src/ui/Face.tsx';
 import { startCall } from './call.ts';
 import { BackBtn, Icon, STATE_TEXT, stateOf } from './ui.tsx';
 import {
-  agentOf, answerQuestion, channelOf, decide, decideProposal, keyThread, loadItems, pickThread, sendMessage, stopRun, threadOf, useStore, withToken,
+  agentOf, answerQuestion, channelOf, decide, decideProposal, keyThread, loadItems, pickThread, sendMessage, stopRun, threadOf, useStore,
 } from './store.ts';
 
 const fmtTime = (ts: number) => {
@@ -82,25 +83,15 @@ export function QuestionCard({ threadId, item, bare }: { threadId: string; item:
 }
 
 function ArtifactCard({ art, agent }: { art: Artifact; agent: Agent | null }) {
-  const [view, setView] = useState(false);
-  const name = art.path?.split(/[\\/]/).pop() || '';
-  const src = art.kind === 'file' ? withToken(`./api/artifacts/${art.id}/raw/${encodeURIComponent(name)}`) : '';
-  const isImg = /^image\//.test(art.mime || '');
+  const { go, sheet } = useOpenArtifact();
   return (
     <>
       <div className="card art">
-        <span className="art-ic"><Icon d="M6 3.5h8l4 4v13H6z M14 3.5v4h4" size={20} /></span>
+        <span className="art-ic"><Icon d={art.kind === 'screen' ? 'M3.5 5h17v11h-17z M9 20h6 M12 16v4' : 'M6 3.5h8l4 4v13H6z M14 3.5v4h4'} size={20} /></span>
         <div className="art-t"><small>{agent?.name || 'O agente'} mostra-te</small><b>{art.title}</b>{art.note && <span>{art.note}</span>}</div>
-        {art.kind === 'file' && <button className="btn solid sm" onClick={() => setView(true)}>Ver</button>}
-        {art.kind === 'url' && <a className="btn solid sm" href={art.url} target="_blank" rel="noreferrer">Abrir</a>}
-        {art.kind === 'screen' && <span className="art-note">só no computador</span>}
+        <button className="btn solid sm" onClick={() => go(art)}>{art.kind === 'url' ? 'Abrir' : art.kind === 'screen' ? 'Ver ao vivo' : 'Ver'}</button>
       </div>
-      {view && (
-        <div className="sheet" role="dialog" aria-label={art.title}>
-          <header className="bar"><button className="back" onClick={() => setView(false)} aria-label="Fechar"><Icon d="M6 6l12 12 M18 6L6 18" size={22} /></button><b>{art.title}</b></header>
-          <div className="viewer">{isImg ? <img src={src} alt={art.title} /> : <iframe title={art.title} src={src} sandbox="allow-scripts" />}</div>
-        </div>
-      )}
+      {sheet}
     </>
   );
 }

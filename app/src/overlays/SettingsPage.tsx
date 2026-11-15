@@ -147,6 +147,7 @@ function Telemovel() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const known = useRef(0);
+  const screenOn = useStore((x) => x.settings.phoneScreen);
   const [inst, setInst] = useState<{ url: string; svg: string } | null>(null);
   useEffect(() => { api<{ url: string; svg: string }>('GET', '/api/phone/install-qr').then(setInst).catch(() => undefined); }, []);
   const load = () => api<PhoneAccess>('GET', '/api/phone-access').then(setAcc).catch(() => undefined);
@@ -197,6 +198,7 @@ function Telemovel() {
       </Sec>
       <Rows>
         <Toggle label="2 · Acesso do telemóvel" hint="Liga uma porta só para os teus telemóveis, com uma chave por aparelho. Não uses em Wi-Fi público." on={!!acc?.enabled} onChange={(v) => !busy && void toggle(v)} />
+        {acc?.enabled && <Toggle label="Ver o ecrã no telemóvel" hint="Os telemóveis emparelhados podem ver este ecrã ao vivo (em Mostrado), para acompanhares o que os agentes fazem. Só imagem: não controlam nada." on={screenOn} onChange={(v) => void patch({ phoneScreen: v })} />}
       </Rows>
       {err && <p className="kp-note warn">{err}</p>}
       {acc?.enabled && (

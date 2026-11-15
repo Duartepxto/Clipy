@@ -4,6 +4,7 @@ import type { Agent, Team } from '../../shared/types.ts';
 import { Face } from '../../app/src/ui/Face.tsx';
 import { Chat, ApprovalCard, QuestionCard } from './Chat.tsx';
 import { Pair } from './Pair.tsx';
+import { ScreenLive, Shown } from './Shown.tsx';
 import { BackBtn, Icon, STATE_TEXT, stateOf } from './ui.tsx';
 import {
   agentOf, back, forget, getState, lastOf, open, pendingOf, setTeam, unreadOf, useStore, type State,
@@ -55,6 +56,7 @@ function Home() {
   const isHome = s.team === 'home';
   const team = s.teams.find((t) => t.id === s.team);
   const pend = pendingOf(s).length;
+  const newShown = s.artifacts.filter((a) => a.kind !== 'screen' && a.createdAt > (s.seen.shown || 0)).length;
   const agents = useMemo(() => {
     const list = isHome ? s.agents : s.agents.filter((a) => a.teamId === s.team);
     const rank = (a: Agent) => (stateOf(s, a.id) === 'ask' ? 0 : 1);
@@ -74,6 +76,12 @@ function Home() {
         {isHome && (
           <button className="appr-row" onClick={() => open({ kind: 'approvals' })}>
             <b>Aprovações</b><span>{pend ? 'à tua espera' : 'tudo em dia'}</span><Badge n={pend} />
+          </button>
+        )}
+        {isHome && (
+          <button className="appr-row shown-row" onClick={() => open({ kind: 'shown' })}>
+            <span className="sr-ic"><Icon d="M3.5 5h17v11h-17z M9 20h6 M12 16v4" size={17} /></span>
+            <b>Mostrado</b><span>{newShown ? `${newShown} ${newShown === 1 ? 'novo' : 'novos'}` : 'ecrã e ficheiros'}</span><Badge n={newShown} className="soft" />
           </button>
         )}
         {chans.length > 0 && <div className="sect">CANAIS</div>}
@@ -152,7 +160,7 @@ function Settings() {
         {!sure
           ? <button className="btn danger" onClick={() => setSure(true)}>Esquecer este computador</button>
           : <div className="confirm"><p>Vais ter de emparelhar outra vez com um código novo.</p><div><button className="btn" onClick={() => setSure(false)}>Cancelar</button><button className="btn danger" onClick={forget}>Esquecer</button></div></div>}
-        <p className="note dim">Clipy · {s.agents.length} agentes · v0.2</p>
+        <p className="note dim">Clipy · {s.agents.length} agentes · v0.5</p>
       </div>
     </div>
   );
@@ -189,6 +197,8 @@ export function App() {
             {view.kind === 'approvals' && <Approvals />}
             {view.kind === 'chat' && <Chat key={view.key} cid={view.key} />}
             {view.kind === 'settings' && <Settings />}
+            {view.kind === 'shown' && <Shown />}
+            {view.kind === 'screen' && <ScreenLive />}
             <CallLayer />
           </>
         )}

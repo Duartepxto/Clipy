@@ -1,11 +1,11 @@
 // Estado da app do telemóvel: chave do aparelho, ligação em tempo real ao computador e
 // as conversas. Mesma forma de pensar da app do computador, mas só o que um telemóvel precisa.
-import { useSyncExternalStore } from 'react';
+import { useRef, useSyncExternalStore } from 'react';
 import type { Agent, Artifact, Channel, Item, Live, Profile, Proposal, ServerEvent, Snapshot, Team, Thread } from '../../shared/types.ts';
 
 type PhoneSnap = Omit<Snapshot, 'settings' | 'engines' | 'routines'> & { theme?: string };
 export type Status = 'pairing' | 'connecting' | 'online' | 'offline';
-export type View = { kind: 'nav' } | { kind: 'approvals' } | { kind: 'chat'; key: string } | { kind: 'settings' };
+export type View = { kind: 'nav' } | { kind: 'approvals' } | { kind: 'chat'; key: string } | { kind: 'settings' } | { kind: 'shown' } | { kind: 'screen' };
 
 export interface State {
   status: Status;
@@ -45,8 +45,24 @@ function set(p: Partial<State> | ((s: State) => Partial<State>)) {
   state = { ...state, ...(typeof p === 'function' ? p(state) : p) };
   subs.forEach((f) => f());
 }
+function shallowEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
+  const ka = Object.keys(a), kb = Object.keys(b);
+  return ka.length === kb.length && ka.every((k) => Object.is((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+}
+const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+/** Seleciona parte do estado; listas novas com os mesmos elementos não re-renderizam (nem entram em ciclo). */
 export function useStore<T>(sel: (s: State) => T): T {
-  return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => sel(state), () => sel(state));
+  const cache = useRef<{ v: T } | null>(null);
+  const get = () => {
+    const v = sel(state);
+    if (cache.current && shallowEqual(cache.current.v, v)) return cache.current.v;
+    cache.current = { v };
+    return v;
+  };
+  return useSyncExternalStore(subscribe, get, get);
 }
 
 export const token = () => read(TOKEN_KEY);
@@ -196,6 +212,7 @@ export function open(view: View) {
   set((s) => {
     const seen = { ...s.seen };
     if (view.kind === 'chat') seen[view.key] = Date.now();
+    if (view.kind === 'shown') seen.shown = Date.now();
     write(SEEN_KEY, JSON.stringify(seen));
     return { view, seen };
   });
@@ -207,7 +224,8 @@ export function back() {
     const seen = { ...state.seen, [v.key]: Date.now() };
     write(SEEN_KEY, JSON.stringify(seen));
     set({ seen, view: { kind: 'nav' } });
-  } else set({ view: { kind: 'nav' } });
+  } else if (v.kind === 'screen') set({ view: { kind: 'shown' } });
+  else set({ view: { kind: 'nav' } });
 }
 /** Voltar: usa o histórico do telemóvel quando há uma entrada nossa, para o botão físico se comportar. */
 export function goBack() { if (history.state?.clipy) history.back(); else back(); }
@@ -267,5 +285,8 @@ export function lastOf(s: State, key: string): string {
     if (m.kind === 'approval' && m.status === 'pending') return 'Pede a tua aprovação';
     if (m.kind === 'question' && m.status === 'pending') return m.title;
   }
+  // ainda não carregada: o título da conversa diz do que se falou
+  const th = t ? s.threads.find((x) => x.id === t) : null;
+  if (th) return th.title;
   return 'Ainda sem mensagens';
 }

@@ -29,11 +29,18 @@ async function startLocalServer() {
   const { startServer } = await import(pathToUrl(join(here, 'dist', 'server.mjs')));
   const appDir = join(here, 'dist', 'app');
   const preferred = Number(process.env.CLIPY_PORT) || 8877;
+  // o telemóvel pode ver o ecrã (se ligares em Definições → Telemóvel): fotografa-o o Electron
+  const captureScreen = async () => {
+    const [s] = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1600, height: 1000 } });
+    if (!s || s.thumbnail.isEmpty()) throw new Error('O sistema não deixou fotografar o ecrã.');
+    return s.thumbnail.toJPEG(72);
+  };
+  const opts = { appDir: existsSync(appDir) ? appDir : null, captureScreen };
   try {
-    return await startServer({ port: preferred, appDir: existsSync(appDir) ? appDir : null });
+    return await startServer({ port: preferred, ...opts });
   } catch {
     // porta ocupada (outro Clipy, ou servidor de desenvolvimento): usa uma livre
-    return startServer({ port: 0, appDir: existsSync(appDir) ? appDir : null });
+    return startServer({ port: 0, ...opts });
   }
 }
 

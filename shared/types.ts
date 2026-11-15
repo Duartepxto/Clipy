@@ -212,6 +212,8 @@ export interface Settings {
   launchAtLogin: boolean;
   /** deixa emparelhar telemóveis (abre uma porta só para eles, com chave por aparelho) */
   phoneAccess: boolean;
+  /** os telemóveis emparelhados podem ver o ecrã deste computador */
+  phoneScreen: boolean;
   // aparência
   theme: ThemeId;
   font: 'geist' | 'system' | 'mono';

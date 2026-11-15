@@ -10,6 +10,7 @@ import { WebSocketServer } from 'ws';
 import type { PhoneAccess, ServerEvent, Snapshot } from '../../shared/types.ts';
 import { handleApi, snapshot } from './api.ts';
 import { bus } from './bus.ts';
+import { captureScreen } from './screen.ts';
 import { authenticate, claimPairing, createPairingCode, formatCode, listDevices, PairError } from './devices.ts';
 import { sendFile } from './files.ts';
 import { pendingItems, send } from './runtime.ts';
@@ -109,7 +110,14 @@ export async function startPhone(): Promise<void> {
       if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/p/')) {
         const device = authenticate(bearer(req, url));
         if (!device) return json(res, { error: 'sem sessão' }, 401);
-        if (url.pathname === '/p/me') return json(res, { device, name: db.profile.name, version: 1, voice: hasTranscriptionKey() });
+        if (url.pathname === '/p/me') return json(res, { device, name: db.profile.name, version: 1, voice: hasTranscriptionKey(), screen: db.settings.phoneScreen });
+        // o ecrã do computador: só se o utilizador o deixou ver em Definições → Telemóvel
+        if (url.pathname === '/p/screen' && req.method === 'GET') {
+          if (!db.settings.phoneScreen) return json(res, { error: 'O ecrã está desligado. No computador: Definições → Telemóvel → Ver o ecrã no telemóvel.' }, 403);
+          const jpg = await captureScreen();
+          res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store', 'Content-Length': jpg.length }).end(jpg);
+          return;
+        }
         // a voz do telemóvel: áudio curto (WAV) transcrito no computador, com a chave dele
         if (url.pathname === '/p/transcribe' && req.method === 'POST') return json(res, await transcribe(await readBody(req, 12_000_000)));
         if (url.pathname === '/api/snapshot' && req.method === 'GET') return json(res, await phoneSnapshot());
