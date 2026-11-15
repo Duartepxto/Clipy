@@ -7,6 +7,7 @@ import { Chat, ApprovalCard, QuestionCard } from './Chat.tsx';
 import { Pair } from './Pair.tsx';
 import { ScreenLive, Shown } from './Shown.tsx';
 import { TabBar } from './Tabs.tsx';
+import { Splash } from './Splash.tsx';
 import { BackBtn, Icon, STATE_TEXT, stateOf } from './ui.tsx';
 import {
   agentOf, back, forget, getState, lastOf, open, pendingOf, setTeam, unreadOf, useStore,
@@ -174,7 +175,7 @@ function Settings() {
         {!sure
           ? <button className="btn danger" onClick={() => setSure(true)}>Esquecer este computador</button>
           : <div className="confirm"><p>Vais ter de emparelhar outra vez com um código novo.</p><div><button className="btn" onClick={() => setSure(false)}>Cancelar</button><button className="btn danger" onClick={forget}>Esquecer</button></div></div>}
-        <p className="note dim">Clipy · {s.agents.length} agentes · v0.5.3</p>
+        <p className="note dim">Clipy · {s.agents.length} agentes · v0.5.4</p>
       </div>
       <TabBar />
     </div>
@@ -215,6 +216,7 @@ export function App() {
             {view.kind === 'shown' && <Shown />}
             {view.kind === 'screen' && <ScreenLive />}
             <CallLayer />
+            <Splash />
           </>
         )}
       </div>

@@ -94,8 +94,11 @@
 
     const ASSEMBLE = 2.6, EYES = 2.75, DONE = 3.1;
     let t0 = performance.now(), raf = 0, done = false;
-    const warm = opts.color || [244, 236, 222];
-    const accent = opts.accent || [242, 166, 64];
+    // dourado: escuro e quente atrás, claro à frente, quase branco onde a luz bate
+    const back = [178, 124, 50], front = [255, 222, 148], hot = [255, 248, 228];
+    const accent = opts.accent || [240, 176, 74];
+    const warm = front;
+    const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 
     function frame(ms) {
       const t = reduce ? 10 : (ms - t0) / 1000;
@@ -106,10 +109,19 @@
       // luz: um halo suave, só
       const lg = smooth(t / 1.8);
       const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, CLIP_H * S * 1.25);
-      halo.addColorStop(0, `rgba(${accent[0]},${accent[1]},${accent[2]},${0.13 * lg})`);
+      halo.addColorStop(0, `rgba(${accent[0]},${accent[1]},${accent[2]},${0.16 * lg})`);
       halo.addColorStop(0.5, `rgba(${accent[0]},${accent[1]},${accent[2]},${0.04 * lg})`);
       halo.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = halo; ctx.fillRect(0, 0, W, H);
+      // uma luz de cima, larga e suave, que revela o clipe
+      const spot = smooth((t - 0.6) / 2.2);
+      if (spot > 0) {
+        const top = cy - CLIP_H * S * 1.6, bot = cy + CLIP_H * S * 0.7;
+        const lgr = ctx.createLinearGradient(0, top, 0, bot);
+        lgr.addColorStop(0, `rgba(255,226,170,${0.10 * spot})`); lgr.addColorStop(1, 'rgba(255,226,170,0)');
+        ctx.fillStyle = lgr; ctx.filter = `blur(${Math.round(CLIP_H * S * 0.08)}px)`;
+        ctx.beginPath(); ctx.moveTo(cx - CLIP_H * S * 0.12, top); ctx.lineTo(cx + CLIP_H * S * 0.12, top); ctx.lineTo(cx + CLIP_H * S * 0.75, bot); ctx.lineTo(cx - CLIP_H * S * 0.75, bot); ctx.closePath(); ctx.fill(); ctx.filter = 'none';
+      }
 
       // rotação: chega a rodar e assenta num balanço lento; segue um pouco o olhar
       const settle = smooth(t / ASSEMBLE);
@@ -127,11 +139,15 @@
       // pó solto, muito discreto
       for (const d of dust) {
         const q = proj(d.x, d.y + Math.sin(t * 0.3 + d.ph) * 8, d.z);
-        const a = 0.12 * lg * (0.5 + 0.5 * Math.sin(t * 0.8 + d.ph));
-        ctx.fillStyle = `rgba(${warm[0]},${warm[1]},${warm[2]},${a})`;
+        const a = 0.14 * lg * (0.5 + 0.5 * Math.sin(t * 0.8 + d.ph));
+        ctx.fillStyle = `rgba(${front[0]},${front[1]},${front[2]},${a})`;
         ctx.fillRect(q[0], q[1], 1.2 * q[3], 1.2 * q[3]);
       }
 
+      // o reflexo: uma faixa de luz que atravessa o clipe na diagonal (ao formar-se e depois de vez em quando)
+      const sweepAt = t < 9 ? (t - 2.35) / 1.15 : ((t - 9) % 7) / 1.3;
+      const sweepOn = sweepAt > -0.2 && sweepAt < 1.2;
+      const band = -1.2 + sweepAt * 2.6; // posição ao longo da diagonal, em unidades do clipe
       // as partículas do clipe
       const wv = t - wave;
       for (let i = 0; i < P.length; i++) {
@@ -154,9 +170,12 @@
         const depth = clamp(0.5 - q[2] / (TUBE * 6 + 40 * (1 - u)), 0, 1);
         const tw = 0.62 + 0.38 * Math.sin(t * p.tw + p.ph);
         let a = Math.min(1, u * 1.4) * (0.3 + 0.7 * depth) * tw * (p.halo ? 0.38 : 1);
-        const sz = (0.7 + 0.9 * depth) * p.s * q[3] * Math.max(0.85, S * 1.2);
-        const w2 = depth * 0.3;
-        const col = `${Math.round(warm[0] * (1 - w2) + accent[0] * w2)},${Math.round(warm[1] * (1 - w2) + accent[1] * w2)},${Math.round(warm[2] * (1 - w2) + accent[2] * w2)}`;
+        const sz = (0.7 + 0.9 * depth) * p.s * q[3] * Math.max(0.85, S * 1.2) * (1 + (sweepOn ? 0 : 0));
+        let lit = 0;
+        if (sweepOn) { const dd = (p.x * 0.55 + p.y) / 190 - band; lit = Math.exp(-dd * dd * 26) * (p.halo ? 0.5 : 1); }
+        const c3 = mix(mix(back, front, depth), hot, lit * 0.85);
+        a = Math.min(1, a * (1 + lit * 1.4));
+        const col = `${c3[0] | 0},${c3[1] | 0},${c3[2] | 0}`;
         if (p.star) {
           // um brilho macio à volta das partículas mais fortes
           const gr = sz * 3.2;

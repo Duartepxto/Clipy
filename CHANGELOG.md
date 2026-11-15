@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.5.4 — o Clipy dourado · 2026-11-15
+
+### Mudado
+- **O Clipy passa a dourado:** partículas em ouro, mais escuras atrás e claras à frente. Na intro, uma luz suave vem de cima e revela-o; quando acaba de se formar, uma faixa de luz passa-lhe por cima como um reflexo em metal, e repete-se com calma de vez em quando.
+- **Abertura sempre que abres a app**, no computador e no telemóvel: o Clipy forma-se e o nome aparece por baixo; no telemóvel, um toque salta.
+- **Ícones e logótipo dourados** em todo o lado (app, instalador, bandeja, favicon, PWA, Android).
+- **Site** com o mesmo Clipy dourado e a mesma intro, na página inicial e na da app Android.
+
 ## v0.5.3 — o Clipy é feito de partículas · 2026-11-15
 
 ### Mudado

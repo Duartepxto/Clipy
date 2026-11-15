@@ -21,7 +21,8 @@ export function Opening({ minMs = 4200, ready = true, still = false, onDone }: P
   useEffect(() => { if (elapsed && ready) onDone(); }, [elapsed, ready]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="opening">
-      <IntroCanvas frac={0.34} cy={0.5} still={still} />
+      <IntroCanvas frac={0.34} cy={0.46} still={still} />
+      <div className="opening-word" aria-label="Clipy">clipy</div>
     </div>
   );
 }

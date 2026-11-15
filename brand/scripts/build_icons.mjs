@@ -59,7 +59,7 @@ function dots(fill) {
 /** O clipe de partículas com olhos, centrado em (0,0), altura ~ h. */
 function clip({ h, eyes = true, color = null, look = 0.35 }) {
   const s = h / 250;
-  const body = color ? dots(color) : `<g filter="url(#soft)" opacity=".5" transform="translate(3 6)">${dots('#000')}</g>${dots('url(#metal)')}`;
+  const body = color ? dots(color) : `<g filter="url(#soft)" opacity=".5" transform="translate(3 6)">${dots('#000')}</g>${dots('url(#gold)')}`;
   const eye = (x) => `<ellipse cx="${x}" cy="12" rx="6.2" ry="8.6" fill="${color ? color : '#fffaf0'}"/>${color ? '' : `<circle cx="${x + look * 4}" cy="${12 + 1.6}" r="3.6" fill="#16130e"/><circle cx="${x + look * 4 + 1.3}" cy="${12 - 0.6}" r="1.1" fill="#fff"/>`}`;
   return `<g transform="rotate(-12) scale(${s}) translate(0 -81)">${body}${eyes ? eye(-23) + eye(23) : ''}</g>`;
 }
@@ -68,8 +68,11 @@ const DEFS = `<defs>
   <linearGradient id="metal" x1="-40" y1="0" x2="40" y2="0" gradientUnits="userSpaceOnUse">
     <stop offset="0" stop-color="#8f8a80"/><stop offset=".38" stop-color="#f7f2e8"/><stop offset=".55" stop-color="#d9d3c6"/><stop offset="1" stop-color="#7c776d"/>
   </linearGradient>
+  <linearGradient id="gold" x1="-40" y1="-40" x2="40" y2="200" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#fff1cf"/><stop offset=".35" stop-color="#f6cf7e"/><stop offset=".7" stop-color="#d79a3e"/><stop offset="1" stop-color="#a8702a"/>
+  </linearGradient>
   <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1815"/><stop offset="1" stop-color="#080807"/></linearGradient>
-  <radialGradient id="glow" cx="50%" cy="56%" r="55%"><stop offset="0" stop-color="${AMBER}" stop-opacity=".16"/><stop offset=".55" stop-color="${AMBER}" stop-opacity=".03"/><stop offset="1" stop-color="${AMBER}" stop-opacity="0"/></radialGradient>
+  <radialGradient id="glow" cx="50%" cy="56%" r="55%"><stop offset="0" stop-color="${AMBER}" stop-opacity=".22"/><stop offset=".55" stop-color="${AMBER}" stop-opacity=".05"/><stop offset="1" stop-color="${AMBER}" stop-opacity="0"/></radialGradient>
   <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".14"/><stop offset=".3" stop-color="#fff" stop-opacity="0"/></linearGradient>
   <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>
 </defs>`;
@@ -90,7 +93,7 @@ function appIcon({ size = 1024, inset = 0, radius = 0.225, eyes = true, flat = f
 function smallIcon(size) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${size}" height="${size}">${DEFS}
   <rect width="64" height="64" rx="14" fill="url(#bg)"/><rect width="64" height="64" rx="14" fill="url(#glow)"/>
-  <g transform="translate(32 33.5) rotate(-12) scale(.22) translate(0 -81)"><path d="${CLIP}" fill="none" stroke="#f1e7d0" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g transform="translate(32 33.5) rotate(-12) scale(.22) translate(0 -81)"><path d="${CLIP}" fill="none" stroke="#f2c46e" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/></g>
 </svg>`;
 }
 
@@ -124,7 +127,7 @@ const svgFiles = {
   'icons/clipy-icon-mac.svg': appIcon({ inset: 100 / 1024, radius: 0.2237 }),
   'icons/favicon.svg': smallIcon(64),
   'icons/clipy-maskable.svg': maskable(512),
-  'icons/tray.svg': trayIcon('#f1e7d0'),
+  'icons/tray.svg': trayIcon('#f2c46e'),
   'icons/tray-template.svg': trayIcon('#000'),
   'icons/installer-side.svg': installerSide(),
 };

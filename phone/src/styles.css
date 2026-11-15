@@ -348,3 +348,10 @@ button:not(:disabled):active, .btn:not(:disabled):active, .send:not(:disabled):a
 .pair-space { flex: 1; min-height: 46vh; }
 .pair h1 em { font-style: normal; color: var(--c-amber); }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+
+/* abertura */
+.splash { position: absolute; inset: 0; z-index: 100; background: #0a0908; transition: opacity .6s ease, transform .6s ease; }
+.splash canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.splash.out { opacity: 0; transform: scale(1.04); pointer-events: none; }
+.splash-word { position: absolute; left: 0; right: 0; top: calc(44% + 19vh); text-align: center; font: 600 22px var(--f-display); letter-spacing: -.03em; color: #f3e6cc; opacity: 0; animation: splash-word 1s cubic-bezier(.2,.8,.2,1) 2.9s forwards; }
+@keyframes splash-word { from { opacity: 0; transform: translateY(8px); letter-spacing: .1em; } to { opacity: .9; transform: none; letter-spacing: -.03em; } }
