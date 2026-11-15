@@ -3,52 +3,220 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Ligar o Clipy</title>
-<link rel="stylesheet" href="clipy.css">
+<meta name="theme-color" content="#0f0e0c">
+<title>Clipy</title>
+<style>
+  /* Tudo aqui dentro: a página não pode depender de mais nenhum ficheiro para se ver bem. */
+  :root { --night: #0f0e0c; --panel: #181611; --panel2: #201d17; --line: #2c2820; --line2: #3a352b; --text: #f2ede3; --text2: #b9b1a1; --text3: #8a8476; --amber: #f2a640; --red: #ff8a8a; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--night); color: var(--text); font: 15px/1.5 system-ui, -apple-system, Roboto, "Segoe UI", sans-serif; -webkit-tap-highlight-color: transparent; overflow: hidden; }
+  body::before { content: ""; position: fixed; left: 50%; top: -18vh; width: 140vw; height: 70vh; transform: translateX(-50%); background: radial-gradient(closest-side, rgba(242,166,64,.16), transparent 70%); pointer-events: none; animation: breathe 7s ease-in-out infinite; }
+  body::after { content: ""; position: fixed; inset: 0; background-image: radial-gradient(rgba(242,237,227,.07) 1px, transparent 1.2px); background-size: 22px 22px; -webkit-mask-image: radial-gradient(ellipse at 50% 25%, #000 10%, transparent 70%); mask-image: radial-gradient(ellipse at 50% 25%, #000 10%, transparent 70%); pointer-events: none; }
+  @keyframes breathe { 50% { opacity: .55; } }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top) + 22px) 24px calc(env(safe-area-inset-bottom) + 22px); z-index: 1; }
+  .screen[hidden] { display: none; }
+  .screen.in > * { animation: rise .55s cubic-bezier(.2,.8,.2,1) both; }
+  .screen.in > *:nth-child(2) { animation-delay: .06s; } .screen.in > *:nth-child(3) { animation-delay: .12s; } .screen.in > *:nth-child(4) { animation-delay: .18s; } .screen.in > *:nth-child(5) { animation-delay: .24s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  .grow { flex: 1; }
+  .top { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+  .back { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--text2); margin-left: -8px; }
+  .back:active { background: var(--panel); }
+  .dots { display: flex; gap: 6px; margin-left: auto; }
+  .dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--line2); transition: width .3s, background .3s; }
+  .dots i.on { width: 18px; background: var(--amber); }
+
+  /* olá */
+  .hero { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; }
+  .hello .hero { justify-content: flex-end; padding-bottom: 8px; }
+  .intro { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; transition: opacity .4s; }
+  .intro.off { opacity: 0; }
+  .hello h1, .hello .lead { animation: rise .8s cubic-bezier(.2,.8,.2,1) both; }
+  .hello h1 { animation-delay: 2.9s; } .hello .lead { animation-delay: 3.05s; }
+  .screen.in.hello > .btn { animation-delay: 3.2s; } .screen.in.hello > .fine { animation-delay: 3.3s; } .screen.in.hello > .top { animation-delay: 3.3s; }
+  .clip { width: 74px; height: 166px; overflow: visible; filter: drop-shadow(0 10px 22px rgba(0,0,0,.55)); animation: bob 4.5s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-8px) rotate(3deg); } }
+  .clip .wire { fill: none; stroke: url(#metal); stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1000; stroke-dashoffset: 1000; animation: draw 1.6s .1s cubic-bezier(.4,0,.2,1) forwards; }
+  .clip .shine { fill: none; stroke: #fff; stroke-opacity: .65; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1000; stroke-dashoffset: 1000; animation: draw 1.6s .25s cubic-bezier(.4,0,.2,1) forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .eyes { opacity: 0; animation: fade .4s 1.3s forwards, blink 5s 2.5s infinite; transform-origin: 0 12px; }
+  @keyframes fade { to { opacity: 1; } }
+  @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+  h1 { font-size: 32px; line-height: 1.1; font-weight: 750; letter-spacing: -.035em; text-wrap: balance; }
+  h1 em { font-style: normal; color: var(--amber); }
+  h2 { font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: -.03em; text-wrap: balance; margin-top: 14px; }
+  .lead { color: var(--text2); max-width: 330px; text-wrap: pretty; }
+  .sub { color: var(--text2); margin-top: 8px; text-wrap: pretty; }
+  b { color: var(--text); font-weight: 600; }
+
+  .btn { width: 100%; height: 56px; border-radius: 18px; background: var(--amber); color: #1c1203; font-weight: 650; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 14px 40px -14px rgba(242,166,64,.8); transition: transform .1s; }
+  .btn:active { transform: scale(.98); }
+  .btn.ghost { background: transparent; color: var(--text2); box-shadow: none; border: 1px solid var(--line); height: 50px; font-weight: 550; font-size: 15px; }
+  .btn[disabled] { opacity: .6; }
+  .fine { text-align: center; font-size: 12.5px; color: var(--text3); margin-top: 14px; text-wrap: pretty; }
+
+  /* escolher como ligar */
+  .where { margin-top: 18px; padding: 14px 16px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); display: flex; gap: 12px; align-items: center; color: var(--text2); font-size: 14px; }
+  .where .pc { flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--panel2); display: grid; place-items: center; color: var(--amber); }
+  .opts { display: flex; flex-direction: column; gap: 10px; margin-top: 22px; }
+  .opt { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); text-align: left; transition: border-color .15s, transform .1s; }
+  .opt:active { transform: scale(.985); border-color: var(--line2); }
+  .opt.main { border-color: rgba(242,166,64,.45); background: linear-gradient(135deg, rgba(242,166,64,.14), var(--panel) 60%); }
+  .opt .ic { flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: var(--panel2); color: var(--text); }
+  .opt.main .ic { background: rgba(242,166,64,.18); color: var(--amber); }
+  .opt span { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+  .opt b { font-size: 16px; }
+  .opt em { font-style: normal; font-size: 13px; color: var(--text3); }
+  .opt .chev { color: var(--text3); }
+
+  /* código à mão */
+  form { display: flex; flex-direction: column; gap: 14px; margin-top: 22px; }
+  label { display: flex; flex-direction: column; gap: 7px; }
+  label span { font-size: 13px; color: var(--text2); }
+  input { height: 54px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 17px ui-monospace, "Cascadia Mono", monospace; letter-spacing: .04em; outline: none; transition: border-color .15s; }
+  input:focus { border-color: var(--amber); }
+  input.code { font-size: 24px; letter-spacing: .18em; text-align: center; height: 64px; }
+  .err { color: var(--red); font-size: 13.5px; min-height: 20px; }
+
+  /* câmara */
+  .cam { position: fixed; inset: 0; z-index: 5; background: #000; }
+  .cam[hidden] { display: none; }
+  .cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .cam .shade { position: absolute; left: 50%; top: 44%; width: min(72vw, 300px); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 28px; box-shadow: 0 0 0 200vmax rgba(0,0,0,.62); }
+  .cam .frame { position: absolute; inset: -3px; }
+  .cam .frame i { position: absolute; width: 44px; height: 44px; border: 4px solid #fff; }
+  .cam .frame i:nth-child(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; border-radius: 28px 0 0 0; }
+  .cam .frame i:nth-child(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; border-radius: 0 28px 0 0; }
+  .cam .frame i:nth-child(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; border-radius: 0 0 0 28px; }
+  .cam .frame i:nth-child(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; border-radius: 0 0 28px 0; }
+  .cam.ok .frame i { border-color: var(--amber); }
+  .cam .bar { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 14px) 16px 0; }
+  .cam .round { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.45); color: #fff; backdrop-filter: blur(8px); }
+  .cam .title { color: #fff; font-weight: 650; font-size: 16px; }
+  .cam .hint { position: absolute; left: 24px; right: 24px; top: calc(44% + min(36vw, 150px) + 26px); text-align: center; color: #fff; font-size: 15px; text-wrap: balance; }
+  .cam .hint small { display: block; color: rgba(255,255,255,.6); font-size: 13px; margin-top: 4px; }
+  .cam .foot { position: absolute; left: 24px; right: 24px; bottom: calc(env(safe-area-inset-bottom) + 24px); }
+  .cam .foot .btn.ghost { background: rgba(0,0,0,.45); color: #fff; border-color: rgba(255,255,255,.25); backdrop-filter: blur(8px); }
+
+  /* a ligar */
+  .spin { width: 64px; height: 64px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--amber); animation: spin .9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; } .clip .wire, .clip .shine { stroke-dashoffset: 0; } .eyes { opacity: 1; } }
+</style>
 </head>
 <body>
-<main id="main">
-  <svg class="clip" viewBox="-60 -60 120 270" aria-hidden="true"><path d="M -10 130 L -10 0 A 10 10 0 0 1 10 0 L 10 175 A 23 23 0 0 1 -36 175 L -36 0 A 36 36 0 0 1 36 0 L 36 120" /></svg>
-  <h1>Liga ao teu computador</h1>
-  <p class="lead">No Clipy do computador abre <b>Definições → Telemóvel</b> e carrega em <b>Emparelhar</b>. Aparece um QR.</p>
 
-  <button id="scan" type="button" class="big">Ler o QR com a câmara</button>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><linearGradient id="metal" x1="-40" y1="0" x2="40" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#8f8a80"/><stop offset=".38" stop-color="#f7f2e8"/><stop offset=".55" stop-color="#d9d3c6"/><stop offset="1" stop-color="#7c776d"/></linearGradient></defs>
+</svg>
 
-  <details>
-    <summary>Escrever à mão</summary>
-    <form id="f" autocomplete="off">
-      <label><span>Endereço do computador</span><input id="u" inputmode="url" placeholder="192.168.1.20:8878" autocapitalize="off" spellcheck="false"></label>
-      <label><span>Código</span><input id="c" placeholder="ABCD-1234" autocapitalize="characters" spellcheck="false" maxlength="9"></label>
-      <button type="submit">Ligar</button>
-      <p class="err" id="err" hidden></p>
-    </form>
-  </details>
+<canvas id="intro" class="intro" aria-hidden="true"></canvas>
 
-  <p class="foot">O telemóvel tem de estar na mesma rede Wi-Fi do computador, ou no teu Tailscale para quando estás fora de casa.</p>
-</main>
+<!-- 1. olá -->
+<section class="screen in hello" id="s-hello">
+  <div class="top"><div class="dots"><i class="on"></i><i></i><i></i></div></div>
+  <div class="hero">
+    <h1>Olá! Sou o <em>Clipy</em>.</h1>
+    <p class="lead">Os teus agentes, no bolso. Falas com eles, aprovas o que pedem e vês o que estão a fazer no computador.</p>
+  </div>
+  <button class="btn" id="go">Ligar ao computador</button>
+  <p class="fine">Ainda não tens o Clipy no computador? Vê em <b>duartepxto.github.io/clipy-site</b></p>
+</section>
 
-<div id="cam" class="cam" hidden>
+<!-- 2. como ligar -->
+<section class="screen" id="s-how" hidden>
+  <div class="top"><button class="back" data-back="s-hello" aria-label="Voltar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="dots"><i></i><i class="on"></i><i></i></div></div>
+  <h2>Liga-te ao teu computador</h2>
+  <p class="sub">Ficas com os mesmos agentes e as mesmas conversas. O telemóvel fala diretamente com o computador, sem contas.</p>
+  <div class="where">
+    <span class="pc"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5h17v11h-17z M9 20h6 M12 16v4"/></svg></span>
+    <span>No computador: <b>Definições → Telemóvel</b>, liga o acesso e carrega em <b>Emparelhar</b>.</span>
+  </div>
+  <div class="opts">
+    <button class="opt main" id="scan">
+      <span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8 M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8 M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16 M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16 M8 8h3v3H8z M13 13h3v3h-3z M13 8h3 M8 13v3"/></svg></span>
+      <span><b>Ler o QR</b><em>Aponta a câmara ao ecrã do computador</em></span>
+      <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
+    <button class="opt" id="manual">
+      <span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7h17v10h-17z M7 10.5h.01 M10.5 10.5h.01 M14 10.5h.01 M17.5 10.5h.01 M8 14h8"/></svg></span>
+      <span><b>Escrever o código</b><em>O endereço e o código que aparecem por baixo do QR</em></span>
+      <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
+  </div>
+  <p class="err" id="err-how" style="margin-top:14px"></p>
+  <div class="grow"></div>
+  <p class="fine">Em casa, o mesmo Wi-Fi do computador. Fora de casa, o teu Tailscale.</p>
+</section>
+
+<!-- 2b. código à mão -->
+<section class="screen" id="s-code" hidden>
+  <div class="top"><button class="back" data-back="s-how" aria-label="Voltar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="dots"><i></i><i class="on"></i><i></i></div></div>
+  <h2>Escreve o código</h2>
+  <p class="sub">Está no computador, por baixo do QR. Vale 5 minutos e serve uma vez.</p>
+  <form id="f" autocomplete="off">
+    <label><span>Endereço do computador</span><input id="u" inputmode="url" placeholder="192.168.1.20:8878" autocapitalize="off" spellcheck="false"></label>
+    <label><span>Código</span><input id="c" class="code" placeholder="ABCD-1234" autocapitalize="characters" spellcheck="false" maxlength="9"></label>
+    <p class="err" id="err"></p>
+    <button class="btn" type="submit">Ligar</button>
+  </form>
+</section>
+
+<!-- 3. a ligar -->
+<section class="screen" id="s-wait" hidden>
+  <div class="top"><div class="dots"><i></i><i></i><i class="on"></i></div></div>
+  <div class="hero"><div class="spin"></div><h2>A ligar ao computador…</h2><p class="lead" id="wait-t">Só um segundo.</p></div>
+</section>
+
+<!-- câmara -->
+<div class="cam" id="cam" hidden>
   <video id="v" playsinline muted></video>
-  <div class="cam-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-  <p id="hint" class="cam-hint">Aponta ao QR do computador</p>
-  <button id="close" type="button" class="ghost cam-close">Cancelar</button>
+  <div class="shade"><div class="frame"><i></i><i></i><i></i><i></i></div></div>
+  <div class="bar">
+    <button class="round" id="close" aria-label="Fechar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12 M18 6L6 18"/></svg></button>
+    <span class="title">Ler o QR</span>
+    <span style="width:44px"></span>
+  </div>
+  <p class="hint" id="hint">Aponta ao QR do computador<small>Definições → Telemóvel → App Android</small></p>
+  <div class="foot"><button class="btn ghost" id="to-code">Escrever o código</button></div>
 </div>
 <canvas id="cv" hidden></canvas>
 
+<script src="intro.js"></script>
 <script src="jsqr.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);
+  let intro = window.ClipyIntro ? ClipyIntro.mount($('intro'), { frac: 0.36, cy: 0.36 }) : null;
+  const screens = ['s-hello', 's-how', 's-code', 's-wait'];
+  function show(id) {
+    screens.forEach((s) => { const el = $(s); el.hidden = s !== id; el.classList.toggle('in', s === id); });
+    // a intro só corre no primeiro ecrã (poupa bateria)
+    $('intro').classList.toggle('off', id !== 's-hello');
+    if (id !== 's-hello' && intro) { const i = intro; intro = null; setTimeout(() => i.stop(), 400); }
+    if (id === 's-hello' && !intro && window.ClipyIntro) { intro = ClipyIntro.mount($('intro'), { frac: 0.36, cy: 0.36 }); }
+  }
+  document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => show(b.dataset.back)));
+  $('go').addEventListener('click', () => show('s-how'));
+  $('manual').addEventListener('click', () => { show('s-code'); setTimeout(() => (u.value ? c : u).focus(), 250); });
+
   const f = $('f'), u = $('u'), c = $('c'), err = $('err');
   try { const s = window.ClipyAndroid && ClipyAndroid.server(); if (s) u.value = s.replace(/^https?:\/\//, ''); } catch (e) {}
   c.addEventListener('input', () => { const v = c.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); c.value = v.length > 4 ? v.slice(0, 4) + '-' + v.slice(4) : v; });
+
+  function connect(url, code) {
+    show('s-wait');
+    $('wait-t').textContent = url.replace(/^https?:\/\//, '');
+    if (window.ClipyAndroid) ClipyAndroid.connect(url, code);
+  }
   f.addEventListener('submit', (e) => {
     e.preventDefault();
     const addr = u.value.trim(), code = c.value.replace(/[^A-Z0-9]/gi, '');
-    if (!addr) { err.textContent = 'Falta o endereço do computador.'; err.hidden = false; u.focus(); return; }
-    if (code.length !== 8) { err.textContent = 'O código tem 8 letras e números.'; err.hidden = false; c.focus(); return; }
-    err.hidden = true;
-    f.querySelector('button').textContent = 'A ligar…';
-    if (window.ClipyAndroid) ClipyAndroid.connect(addr, code);
+    if (!addr) { err.textContent = 'Falta o endereço do computador.'; u.focus(); return; }
+    if (code.length !== 8) { err.textContent = 'O código tem 8 letras e números.'; c.focus(); return; }
+    err.textContent = '';
+    connect(addr, code);
   });
 
   // ── ler o QR: o do "App Android" (clipy://pair…) ou o do navegador (http://…/#pair=CÓDIGO) ──
@@ -62,29 +230,36 @@
     return null;
   }
   let stream = null, timer = 0;
-  const stop = () => { clearInterval(timer); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $('cam').hidden = true; $('main').hidden = false; };
-  $('close').addEventListener('click', stop);
+  function stop() { clearInterval(timer); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $('cam').hidden = true; $('cam').classList.remove('ok'); }
+  $('close').addEventListener('click', () => { stop(); show('s-how'); });
+  $('to-code').addEventListener('click', () => { stop(); show('s-code'); });
   $('scan').addEventListener('click', async () => {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { err.textContent = 'Esta app não consegue abrir a câmara. Escreve o endereço e o código.'; err.hidden = false; document.querySelector('details').open = true; return; }
+    $('err-how').textContent = '';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('err-how').textContent = 'Não consigo abrir a câmara aqui. Escreve o código.'; return; }
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false });
-    } catch (e) { err.textContent = 'Permite a câmara para ler o QR, ou escreve o endereço e o código.'; err.hidden = false; document.querySelector('details').open = true; return; }
+    } catch (e) { $('err-how').textContent = 'Sem acesso à câmara. Permite-a nas definições do Android, ou escreve o código.'; return; }
     const v = $('v'); v.srcObject = stream; await v.play();
-    $('main').hidden = true; $('cam').hidden = false; $('hint').textContent = 'Aponta ao QR do computador';
+    $('cam').hidden = false;
+    $('hint').innerHTML = 'Aponta ao QR do computador<small>Definições → Telemóvel → App Android</small>';
     const cv = $('cv'), ctx = cv.getContext('2d', { willReadFrequently: true });
     timer = setInterval(() => {
       if (!v.videoWidth) return;
-      const w = 640, h = Math.round((v.videoHeight / v.videoWidth) * w);
-      cv.width = w; cv.height = h; ctx.drawImage(v, 0, 0, w, h);
-      const r = jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
+      // só o quadrado do meio, onde está a moldura: mais rápido e mais certeiro
+      const s = Math.min(v.videoWidth, v.videoHeight) * 0.8, sx = (v.videoWidth - s) / 2, sy = (v.videoHeight - s) / 2 - v.videoHeight * 0.06;
+      const w = 520; cv.width = w; cv.height = w; ctx.drawImage(v, sx, Math.max(0, sy), s, s, 0, 0, w, w);
+      let r = jsQR(ctx.getImageData(0, 0, w, w).data, w, w, { inversionAttempts: 'dontInvert' });
+      if (!r) { const W = 640, H = Math.round((v.videoHeight / v.videoWidth) * W); cv.width = W; cv.height = H; ctx.drawImage(v, 0, 0, W, H); r = jsQR(ctx.getImageData(0, 0, W, H).data, W, H, { inversionAttempts: 'dontInvert' }); }
       if (!r) return;
       const p = parse(r.data);
-      if (!p) { $('hint').textContent = 'Esse QR não é do Clipy. Usa o de Definições → Telemóvel.'; return; }
-      clearInterval(timer); $('hint').textContent = 'A ligar…';
-      stream.getTracks().forEach((t) => t.stop());
-      if (window.ClipyAndroid) ClipyAndroid.connect(p.url, p.code);
-    }, 140);
+      if (!p) { $('hint').innerHTML = 'Esse QR não é do Clipy<small>Usa o de Definições → Telemóvel no computador</small>'; return; }
+      clearInterval(timer);
+      $('cam').classList.add('ok'); $('hint').innerHTML = 'Encontrei o teu computador';
+      if (navigator.vibrate) navigator.vibrate(30);
+      setTimeout(() => { stop(); connect(p.url, p.code); }, 450);
+    }, 160);
   });
+  if (location.hash === '#ligar') show('s-how');
 </script>
 </body>
 </html>

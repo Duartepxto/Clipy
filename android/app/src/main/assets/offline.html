@@ -4,7 +4,59 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sem ligação</title>
-<link rel="stylesheet" href="clipy.css">
+<style>
+/* As páginas locais da app Android: as mesmas cores e o mesmo ritmo da app do telemóvel */
+:root { --night: #0b0a08; --panel: #14130f; --line: #2a2720; --text: #f1ebdf; --text2: #b8b0a0; --text3: #8c8679; --ink: #f1e7d0; --red: #ff8a96; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { min-height: 100%; background: var(--night); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+body::before { content: ""; position: fixed; inset: -20% -40% auto auto; width: 120%; height: 70%; background: radial-gradient(closest-side, rgba(241,231,208,.08), transparent 70%); pointer-events: none; }
+main { position: relative; max-width: 420px; margin: 0 auto; padding: 48px 24px 32px; display: flex; flex-direction: column; gap: 18px; animation: rise .5s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+.clip { width: 44px; height: 100px; align-self: flex-start; margin-bottom: 6px; transform: rotate(-12deg); }
+.clip path { fill: none; stroke: var(--ink); stroke-width: 13; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1000; stroke-dashoffset: 1000; animation: draw 1.4s .15s cubic-bezier(.4,0,.2,1) forwards; }
+.clip.sleepy { opacity: .55; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+h1 { font-size: 26px; line-height: 1.2; font-weight: 650; letter-spacing: -.02em; text-wrap: balance; }
+.lead { color: var(--text2); text-wrap: pretty; }
+.lead b, .checks b { color: var(--text); font-weight: 600; }
+.mono { font-family: ui-monospace, "Cascadia Mono", monospace; font-size: 14px; }
+.steps, .checks { list-style: none; display: flex; flex-direction: column; gap: 12px; }
+.steps li { display: flex; gap: 12px; align-items: flex-start; color: var(--text2); font-size: 14px; }
+.steps li span { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font: 600 12px ui-monospace, monospace; color: var(--text3); }
+.steps b { color: var(--text); font-weight: 600; }
+.checks li { position: relative; padding-left: 20px; color: var(--text2); font-size: 14px; }
+.checks li::before { content: ""; position: absolute; left: 2px; top: 9px; width: 6px; height: 6px; border-radius: 50%; background: var(--text3); }
+form { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
+label { display: flex; flex-direction: column; gap: 6px; }
+label span { font-size: 13px; color: var(--text2); }
+input { height: 48px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 16px ui-monospace, "Cascadia Mono", monospace; letter-spacing: .04em; outline: none; }
+input:focus { border-color: #4a4538; }
+button { height: 48px; border-radius: 99px; border: 0; background: var(--ink); color: var(--night); font: 600 15px system-ui, sans-serif; transition: transform .08s ease-out; }
+button:active { transform: scale(.97); }
+button.ghost { background: transparent; color: var(--text2); border: 1px solid var(--line); }
+.row { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.err { color: var(--red); font-size: 13px; }
+.foot { margin-top: 8px; font-size: 13px; color: var(--text3); text-wrap: pretty; }
+@media (prefers-reduced-motion: reduce) { main, .clip path { animation: none; stroke-dashoffset: 0; } }
+
+/* ler o QR */
+button.big { height: 56px; font-size: 16px; }
+details { border-top: 1px solid var(--line); padding-top: 14px; }
+summary { cursor: pointer; color: var(--text2); font-size: 14px; padding: 4px 0 14px; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: " ›"; color: var(--text3); }
+details[open] summary::after { content: " ⌄"; }
+.cam { position: fixed; inset: 0; z-index: 10; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+.cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cam-frame { position: relative; width: min(68vw, 300px); aspect-ratio: 1; z-index: 1; }
+.cam-frame i { position: absolute; width: 34px; height: 34px; border: 4px solid var(--ink); }
+.cam-frame i:nth-child(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; border-radius: 12px 0 0 0; }
+.cam-frame i:nth-child(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; border-radius: 0 12px 0 0; }
+.cam-frame i:nth-child(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; border-radius: 0 0 0 12px; }
+.cam-frame i:nth-child(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; border-radius: 0 0 12px 0; }
+.cam-hint { position: relative; z-index: 1; padding: 8px 16px; border-radius: 99px; background: #000a; color: #fff; font-size: 14px; text-align: center; max-width: 86vw; }
+.cam-close { position: relative; z-index: 1; width: auto; padding: 0 28px; background: #000a; color: #fff; border-color: #fff4; }
+</style>
 </head>
 <body>
 <main>
