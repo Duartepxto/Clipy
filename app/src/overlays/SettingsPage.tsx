@@ -403,7 +403,7 @@ function Sobre() {
   return (
     <P icon="info" kicker="Sobre" title={`Clipy v${host.version}`}>
       <div className="kp-about">
-        <Face shape="clip" color="#e6e8eb" size={72} state="happy" />
+        <img className="kp-about-mark" src="./logo-mark.svg" alt="Clipy" height={96} />
         <div><b>Agents that stick with you.</b><p>Nada sai do teu computador além do que as próprias engines enviam aos seus fornecedores.</p></div>
       </div>
       <Rows>

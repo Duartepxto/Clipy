@@ -33,6 +33,7 @@ const IC = {
   search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z M20 20l-4.8-4.8',
   home: 'M4 11l8-6.5 8 6.5 M6 9.5V19h12V9.5',
   chev: 'M9 6l6 6-6 6',
+  write: 'M4.5 5.5h15v10h-9l-4.5 3.5v-3.5h-1.5z',
 };
 
 /** O Clipy vivo no topo do início (o mesmo motor da intro, sem chão). */
@@ -54,7 +55,6 @@ function Home() {
   const central = s.agents.find((a) => a.central);
   const working = s.agents.filter((a) => ['work', 'talk'].includes(stateOf(s, a.id)));
   const asking = s.agents.filter((a) => stateOf(s, a.id) === 'ask');
-  const newShown = s.artifacts.filter((a) => a.kind !== 'screen' && a.createdAt > (s.seen.shown || 0)).length;
   const agents = useMemo(() => {
     const f = q.trim().toLowerCase();
     const list = (s.team === 'home' ? s.agents : s.agents.filter((a) => a.teamId === s.team)).filter((a) => !f || a.name.toLowerCase().includes(f) || (a.role || '').toLowerCase().includes(f));
@@ -83,9 +83,8 @@ function Home() {
 
         <div className="h-actions">
           <button onClick={() => central && void startCall(central.id)} disabled={!central}><span><Icon d={IC.call} size={21} /></span>Falar</button>
-          <button onClick={() => open({ kind: 'approvals' })}><span><Icon d={IC.check} size={21} />{pending.length > 0 && <i>{pending.length}</i>}</span>Aprovar</button>
-          <button onClick={() => open({ kind: 'shown' })}><span><Icon d={IC.shown} size={21} />{newShown > 0 && <i>{newShown}</i>}</span>Mostrado</button>
-          <button onClick={() => open({ kind: 'screen' })}><span><Icon d={IC.screen} size={21} /></span>Ecrã</button>
+          <button onClick={() => central && open({ kind: 'chat', key: central.id })} disabled={!central}><span><Icon d={IC.write} size={21} /></span>Escrever</button>
+          <button onClick={() => open({ kind: 'screen' })}><span><Icon d={IC.screen} size={21} /></span>Ver o ecrã</button>
         </div>
 
         {pending.length > 0 && (
@@ -138,7 +137,6 @@ function Home() {
           </section>
         )}
       </div>
-      <TabBar />
     </div>
   );
 }
@@ -147,10 +145,10 @@ function Approvals() {
   const s = useStore((x) => x);
   const list = pendingOf(s);
   return (
-    <div className="screen">
+    <div className="screen tabpage">
       <header className="bar"><BackBtn /><b>Aprovações</b></header>
       <div className="scroll pad">
-        {!list.length && <p className="empty">Ninguém está à tua espera.</p>}
+        {!list.length && <div className="calm"><img src="./logo-mark.svg" alt="" height={92} /><b>Tudo em dia</b><span>Quando um agente precisar da tua autorização ou de uma resposta, aparece aqui e na barra de baixo.</span></div>}
         {list.map((p) => {
           const a = agentOf(s, p.agentId);
           if (!a) return null;
@@ -164,7 +162,6 @@ function Approvals() {
           );
         })}
       </div>
-      <TabBar />
     </div>
   );
 }
@@ -173,11 +170,11 @@ function Settings() {
   const s = useStore((x) => x);
   const [sure, setSure] = useState(false);
   return (
-    <div className="screen">
+    <div className="screen tabpage">
       <header className="bar"><BackBtn /><b>Definições</b></header>
       <div className="scroll pad">
         <div className="card set-card">
-          <Face shape="clip" color="#e6e8eb" size={56} state={s.status === 'online' ? 'happy' : 'sleep'} />
+          <img className="set-mark" src="./logo-mark.svg" alt="Clipy" height={64} />
           <div><b>{s.computer ? `Computador de ${s.computer}` : 'O teu computador'}</b><span className={`conn ${s.status}`}>{s.status === 'online' ? 'ligado' : s.status === 'connecting' ? 'a ligar…' : 'sem ligação, a tentar outra vez'}</span></div>
         </div>
         <div className="sect nopad">ESTE TELEMÓVEL</div>
@@ -186,9 +183,8 @@ function Settings() {
         {!sure
           ? <button className="btn danger" onClick={() => setSure(true)}>Esquecer este computador</button>
           : <div className="confirm"><p>Vais ter de emparelhar outra vez com um código novo.</p><div><button className="btn" onClick={() => setSure(false)}>Cancelar</button><button className="btn danger" onClick={forget}>Esquecer</button></div></div>}
-        <p className="note dim">Clipy · {s.agents.length} agentes · v0.5.5</p>
+        <p className="note dim">Clipy · {s.agents.length} agentes · v0.5.6</p>
       </div>
-      <TabBar />
     </div>
   );
 }
@@ -198,6 +194,8 @@ function Banner() {
   if (status === 'online' || status === 'pairing') return null;
   return <div className="banner" role="status">{status === 'connecting' ? 'A ligar ao computador…' : 'Sem ligação ao computador. A tentar outra vez…'}</div>;
 }
+
+const TAB_VIEWS = new Set(['nav', 'shown', 'approvals', 'settings']);
 
 export function App() {
   const status = useStore((s) => s.status);
@@ -226,6 +224,7 @@ export function App() {
             {view.kind === 'settings' && <Settings />}
             {view.kind === 'shown' && <Shown />}
             {view.kind === 'screen' && <ScreenLive />}
+            {TAB_VIEWS.has(view.kind) && <TabBar />}
             <CallLayer />
             <Splash />
           </>

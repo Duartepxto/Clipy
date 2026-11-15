@@ -204,3 +204,5 @@ button:not(:disabled):active, .btn:not(:disabled):active, a.btn:active { transfo
 .qr figcaption b { color: var(--c-text); font: 650 16px var(--f-display); }
 .qr em { font-style: normal; color: var(--c-text); }
 @media (max-width: 560px) { .qr { flex-direction: column; text-align: center; } }
+.brand-mark { display: block; height: 34px; width: auto; transition: rotate .4s cubic-bezier(.2,.8,.2,1); }
+.brand:hover .brand-mark { rotate: 10deg; }

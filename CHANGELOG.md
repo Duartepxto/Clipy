@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.5.6 — arrumação e pormenores · 2026-11-15
+
+Uma volta por tudo, em [docs/ANALISE.md](docs/ANALISE.md).
+
+### Mudado
+- **Telemóvel:** uma só barra de separadores com uma pílula que desliza até ao separador escolhido; as páginas entram a desvanecer sem a barra piscar. Os botões do início deixam de repetir a barra (Falar, Escrever, Ver o ecrã). Estados vazios com o símbolo ("Tudo em dia").
+- **Android, primeira vez:** os ecrãs entram e saem de lado (para a frente e para trás) e o indicador de passos no canto desliza entre eles.
+- **O logótipo em todo o lado:** barra de cima e página Sobre no computador, Definições no telemóvel, barra do site. Novo `logo-mark.svg` (o símbolo sem fundo).
+- O menu … do chat deixa de repetir "Nova conversa" (está no botão + e no seletor).
+
+### Corrigido
+- No Android 15 a app ficava por baixo da barra de estado.
+
 ## v0.5.5 — bronze e palco · 2026-11-15
 
 ### Mudado

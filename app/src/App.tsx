@@ -168,7 +168,7 @@ function TitleBar({ title, pending = 0 }: { title: string; pending?: number }) {
   const onboarded = useStore((s) => s.profile.onboarded);
   return (
     <header className={`titlebar ${isDesktop ? 'desktop' : ''} ${isMac ? 'mac' : 'win'}`}>
-      <div className="tb-left">{!isMac || !isDesktop ? <span className="tb-brand"><img src="./favicon.svg" alt="" width={18} />clipy</span> : null}
+      <div className="tb-left">{!isMac || !isDesktop ? <span className="tb-brand"><img src="./logo-mark.svg" alt="" height={22} />clipy</span> : null}
 {call && callAgent && <button className="tb-call" onClick={() => openAgent(callAgent.id)} title="Voltar à chamada"><i />Chamada com {callAgent.name} · {clock}<span role="button" tabIndex={0} aria-label="Desligar" onClick={(e) => { e.stopPropagation(); endCall(); }}>Desligar</span></button>}</div>
       <div className="tb-crumb">clipy<span>—</span><b>{title}</b></div>
       {onboarded && (

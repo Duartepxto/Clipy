@@ -19,7 +19,8 @@ export function TabBar() {
     { k: 'settings', label: 'Definições', d: IC.gear },
   ];
   return (
-    <nav className="tabbar" aria-label="Separadores">
+    <nav className="tabbar" aria-label="Separadores" style={{ ['--i' as string]: Math.max(0, tabs.findIndex((t) => t.k === view)) }}>
+      <i className="tab-pill" aria-hidden="true" />
       {tabs.map((t) => (
         <button key={t.k} className={view === t.k ? 'on' : ''} onClick={() => (t.k === 'nav' ? back() : open({ kind: t.k }))}>
           <span><Icon d={t.d} size={22} />{!!t.n && <i>{t.n}</i>}</span>{t.label}

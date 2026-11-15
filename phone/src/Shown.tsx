@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Agent, Artifact } from '../../shared/types.ts';
 import { Face } from '../../app/src/ui/Face.tsx';
 import { BackBtn, Icon } from './ui.tsx';
-import { TabBar } from './Tabs.tsx';
 import { agentOf, call, open, token, useStore } from './store.ts';
 
 const I = {
@@ -64,7 +63,7 @@ export function Shown() {
   const people = useMemo(() => agents.filter((a) => list.some((x) => x.agentId === a.id)), [agents, list]);
   const shown = who === 'all' ? list : list.filter((a) => a.agentId === who);
   return (
-    <div className="screen">
+    <div className="screen tabpage">
       <header className="bar"><BackBtn /><div className="bar-t"><b>Mostrado</b><span>o que os agentes te quiseram mostrar</span></div></header>
       <div className="scroll pad">
         <button className="live-card" onClick={() => open({ kind: 'screen' })}>
@@ -92,7 +91,6 @@ export function Shown() {
           {shown.map((a, i) => <Tile key={a.id} art={a} agent={agentOf(s, a.agentId)} onOpen={() => go(a)} i={i} />)}
         </div>
       </div>
-      <TabBar />
       {sheet}
     </div>
   );

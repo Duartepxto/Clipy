@@ -201,3 +201,10 @@ console.log('ícones prontos');
   writeFileSync(join(dir, 'ic_launcher_fg.png'), render(fg, 432));
 }
 
+// o símbolo sozinho, sem fundo (para a barra da app, as definições e o site)
+{
+  const mark = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-70 -150 140 300" width="140" height="300" role="img" aria-label="Clipy"><title>Clipy</title>${DEFS}${clip({ h: 250 })}</svg>`;
+  writeFileSync(join(root, 'logo', 'clipy-mark.svg'), mark);
+  for (const d of ['app/public', 'phone/public', 'site/public']) writeFileSync(join(repo, d, 'logo-mark.svg'), mark);
+}
+

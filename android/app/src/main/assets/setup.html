@@ -25,6 +25,16 @@
   .back { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--text2); margin-left: -8px; }
   .back:active { background: var(--panel); }
   .dots { display: flex; gap: 6px; margin-left: auto; }
+  .dots.g { position: fixed; top: calc(env(safe-area-inset-top) + 36px); right: 24px; z-index: 6; animation: rise .6s 3.2s cubic-bezier(.2,.8,.2,1) both; }
+  .dots.g i { transition: width .45s cubic-bezier(.3,1.3,.5,1), background .3s; }
+  .screen.enter-fwd { animation: in-fwd .5s cubic-bezier(.2,.8,.2,1) both; }
+  .screen.enter-back { animation: in-back .5s cubic-bezier(.2,.8,.2,1) both; }
+  .screen.leave-fwd { animation: out-fwd .32s cubic-bezier(.4,0,.7,.2) both; pointer-events: none; }
+  .screen.leave-back { animation: out-back .32s cubic-bezier(.4,0,.7,.2) both; pointer-events: none; }
+  @keyframes in-fwd { from { opacity: 0; transform: translateX(36px); } }
+  @keyframes in-back { from { opacity: 0; transform: translateX(-36px); } }
+  @keyframes out-fwd { to { opacity: 0; transform: translateX(-36px); } }
+  @keyframes out-back { to { opacity: 0; transform: translateX(36px); } }
   .dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--line2); transition: width .3s, background .3s; }
   .dots i.on { width: 18px; background: var(--text); }
 
@@ -114,10 +124,11 @@
 </svg>
 
 <canvas id="intro" class="intro" aria-hidden="true"></canvas>
+<div class="dots g" id="dots" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
 
 <!-- 1. olá -->
 <section class="screen in hello" id="s-hello">
-  <div class="top"><div class="dots"><i class="on"></i><i></i><i></i></div></div>
+  <div class="top"></div>
   <div class="hero">
     <h1>Os teus agentes,<br><em>no bolso.</em></h1>
     <p class="lead">Olá, sou o Clipy. Falas com a tua equipa, aprovas o que pedem e vês o que estão a fazer no computador.</p>
@@ -128,7 +139,7 @@
 
 <!-- 2. como ligar -->
 <section class="screen" id="s-how" hidden>
-  <div class="top"><button class="back" data-back="s-hello" aria-label="Voltar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="dots"><i></i><i class="on"></i><i></i></div></div>
+  <div class="top"><button class="back" data-back="s-hello" aria-label="Voltar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button></div>
   <h2>Liga-te ao teu computador</h2>
   <p class="sub">Ficas com os mesmos agentes e as mesmas conversas. O telemóvel fala diretamente com o computador, sem contas.</p>
   <div class="where">
@@ -154,7 +165,7 @@
 
 <!-- 2b. código à mão -->
 <section class="screen" id="s-code" hidden>
-  <div class="top"><button class="back" data-back="s-how" aria-label="Voltar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="dots"><i></i><i class="on"></i><i></i></div></div>
+  <div class="top"><button class="back" data-back="s-how" aria-label="Voltar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button></div>
   <h2>Escreve o código</h2>
   <p class="sub">Está no computador, por baixo do QR. Vale 5 minutos e serve uma vez.</p>
   <form id="f" autocomplete="off">
@@ -167,7 +178,7 @@
 
 <!-- 3. a ligar -->
 <section class="screen" id="s-wait" hidden>
-  <div class="top"><div class="dots"><i></i><i></i><i class="on"></i></div></div>
+  <div class="top"></div>
   <div class="hero"><div class="spin"></div><h2>A ligar ao computador…</h2><p class="lead" id="wait-t">Só um segundo.</p></div>
 </section>
 
@@ -191,9 +202,21 @@
   const $ = (id) => document.getElementById(id);
   let intro = window.ClipyIntro ? ClipyIntro.mount($('intro'), { frac: 0.4, cy: 0.37 }) : null;
   const screens = ['s-hello', 's-how', 's-code', 's-wait'];
+  // cada ecrã entra de lado (para a frente ou para trás) e o indicador de passos desliza
+  const STEP = { 's-hello': 0, 's-how': 1, 's-code': 1, 's-wait': 2 };
+  let cur = 's-hello';
   function show(id) {
-    screens.forEach((s) => { const el = $(s); el.hidden = s !== id; el.classList.toggle('in', s === id); });
-    // a intro só corre no primeiro ecrã (poupa bateria)
+    if (id === cur) return;
+    const fwd = screens.indexOf(id) > screens.indexOf(cur);
+    const out = $(cur), inn = $(id);
+    out.classList.remove('in', 'enter-fwd', 'enter-back');
+    out.classList.add(fwd ? 'leave-fwd' : 'leave-back');
+    setTimeout(() => { out.hidden = true; out.classList.remove('leave-fwd', 'leave-back'); }, 320);
+    inn.hidden = false;
+    inn.classList.remove('leave-fwd', 'leave-back');
+    inn.classList.add('in', fwd ? 'enter-fwd' : 'enter-back');
+    cur = id;
+    [...$('dots').children].forEach((d, i) => d.classList.toggle('on', i === STEP[id]));
     $('intro').classList.toggle('off', id !== 's-hello');
     if (id !== 's-hello' && intro) { const i = intro; intro = null; setTimeout(() => i.stop(), 400); }
     if (id === 's-hello' && !intro && window.ClipyIntro) { intro = ClipyIntro.mount($('intro'), { frac: 0.4, cy: 0.37 }); }

@@ -149,7 +149,6 @@ export function ChatMenu({ agent, thread, running, onRename, onClose }: { agent:
 
   const entries: Entry[] = [
     { head: 'Conversa' },
-    { icon: 'plus', label: 'Nova conversa', hint: 'Começa do zero, com a mesma memória', run: () => { setThread(agent.id, null); onClose(); } },
     { icon: 'edit', label: 'Mudar o nome', disabled: !thread, run: () => { onRename(); onClose(); } },
     { icon: 'pin', label: thread?.pinned ? 'Desafixar' : 'Fixar no topo', disabled: !thread, run: async () => { await patchThread(thread!.id, { pinned: !thread!.pinned }); onClose(); } },
     { icon: 'copy', label: 'Copiar a conversa', hint: 'Em Markdown', disabled: !items?.length, run: async () => { await navigator.clipboard.writeText(await md()); flash('Copiada'); } },
