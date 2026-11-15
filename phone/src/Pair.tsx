@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Face } from '../../app/src/ui/Face.tsx';
+import '../../android/app/src/main/assets/intro.js';
 import { pair } from './store.ts';
 
 const clean = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
@@ -10,6 +10,13 @@ export function Pair() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const tried = useRef(false);
+  const cv = useRef<HTMLCanvasElement>(null);
+  // a mesma intro da app Android: partículas, luz e o clipe a ganhar vida
+  useEffect(() => {
+    const I = (window as unknown as { ClipyIntro?: { mount: (c: HTMLCanvasElement, o: object) => { stop: () => void } } }).ClipyIntro;
+    const it = cv.current && I ? I.mount(cv.current, { frac: 0.32, cy: 0.26 }) : null;
+    return () => it?.stop();
+  }, []);
 
   const go = async (c: string) => {
     setBusy(true); setErr(null);
@@ -27,8 +34,9 @@ export function Pair() {
 
   return (
     <div className="pair">
-      <Face shape="clip" color="#e6e8eb" size={150} state={busy ? 'work' : err ? 'ask' : 'idle'} assemble />
-      <h1>Clipy</h1>
+      <canvas ref={cv} className="pair-intro" aria-hidden="true" />
+      <div className="pair-space" />
+      <h1>Olá! Sou o <em>Clipy</em>.</h1>
       <p className="pair-sub">Liga este telemóvel ao Clipy do teu computador.</p>
       <ol className="pair-steps">
         <li>No computador abre <b>Definições → Telemóvel</b>.</li>

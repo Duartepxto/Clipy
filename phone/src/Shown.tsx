@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Agent, Artifact } from '../../shared/types.ts';
 import { Face } from '../../app/src/ui/Face.tsx';
 import { BackBtn, Icon } from './ui.tsx';
+import { TabBar } from './Tabs.tsx';
 import { agentOf, call, open, token, useStore } from './store.ts';
 
 const I = {
@@ -91,6 +92,7 @@ export function Shown() {
           {shown.map((a, i) => <Tile key={a.id} art={a} agent={agentOf(s, a.agentId)} onOpen={() => go(a)} i={i} />)}
         </div>
       </div>
+      <TabBar />
       {sheet}
     </div>
   );

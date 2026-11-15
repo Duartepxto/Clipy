@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.5.2 — a app do telemóvel nova · 2026-11-15
+
+### Adicionado
+- **Intro de partículas no telemóvel:** acende-se uma luz âmbar, entra pó, um vórtice de partículas leva-as ao desenho do clipe e o arame acende-se por onde aterram; flash, onda de choque, raios de luz a rodar, faíscas em órbita e os olhos abrem-se e seguem a inclinação do telemóvel. Tocar faz o clipe rebentar em faíscas. Na app Android e na app web (iPhone).
+- **Primeiro ecrã da app Android refeito:** olá → "Ligar ao computador" → ler o QR (ecrã de câmara próprio, com moldura) ou escrever o código → a ligar. A página já não depende de ficheiros de estilo à parte (aparecia partida).
+
+### Mudado
+- **App do telemóvel ao estilo da Revolut:** o teu avatar, pesquisa e definições no topo; um número grande com quem está a trabalhar; botões redondos (Falar, Aprovar, Mostrado, Ecrã); pedidos à tua espera num cartão em destaque; filtros por equipa em pílulas; agentes e canais em cartões arredondados; barra de separadores em baixo (Início, Mostrado, Aprovar, Definições) com títulos grandes em cada página.
+- Leitor de QR sem a linha a passar.
+
 ## v0.5.1 · 2026-11-15
 
 ### Mudado

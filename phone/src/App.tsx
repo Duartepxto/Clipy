@@ -1,13 +1,15 @@
 import { CallLayer } from './CallScreen.tsx';
+import { startCall } from './call.ts';
 import { useEffect, useMemo, useState } from 'react';
-import type { Agent, Team } from '../../shared/types.ts';
+import type { Agent } from '../../shared/types.ts';
 import { Face } from '../../app/src/ui/Face.tsx';
 import { Chat, ApprovalCard, QuestionCard } from './Chat.tsx';
 import { Pair } from './Pair.tsx';
 import { ScreenLive, Shown } from './Shown.tsx';
+import { TabBar } from './Tabs.tsx';
 import { BackBtn, Icon, STATE_TEXT, stateOf } from './ui.tsx';
 import {
-  agentOf, back, forget, getState, lastOf, open, pendingOf, setTeam, unreadOf, useStore, type State,
+  agentOf, back, forget, getState, lastOf, open, pendingOf, setTeam, unreadOf, useStore,
 } from './store.ts';
 
 function greeting(name: string) {
@@ -18,102 +20,113 @@ function greeting(name: string) {
 
 const Badge = ({ n, className = '' }: { n: number; className?: string }) => (n > 0 ? <i className={`badge ${className}`}>{n > 99 ? '99+' : n}</i> : null);
 
-/** Cada equipa na barra do lado: a cara do Chief, na cor da equipa. */
-function teamFace(s: State, t: Team): Agent | undefined {
-  return agentOf(s, t.chiefId) || s.agents.find((a) => a.teamId === t.id);
-}
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-function Rail() {
-  const s = useStore((x) => x);
-  const apprN = pendingOf(s).length;
-  const central = s.agents.find((a) => a.central);
-  const unread = (teamId: string) => s.agents.filter((a) => a.teamId === teamId).reduce((n, a) => n + unreadOf(s, a.id), 0)
-    + s.channels.filter((c) => c.memberIds.length && c.memberIds.every((m) => agentOf(s, m)?.teamId === teamId)).reduce((n, c) => n + unreadOf(s, c.id), 0);
-  const items: { key: string; label: string; shape: Agent['shape']; color: string; n: number }[] = [
-    { key: 'home', label: 'Clipy', shape: 'clip', color: central?.color || '#f1e7d0', n: apprN },
-    ...s.teams.map((t) => ({ key: t.id, label: t.name, shape: teamFace(s, t)?.shape || 'laptop', color: t.color, n: unread(t.id) })),
-  ];
-  return (
-    <nav className="rail" aria-label="Equipas">
-      {items.map((r) => {
-        const sel = s.team === r.key;
-        return (
-          <button key={r.key} className={`rail-i ${sel ? 'on' : ''}`} onClick={() => setTeam(r.key)} aria-label={r.label} aria-current={sel}>
-            <i className="pill" style={{ height: sel ? 28 : 0 }} />
-            <span className="rail-ic" style={{ background: sel ? `${r.color}33` : 'var(--c-surface-1)', borderRadius: sel ? 16 : 25 }}>
-              <Face shape={r.shape} color={r.color} size={42} state="idle" paused />
-            </span>
-            <Badge n={r.n} className="rail-n" />
-          </button>
-        );
-      })}
-    </nav>
-  );
-}
+/** Ícones da app (traço, 24×24) */
+const IC = {
+  call: 'M7 3.8h3l1.3 4-2.1 1.5a11.5 11.5 0 0 0 5.5 5.5l1.5-2.1 4 1.3v3a2 2 0 0 1-2.2 2A15.8 15.8 0 0 1 5 6a2 2 0 0 1 2-2.2z',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  shown: 'M4 5h16v14H4z M4 15l5-5 4 4 2-2 5 5',
+  screen: 'M3.5 5h17v11h-17z M9 20h6 M12 16v4',
+  gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M12 3v2.5 M12 18.5V21 M3 12h2.5 M18.5 12H21 M5.6 5.6l1.8 1.8 M16.6 16.6l1.8 1.8 M5.6 18.4l1.8-1.8 M16.6 7.4l1.8-1.8',
+  search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z M20 20l-4.8-4.8',
+  home: 'M4 11l8-6.5 8 6.5 M6 9.5V19h12V9.5',
+  chev: 'M9 6l6 6-6 6',
+};
 
 function Home() {
   const s = useStore((x) => x);
-  const isHome = s.team === 'home';
+  const [q, setQ] = useState('');
   const team = s.teams.find((t) => t.id === s.team);
-  const pend = pendingOf(s).length;
+  const pending = pendingOf(s);
+  const central = s.agents.find((a) => a.central);
+  const working = s.agents.filter((a) => ['work', 'talk'].includes(stateOf(s, a.id)));
+  const asking = s.agents.filter((a) => stateOf(s, a.id) === 'ask');
   const newShown = s.artifacts.filter((a) => a.kind !== 'screen' && a.createdAt > (s.seen.shown || 0)).length;
   const agents = useMemo(() => {
-    const list = isHome ? s.agents : s.agents.filter((a) => a.teamId === s.team);
-    const rank = (a: Agent) => (stateOf(s, a.id) === 'ask' ? 0 : 1);
+    const f = q.trim().toLowerCase();
+    const list = (s.team === 'home' ? s.agents : s.agents.filter((a) => a.teamId === s.team)).filter((a) => !f || a.name.toLowerCase().includes(f) || (a.role || '').toLowerCase().includes(f));
+    const rank = (a: Agent) => (stateOf(s, a.id) === 'ask' ? 0 : ['work', 'talk'].includes(stateOf(s, a.id)) ? 1 : a.central ? 2 : 3);
     return [...list].sort((a, b) => rank(a) - rank(b));
-  }, [s.agents, s.team, s.live, isHome]);
-  const chans = s.channels.filter((c) => (isHome ? true : c.memberIds.length > 0 && c.memberIds.every((m) => agentOf(s, m)?.teamId === s.team)));
-  const roleOf = (a: Agent) => (a.central ? 'CENTRAL' : s.teams.find((t) => t.id === a.teamId)?.chiefId === a.id ? 'CHIEF' : (s.teams.find((t) => t.id === a.teamId)?.name || a.role).toUpperCase());
+  }, [s.agents, s.team, s.live, q]);
+  const chans = s.channels.filter((c) => (s.team === 'home' ? true : c.memberIds.length > 0 && c.memberIds.every((m) => agentOf(s, m)?.teamId === s.team)));
+  const roleOf = (a: Agent) => (a.central ? 'Central' : s.teams.find((t) => t.id === a.teamId)?.chiefId === a.id ? 'Chief' : s.teams.find((t) => t.id === a.teamId)?.name || a.role);
+  const initial = (s.profile.name || 'Tu').trim().charAt(0).toUpperCase();
+  const big = working.length + asking.length;
 
   return (
-    <div className="nav">
-      <Rail />
-      <main className="panel">
-        <header className="panel-h">
-          <div><h1>{isHome ? 'Clipy' : team?.name}</h1><p>{isHome ? greeting(s.profile.name) : `${agents.length} ${agents.length === 1 ? 'agente' : 'agentes'}`}</p></div>
-          <button className="icon-btn" onClick={() => open({ kind: 'settings' })} aria-label="Definições"><Icon d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M12 3v2.5 M12 18.5V21 M3 12h2.5 M18.5 12H21 M5.6 5.6l1.8 1.8 M16.6 16.6l1.8 1.8 M5.6 18.4l1.8-1.8 M16.6 7.4l1.8-1.8" size={20} /></button>
+    <div className="home">
+      <div className="home-scroll">
+        <header className="h-top">
+          <button className="h-avatar" onClick={() => open({ kind: 'settings' })} aria-label="Definições">{initial}</button>
+          <label className="h-search"><Icon d={IC.search} size={16} /><input placeholder="Procurar agentes" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+          <button className="h-round" onClick={() => open({ kind: 'settings' })} aria-label="Definições"><Icon d={IC.gear} size={19} /></button>
         </header>
-        {isHome && (
-          <button className="appr-row" onClick={() => open({ kind: 'approvals' })}>
-            <b>Aprovações</b><span>{pend ? 'à tua espera' : 'tudo em dia'}</span><Badge n={pend} />
+
+        <section className="h-hero">
+          <span className="h-kick">{greeting(s.profile.name)}</span>
+          <div className="h-big"><b>{big}</b><span>{big ? (asking.length ? `${working.length} a trabalhar · ${asking.length} à tua espera` : 'a trabalhar agora') : 'tudo calmo'}</span></div>
+          <span className={`h-pc ${s.status}`}><i />{s.status === 'online' ? `Ligado ao ${s.computer ? `PC de ${s.computer}` : 'teu computador'}` : 'A ligar ao computador…'}</span>
+        </section>
+
+        <div className="h-actions">
+          <button onClick={() => central && void startCall(central.id)} disabled={!central}><span><Icon d={IC.call} size={21} /></span>Falar</button>
+          <button onClick={() => open({ kind: 'approvals' })}><span><Icon d={IC.check} size={21} />{pending.length > 0 && <i>{pending.length}</i>}</span>Aprovar</button>
+          <button onClick={() => open({ kind: 'shown' })}><span><Icon d={IC.shown} size={21} />{newShown > 0 && <i>{newShown}</i>}</span>Mostrado</button>
+          <button onClick={() => open({ kind: 'screen' })}><span><Icon d={IC.screen} size={21} /></span>Ecrã</button>
+        </div>
+
+        {pending.length > 0 && (
+          <button className="h-card h-need" onClick={() => open({ kind: 'approvals' })}>
+            <span className="h-need-ic">!</span>
+            <span className="h-need-t"><b>{plural(pending.length, 'pedido espera por ti', 'pedidos esperam por ti')}</b><em>{pending.slice(0, 2).map((p) => `${agentOf(s, p.agentId)?.name}: ${p.item.title}`).join(' · ')}</em></span>
+            <Icon d={IC.chev} size={18} />
           </button>
         )}
-        {isHome && (
-          <button className="appr-row shown-row" onClick={() => open({ kind: 'shown' })}>
-            <span className="sr-ic"><Icon d="M3.5 5h17v11h-17z M9 20h6 M12 16v4" size={17} /></span>
-            <b>Mostrado</b><span>{newShown ? `${newShown} ${newShown === 1 ? 'novo' : 'novos'}` : 'ecrã e ficheiros'}</span><Badge n={newShown} className="soft" />
-          </button>
+
+        {s.teams.length > 0 && (
+          <div className="h-chips">
+            <button className={s.team === 'home' ? 'on' : ''} onClick={() => setTeam('home')}>Todos</button>
+            {s.teams.map((t) => <button key={t.id} className={s.team === t.id ? 'on' : ''} onClick={() => setTeam(t.id)}><i style={{ background: t.color }} />{t.name}</button>)}
+          </div>
         )}
-        {chans.length > 0 && <div className="sect">CANAIS</div>}
-        {chans.map((c, ci) => {
-          const u = unreadOf(s, c.id);
-          return (
-            <button key={c.id} className="row" style={{ animationDelay: `${ci * 30}ms` }} onClick={() => open({ kind: 'chat', key: c.id })}>
-              <span className="hash">#</span>
-              <div className="row-t"><b style={{ fontWeight: u ? 650 : 500 }}>{c.name}</b><span>{lastOf(s, c.id)}</span></div>
-              <Badge n={u} />
-            </button>
-          );
-        })}
-        <div className="sect">{isHome ? 'MENSAGENS DIRETAS' : 'AGENTES'}</div>
-        {agents.map((a, ai) => {
-          const u = unreadOf(s, a.id);
-          const st = stateOf(s, a.id);
-          return (
-            <button key={a.id} className="row" style={{ animationDelay: `${ai * 30}ms` }} onClick={() => open({ kind: 'chat', key: a.id })}>
-              <span className="row-face"><Face shape={a.shape} color={a.color} size={44} state={st} chief={s.teams.find((t) => t.id === a.teamId)?.chiefId === a.id} /></span>
-              <div className="row-t">
-                <div className="row-n"><b style={{ fontWeight: u ? 700 : 600 }}>{a.name}</b><em style={{ color: a.color }}>{roleOf(a)}</em></div>
-                <span style={{ color: u ? 'var(--c-text-soft)' : undefined }}>{st === 'work' || st === 'talk' ? <i className="live">{s.live[a.id]?.label || STATE_TEXT[st]}</i> : isHome || u ? lastOf(s, a.id) : a.tagline || STATE_TEXT[st]}</span>
-              </div>
-              <Badge n={u} />
-            </button>
-          );
-        })}
-        {!agents.length && (s.status === 'online' ? <p className="empty">Ainda não há agentes. Cria-os no computador.</p> : (
-          <div className="skel" aria-label="A carregar" role="status">{[0, 1, 2, 3].map((i) => <div key={i} style={{ animationDelay: `${i * 0.12}s` }}><i /><span><b /><u /></span></div>)}</div>
-        ))}
-      </main>
+
+        <section className="h-card">
+          <div className="h-card-h"><b>{team ? team.name : 'Agentes'}</b><span>{plural(agents.length, 'agente', 'agentes')}</span></div>
+          {agents.map((a, ai) => {
+            const u = unreadOf(s, a.id);
+            const st = stateOf(s, a.id);
+            const busy = st === 'work' || st === 'talk';
+            return (
+              <button key={a.id} className="h-row" style={{ animationDelay: `${ai * 25}ms` }} onClick={() => open({ kind: 'chat', key: a.id })}>
+                <span className="h-face" style={{ background: `${a.color}1f` }}><Face shape={a.shape} color={a.color} size={40} state={st} chief={s.teams.find((t) => t.id === a.teamId)?.chiefId === a.id} /></span>
+                <span className="h-row-t">
+                  <b>{a.name}<em style={{ color: a.color }}>{roleOf(a)}</em></b>
+                  <span className={busy ? 'live' : st === 'ask' ? 'ask' : ''}>{st === 'ask' ? 'precisa de ti' : busy ? s.live[a.id]?.label || STATE_TEXT[st] : lastOf(s, a.id)}</span>
+                </span>
+                {u > 0 ? <Badge n={u} /> : busy ? <i className="h-dot" style={{ background: a.color }} /> : null}
+              </button>
+            );
+          })}
+          {!agents.length && (s.status === 'online' ? <p className="empty">{q ? 'Ninguém com esse nome.' : 'Ainda não há agentes. Cria-os no computador.'}</p> : (
+            <div className="skel" aria-label="A carregar" role="status">{[0, 1, 2, 3].map((i) => <div key={i} style={{ animationDelay: `${i * 0.12}s` }}><i /><span><b /><u /></span></div>)}</div>
+          ))}
+        </section>
+
+        {chans.length > 0 && (
+          <section className="h-card">
+            <div className="h-card-h"><b>Canais</b><span>{chans.length}</span></div>
+            {chans.map((c) => (
+              <button key={c.id} className="h-row" onClick={() => open({ kind: 'chat', key: c.id })}>
+                <span className="h-face hash">#</span>
+                <span className="h-row-t"><b>{c.name}</b><span>{lastOf(s, c.id)}</span></span>
+                <Badge n={unreadOf(s, c.id)} />
+              </button>
+            ))}
+          </section>
+        )}
+      </div>
+      <TabBar />
     </div>
   );
 }
@@ -139,6 +152,7 @@ function Approvals() {
           );
         })}
       </div>
+      <TabBar />
     </div>
   );
 }
@@ -160,8 +174,9 @@ function Settings() {
         {!sure
           ? <button className="btn danger" onClick={() => setSure(true)}>Esquecer este computador</button>
           : <div className="confirm"><p>Vais ter de emparelhar outra vez com um código novo.</p><div><button className="btn" onClick={() => setSure(false)}>Cancelar</button><button className="btn danger" onClick={forget}>Esquecer</button></div></div>}
-        <p className="note dim">Clipy · {s.agents.length} agentes · v0.5</p>
+        <p className="note dim">Clipy · {s.agents.length} agentes · v0.5.2</p>
       </div>
+      <TabBar />
     </div>
   );
 }
