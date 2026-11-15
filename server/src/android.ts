@@ -274,7 +274,12 @@ export function createEmulator(): Job {
         await sh(j, t.sdkmanager, [`--sdk_root=${sdk}`, image]);
       }
       j.step = 'A criar o emulador'; j.pct = undefined;
-      await sh(j, t.avdmanager!, ['create', 'avd', '-n', 'Clipy_Pixel', '-k', image, '-d', 'pixel_8', '--force'], 'no\n');
+      // o perfil mais recente que estas ferramentas conheçam (as versões antigas não têm o pixel_8)
+      let made: Error | null = null;
+      for (const dev of ['pixel_8', 'pixel_7', 'pixel_6', 'medium_phone', 'pixel']) {
+        try { await sh(j, t.avdmanager!, ['create', 'avd', '-n', 'Clipy_Pixel', '-k', image, '-d', dev, '--force'], 'no\n'); made = null; break; } catch (e) { made = e as Error; }
+      }
+      if (made) throw made;
       j.step = 'Pronto';
       j.done = true;
     } catch (e) {

@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.5.0 — conversas, alterações e o telemóvel a ver tudo · 2026-11-15
+
+### Adicionado
+- **Conversas como no Orbit.** O seletor de conversas tem pesquisa, fixadas no topo, quem está a trabalhar e, em cada linha, fixar, mudar o nome e apagar (com confirmação; os ficheiros ficam). O **menu …** do chat junta nova conversa, mudar o nome, fixar, copiar e exportar em Markdown, parar, arquivar e apagar, e atalhos para o perfil, engine, memória, aprovações e atividade do agente. Duplo clique no nome da conversa para o mudar.
+- **Outra conversa a trabalhar:** se o mesmo agente estiver ocupado noutra conversa, aparece um aviso por baixo do cabeçalho que te leva lá.
+- **"N a trabalhar" na barra de cima:** todas as conversas ativas de todos os agentes, com o que cada um está a fazer, quem precisa de ti, e abrir ou parar.
+- **Alterações** (ferramenta nova no topo do chat): que ficheiros o agente mudou, agrupados pelo teu pedido, com o antes e o depois e um clique para abrir o ficheiro.
+- **Telemóvel → Mostrado:** galeria de tudo o que os agentes te mostraram (imagens em miniatura, ficheiros, páginas), com filtro por agente e visualizador; os cartões no chat abrem-no.
+- **O ecrã do computador ao vivo no telemóvel**, para veres o que os agentes estão a fazer. Desligado por omissão: liga-se em Definições → Telemóvel → Ver o ecrã no telemóvel. É o Electron que fotografa o ecrã (a via que o sistema conhece).
+- **Site online** em [duartepxto.github.io/clipy-site](https://duartepxto.github.io/clipy-site/) com uma **página para instalar a app Android** (APK, passos e QR). As transferências públicas ficam em `Duartepxto/clipy-site` (o código continua privado). `scripts/publish-site.mjs` publica tudo.
+
+### Mudado
+- **Definições → Telemóvel em três passos:** 1) QR que abre a página da app no site, 2) ligar o acesso, 3) QR para ligar a app a este computador.
+- No telemóvel, a lista mostra do que se falou mesmo antes de abrires a conversa, e o chat vazio aponta para conversas com colegas e para o que o agente te mostrou.
+
+### Corrigido
+- Criar o emulador falhava no Windows quando o `tar` do Git vinha primeiro no PATH.
+- A app do telemóvel podia entrar num ciclo de renderização com listas calculadas (seletor estável, como no computador).
+
 ## v0.4.0 — falar, emulador e ligação por QR · 2026-11-13
 
 ### Adicionado

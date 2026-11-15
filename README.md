@@ -19,7 +19,7 @@ de um para o outro e aprovas o que importa. No Windows, no Mac, no Android e no 
 
 <sub>Tudo o que vês aqui é a app real, gravada por um script (<code>scripts/record.mjs</code>) com agentes a trabalhar de verdade.</sub>
 
-**[Transferir](../../releases/latest)** · [Trailer](site/public/media/trailer.mp4) · [Site](site/) · [Novidades](CHANGELOG.md) · [Correr a partir do código](#correr-a-partir-do-código)
+**[Transferir](https://duartepxto.github.io/clipy-site/)** · [Trailer](site/public/media/trailer.mp4) · [Site](https://duartepxto.github.io/clipy-site/) · [Novidades](CHANGELOG.md) · [Correr a partir do código](#correr-a-partir-do-código)
 
 </div>
 
@@ -95,15 +95,16 @@ chave OpenAI ou Groq (a Groq é grátis) em **Definições → Chaves**.
 
 O ícone do telemóvel no agente abre um **emulador Android** (ou o teu telemóvel por USB): vês o
 ecrã, tocas e deslizas com o rato, instalas o Clipy e ligas o aparelho ao computador num clique.
-Se não tens emulador, o Clipy cria um Pixel 8 com Android 15 quando lhe pedires.
+Se não tens emulador, o Clipy cria um Pixel com Android 15 quando lhe pedires.
 
 ### Contigo, no bolso
 
-Em **Definições → Telemóvel**, o computador mostra-te um QR para instalar a **app Android**
-(é ele que a serve) e outro para a ligar: a app lê-o com a câmara, sem escreveres nada. No iPhone, a mesma app abre no navegador e fica no
+Em **Definições → Telemóvel**, três passos: um QR abre a [página da app Android](https://duartepxto.github.io/clipy-site/android/)
+para a instalares, ligas o acesso, e outro QR liga-a a este computador: a app lê-o com a câmara, sem escreveres nada. No iPhone, a mesma app abre no navegador e fica no
 ecrã principal. Equipas, canais, conversas e aprovações, sem lojas nem contas: fala diretamente
 com o teu computador, em casa ou pelo Tailscale, com uma chave por aparelho que revogas quando
-quiseres.
+quiseres. Em **Mostrado** vês tudo o que os agentes te quiseram mostrar (ficheiros, imagens, páginas)
+e, se deixares, **o ecrã do computador ao vivo**, para acompanhares o que estão a fazer.
 
 <p align="center"><img src="docs/media/phone.gif" alt="No telemóvel: abrir o Max, aprovar um pedido e ver a resposta" width="300"></p>
 
@@ -120,6 +121,14 @@ Brasa, Noite estrelada, Pôr do sol, Aurora e Oceano, com fundo animado.
 
 <p align="center"><img src="docs/media/themes.gif" alt="O mapa a mudar entre os cinco temas" width="780"></p>
 
+### Conversas como deve ser
+
+Cada agente tem as suas conversas: procura, fixa no topo, muda o nome, apaga, exporta em Markdown
+ou copia, tudo no seletor e no menu **…** do chat. Se outra conversa do mesmo agente estiver a
+trabalhar, aparece um aviso para lá saltares. Na barra de cima, **N a trabalhar** junta todas as
+conversas ativas de todos os agentes, para abrires ou parares cada uma. E **Alterações** mostra,
+pedido a pedido, que ficheiros o agente mudou, com o antes e o depois.
+
 ### E mais
 
 - **Rotinas:** trabalho agendado (todos os dias, de x em x tempo, ou uma vez) que cada agente faz sozinho.
@@ -132,9 +141,9 @@ Brasa, Noite estrelada, Pôr do sol, Aurora e Oceano, com fundo animado.
 
 | | |
 |---|---|
-| **Windows** | `Clipy-Setup-x.y.z.exe` na [última release](../../releases/latest) |
-| **Mac** | `Clipy-x.y.z-arm64.dmg` (Apple Silicon) ou `-x64.dmg` (Intel) |
-| **Android** | `Clipy-Android-x.y.z.apk` na release, ou pelo QR em Definições → Telemóvel |
+| **Windows** | [`Clipy-Setup.exe`](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-Setup.exe) (ou `Clipy-Setup-x.y.z.exe` na [release](../../releases/latest)) |
+| **Mac** | [Apple Silicon](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-mac-AppleSilicon.dmg) ou [Intel](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-mac-Intel.dmg) |
+| **Android** | [Página da app](https://duartepxto.github.io/clipy-site/android/) com a APK, ou pelo QR em Definições → Telemóvel |
 | **iPhone** | Pelo QR "Navegador / iPhone": abre no Safari e adiciona ao ecrã principal |
 
 Precisas de pelo menos uma engine instalada e com sessão iniciada:
@@ -206,7 +215,8 @@ serve a app, a APK e um subconjunto pequeno da API, sempre com a chave do aparel
 | v0.1 · marca | Nome, logótipo, tokens, personagens de partículas |
 | v0.2 · a app | Mapa, revólver, chat, aprovações, canais, telemóvel (PWA), site e trailer |
 | v0.3 · arrumada | Um só desenho para todos os painéis, definições à volta do Clipy, ferramentas no lugar do agente, envios em partículas, app Android, ícones novos, site novo |
-| **v0.4 · voz e emulador** | Chamadas de voz com os agentes, emulador Android na app, app Android que lê o QR, convite para ligar o telemóvel |
+| v0.4 · voz e emulador | Chamadas de voz com os agentes, emulador Android na app, app Android que lê o QR, convite para ligar o telemóvel |
+| **v0.5 · como no Orbit** | Conversas (procurar, fixar, renomear, apagar, exportar, menu …), Alterações, "a trabalhar" na barra, Mostrado e ecrã ao vivo no telemóvel, site online com página da app Android |
 | a seguir | Notificações push, Live Activities, Codex e mais engines, trailer novo |
 
 O detalhe de cada versão está no [CHANGELOG](CHANGELOG.md).

@@ -156,7 +156,7 @@ export function PhonePanel({ agent }: { agent: Agent }) {
                 )}
                 {st.avds.length === 0 && !job && (
                   <Sec label="Ainda não tens um emulador">
-                    <p>O Clipy cria-te um Pixel 8 com Android 15. {hasImage ? 'Já tens a imagem do sistema, é só criar.' : st.cmdline ? 'Descarrega o sistema Android (cerca de 1,5 GB) da Google.' : 'Descarrega as ferramentas e o sistema Android (cerca de 1,6 GB) da Google.'}</p>
+                    <p>O Clipy cria-te um Pixel com Android 15. {hasImage ? 'Já tens a imagem do sistema, é só criar.' : st.cmdline ? 'Descarrega o sistema Android (cerca de 1,5 GB) da Google.' : 'Descarrega as ferramentas e o sistema Android (cerca de 1,6 GB) da Google.'}</p>
                     <div className="kp-actions" style={{ justifyContent: 'flex-start' }}>
                       <button className="btn primary" disabled={!!busy} onClick={() => void act('create', () => api('POST', '/api/phone/create'))}><Icon name="plus" size={14} />Criar emulador</button>
                     </div>
