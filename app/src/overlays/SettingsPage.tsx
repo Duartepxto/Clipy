@@ -302,7 +302,7 @@ function Agentes() {
       <Rows>
         <Row label="Conversas em paralelo" hint="As outras esperam a vez."><div className="kp-range"><input type="range" min={1} max={12} value={s.parallelThreads} onChange={(e) => void patch({ parallelThreads: Number(e.target.value) })} /><b className="kp-mono">{s.parallelThreads}</b></div></Row>
         <Toggle label="Tentar outra vez se falhar" hint="Repete uma vez, 3 s depois, quando o erro é passageiro." on={s.autoRetry} onChange={(v) => void patch({ autoRetry: v })} />
-        <Row label="Arquivar conversas paradas"><Pills value={String(s.archiveAfterDays)} options={[{ id: '0', label: 'Nunca' }, { id: '30', label: '30 dias' }, { id: '90', label: '90' }, { id: '180', label: '180' }]} onChange={(v) => void patch({ archiveAfterDays: Number(v) })} /></Row>
+        <Row label="Arquivar conversas paradas"><Pills value={String(s.archiveAfterDays)} options={[{ id: '0', label: 'Nunca' }, { id: '30', label: '30 d' }, { id: '90', label: '90 d' }, { id: '180', label: '180 d' }]} onChange={(v) => void patch({ archiveAfterDays: Number(v) })} /></Row>
         {isDesktop && <Toggle label="Abrir o Clipy ao iniciar sessão" on={s.launchAtLogin} onChange={(v) => { void patch({ launchAtLogin: v }); void desktop?.setLaunchAtLogin?.(v); }} />}
       </Rows>
     </P>

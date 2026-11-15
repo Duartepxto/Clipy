@@ -256,7 +256,8 @@ export function createEmulator(): Job {
         j.step = 'A instalar as ferramentas'; j.pct = undefined;
         const tmp = join(tmpdir(), 'clipy-cmdline-x');
         rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp, { recursive: true });
-        if (WIN) await sh(j, 'tar', ['-xf', zip, '-C', tmp]); else await sh(j, 'unzip', ['-q', zip, '-d', tmp]);
+        // o tar do Windows (bsdtar) lê .zip; o do Git, se vier primeiro no PATH, confunde C:\ com um servidor
+        if (WIN) await sh(j, join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), ['-xf', zip, '-C', tmp]); else await sh(j, 'unzip', ['-q', zip, '-d', tmp]);
         mkdirSync(join(sdk, 'cmdline-tools'), { recursive: true });
         rmSync(join(sdk, 'cmdline-tools', 'latest'), { recursive: true, force: true });
         cpSync(join(tmp, 'cmdline-tools'), join(sdk, 'cmdline-tools', 'latest'), { recursive: true });

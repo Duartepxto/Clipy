@@ -7,7 +7,7 @@ import { Face } from '../../app/src/ui/Face.tsx';
 import { startCall } from './call.ts';
 import { BackBtn, Icon, STATE_TEXT, stateOf } from './ui.tsx';
 import {
-  agentOf, answerQuestion, channelOf, decide, decideProposal, keyThread, loadItems, pickThread, sendMessage, stopRun, threadOf, useStore,
+  agentOf, answerQuestion, open, channelOf, decide, decideProposal, keyThread, loadItems, pickThread, sendMessage, stopRun, threadOf, useStore,
 } from './store.ts';
 
 const fmtTime = (ts: number) => {
@@ -219,7 +219,24 @@ export function Chat({ cid }: { cid: string }) {
       </header>
 
       <div className="msgs" ref={scroller} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
-        {!rows.length && <div className="empty-chat">{dm && <Face shape={dm.shape} color={dm.color} size={96} state={stateOf(s, dm.id)} />}<h3>{dm ? `Fala com ${dm.name}` : `#${ch!.name}`}</h3><p>{dm ? dm.tagline || dm.role : 'Escreve para os membros do canal.'}</p></div>}
+        {!rows.length && (
+          <div className="empty-chat">
+            {dm && <Face shape={dm.shape} color={dm.color} size={96} state={stateOf(s, dm.id)} />}
+            <h3>{dm ? `Fala com ${dm.name}` : `#${ch!.name}`}</h3>
+            <p>{dm ? dm.tagline || dm.role : 'Escreve para os membros do canal.'}</p>
+            {dm && (() => {
+              const others = s.threads.filter((t) => t.agentId === dm.id && !t.archived && t.id !== tid);
+              const shown = s.artifacts.filter((a) => a.agentId === dm.id).length;
+              if (!others.length && !shown) return null;
+              return (
+                <div className="ec-links">
+                  {!!others.length && <button onClick={() => setThreads(true)}><b>{others.length}</b> {others.length === 1 ? 'conversa' : 'conversas'} {others.every((t) => t.origin?.kind === 'agent') ? 'com colegas' : 'antigas'}</button>}
+                  {!!shown && <button onClick={() => open({ kind: 'shown' })}><b>{shown}</b> {shown === 1 ? 'coisa mostrada' : 'coisas mostradas'}</button>}
+                </div>
+              );
+            })()}
+          </div>
+        )}
         {rows.map((r, i) => {
           const prev = rows[i - 1];
           const head = !prev || prev.who !== r.who || r.ts - prev.ts > 10 * 60_000;

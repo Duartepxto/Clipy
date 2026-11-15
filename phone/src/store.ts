@@ -286,7 +286,7 @@ export function lastOf(s: State, key: string): string {
     if (m.kind === 'question' && m.status === 'pending') return m.title;
   }
   // ainda não carregada: o título da conversa diz do que se falou
-  const th = t ? s.threads.find((x) => x.id === t) : null;
-  if (th) return th.title;
+  const th = t ? s.threads.find((x) => x.id === t) : s.threads.filter((x) => x.agentId === key && !x.archived).sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  if (th) return th.origin?.kind === 'agent' ? `${agentOf(s, th.origin.agentId)?.name || 'Colega'}: ${th.title}` : th.title;
   return 'Ainda sem mensagens';
 }
