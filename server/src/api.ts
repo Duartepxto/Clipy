@@ -17,6 +17,8 @@ import { ensureCentral, newAgent, newTeam, seedStarter } from './seed.ts';
 import { db, DEFAULT_SETTINGS, findAgent, findTeam, findThread, HOME, logActivity, readActivity, readItems, readKeys, save, writeKeys } from './store.ts';
 import { HttpError, id, now, writeAtomic } from './util.ts';
 import { transcribe } from './voice.ts';
+import QRCode from 'qrcode';
+import { ANDROID_PAGE } from '../../shared/links.ts';
 
 export const VERSION = '0.4.0';
 
@@ -457,6 +459,12 @@ on('GET', '/api/pending', (_q, res) => json(res, pendingItems()));
 
 // ── Telemóvel: emparelhar, ver aparelhos, revogar ──
 on('GET', '/api/phone-access', (_q, res) => json(res, phoneAccess()));
+// QR para instalar a app Android: abre a página do site com a APK e as instruções
+let installQr: { url: string; svg: string } | null = null;
+on('GET', '/api/phone/install-qr', async (_q, res) => {
+  if (!installQr) installQr = { url: ANDROID_PAGE, svg: await QRCode.toString(ANDROID_PAGE, { type: 'svg', margin: 1, color: { dark: '#0f0e0c', light: '#f2ede3' } }) };
+  json(res, installQr);
+});
 on('POST', '/api/phone-access', async (req, res) => {
   const b = await body(req);
   const enabled = !!b.enabled;

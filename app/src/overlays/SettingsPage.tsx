@@ -2,7 +2,7 @@
 // com o mesmo kit dos painéis dos agentes. Nada abre por cima do mapa.
 import { useEffect, useRef, useState } from 'react';
 import type { PhoneAccess, Settings, ThemeId } from '../../../shared/types.ts';
-import { desktop, isDesktop, isMac, openPath } from '../bridge.ts';
+import { desktop, isDesktop, isMac, openExternal, openPath } from '../bridge.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { Empty, Field, Item, Panel, Pills, Row, Rows, Sec, Tiles, Toggle } from '../ui/kit.tsx';
@@ -131,7 +131,7 @@ function Chaves() {
 
 // ── Telemóvel ──
 interface PairInfo { display: string; expiresAt: number; apk?: boolean; links: { url: string; kind: string; svg: string; app?: string; apk?: string }[] }
-type Via = 'app' | 'install' | 'web';
+type Via = 'app' | 'web';
 const KIND: Record<string, string> = { lan: 'Rede de casa', tailscale: 'Tailscale' };
 const seenAgo = (t: number | null) => {
   if (!t) return 'ainda não ligou';
@@ -147,6 +147,8 @@ function Telemovel() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const known = useRef(0);
+  const [inst, setInst] = useState<{ url: string; svg: string } | null>(null);
+  useEffect(() => { api<{ url: string; svg: string }>('GET', '/api/phone/install-qr').then(setInst).catch(() => undefined); }, []);
   const load = () => api<PhoneAccess>('GET', '/api/phone-access').then(setAcc).catch(() => undefined);
   useEffect(() => { void load(); const t = setInterval(load, 3000); return () => clearInterval(t); }, []);
   useEffect(() => {
@@ -168,39 +170,52 @@ function Telemovel() {
   };
   const start = async () => {
     setErr(null); setBusy(true);
-    try { const p = await api<PairInfo>('POST', '/api/phone-access/pair'); setPair(p); setPick(0); setVia(p.apk ? 'app' : 'web'); }
+    try { const p = await api<PairInfo>('POST', '/api/phone-access/pair'); setPair(p); setPick(0); setVia('app'); }
     catch (e) { setErr((e as Error).message); }
     finally { setBusy(false); }
   };
   const link = pair?.links[pick];
   const n = acc?.devices.length || 0;
-  const qr = pair && link ? ((via === 'app' && link.app) || (via === 'install' && link.apk) || link.svg) : '';
+  const qr = pair && link ? ((via === 'app' && link.app) || link.svg) : '';
   return (
     <P icon="phone" kicker="Telemóvel" title={n ? `${n} ${n === 1 ? 'telemóvel' : 'telemóveis'}` : 'Nenhum ainda'}
       desc="Fala com os agentes e aprova pedidos fora do computador. Na tua rede ou pelo Tailscale; nada passa por servidores do Clipy.">
+      <Sec label="1 · Instalar a app Android">
+        <div className="kp-pair">
+          <button className="kp-qr" title="Abrir a página da app Android" onClick={() => inst && openExternal(inst.url)} dangerouslySetInnerHTML={{ __html: inst?.svg || '' }} />
+          <div className="kp-pair-t">
+            <span className="kp-kick">Com a câmara do telemóvel</span>
+            <b className="kp-step-t">Abre a página da app e instala</b>
+            <p>Leva-te a <b className="kp-mono">{inst ? inst.url.replace('https://', '') : '…'}</b>, com a APK e os passos. O Android pede uma vez para autorizar o navegador a instalar apps.</p>
+            <span className="kp-links">
+              <button className="btn sm" onClick={() => inst && openExternal(inst.url)}>Abrir a página</button>
+              {pair?.apk && link && <button className="btn sm ghost" onClick={() => openExternal(`${link.url}/clipy.apk`)}>Descarregar deste computador</button>}
+            </span>
+          </div>
+        </div>
+        <p className="kp-note">No iPhone não precisas de instalar nada: no passo 3 escolhe <b>Navegador / iPhone</b>.</p>
+      </Sec>
       <Rows>
-        <Toggle label="Acesso do telemóvel" hint="Uma porta só para os teus telemóveis, com uma chave por aparelho. Não uses em Wi-Fi público." on={!!acc?.enabled} onChange={(v) => !busy && void toggle(v)} />
+        <Toggle label="2 · Acesso do telemóvel" hint="Liga uma porta só para os teus telemóveis, com uma chave por aparelho. Não uses em Wi-Fi público." on={!!acc?.enabled} onChange={(v) => !busy && void toggle(v)} />
       </Rows>
       {err && <p className="kp-note warn">{err}</p>}
       {acc?.enabled && (
         <>
           {!acc.urls.length && <p className="kp-note warn">Não encontrei nenhuma rede. Liga o computador ao Wi-Fi e volta aqui.</p>}
-          <Sec label="Ligar um telemóvel" aside={<button className="btn sm primary" disabled={busy || !acc.urls.length} onClick={() => void start()}>{pair ? 'Novo código' : 'Emparelhar'}</button>}>
+          <Sec label="3 · Ligar com o QR" aside={<button className="btn sm primary" disabled={busy || !acc.urls.length} onClick={() => void start()}>{pair ? 'Novo código' : 'Emparelhar'}</button>}>
             {!pair && <p>Gera um código que vale 5 minutos e serve uma vez.</p>}
             {pair && link && (
               <>
-                <Pills value={pair.apk ? via : 'web'} onChange={setVia} options={[...(pair.apk ? [{ id: 'app' as Via, label: 'App Android' }, { id: 'install' as Via, label: 'Instalar no Android' }] : []), { id: 'web' as Via, label: 'Navegador / iPhone' }]} />
+                <Pills value={via} onChange={setVia} options={[{ id: 'app' as Via, label: 'App Android' }, { id: 'web' as Via, label: 'Navegador / iPhone' }]} />
                 <div className="kp-pair">
                   <div className="kp-qr" dangerouslySetInnerHTML={{ __html: qr }} />
                   <div className="kp-pair-t">
-                    {via === 'install' && pair.apk ? (
-                      <p>Lê o QR com a câmara e instala o <b>clipy.apk</b>. O Android pede uma vez para autorizar esta origem. Depois volta a <b>App Android</b>.</p>
-                    ) : (
+                    {(
                       <>
                         <span className="kp-kick">Código</span>
                         <b className="kp-code">{pair.display}</b>
                         <span className="kp-mono" style={{ color: 'var(--c-text-3)' }}>expira em {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
-                        <p>{via === 'app' && pair.apk ? <>Com a app instalada, lê o QR: abre já ligada. Ou escreve na app <b className="kp-mono">{link.url.replace('http://', '')}</b> e o código.</> : <>Lê o QR, ou abre <b className="kp-mono">{link.url}</b> no navegador e escreve o código.</>}</p>
+                        <p>{via === 'app' ? <>Na app, carrega em <b>Ler o QR</b>: fica ligada a este computador, com os mesmos agentes. Ou escreve na app <b className="kp-mono">{link.url.replace('http://', '')}</b> e o código.</> : <>Lê o QR, ou abre <b className="kp-mono">{link.url}</b> no navegador e escreve o código.</>}</p>
                       </>
                     )}
                   </div>
