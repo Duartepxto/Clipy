@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.5.1 · 2026-11-15
+
+### Mudado
+- **"Sobre ti" saiu da roda das definições** e no lugar dele entra **Rotinas**: o trabalho agendado de todos os agentes num só sítio, com a próxima a correr, correr agora e ligar/desligar. O teu nome e o texto sobre ti passaram para o fundo da página Agentes.
+- A roda dentada abre no **Telemóvel** (instalar e ligar a app) em vez de "Sobre ti".
+
 ## v0.5.0 — conversas, alterações e o telemóvel a ver tudo · 2026-11-15
 
 ### Adicionado

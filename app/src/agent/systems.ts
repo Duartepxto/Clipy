@@ -57,14 +57,14 @@ export function agentSystems(a: Agent, s: State, f: Facts): AgentSystem[] {
 }
 
 /** As definições, à volta do Clipy quando abres a roda (como o "You" do Orbit). */
-export const SETTINGS_KEYS = ['conta', 'engines', 'chaves', 'telemovel', 'aparencia', 'chat', 'agentes', 'uso', 'dados', 'sobre'] as const;
+export const SETTINGS_KEYS = ['rotinas', 'engines', 'chaves', 'telemovel', 'aparencia', 'chat', 'agentes', 'uso', 'dados', 'sobre'] as const;
 export type SettingsKey = typeof SETTINGS_KEYS[number];
 const THEME_NAME: Record<string, string> = { brasa: 'Brasa', noite: 'Noite estrelada', 'por-do-sol': 'Pôr do sol', aurora: 'Aurora', oceano: 'Oceano' };
 export function settingsSystems(s: State): AgentSystem[] {
   const ready = s.engines.filter((e) => e.installed && e.signedIn !== false).length;
   const keys = Object.values(s.settings.keys).filter(Boolean).length;
   return [
-    { key: 'conta', icon: 'users', label: 'Sobre ti', value: s.profile.name || 'Sem nome', status: s.settings.aboutMe ? 'os agentes conhecem-te' : 'conta-lhes quem és' },
+    { key: 'rotinas', icon: 'clock', label: 'Rotinas', value: s.routines.length ? `${s.routines.filter((r) => r.enabled).length} ligadas` : 'Nenhuma', status: 'trabalho agendado' },
     { key: 'engines', icon: 'cpu', label: 'Engines', value: `${ready} de ${s.engines.length} prontas`, status: s.engines.map((e) => e.name).join(' · '), tone: ready ? undefined : 'warn' },
     { key: 'chaves', icon: 'key', label: 'Chaves', value: keys ? `${keys} ${keys === 1 ? 'chave' : 'chaves'}` : 'Nenhuma', status: 'APIs e ditado' },
     { key: 'telemovel', icon: 'phone', label: 'Telemóvel', value: s.settings.phoneAccess ? 'Acesso ligado' : 'Desligado', status: 'Android e navegador' },

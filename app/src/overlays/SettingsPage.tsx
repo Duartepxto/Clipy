@@ -1,12 +1,13 @@
 // As definições (como o "You" do Orbit): à volta do Clipy, cada uma abre na coluna
 // com o mesmo kit dos painéis dos agentes. Nada abre por cima do mapa.
 import { useEffect, useRef, useState } from 'react';
-import type { PhoneAccess, Settings, ThemeId } from '../../../shared/types.ts';
+import type { PhoneAccess, Routine, Settings, ThemeId } from '../../../shared/types.ts';
 import { desktop, isDesktop, isMac, openExternal, openPath } from '../bridge.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
-import { Empty, Field, Item, Panel, Pills, Row, Rows, Sec, Tiles, Toggle } from '../ui/kit.tsx';
-import { api, closeFocus, useStore } from '../store.ts';
+import { Empty, Field, Item, Panel, Pills, Row, Rows, Sec, Switch, Tiles, Toggle } from '../ui/kit.tsx';
+import { DAYS, nextRunAt } from '../agent/SystemPanels.tsx';
+import { api, closeFocus, openAgent, useStore } from '../store.ts';
 import { startTour } from './Tour.tsx';
 
 const patch = (p: Partial<Settings>) => api('PATCH', '/api/settings', p);
@@ -15,24 +16,56 @@ const P = (props: Omit<Parameters<typeof Panel>[0], 'back' | 'onClose'>) => <Pan
 
 /** A página certa para o sistema escolhido à volta do Clipy. */
 export function SettingsColumn({ tab }: { tab: string }) {
-  const page = ({ conta: Conta, engines: Engines, chaves: Chaves, telemovel: Telemovel, aparencia: Aparencia, chat: ChatAvisos, agentes: Agentes, uso: Uso, dados: Dados, sobre: Sobre } as Record<string, () => React.ReactElement>)[tab] || Conta;
+  const page = ({ rotinas: Rotinas, conta: Agentes, engines: Engines, chaves: Chaves, telemovel: Telemovel, aparencia: Aparencia, chat: ChatAvisos, agentes: Agentes, uso: Uso, dados: Dados, sobre: Sobre } as Record<string, () => React.ReactElement>)[tab] || Telemovel;
   const Page = page;
   return <div className="col-sys" key={tab}><Page /></div>;
 }
 
 // ── Sobre ti ──
-function Conta() {
+/** O teu nome e o que os agentes sabem de ti (vive no fundo da página Agentes). */
+function SobreTi() {
   const profile = useStore((s) => s.profile);
   const s = useStore((s) => s.settings);
   const [name, setName] = useState(profile.name);
   const [about, setAbout] = useState(s.aboutMe);
   useEffect(() => setName(profile.name), [profile.name]);
   return (
-    <P icon="users" kicker="Sobre ti" title={profile.name || 'Sem nome'} desc="O que todos os teus agentes sabem sobre ti.">
+    <Sec label="O que sabem de ti">
       <Field label="O teu nome"><input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name !== profile.name && void api('PATCH', '/api/profile', { name })} /></Field>
-      <Field label="Sobre ti" hint="Profissão, preferências, língua, como gostas que te respondam. Vai no contexto de todos os agentes.">
-        <textarea rows={7} value={about} placeholder="Ex.: Sou designer e programador em Lisboa. Gosto de respostas curtas e diretas, em português de Portugal." onChange={(e) => setAbout(e.target.value)} onBlur={() => about !== s.aboutMe && void patch({ aboutMe: about })} />
+      <Field label="Sobre ti" hint="Vai no contexto de todos os agentes: profissão, língua, como gostas que te respondam.">
+        <textarea rows={4} value={about} placeholder="Ex.: Gosto de respostas curtas e diretas, em português de Portugal." onChange={(e) => setAbout(e.target.value)} onBlur={() => about !== s.aboutMe && void patch({ aboutMe: about })} />
       </Field>
+    </Sec>
+  );
+}
+
+// ── Rotinas: o trabalho agendado de todos os agentes ──
+const schedText = (r: Routine) => (r.schedule.kind === 'once' ? `uma vez · ${new Date(r.schedule.at).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
+  : r.schedule.kind === 'daily' ? `${r.schedule.days && r.schedule.days.length < 7 ? r.schedule.days.map((d) => DAYS[d]).join(' ') : 'todos os dias'} às ${r.schedule.time}` : `a cada ${r.schedule.minutes} min`);
+function Rotinas() {
+  const routines = useStore((s) => s.routines);
+  const agents = useStore((s) => s.agents);
+  const on = routines.filter((r) => r.enabled);
+  const soon = on.map((r) => ({ r, at: nextRunAt(r) })).filter((x) => x.at).sort((a, b) => a.at! - b.at!)[0];
+  const owners = agents.filter((a) => routines.some((r) => r.agentId === a.id));
+  return (
+    <P icon="clock" kicker="Rotinas" title={routines.length ? `${on.length} de ${routines.length} ligadas` : 'Nenhuma rotina'}
+      desc={soon ? `A próxima: ${soon.r.title}, ${new Date(soon.at!).toLocaleString('pt-PT', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}.` : 'Trabalho que os agentes fazem sozinhos, a horas certas. Continua com a janela fechada.'}>
+      {!routines.length && <Empty icon="clock">Pede a um agente “todas as manhãs, resume os emails”, ou abre um agente → Rotinas.</Empty>}
+      {owners.map((a) => (
+        <Sec key={a.id} label={a.name} aside={<button className="btn sm ghost" onClick={() => openAgent(a.id, 'routines')}>Nova</button>}>
+          <Rows>{routines.filter((r) => r.agentId === a.id).map((r) => {
+            const next = r.enabled ? nextRunAt(r) : null;
+            return (
+              <Row key={r.id} label={<span className="rt-name"><Face shape={a.shape} color={a.color} size={22} state="idle" paused />{r.title}</span>} hint={`${schedText(r)}${next ? ` · próxima ${new Date(next).toLocaleString('pt-PT', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}${r.lastRunAt ? ` · correu ${new Date(r.lastRunAt).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}`}>
+                <button className="btn sm ghost" onClick={() => void api('POST', `/api/routines/${r.id}/run`)}>Correr</button>
+                <Switch on={r.enabled} onChange={(v) => void api('PATCH', `/api/routines/${r.id}`, { enabled: v })} label="Ligada" />
+              </Row>
+            );
+          })}</Rows>
+        </Sec>
+      ))}
+      {!!routines.length && <p className="kp-note">Para mudar ou apagar uma rotina, abre o agente → Rotinas.</p>}
     </P>
   );
 }
@@ -305,6 +338,7 @@ function Agentes() {
         <Row label="Arquivar conversas paradas"><Pills value={String(s.archiveAfterDays)} options={[{ id: '0', label: 'Nunca' }, { id: '30', label: '30 d' }, { id: '90', label: '90 d' }, { id: '180', label: '180 d' }]} onChange={(v) => void patch({ archiveAfterDays: Number(v) })} /></Row>
         {isDesktop && <Toggle label="Abrir o Clipy ao iniciar sessão" on={s.launchAtLogin} onChange={(v) => { void patch({ launchAtLogin: v }); void desktop?.setLaunchAtLogin?.(v); }} />}
       </Rows>
+      <SobreTi />
     </P>
   );
 }

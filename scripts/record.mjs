@@ -100,7 +100,7 @@ const SCENES = {
     send: [[300, 'Clipy', 'Usa clipy_ask_agent para perguntar à Nova qual é a capital da Austrália e depois diz-me a resposta numa frase.']],
   },
   settings: {
-    open: '#notour&noopen&settings=conta', ms: 12000, delay: 3200,
+    open: '#notour&noopen&settings=telemovel', ms: 12000, delay: 3200,
     script: [[1400, key('ArrowRight')], [2900, key('ArrowRight')], [4400, key('ArrowRight')], [5900, key('ArrowRight')], [7400, key('ArrowRight')], [9000, key('ArrowRight')]],
   },
   tools: {

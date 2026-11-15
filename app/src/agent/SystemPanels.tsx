@@ -304,8 +304,8 @@ export function MemoryPanel({ agent }: { agent: Agent }) {
 }
 
 // ── Rotinas ──
-const DAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
-function nextRunAt(r: Routine): number | null {
+export const DAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+export function nextRunAt(r: Routine): number | null {
   if (!r.enabled) return null;
   const t = Date.now();
   if (r.schedule.kind === 'once') return r.lastRunAt ? null : r.schedule.at;

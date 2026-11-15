@@ -1,7 +1,7 @@
 {
   "name": "@clipy/desktop",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Clipy — agents that stick with you.",
   "author": "Duarte Peixoto",
   "license": "Apache-2.0",
