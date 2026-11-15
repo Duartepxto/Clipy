@@ -15,7 +15,7 @@ export type SystemKey =
   // definições gerais: vivem no Clipy, o agente central
   | 'me' | 'keys' | 'phone' | 'data' | 'about'
   // ferramentas do topo
-  | 'files' | 'editor' | 'term';
+  | 'files' | 'editor' | 'term' | 'changes';
 
 /** Servidor MCP extra dado a um agente ("Apps"). */
 export type McpServer =

@@ -876,3 +876,25 @@ button:not(:disabled):active, .btn:not(:disabled):active, .send:not(:disabled):a
 .other-act b { color: var(--c-text); font-weight: 600; }
 .other-act .tp-dot { --c: inherit; }
 .other-act:hover { background: color-mix(in srgb, var(--c) 14%, var(--c-surface-1)); color: var(--c-text); }
+
+/* ── A trabalhar (barra de cima) ── */
+.aw { position: relative; display: flex; }
+.titlebar .aw-pill { display: inline-flex; align-items: center; gap: 8px; height: 26px; padding: 0 11px 0 8px; border-radius: 99px; font: 500 12px var(--f-sans); color: var(--c-text-2); background: var(--c-surface-1); border: 1px solid var(--c-line); animation: pop .25s; }
+.titlebar .aw-pill:hover, .titlebar .aw-pill.on { color: var(--c-text); border-color: var(--c-line-strong); }
+.titlebar .aw-pill.ask { border-color: color-mix(in srgb, var(--c-amber) 45%, var(--c-line)); color: var(--c-amber); }
+.aw-faces { display: flex; }
+.aw-faces i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--c-night); margin-left: -3px; animation: breath 1.4s ease-in-out infinite; }
+.aw-faces i:first-child { margin-left: 0; }
+.aw-faces i:nth-child(2) { animation-delay: .2s; } .aw-faces i:nth-child(3) { animation-delay: .4s; }
+.aw-pop { position: absolute; right: 0; top: calc(100% + 8px); width: 330px; z-index: 60; padding: 6px; border-radius: 14px; background: var(--c-pop); border: 1px solid var(--c-line-strong); box-shadow: 0 28px 70px -10px rgba(0,0,0,.7); animation: pop .16s cubic-bezier(.2,.8,.2,1); -webkit-app-region: no-drag; }
+.aw-h { display: block; font: 600 10.5px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--c-text-3); padding: 8px 10px 6px; }
+.aw-row { display: flex; align-items: center; border-radius: 10px; }
+.aw-row:hover { background: var(--c-surface-2); }
+.titlebar .aw-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 7px 8px; text-align: left; height: auto; background: none; border: 0; }
+.aw-main > span { min-width: 0; display: flex; flex-direction: column; }
+.aw-main b { font: 600 13px var(--f-sans); color: var(--c-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aw-main b em { font-style: normal; font-weight: 400; color: var(--c-text-3); }
+.aw-main small { font-size: 12px; color: var(--c-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aw-pill.ask ~ .aw-pop .aw-main b em { color: var(--c-text-2); }
+.titlebar .aw-stop { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--c-text-3); background: none; border: 0; padding: 0; }
+.titlebar .aw-stop:hover { color: #f87171; background: var(--c-surface-3); }

@@ -17,13 +17,15 @@ import { Stage } from './stage/Stage.tsx';
 import { Face } from './ui/Face.tsx';
 import { Opening } from './overlays/Opening.tsx';
 import { Icon } from './ui/Icon.tsx';
+import { ChangesPanel } from './agent/Changes.tsx';
+import { ActiveWork } from './overlays/ActiveWork.tsx';
 import { api, closeFocus, closeSettings, colMax, getState, LIVE_PANELS, openAgent, openSettings, sendMessage, setColW, setUi, showArtifact, useStore } from './store.ts';
 import type { Agent } from '../../shared/types.ts';
 
 type PanelC = (p: { agent: Agent }) => React.ReactElement;
 const PANELS: Record<string, PanelC> = {
   profile: ProfileTabsPanel, engine: EnginePanel, computer: ComputerPanel, apps: AppsTabsPanel, approvals: ApprovalsPanel, routines: RoutinesPanel,
-  memory: MemoryPanel, activity: ActivityTabsPanel, files: FilesPanel, editor: EditorPanel, term: TermPanel, browser: BrowserPanel, phone: PhonePanel,
+  memory: MemoryPanel, activity: ActivityTabsPanel, files: FilesPanel, editor: EditorPanel, term: TermPanel, browser: BrowserPanel, phone: PhonePanel, changes: ChangesPanel,
 } as Record<string, PanelC>;
 
 export function App() {
@@ -171,6 +173,7 @@ function TitleBar({ title, pending = 0 }: { title: string; pending?: number }) {
       <div className="tb-crumb">clipy<span>—</span><b>{title}</b></div>
       {onboarded && (
         <div className="tb-right">
+          <ActiveWork />
           <button title="Novo agente" onClick={() => setUi({ newAgent: { teamId: null }, settings: false, newChannel: false })}><Icon name="plus" size={13} stroke={2} /><span className="lbl">Novo</span></button>
           <button data-tour="search" title="Procurar" onClick={() => setUi({ palette: true })}><Icon name="search" size={13} stroke={2} /><span className="lbl">Procurar</span><kbd>{isMac ? '⌘K' : 'Ctrl K'}</kbd></button>
           <i className="tb-sep" />

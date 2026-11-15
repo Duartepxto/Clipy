@@ -12,6 +12,7 @@ const TOOLS: Tool[] = [
   { key: 'screen', label: 'Ecrã', icon: 'screen', hint: 'Ver o ecrã deste computador' },
   { key: 'files', label: 'Ficheiros', icon: 'folder', hint: 'Explorador de ficheiros' },
   { key: 'editor', label: 'Editor', icon: 'edit', hint: 'Editor de texto' },
+  { key: 'changes', label: 'Alterações', icon: 'diff', hint: 'O que mudou nos ficheiros' },
   { key: 'term', label: 'Comandos', icon: 'terminal', hint: 'Comandos que correu' },
   { key: 'browser', label: 'Browser', icon: 'globe', hint: 'Páginas que abriu' },
   { key: 'phone', label: 'Telemóvel', icon: 'phone', hint: 'Emulador ou telemóvel Android' },

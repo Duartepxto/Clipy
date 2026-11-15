@@ -9,7 +9,7 @@ export type Panel = SystemKey;
 export interface Flow { id: number; path: string[]; color: string; at: number; kind: 'ask' | 'reply' | 'handoff'; label: string }
 
 /** Ferramentas vivas: abrem numa janela ao lado e o chat fica. As restantes (definições) abrem no sítio do chat. */
-export const LIVE_PANELS = new Set<string>(['files', 'editor', 'term', 'browser', 'phone']);
+export const LIVE_PANELS = new Set<string>(['files', 'editor', 'term', 'browser', 'phone', 'changes']);
 
 export interface UiState {
   colW: number;                 // largura da coluna do chat
