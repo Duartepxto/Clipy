@@ -1,4 +1,4 @@
-; O instalador do Clipy: páginas de boas-vindas e final no escuro da marca, com textos nossos.
+; Clipy's installer: welcome and finish pages in the brand's dark, with our own copy.
 !macro customHeader
   !ifdef MUI_BGCOLOR
     !undef MUI_BGCOLOR
@@ -11,7 +11,7 @@
   !ifdef MUI_WELCOMEPAGE_TITLE
     !undef MUI_WELCOMEPAGE_TITLE
   !endif
-  !define MUI_WELCOMEPAGE_TITLE "Olá! Vamos instalar o Clipy."
+  !define MUI_WELCOMEPAGE_TITLE "Hi! Let's install Clipy."
   !ifdef MUI_WELCOMEPAGE_TITLE_3LINES
     !undef MUI_WELCOMEPAGE_TITLE_3LINES
   !endif
@@ -19,11 +19,11 @@
   !ifdef MUI_WELCOMEPAGE_TEXT
     !undef MUI_WELCOMEPAGE_TEXT
   !endif
-  !define MUI_WELCOMEPAGE_TEXT "Os teus agentes de IA, num mapa à tua volta.$\r$\n$\r$\nO Clipy junta o Claude Code e o OpenCode que já usas numa equipa que trabalha no teu computador, com as tuas contas. Nada passa por servidores nossos.$\r$\n$\r$\nCarrega em Seguinte para continuar."
+  !define MUI_WELCOMEPAGE_TEXT "Your AI agents, on a map around you.$\r$\n$\r$\nClipy turns the Claude Code and OpenCode you already use into a team that works on your computer, with your accounts. Nothing goes through our servers.$\r$\n$\r$\nClick Next to continue."
   !ifdef MUI_FINISHPAGE_TITLE
     !undef MUI_FINISHPAGE_TITLE
   !endif
-  !define MUI_FINISHPAGE_TITLE "O Clipy está pronto."
+  !define MUI_FINISHPAGE_TITLE "Clipy is ready."
   !ifdef MUI_FINISHPAGE_TITLE_3LINES
     !undef MUI_FINISHPAGE_TITLE_3LINES
   !endif
@@ -31,11 +31,11 @@
   !ifdef MUI_FINISHPAGE_TEXT
     !undef MUI_FINISHPAGE_TEXT
   !endif
-  !define MUI_FINISHPAGE_TEXT "Abre o Clipy e conhece a tua equipa.$\r$\n$\r$\nPara teres os agentes no telemóvel: Definições → Telemóvel."
+  !define MUI_FINISHPAGE_TEXT "Open Clipy and meet your team.$\r$\n$\r$\nTo take your agents on your phone: Settings → Phone."
   !ifdef MUI_FINISHPAGE_LINK
     !undef MUI_FINISHPAGE_LINK
   !endif
-  !define MUI_FINISHPAGE_LINK "Ver o site do Clipy"
+  !define MUI_FINISHPAGE_LINK "Visit the Clipy website"
   !ifdef MUI_FINISHPAGE_LINK_LOCATION
     !undef MUI_FINISHPAGE_LINK_LOCATION
   !endif
@@ -47,9 +47,9 @@
   !ifdef MUI_UNWELCOMEPAGE_TITLE
     !undef MUI_UNWELCOMEPAGE_TITLE
   !endif
-  !define MUI_UNWELCOMEPAGE_TITLE "Desinstalar o Clipy"
+  !define MUI_UNWELCOMEPAGE_TITLE "Uninstall Clipy"
   !ifdef MUI_UNWELCOMEPAGE_TEXT
     !undef MUI_UNWELCOMEPAGE_TEXT
   !endif
-  !define MUI_UNWELCOMEPAGE_TEXT "Vamos tirar o Clipy deste computador.$\r$\n$\r$\nAs tuas conversas e agentes ficam guardados em .clipy na tua pasta pessoal, para o caso de voltares."
+  !define MUI_UNWELCOMEPAGE_TEXT "Let's remove Clipy from this computer.$\r$\n$\r$\nYour conversations and agents stay in .clipy in your home folder, in case you come back."
 !macroend

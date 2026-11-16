@@ -32,7 +32,7 @@ async function startLocalServer() {
   // o telemóvel pode ver o ecrã (se ligares em Definições → Telemóvel): fotografa-o o Electron
   const captureScreen = async () => {
     const [s] = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1600, height: 1000 } });
-    if (!s || s.thumbnail.isEmpty()) throw new Error('O sistema não deixou fotografar o ecrã.');
+    if (!s || s.thumbnail.isEmpty()) throw new Error('The system didn’t allow capturing the screen.');
     return s.thumbnail.toJPEG(72);
   };
   const opts = { appDir: existsSync(appDir) ? appDir : null, captureScreen };
@@ -76,7 +76,7 @@ function createWindow(url) {
     e.preventDefault();
     win.hide();
     if (!tray) return;
-    tray.displayBalloon?.({ title: 'Clipy continua a correr', content: 'Os agentes e as rotinas continuam a trabalhar. Para sair, usa o ícone na bandeja.', iconType: 'info' });
+    tray.displayBalloon?.({ title: 'Clipy is still running', content: 'Your agents and routines keep working. To quit, use the tray icon.', iconType: 'info' });
   });
   // CLIPY_CAPTURE=ficheiro.png grava a janela (testes, README e trailer)
   if (process.env.CLIPY_CAPTURE) {
@@ -133,7 +133,7 @@ function menu() {
   const template = [
     ...(isMac ? [{ role: 'appMenu' }] : []),
     { role: 'editMenu' },
-    { label: 'Ver', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
+    { label: 'View', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
     { role: 'windowMenu' },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
@@ -169,7 +169,7 @@ app.whenReady().then(async () => {
     // tray.png e tray@2x.png: o Electron escolhe o tamanho certo para o ecrã
     tray = new Tray(nativeImage.createFromPath(join(here, 'assets', 'tray.png')));
     tray.setToolTip('Clipy');
-    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Abrir o Clipy', click: showWindow }, { type: 'separator' }, { label: 'Sair', click: () => { quitting = true; app.quit(); } }]));
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Clipy', click: showWindow }, { type: 'separator' }, { label: 'Quit', click: () => { quitting = true; app.quit(); } }]));
     tray.on('click', showWindow);
   }
   createWindow(devUrl || server.url);

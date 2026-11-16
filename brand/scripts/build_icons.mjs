@@ -122,7 +122,7 @@ function installerSide() {
   <ellipse cx="82" cy="206" rx="54" ry="8" fill="url(#pool)"/>
   <g transform="translate(82 120)">${clip({ h: 150 })}</g>
   <text x="82" y="256" text-anchor="middle" font-family="Segoe UI, Geist, sans-serif" font-weight="700" font-size="26" fill="#f3ebdd" letter-spacing="-.8">clipy</text>
-  <text x="82" y="276" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="11" fill="#d29a63">agentes que ficam contigo</text>
+  <text x="82" y="276" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="11" fill="#d29a63">agents that stick with you</text>
 </svg>`;
 }
 /** Cabeçalho das páginas do meio do instalador (150×57). */
@@ -137,8 +137,8 @@ function dmgBackground() {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 380" width="540" height="380">${DEFS}<defs>${SPOT}</defs>
   <rect width="540" height="380" fill="#0B0A08"/>
   <path d="M250 0 H290 L420 300 H120 Z" fill="url(#spot)" opacity=".7"/>
-  <text x="270" y="58" text-anchor="middle" font-family="Segoe UI, Helvetica, sans-serif" font-weight="700" font-size="22" fill="#f3ebdd" letter-spacing="-.5">Arrasta o Clipy para as Aplicações</text>
-  <text x="270" y="82" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="14" fill="#d29a63">e abre-o de lá</text>
+  <text x="270" y="58" text-anchor="middle" font-family="Segoe UI, Helvetica, sans-serif" font-weight="700" font-size="22" fill="#f3ebdd" letter-spacing="-.5">Drag Clipy to Applications</text>
+  <text x="270" y="82" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="14" fill="#d29a63">and open it from there</text>
   <path d="M232 205 H300" stroke="#d29a63" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="2 8"/>
   <path d="M296 197 L308 205 L296 213" fill="none" stroke="#d29a63" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
   <text x="270" y="350" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="12" fill="#847b6e">duartepxto.github.io/clipy-site</text>
