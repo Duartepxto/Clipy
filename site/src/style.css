@@ -395,3 +395,9 @@ code { font-family: var(--mono); font-size: .86em; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   html { scroll-behavior: auto; }
 }
+
+/* ?og: the share image (1200×630) */
+body.og .nav, body.og .pill, body.og .cta, body.og .fine, body.og .scroll-cue { display: none; }
+body.og .hero { min-height: 630px; height: 630px; padding: 0 70px; }
+body.og .hero h1 { font-size: 76px; }
+body.og .hero .lede { font-size: 21px; max-width: 540px; }

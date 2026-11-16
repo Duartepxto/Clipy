@@ -43,9 +43,11 @@ const svg = (k: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d=
 const STATE_TEXT: Record<State, string> = { idle: 'free', work: 'working', talk: 'replying', ask: 'needs you', sleep: 'asleep', happy: 'done', stalled: 'stopped' };
 
 // ════════════════ hero ════════════════
+const og = new URLSearchParams(location.search).has('og');
+if (og) document.body.classList.add('og');
 const heroClip = () => ClipyIntro.mount($<HTMLCanvasElement>('#hero-clip'), narrow()
   ? { cx: 0.5, cy: 0.25, frac: 0.34, still: reduce }
-  : { cx: 0.74, cy: 0.5, frac: 0.66, still: reduce });
+  : { cx: 0.74, cy: 0.5, frac: og ? 0.8 : 0.66, still: reduce || og });
 heroClip();
 
 // ════════════════ nav ════════════════
