@@ -56,7 +56,7 @@
       W = Math.max(1, r.width); H = Math.max(1, r.height);
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
       S = Math.min(H * (opts.frac || 0.42), W * 0.6, opts.maxH || 1e9) / CLIP_H;
-      cx = W / 2; cy = H * (opts.cy || 0.42);
+      cx = W * (opts.cx || 0.5); cy = H * (opts.cy || 0.42);
     }
     size();
     addEventListener('resize', size);
