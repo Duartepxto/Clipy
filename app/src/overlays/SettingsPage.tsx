@@ -241,7 +241,7 @@ function Telemovel() {
             {!pair && <p>Creates a code that lasts 5 minutes and works once.</p>}
             {pair && link && (
               <>
-                <Pills value={via} onChange={setVia} options={[{ id: 'app' as Via, label: 'App Android' }, { id: 'web' as Via, label: 'Browser / iPhone' }]} />
+                <Pills value={via} onChange={setVia} options={[{ id: 'app' as Via, label: 'Android app' }, { id: 'web' as Via, label: 'Browser / iPhone' }]} />
                 <div className="kp-pair">
                   <div className="kp-qr" dangerouslySetInnerHTML={{ __html: qr }} />
                   <div className="kp-pair-t">

@@ -20,7 +20,7 @@ const SERVER = arg('--server', 'http://127.0.0.1:8881');
 const PHONE = arg('--phone', 'http://127.0.0.1:8879');
 const SETUP = arg('--setup', 'http://127.0.0.1:8899/setup.html');
 const OUT = resolve(root, arg('--out', 'docs/media/showcase-phone.mp4'));
-const ASK = arg('--ask', 'Olá Clipy! Que agentes tenho e o que faz cada um? Responde curto.');
+const ASK = arg('--ask', 'Hi Clipy! Which agents do I have and what does each one do? Keep it short.');
 const W = 393, H = 852, DPR = 2.75; // um telemóvel de hoje (1080 × 2343)
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -140,7 +140,7 @@ await scroll('.home-scroll', 380);
 await sleep(1900);
 await scroll('.home-scroll', 0);
 await sleep(1500);
-for (const t of ['Mostrado', 'Aprovar', 'Definições', 'Início']) {
+for (const t of ['Shown', 'Approve', 'Settings', 'Home']) {
   await tapUntil(t, `document.querySelector('.tabbar button.on')?.textContent.includes(${JSON.stringify(t)})`, { text: true });
   await sleep(1800);
 }
@@ -148,9 +148,9 @@ for (const t of ['Mostrado', 'Aprovar', 'Definições', 'Início']) {
 await tapUntil('.h-row', `!!document.querySelector('textarea')`);
 await sleep(1800);
 // uma conversa nova, pelo seletor de conversas
-await tapUntil('button[aria-label="Conversas"]', `!!document.querySelector('.threads')`);
+await tapUntil('button[aria-label="Conversations"]', `!!document.querySelector('.threads')`);
 await sleep(1400);
-await tapUntil('Nova conversa', `!document.querySelector('.threads') && !document.querySelector('.msg')`, { text: true });
+await tapUntil('New conversation', `!document.querySelector('.threads') && !document.querySelector('.msg')`, { text: true });
 await sleep(1200);
 const before = await evaluate(`document.querySelectorAll('.msg:not(.mine) .md').length`);
 await tap('textarea');

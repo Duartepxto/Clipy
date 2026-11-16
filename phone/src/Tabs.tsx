@@ -15,7 +15,7 @@ export function TabBar() {
   const tabs: { k: 'nav' | 'shown' | 'approvals' | 'settings'; label: string; d: string; n?: number }[] = [
     { k: 'nav', label: 'Home', d: IC.home },
     { k: 'shown', label: 'Shown', d: IC.shown },
-    { k: 'approvals', label: 'Aprovar', d: IC.check, n: pend },
+    { k: 'approvals', label: 'Approve', d: IC.check, n: pend },
     { k: 'settings', label: 'Settings', d: IC.gear },
   ];
   return (
