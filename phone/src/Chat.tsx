@@ -12,9 +12,9 @@ import {
 
 const fmtTime = (ts: number) => {
   const d = new Date(ts), n = new Date();
-  if (d.toDateString() === n.toDateString()) return d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === n.toDateString()) return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   const days = Math.round((n.getTime() - d.getTime()) / 86_400_000);
-  return days <= 1 ? 'Ontem' : days < 7 ? d.toLocaleDateString('pt-PT', { weekday: 'short' }) : d.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' });
+  return days <= 1 ? 'Yesterday' : days < 7 ? d.toLocaleDateString('en-GB', { weekday: 'short' }) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 };
 
 /** O detalhe de um pedido vem como JSON da ferramenta: mostra-se como linhas legíveis. */
@@ -28,7 +28,7 @@ export function detailLines(detail: string, max = 14): string[] {
       for (const [k, v] of Object.entries(o as Record<string, unknown>).sort((a, b) => first(a[0]) - first(b[0]))) {
         const text = typeof v === 'string' ? v : JSON.stringify(v);
         const lines = text.split(String.fromCharCode(10));
-        if (/^(content|newString|new_string|text)$/.test(k)) out.push(`${k}:`, ...lines.slice(0, 6).map((l) => `+ ${l}`), ...(lines.length > 6 ? [`  … mais ${lines.length - 6} linhas`] : []));
+        if (/^(content|newString|new_string|text)$/.test(k)) out.push(`${k}:`, ...lines.slice(0, 6).map((l) => `+ ${l}`), ...(lines.length > 6 ? [`  … ${lines.length - 6} more lines`] : []));
         else if (/^(oldString|old_string)$/.test(k)) out.push(`${k}:`, ...lines.slice(0, 6).map((l) => `- ${l}`));
         else out.push(`${k}: ${text.length > 140 ? `${text.slice(0, 140)}…` : text}`);
       }
@@ -49,18 +49,18 @@ export function ApprovalCard({ threadId, item, bare }: { threadId: string; item:
   const tone = (l: string) => (l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : '');
   return (
     <div className={bare ? 'inner' : `card appr ${item.status === 'allowed' ? 'confirm-pulse' : ''}`}>
-      {!bare && <div className="kick amber">APROVAÇÃO</div>}
+      {!bare && <div className="kick amber">APPROVAL</div>}
       <div className="card-t">{item.title}</div>
       {lines.length > 0 && <pre className="diff">{lines.map((l, i) => <div key={i} className={tone(l)}>{l}</div>)}</pre>}
       {item.status === 'pending' ? (
         <>
           <div className="btns">
-            <button className="btn solid" disabled={busy} onClick={() => void act('allow')}>Permitir</button>
-            <button className="btn" disabled={busy} onClick={() => void act('deny')}>Recusar</button>
+            <button className="btn solid" disabled={busy} onClick={() => void act('allow')}>Allow</button>
+            <button className="btn" disabled={busy} onClick={() => void act('deny')}>Deny</button>
           </div>
-          <button className="link" disabled={busy} onClick={() => void act('always')}>Permitir sempre esta ferramenta</button>
+          <button className="link" disabled={busy} onClick={() => void act('always')}>Always allow this tool</button>
         </>
-      ) : <div className={`done ${item.status}`}>{item.status === 'allowed' ? (item.always ? '✓ Permitido sempre' : '✓ Permitido') : item.status === 'denied' ? '✕ Recusado' : 'Já não era preciso'}</div>}
+      ) : <div className={`done ${item.status}`}>{item.status === 'allowed' ? (item.always ? '✓ Always allowed' : '✓ Allowed') : item.status === 'denied' ? '✕ Denied' : 'No longer needed'}</div>}
     </div>
   );
 }
@@ -77,7 +77,7 @@ export function QuestionCard({ threadId, item, bare }: { threadId: string; item:
           <button key={o} disabled={busy || item.status !== 'pending'} className={`opt ${item.answer === o ? 'on' : item.status === 'answered' ? 'off' : ''}`} onClick={() => void pick(o)}>{o}</button>
         ))}
       </div>
-      {item.status === 'expired' && <div className="done expired">Já não era preciso</div>}
+      {item.status === 'expired' && <div className="done expired">No longer needed</div>}
     </div>
   );
 }
@@ -88,8 +88,8 @@ function ArtifactCard({ art, agent }: { art: Artifact; agent: Agent | null }) {
     <>
       <div className="card art">
         <span className="art-ic"><Icon d={art.kind === 'screen' ? 'M3.5 5h17v11h-17z M9 20h6 M12 16v4' : 'M6 3.5h8l4 4v13H6z M14 3.5v4h4'} size={20} /></span>
-        <div className="art-t"><small>{agent?.name || 'O agente'} mostra-te</small><b>{art.title}</b>{art.note && <span>{art.note}</span>}</div>
-        <button className="btn solid sm" onClick={() => go(art)}>{art.kind === 'url' ? 'Abrir' : art.kind === 'screen' ? 'Ver ao vivo' : 'Ver'}</button>
+        <div className="art-t"><small>{agent?.name || 'The agent'} shows you</small><b>{art.title}</b>{art.note && <span>{art.note}</span>}</div>
+        <button className="btn solid sm" onClick={() => go(art)}>{art.kind === 'url' ? 'Open' : art.kind === 'screen' ? 'Watch live' : 'View'}</button>
       </div>
       {sheet}
     </>
@@ -103,12 +103,12 @@ function ProposalCard({ id }: { id: string }) {
   const act = async (ok: boolean) => { setBusy(true); try { await decideProposal(p.id, ok); } finally { setBusy(false); } };
   return (
     <div className="card appr">
-      <div className="kick amber">PROPOSTA</div>
+      <div className="kick amber">PROPOSAL</div>
       <div className="card-t">{p.summary}</div>
       <div className="chips">{p.agents.map((a) => <span key={a.name} style={{ color: a.color }}>{a.name}</span>)}</div>
       {p.status === 'pending'
-        ? <div className="btns"><button className="btn solid" disabled={busy} onClick={() => void act(true)}>Criar</button><button className="btn" disabled={busy} onClick={() => void act(false)}>Agora não</button></div>
-        : <div className={`done ${p.status === 'accepted' ? 'allowed' : 'denied'}`}>{p.status === 'accepted' ? '✓ Criado no computador' : '✕ Recusado'}</div>}
+        ? <div className="btns"><button className="btn solid" disabled={busy} onClick={() => void act(true)}>Create</button><button className="btn" disabled={busy} onClick={() => void act(false)}>Not now</button></div>
+        : <div className={`done ${p.status === 'accepted' ? 'allowed' : 'denied'}`}>{p.status === 'accepted' ? '✓ Created on your computer' : '✕ Declined'}</div>}
     </div>
   );
 }
@@ -140,12 +140,12 @@ function ToolRun({ items }: { items: Extract<Item, { kind: 'tool' }>[] }) {
 function Threads({ agent, onClose }: { agent: Agent; onClose: () => void }) {
   const threads = useStore((s) => s.threads.filter((t) => t.agentId === agent.id && !t.archived).sort((a, b) => b.updatedAt - a.updatedAt));
   const cur = useStore((s) => threadOf(s, agent.id));
-  const label = (t: (typeof threads)[number]) => (t.origin?.kind === 'routine' ? 'rotina · ' : t.origin?.kind === 'agent' ? 'de um colega · ' : '') + fmtTime(t.updatedAt);
+  const label = (t: (typeof threads)[number]) => (t.origin?.kind === 'routine' ? 'routine · ' : t.origin?.kind === 'agent' ? 'from a teammate · ' : '') + fmtTime(t.updatedAt);
   return (
-    <div className="sheet low" role="dialog" aria-label="Conversas" onClick={onClose}>
+    <div className="sheet low" role="dialog" aria-label="Conversations" onClick={onClose}>
       <div className="threads" onClick={(e) => e.stopPropagation()}>
-        <div className="threads-h">Conversas com {agent.name}</div>
-        <button className={`thr ${cur === null ? 'on' : ''}`} onClick={() => { pickThread(agent.id, null); onClose(); }}><b>＋ Nova conversa</b></button>
+        <div className="threads-h">Conversations with {agent.name}</div>
+        <button className={`thr ${cur === null ? 'on' : ''}`} onClick={() => { pickThread(agent.id, null); onClose(); }}><b>＋ New conversation</b></button>
         {threads.map((t) => <button key={t.id} className={`thr ${t.id === cur ? 'on' : ''}`} onClick={() => { pickThread(agent.id, t.id); onClose(); }}><b>{t.title}</b><span>{label(t)}</span></button>)}
       </div>
     </div>
@@ -202,7 +202,7 @@ export function Chat({ cid }: { cid: string }) {
   };
   const status = ch ? ch.memberIds.map((m) => agentOf(s, m)?.name).filter(Boolean).join(' · ') : dm ? (s.live[dm.id]?.label || (dm.tagline && stateOf(s, dm.id) === 'idle' ? dm.tagline : STATE_TEXT[stateOf(s, dm.id)])) : '';
   const typingName = typingIds.length ? `${typingIds.map((i) => agentOf(s, i)?.name).filter(Boolean).slice(0, 2).join(' e ')} a escrever…` : null;
-  if (!ch && !dm) return <div className="screen"><header className="bar"><BackBtn /><b>Conversa</b></header><p className="empty">Esta conversa já não existe.</p></div>;
+  if (!ch && !dm) return <div className="screen"><header className="bar"><BackBtn /><b>Conversation</b></header><p className="empty">This conversation no longer exists.</p></div>;
 
   return (
     <div className="screen chat">
@@ -214,24 +214,24 @@ export function Chat({ cid }: { cid: string }) {
           <b>{ch ? ch.name : dm!.name}</b>
           <span className={typingName || stateOf(s, dm?.id || '') === 'work' ? 'live' : ''}>{typingName || status}</span>
         </div>
-        {dm && <button className="icon-btn" onClick={() => { void startCall(dm.id); }} aria-label={`Ligar a ${dm.name}`}><Icon d="M7 3.8h3l1.3 4-2.1 1.5a11.5 11.5 0 0 0 5.5 5.5l1.5-2.1 4 1.3v3a2 2 0 0 1-2.2 2A15.8 15.8 0 0 1 5 6a2 2 0 0 1 2-2.2z" size={20} /></button>}
-        {dm && <button className="icon-btn" onClick={() => setThreads(true)} aria-label="Conversas"><Icon d="M4.5 5.5h15v10h-9l-4.5 3.5v-3.5h-1.5z" size={20} /></button>}
+        {dm && <button className="icon-btn" onClick={() => { void startCall(dm.id); }} aria-label={`Call ${dm.name}`}><Icon d="M7 3.8h3l1.3 4-2.1 1.5a11.5 11.5 0 0 0 5.5 5.5l1.5-2.1 4 1.3v3a2 2 0 0 1-2.2 2A15.8 15.8 0 0 1 5 6a2 2 0 0 1 2-2.2z" size={20} /></button>}
+        {dm && <button className="icon-btn" onClick={() => setThreads(true)} aria-label="Conversations"><Icon d="M4.5 5.5h15v10h-9l-4.5 3.5v-3.5h-1.5z" size={20} /></button>}
       </header>
 
       <div className="msgs" ref={scroller} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
         {!rows.length && (
           <div className="empty-chat">
             {dm && <Face shape={dm.shape} color={dm.color} size={96} state={stateOf(s, dm.id)} />}
-            <h3>{dm ? `Fala com ${dm.name}` : `#${ch!.name}`}</h3>
-            <p>{dm ? dm.tagline || dm.role : 'Escreve para os membros do canal.'}</p>
+            <h3>{dm ? `Talk to ${dm.name}` : `#${ch!.name}`}</h3>
+            <p>{dm ? dm.tagline || dm.role : 'Write to the channel’s members.'}</p>
             {dm && (() => {
               const others = s.threads.filter((t) => t.agentId === dm.id && !t.archived && t.id !== tid);
               const shown = s.artifacts.filter((a) => a.agentId === dm.id).length;
               if (!others.length && !shown) return null;
               return (
                 <div className="ec-links">
-                  {!!others.length && <button onClick={() => setThreads(true)}><b>{others.length}</b> {others.length === 1 ? 'conversa' : 'conversas'} {others.every((t) => t.origin?.kind === 'agent') ? 'com colegas' : others.length === 1 ? 'antiga' : 'antigas'}</button>}
-                  {!!shown && <button onClick={() => open({ kind: 'shown' })}><b>{shown}</b> {shown === 1 ? 'coisa mostrada' : 'coisas mostradas'}</button>}
+                  {!!others.length && <button onClick={() => setThreads(true)}><b>{others.length}</b> {others.every((t) => t.origin?.kind === 'agent') ? (others.length === 1 ? 'conversation with teammates' : 'conversations with teammates') : others.length === 1 ? 'older conversation' : 'older conversations'}</button>}
+                  {!!shown && <button onClick={() => open({ kind: 'shown' })}><b>{shown}</b> {shown === 1 ? 'thing shown' : 'things shown'}</button>}
                 </div>
               );
             })()}
@@ -255,7 +255,7 @@ export function Chat({ cid }: { cid: string }) {
                 {r.k === 'item' && r.item.kind === 'question' && <QuestionCard threadId={tid!} item={r.item} />}
                 {r.k === 'item' && r.item.kind === 'artifact' && (() => { const art = s.artifacts.find((x) => x.id === (r.item as Extract<Item, { kind: 'artifact' }>).artifactId); return art ? <ArtifactCard art={art} agent={a} /> : null; })()}
                 {r.k === 'item' && r.item.kind === 'proposal' && <ProposalCard id={r.item.proposalId} />}
-                {r.k === 'item' && r.item.kind === 'handoff' && <div className="note-row">↗ Pediu a {name(r.item.toAgentId)}: {r.item.text.slice(0, 90)}</div>}
+                {r.k === 'item' && r.item.kind === 'handoff' && <div className="note-row">↗ Asked {name(r.item.toAgentId)}: {r.item.text.slice(0, 90)}</div>}
                 {r.k === 'item' && r.item.kind === 'notice' && <div className={`notice ${r.item.tone}`}>{r.item.text}</div>}
               </div>
             </div>
@@ -266,13 +266,13 @@ export function Chat({ cid }: { cid: string }) {
       {err && <div className="err-bar">{err}</div>}
       <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         <textarea
-          ref={ta} rows={1} value={draft} enterKeyHint="send" placeholder={ch ? `Mensagem em #${ch.name}` : `Mensagem para ${dm!.name}`}
+          ref={ta} rows={1} value={draft} enterKeyHint="send" placeholder={ch ? `Message #${ch.name}` : `Message ${dm!.name}`}
           onChange={(e) => { setDraft(e.target.value); e.target.style.height = 'auto'; e.target.style.height = Math.min(120, e.target.scrollHeight) + 'px'; }}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }}
         />
         {running && !draft.trim() && tid
-          ? <button type="button" className="send stop" aria-label="Parar" onClick={() => void stopRun(tid)}><i /></button>
-          : <button type="submit" className="send" disabled={!draft.trim()} aria-label="Enviar"><Icon d="M12 19V5 M6 11l6-6 6 6" size={20} /></button>}
+          ? <button type="button" className="send stop" aria-label="Stop" onClick={() => void stopRun(tid)}><i /></button>
+          : <button type="submit" className="send" disabled={!draft.trim()} aria-label="Send"><Icon d="M12 19V5 M6 11l6-6 6 6" size={20} /></button>}
       </form>
       {threads && dm && <Threads agent={dm} onClose={() => setThreads(false)} />}
     </div>

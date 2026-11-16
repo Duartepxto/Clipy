@@ -91,7 +91,7 @@ const readBody = (req: IncomingMessage, limit = 100_000) => new Promise<any>((ok
   let s = '';
   req.setEncoding('utf8');
   req.on('data', (d) => { s += d; if (s.length > limit) req.destroy(); });
-  req.on('end', () => { try { ok(s ? JSON.parse(s) : {}); } catch { fail(new PairError('JSON inválido')); } });
+  req.on('end', () => { try { ok(s ? JSON.parse(s) : {}); } catch { fail(new PairError('invalid JSON')); } });
   req.on('error', fail);
 });
 
@@ -109,11 +109,11 @@ export async function startPhone(): Promise<void> {
       }
       if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/p/')) {
         const device = authenticate(bearer(req, url));
-        if (!device) return json(res, { error: 'sem sessão' }, 401);
+        if (!device) return json(res, { error: 'no session' }, 401);
         if (url.pathname === '/p/me') return json(res, { device, name: db.profile.name, version: 1, voice: hasTranscriptionKey(), screen: db.settings.phoneScreen });
         // o ecrã do computador: só se o utilizador o deixou ver em Definições → Telemóvel
         if (url.pathname === '/p/screen' && req.method === 'GET') {
-          if (!db.settings.phoneScreen) return json(res, { error: 'O ecrã está desligado. No computador: Definições → Telemóvel → Ver o ecrã no telemóvel.' }, 403);
+          if (!db.settings.phoneScreen) return json(res, { error: 'The screen is off. On your computer: Settings → Phone → Show the screen on the phone.' }, 403);
           const jpg = await captureScreen();
           res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store', 'Content-Length': jpg.length }).end(jpg);
           return;
@@ -126,14 +126,14 @@ export async function startPhone(): Promise<void> {
           // o telemóvel só envia texto: nunca caminhos de ficheiros do computador
           const b = await readBody(req);
           const text = String(b.text || '').trim().slice(0, 20_000);
-          if (!findAgent(String(b.agentId || ''))) return json(res, { error: 'agente não encontrado' }, 404);
-          if (!text) return json(res, { error: 'mensagem vazia' }, 400);
+          if (!findAgent(String(b.agentId || ''))) return json(res, { error: 'agent not found' }, 404);
+          if (!text) return json(res, { error: 'empty message' }, 400);
           const t = send(b.agentId, text, { threadId: typeof b.threadId === 'string' ? b.threadId : null, files: [], voice: b.voice === true });
           return json(res, { threadId: t.id });
         }
-        if (!ALLOWED.some(([m, re]) => m === req.method && re.test(url.pathname))) return json(res, { error: 'não permitido' }, 404);
+        if (!ALLOWED.some(([m, re]) => m === req.method && re.test(url.pathname))) return json(res, { error: 'not allowed' }, 404);
         if (await handleApi(req, res, url)) return;
-        return json(res, { error: 'não encontrado' }, 404);
+        return json(res, { error: 'not found' }, 404);
       }
       if (dir && req.method === 'GET') {
         const rel = normalize(decodeURIComponent(url.pathname)).replace(/^([\\/])+/, '');

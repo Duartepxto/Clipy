@@ -133,7 +133,7 @@ export async function status(force = false): Promise<AndroidStatus> {
 /** Vê se o computador acelera emuladores (Hyper-V / WHPX no Windows, KVM no Linux). */
 export async function checkAccel(): Promise<NonNullable<AndroidStatus['accel']>> {
   const t = tools();
-  if (!t.emulator) return (accel = { ok: false, text: 'Sem emulador instalado.' });
+  if (!t.emulator) return (accel = { ok: false, text: 'No emulator installed.' });
   const r = await run(t.emulator, ['-accel-check'], { timeout: 15000 });
   const lines = (r.out + r.err).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const text = lines.find((l) => /usable|installed|not |unable|error|WHPX|HAXM|KVM|Hyper/i.test(l)) || lines[lines.length - 1] || '';
@@ -144,8 +144,8 @@ export async function checkAccel(): Promise<NonNullable<AndroidStatus['accel']>>
 // ── emuladores ──
 export async function startAvd(name: string): Promise<void> {
   const t = tools();
-  if (!t.emulator) throw new Error('O emulador do Android não está instalado.');
-  if (!/^[\w.-]+$/.test(name)) throw new Error('Nome de emulador inválido.');
+  if (!t.emulator) throw new Error('The Android emulator isn’t installed.');
+  if (!/^[\w.-]+$/.test(name)) throw new Error('Invalid emulator name.');
   if (starting.has(name)) return;
   const st = await status(true);
   if (st.avds.find((a) => a.name === name)?.serial) return;
@@ -161,10 +161,10 @@ export async function stopEmulator(serial: string): Promise<void> {
 
 // ── ecrã e entrada ──
 const need = async (serial: string) => {
-  if (!/^[\w.:-]+$/.test(serial)) throw new Error('aparelho inválido');
+  if (!/^[\w.:-]+$/.test(serial)) throw new Error('invalid device');
   const st = await status();
   const d = st.devices.find((x) => x.serial === serial && x.state === 'device');
-  if (!d) throw new Error('aparelho não encontrado');
+  if (!d) throw new Error('device not found');
   return d;
 };
 export async function firstDevice(): Promise<string | null> {
@@ -188,20 +188,20 @@ export async function input(serial: string, i: PhoneInput): Promise<void> {
   else if (i.type === 'swipe') args = ['input', 'swipe', n(i.x), n(i.y), n(i.x2), n(i.y2), n(Math.min(2000, Math.max(50, i.ms ?? 250)))];
   else if (i.type === 'key') {
     const k = KEYS[i.key];
-    if (!k) throw new Error('tecla desconhecida');
+    if (!k) throw new Error('unknown key');
     args = ['input', 'keyevent', String(k)];
   } else {
     // só caracteres que o shell do telemóvel não interpreta
-    if (!/^[A-Za-z0-9 .,_@:/-]{1,200}$/.test(i.text)) throw new Error('Só letras, números e . , _ @ : / - no teclado do emulador.');
+    if (!/^[A-Za-z0-9 .,_@:/-]{1,200}$/.test(i.text)) throw new Error('Only letters, numbers and . , _ @ : / - on the emulator keyboard.');
     args = ['input', 'text', i.text.replace(/ /g, '%s')];
   }
   await adbRaw(serial, ['shell', ...args], 6000);
 }
 export async function installApk(serial: string, apk: string): Promise<void> {
   await need(serial);
-  if (!existsSync(apk)) throw new Error('A app Android não está neste computador. Corre "pnpm android".');
+  if (!existsSync(apk)) throw new Error('The Android app isn’t on this computer. Run "pnpm android".');
   const r = await run(tools().adb, ['-s', serial, 'install', '-r', apk], { timeout: 90_000 });
-  if (r.code !== 0 || !/Success/i.test(r.out)) throw new Error(`Não consegui instalar: ${(r.out + r.err).trim().split(/\r?\n/).pop()}`);
+  if (r.code !== 0 || !/Success/i.test(r.out)) throw new Error(`Couldn’t install: ${(r.out + r.err).trim().split(/\r?\n/).pop()}`);
 }
 /** Abre o Clipy no aparelho já emparelhado. O emulador vê o computador em 10.0.2.2; um telemóvel por USB usa adb reverse. */
 export async function openClipy(serial: string, code: string, port: number): Promise<string> {
@@ -236,15 +236,15 @@ async function sh(j: Job, cmd: string, args: string[], input?: string): Promise<
 
 export function createEmulator(): Job {
   if (job && !job.done) return job;
-  const j: Job = { step: 'A preparar', log: [], done: false, startedAt: Date.now() };
+  const j: Job = { step: 'Getting ready', log: [], done: false, startedAt: Date.now() };
   job = j;
   void (async () => {
     try {
       const sdk = sdkRoot();
-      if (!sdk) throw new Error('Não encontrei o SDK do Android. Instala o Android Studio e abre-o uma vez.');
+      if (!sdk) throw new Error('Couldn’t find the Android SDK. Install Android Studio and open it once.');
       let t = tools();
       if (!t.sdkmanager || !t.avdmanager) {
-        j.step = 'A descarregar as ferramentas do Android'; j.pct = 0;
+        j.step = 'Downloading the Android tools'; j.pct = 0;
         const zip = join(tmpdir(), 'clipy-cmdline-tools.zip');
         const r = await fetch(CMDLINE);
         if (!r.ok || !r.body) throw new Error(`O download das ferramentas falhou (${r.status}).`);
@@ -253,7 +253,7 @@ export function createEmulator(): Job {
         const src = Readable.fromWeb(r.body as never);
         src.on('data', (c: Buffer) => { got += c.length; if (total) j.pct = Math.round((got / total) * 100); });
         await pipeline(src, createWriteStream(zip));
-        j.step = 'A instalar as ferramentas'; j.pct = undefined;
+        j.step = 'Installing the tools'; j.pct = undefined;
         const tmp = join(tmpdir(), 'clipy-cmdline-x');
         rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp, { recursive: true });
         // o tar do Windows (bsdtar) lê .zip; o do Git, se vier primeiro no PATH, confunde C:\ com um servidor
@@ -263,24 +263,24 @@ export function createEmulator(): Job {
         cpSync(join(tmp, 'cmdline-tools'), join(sdk, 'cmdline-tools', 'latest'), { recursive: true });
         rmSync(zip, { force: true });
         t = tools();
-        if (!t.sdkmanager || !t.avdmanager) throw new Error('As ferramentas não ficaram no sítio certo.');
+        if (!t.sdkmanager || !t.avdmanager) throw new Error('The tools didn’t end up in the right place.');
       }
       const abi = wantedAbi();
       const image = `system-images;android-35;google_apis;${abi}`;
       if (!systemImages().some((i) => i.id === image)) {
-        j.step = 'A aceitar as licenças do Android'; j.pct = undefined;
+        j.step = 'Accepting the Android licences'; j.pct = undefined;
         await sh(j, t.sdkmanager, [`--sdk_root=${sdk}`, '--licenses'], 'y\n'.repeat(30));
-        j.step = 'A descarregar o sistema Android (~1,5 GB)'; j.pct = 0;
+        j.step = 'Downloading the Android system (~1.5 GB)'; j.pct = 0;
         await sh(j, t.sdkmanager, [`--sdk_root=${sdk}`, image]);
       }
-      j.step = 'A criar o emulador'; j.pct = undefined;
+      j.step = 'Creating the emulator'; j.pct = undefined;
       // o perfil mais recente que estas ferramentas conheçam (as versões antigas não têm o pixel_8)
       let made: Error | null = null;
       for (const dev of ['pixel_8', 'pixel_7', 'pixel_6', 'medium_phone', 'pixel']) {
         try { await sh(j, t.avdmanager!, ['create', 'avd', '-n', 'Clipy_Pixel', '-k', image, '-d', dev, '--force'], 'no\n'); made = null; break; } catch (e) { made = e as Error; }
       }
       if (made) throw made;
-      j.step = 'Pronto';
+      j.step = 'Ready';
       j.done = true;
     } catch (e) {
       j.error = (e as Error).message;

@@ -17,13 +17,13 @@ export const isMac = (desktop?.platform || navigator.platform).toLowerCase().sta
 
 export async function pickFolder(current?: string): Promise<string | null> {
   if (desktop) return desktop.pickFolder(current);
-  const p = window.prompt('Caminho completo da pasta:', current || '');
+  const p = window.prompt('Full path of the folder:', current || '');
   return p?.trim() || null;
 }
 
 export async function pickFiles(): Promise<string[]> {
   if (desktop) return desktop.pickFiles();
-  const p = window.prompt('Caminho completo do ficheiro a anexar:');
+  const p = window.prompt('Full path of the file to attach:');
   return p?.trim() ? [p.trim()] : [];
 }
 

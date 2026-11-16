@@ -11,11 +11,11 @@ import { ChatMenu, OtherActivity, ThreadPicker } from './Threads.tsx';
 import { Approval, ArtifactCard, Question, AssistantText, group, Handoff, Notice, ProposalCard, Thinking, ToolGroup, TurnMeta, UserMsg } from './Items.tsx';
 
 const EMPTY: Item[] = [];
-const STATE_TEXT: Record<string, string> = { idle: 'livre', work: 'a trabalhar', talk: 'a responder', ask: 'precisa de ti', sleep: 'a dormir', happy: 'terminou', stalled: 'parado' };
+const STATE_TEXT: Record<string, string> = { idle: 'free', work: 'working', talk: 'replying', ask: 'needs you', sleep: 'asleep', happy: 'done', stalled: 'stuck' };
 
 const STARTERS: Record<string, string[]> = {
-  central: ['Cria-me uma equipa para lançar um site', 'O que é que cada agente está a fazer?', 'Porque é que o último trabalho falhou?'],
-  default: ['O que consegues fazer?', 'Mostra-me o que está na tua pasta', 'Faz um resumo do que fizeste hoje'],
+  central: ['Build me a team to launch a website', 'What is each agent doing?', 'Why did the last job fail?'],
+  default: ['What can you do?', 'Show me what’s in your folder', 'Summarise what you did today'],
 };
 
 export function ChatColumn({ agent }: { agent: Agent }) {
@@ -52,7 +52,7 @@ export function ChatColumn({ agent }: { agent: Agent }) {
   useEffect(() => { if (!mine2) setChatOn(false); }, [mine2]);
 
   return (
-    <aside className="column" aria-label={`Conversa com ${agent.name}`}>
+    <aside className="column" aria-label={`Conversation with ${agent.name}`}>
       <header className="col-head chat-head" style={{ ['--c' as string]: agent.color }}>
         <div className="ch-top">
           <div className="ch-id">
@@ -62,14 +62,14 @@ export function ChatColumn({ agent }: { agent: Agent }) {
               {(st === 'work' || st === 'talk') && <span className="wdots" aria-hidden="true"><i /><i /><i /></span>}
             </div>
             <span className="ch-sub">
-              {agent.central ? 'Agente central' : `${team?.chiefId === agent.id ? 'Chief · ' : ''}${team?.name || agent.role}`}
+              {agent.central ? 'Central agent' : `${team?.chiefId === agent.id ? 'Chief · ' : ''}${team?.name || agent.role}`}
               <em className={st}> · {live?.label || STATE_TEXT[st]}</em>
             </span>
           </div>
-          <button className={`icon-btn call-start ${mine2 ? 'live' : ''}`} title={mine2 ? 'Voltar à chamada' : `Ligar a ${agent.name} (falar)`} onClick={() => (mine2 ? setChatOn(false) : startCall(agent.id))} disabled={!!call && !mine2}><Icon name="call" size={15} /></button>
-          <button className="icon-btn" title={wide ? 'Chat mais pequeno' : 'Chat maior'} onClick={() => setColW(wide ? 420 : 780)}><Icon name={wide ? 'zoomOut' : 'fit'} size={15} /></button>
-          <button className={`icon-btn ${menu ? 'on' : ''}`} title="Mais" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}><Icon name="dots" size={15} /></button>
-          <button className="icon-btn" title="Fechar" onClick={closeFocus}><Icon name="x" size={15} /></button>
+          <button className={`icon-btn call-start ${mine2 ? 'live' : ''}`} title={mine2 ? 'Back to the call' : `Call ${agent.name} (voice)`} onClick={() => (mine2 ? setChatOn(false) : startCall(agent.id))} disabled={!!call && !mine2}><Icon name="call" size={15} /></button>
+          <button className="icon-btn" title={wide ? 'Narrower chat' : 'Wider chat'} onClick={() => setColW(wide ? 420 : 780)}><Icon name={wide ? 'zoomOut' : 'fit'} size={15} /></button>
+          <button className={`icon-btn ${menu ? 'on' : ''}`} title="More" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}><Icon name="dots" size={15} /></button>
+          <button className="icon-btn" title="Close" onClick={closeFocus}><Icon name="x" size={15} /></button>
           {menu && <ChatMenu agent={agent} thread={thread} running={running} onRename={() => setRenaming(true)} onClose={() => setMenu(false)} />}
         </div>
         <div className="ch-bar">
@@ -80,12 +80,12 @@ export function ChatColumn({ agent }: { agent: Agent }) {
               <input name="t" defaultValue={thread.title} autoFocus maxLength={80} onBlur={(e) => e.currentTarget.form?.requestSubmit()} onKeyDown={(e) => { if (e.key === 'Escape') setRenaming(false); }} />
             </form>
           ) : (
-            <button className={`thread-chip ${list ? 'on' : ''}`} onClick={() => setList((v) => !v)} title="Conversas" onDoubleClick={() => thread && setRenaming(true)}>
-              {thread?.pinned ? <Icon name="pin" size={12} /> : <Icon name="chat" size={13} />}<span className="lbl">{thread ? thread.title : 'Nova conversa'}</span>
+            <button className={`thread-chip ${list ? 'on' : ''}`} onClick={() => setList((v) => !v)} title="Conversations" onDoubleClick={() => thread && setRenaming(true)}>
+              {thread?.pinned ? <Icon name="pin" size={12} /> : <Icon name="chat" size={13} />}<span className="lbl">{thread ? thread.title : 'New conversation'}</span>
               {mine.length > 1 && <em className="tc-n">{mine.length}</em>}<Icon name="chevDown" size={12} />
             </button>
           )}
-          <button className="icon-btn" title="Nova conversa" onClick={() => { setThread(agent.id, null); setList(false); }}><Icon name="plus" size={15} /></button>
+          <button className="icon-btn" title="New conversation" onClick={() => { setThread(agent.id, null); setList(false); }}><Icon name="plus" size={15} /></button>
         </div>
         {list && <ThreadPicker agent={agent} threadId={threadId} mine={mine} onClose={() => setList(false)} />}
         <OtherActivity agent={agent} threadId={threadId} mine={mine} />
@@ -96,8 +96,8 @@ export function ChatColumn({ agent }: { agent: Agent }) {
         {!items.length && (
           <div className="empty-chat">
             <Face shape={agent.shape} color={agent.color} size={96} state={st} />
-            <h3>{agent.central ? `Olá! Sou o ${agent.name}.` : `Fala com ${agent.name}`}</h3>
-            <p>{agent.central ? 'Organizo a tua equipa. Pede-me agentes novos, pergunta o que se passa, ou dá-me trabalho.' : agent.tagline || agent.role}</p>
+            <h3>{agent.central ? `Hi! I’m ${agent.name}.` : `Talk to ${agent.name}`}</h3>
+            <p>{agent.central ? 'I run your team. Ask me for new agents, ask what’s going on, or give me work.' : agent.tagline || agent.role}</p>
             <div className="starters">
               {(agent.central ? STARTERS.central : STARTERS.default).map((s) => <button key={s} onClick={() => void sendMessage(agent.id, s)}>{s}</button>)}
             </div>
@@ -123,7 +123,7 @@ export function ChatColumn({ agent }: { agent: Agent }) {
         {running && !streamingText && (
           <div className="working">
             <Face shape={agent.shape} color={agent.color} size={30} state={st === 'ask' ? 'ask' : 'work'} />
-            <span className="shimmer">{st === 'ask' ? `${agent.name} está à espera da tua resposta` : live?.bubble || 'A trabalhar…'}</span>
+            <span className="shimmer">{st === 'ask' ? `${agent.name} is waiting for your answer` : live?.bubble || 'Working…'}</span>
           </div>
         )}
       </div>

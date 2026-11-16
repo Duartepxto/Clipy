@@ -39,33 +39,33 @@ export function NewAgent({ teamId }: { teamId: string | null }) {
   return (
     <aside className="column new-agent">
       <header className="col-head">
-        <b className="col-h">Novo agente</b>
+        <b className="col-h">New agent</b>
         <span className="grow" />
-        <button className="icon-btn" onClick={() => setUi({ newAgent: null })} aria-label="Fechar"><Icon name="x" size={15} /></button>
+        <button className="icon-btn" onClick={() => setUi({ newAgent: null })} aria-label="Close"><Icon name="x" size={15} /></button>
       </header>
       <div className="col-body pad">
-        <div className="na-preview"><Face shape={shape} color={color} size={150} state="happy" /><b style={{ color }}>{name || 'Sem nome'}</b><span>{role || 'o que faz'}</span></div>
-        <label className="field"><span>Nome</span><input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Atlas" maxLength={24} /></label>
-        <label className="field"><span>O que faz</span><input value={role} onChange={(e) => setRole(e.target.value)} placeholder="Ex.: Pesquisa de mercado" /></label>
-        <div className="field"><span>Forma</span><div className="look-row">{SHAPES.map((s) => <button key={s} className={shape === s ? 'on' : ''} onClick={() => setShape(s)}><Face shape={s} color={color} size={40} paused /></button>)}</div></div>
-        <div className="field"><span>Cor</span><div className="look-row colors">{COLORS.map((c) => <button key={c} className={color === c ? 'on' : ''} style={{ background: c }} onClick={() => setColor(c)} aria-label={c} />)}</div></div>
-        <label className="field"><span>Equipa</span>
+        <div className="na-preview"><Face shape={shape} color={color} size={150} state="happy" /><b style={{ color }}>{name || 'No name'}</b><span>{role || 'what they do'}</span></div>
+        <label className="field"><span>Name</span><input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="E.g. Atlas" maxLength={24} /></label>
+        <label className="field"><span>What they do</span><input value={role} onChange={(e) => setRole(e.target.value)} placeholder="E.g. Market research" /></label>
+        <div className="field"><span>Shape</span><div className="look-row">{SHAPES.map((s) => <button key={s} className={shape === s ? 'on' : ''} onClick={() => setShape(s)}><Face shape={s} color={color} size={40} paused /></button>)}</div></div>
+        <div className="field"><span>Colour</span><div className="look-row colors">{COLORS.map((c) => <button key={c} className={color === c ? 'on' : ''} style={{ background: c }} onClick={() => setColor(c)} aria-label={c} />)}</div></div>
+        <label className="field"><span>Team</span>
           <select value={team} onChange={(e) => setTeam(e.target.value)}>
-            <option value="">Sem equipa (perto do Clipy)</option>
+            <option value="">No team (near Clipy)</option>
             {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            <option value="__new">+ Nova equipa…</option>
+            <option value="__new">+ New team…</option>
           </select>
         </label>
-        {team === '__new' && <label className="field"><span>Nome da equipa</span><input value={newTeam} onChange={(e) => setNewTeam(e.target.value)} placeholder="Ex.: Marketing" /></label>}
+        {team === '__new' && <label className="field"><span>Team name</span><input value={newTeam} onChange={(e) => setNewTeam(e.target.value)} placeholder="E.g. Marketing" /></label>}
         <label className="field"><span>Engine</span>
           <select value={engine} onChange={(e) => setEngine(e.target.value as EngineId)}>
-            {engines.map((e) => <option key={e.id} value={e.id} disabled={!e.installed}>{e.name}{e.installed ? '' : ' (não instalado)'}</option>)}
+            {engines.map((e) => <option key={e.id} value={e.id} disabled={!e.installed}>{e.name}{e.installed ? '' : ' (not installed)'}</option>)}
           </select>
         </label>
         {err && <div className="hint warn">{err}</div>}
-        <p className="hint">Depois de criar, abre-se a ficha para afinares instruções, modelo, pasta e aprovações. Também podes pedir ao Clipy: “cria-me um agente que…”.</p>
+        <p className="hint">Once created, its card opens so you can tune instructions, model, folder and approvals. You can also just ask Clipy: “make me an agent that…”.</p>
       </div>
-      <div className="col-foot"><button className="btn primary wide" disabled={!name.trim() || busy} onClick={() => void create()}>Criar {name.trim() || 'agente'}</button></div>
+      <div className="col-foot"><button className="btn primary wide" disabled={!name.trim() || busy} onClick={() => void create()}>Create {name.trim() || 'agent'}</button></div>
     </aside>
   );
 }

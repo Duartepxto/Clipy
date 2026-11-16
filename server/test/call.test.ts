@@ -15,7 +15,10 @@ const { parseYesNo, takeSentences, toWav } = await import('../../shared/voice-ca
 const { CallController } = await import('../../shared/call-controller.ts');
 const tick = () => new Promise((r) => setTimeout(r, 10));
 
-test('percebe sim, não e sempre em português', () => {
+test('percebe sim, não e sempre em português e inglês', () => {
+  for (const t of ['yes', 'Yeah, go ahead', 'sure']) assert.equal(parseYesNo(t), 'yes', t);
+  for (const t of ['no', 'No thanks', 'deny that']) assert.equal(parseYesNo(t), 'no', t);
+  assert.equal(parseYesNo('always allow it'), 'always');
   for (const t of ['sim', 'Sim, pode', 'claro', 'está bem', 'autoriza', 'Pode ser']) assert.equal(parseYesNo(t), 'yes', t);
   for (const t of ['não', 'Não, obrigado', 'recusa', 'nega isso']) assert.equal(parseYesNo(t), 'no', t);
   assert.equal(parseYesNo('sim, sempre'), 'always');
@@ -76,11 +79,11 @@ test('a chamada fala a resposta por frases, lê pedidos e aprova por voz', async
   // um pedido de aprovação é lido em voz alta e respondido com "sim"
   items = [...items, { id: 'ap1', ts: since + 3, kind: 'approval', reqId: 'r', tool: 'bash', title: 'Correr `ls -la`', detail: '', status: 'pending' } as Item];
   notify(); await tick();
-  assert.match(spoken.at(-1)!, /Preciso da tua aprovação: Correr ls -la\. Diz sim, não ou sempre\./);
+  assert.match(spoken.at(-1)!, /I need your approval: Correr ls -la\. Say yes, no or always\./);
   await (ctl as unknown as { say(t: string): Promise<void> }).say('sim');
   assert.deepEqual(approved, ['ap1:allow']);
   assert.equal(sent.length, 1, 'o "sim" não vai para o agente como mensagem');
   notify(); await tick();
-  assert.equal(spoken.filter((s) => /Preciso da tua/.test(s)).length, 1, 'o pedido só é lido uma vez');
+  assert.equal(spoken.filter((s) => /I need your approval/.test(s)).length, 1, 'o pedido só é lido uma vez');
   ctl.end();
 });

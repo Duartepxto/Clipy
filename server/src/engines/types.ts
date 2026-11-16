@@ -59,21 +59,21 @@ export function toolTitle(name: string, input: Record<string, unknown> | undefin
   const base = (p: string) => p.split(/[\\/]/).pop() || p;
   const n = name.replace(/^mcp__clipy__/, '');
   switch (n.toLowerCase()) {
-    case 'read': return `Leu ${base(s('file_path') || s('path'))}`;
-    case 'write': return `Criou ${base(s('file_path') || s('path'))}`;
-    case 'edit': case 'multiedit': return `Editou ${base(s('file_path') || s('path'))}`;
-    case 'bash': case 'powershell': return s('description') || `Correu \`${(s('command') || '').slice(0, 60)}\``;
-    case 'grep': return `Procurou “${s('pattern').slice(0, 40)}”`;
-    case 'glob': return `Listou ${s('pattern')}`;
-    case 'webfetch': return `Abriu ${s('url').replace(/^https?:\/\//, '').slice(0, 50)}`;
-    case 'websearch': return `Pesquisou “${s('query').slice(0, 50)}”`;
-    case 'task': case 'agent': return s('description') || 'Lançou um subagente';
-    case 'todowrite': return 'Atualizou a lista de tarefas';
-    case 'clipy_show': return `Mostrou ${s('title') || base(s('path') || s('url'))}`;
-    case 'clipy_status': return `Estado: ${s('label')}`;
-    case 'clipy_ask_agent': return `Pediu ajuda a ${s('agent')}`;
-    case 'clipy_propose': return 'Propôs uma equipa';
-    case 'clipy_list_agents': return 'Viu a equipa';
+    case 'read': return `Read ${base(s('file_path') || s('path'))}`;
+    case 'write': return `Created ${base(s('file_path') || s('path'))}`;
+    case 'edit': case 'multiedit': return `Edited ${base(s('file_path') || s('path'))}`;
+    case 'bash': case 'powershell': return s('description') || `Ran \`${(s('command') || '').slice(0, 60)}\``;
+    case 'grep': return `Searched “${s('pattern').slice(0, 40)}”`;
+    case 'glob': return `Listed ${s('pattern')}`;
+    case 'webfetch': return `Opened ${s('url').replace(/^https?:\/\//, '').slice(0, 50)}`;
+    case 'websearch': return `Searched the web for “${s('query').slice(0, 50)}”`;
+    case 'task': case 'agent': return s('description') || 'Launched a subagent';
+    case 'todowrite': return 'Updated the to-do list';
+    case 'clipy_show': return `Showed ${s('title') || base(s('path') || s('url'))}`;
+    case 'clipy_status': return `Status: ${s('label')}`;
+    case 'clipy_ask_agent': return `Asked ${s('agent')}`;
+    case 'clipy_propose': return 'Proposed a team';
+    case 'clipy_list_agents': return 'Looked at the team';
     default: return n;
   }
 }

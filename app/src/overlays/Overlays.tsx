@@ -6,8 +6,8 @@ import { startTour } from './Tour.tsx';
 
 // ── ⌘K: procurar qualquer coisa ──
 interface Hit { id: string; icon?: IconName; face?: { shape: string; color: string }; title: string; sub: string; run: () => void; group?: string }
-const GROUP: Record<string, string> = { canal: 'Canais', agente: 'Agentes', conversa: 'Conversas', mostrado: 'Mostrado', ação: 'Ações', equipa: 'Equipas' };
-const groupOf = (h: Hit) => h.group || (h.face ? 'agente' : h.sub === 'canal' ? 'canal' : h.sub.startsWith('conversa') ? 'conversa' : h.sub.startsWith('mostrado') ? 'mostrado' : h.sub === 'equipa' ? 'equipa' : 'ação');
+const GROUP: Record<string, string> = { channel: 'Channels', agent: 'Agents', conversation: 'Conversations', shown: 'Shown', action: 'Actions', team: 'Teams' };
+const groupOf = (h: Hit) => h.group || (h.face ? 'agent' : h.sub === 'channel' ? 'channel' : h.sub.startsWith('conversation') ? 'conversation' : h.sub.startsWith('shown') ? 'shown' : h.sub === 'team' ? 'team' : 'action');
 
 export function Palette() {
   const agents = useStore((s) => s.agents);
@@ -22,30 +22,30 @@ export function Palette() {
     const t = q.trim().toLowerCase();
     const m = (s: string) => !t || s.toLowerCase().includes(t);
     const out: Hit[] = [];
-    for (const c of channels) if (m(`#${c.name} canal`)) out.push({ id: c.id, icon: 'chat', title: `#${c.name}`, sub: 'canal', run: () => openChannel(c.id) });
+    for (const c of channels) if (m(`#${c.name} channel`)) out.push({ id: c.id, icon: 'chat', title: `#${c.name}`, sub: 'channel', run: () => openChannel(c.id) });
     for (const a of agents) if (m(a.name + ' ' + a.role)) out.push({ id: a.id, face: a, title: a.name, sub: a.role, run: () => openAgent(a.id) });
     for (const th of [...threads].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 40)) {
       const a = agents.find((x) => x.id === th.agentId);
-      if (a && m(th.title)) out.push({ id: th.id, icon: 'chat', title: th.title, sub: `conversa com ${a.name}`, run: () => { openAgent(a.id); setThread(a.id, th.id); } });
+      if (a && m(th.title)) out.push({ id: th.id, icon: 'chat', title: th.title, sub: `conversation with ${a.name}`, run: () => { openAgent(a.id); setThread(a.id, th.id); } });
     }
-    for (const ar of artifacts) if (m(ar.title)) out.push({ id: ar.id, icon: 'eye', title: ar.title, sub: `mostrado por ${agents.find((x) => x.id === ar.agentId)?.name}`, run: () => showArtifact(ar.id) });
+    for (const ar of artifacts) if (m(ar.title)) out.push({ id: ar.id, icon: 'eye', title: ar.title, sub: `shown by ${agents.find((x) => x.id === ar.agentId)?.name}`, run: () => showArtifact(ar.id) });
     const actions: Hit[] = [
-      { id: 'new', icon: 'plus', title: 'Novo agente', sub: 'ação', run: () => setUi({ newAgent: { teamId: null } }) },
-      { id: 'team', icon: 'users', title: 'Nova equipa', sub: 'ação', run: () => setUi({ newAgent: { teamId: '__new' } }) },
-      { id: 'chan', icon: 'chat', title: 'Novo canal', sub: 'ação', run: () => setUi({ newChannel: true, newAgent: null, settings: false }) },
-      { id: 'settings', icon: 'gear', title: 'Definições', sub: 'ação', run: () => openSettings() },
-      { id: 'engines', icon: 'retry', title: 'Procurar engines outra vez', sub: 'ação', run: () => void api('POST', '/api/engines/refresh') },
-      { id: 'tour', icon: 'sparkle', title: 'Ver o tour do Clipy', sub: 'ação', run: startTour },
+      { id: 'new', icon: 'plus', title: 'New agent', sub: 'action', run: () => setUi({ newAgent: { teamId: null } }) },
+      { id: 'team', icon: 'users', title: 'New team', sub: 'action', run: () => setUi({ newAgent: { teamId: '__new' } }) },
+      { id: 'chan', icon: 'chat', title: 'New channel', sub: 'action', run: () => setUi({ newChannel: true, newAgent: null, settings: false }) },
+      { id: 'settings', icon: 'gear', title: 'Settings', sub: 'action', run: () => openSettings() },
+      { id: 'engines', icon: 'retry', title: 'Look for engines again', sub: 'action', run: () => void api('POST', '/api/engines/refresh') },
+      { id: 'tour', icon: 'sparkle', title: 'Take the Clipy tour', sub: 'action', run: startTour },
     ];
     out.push(...actions.filter((a) => m(a.title)));
-    for (const tm of teams) if (t && m(tm.name)) { const c = agents.find((a) => a.id === tm.chiefId); if (c) out.push({ id: tm.id, icon: 'users', title: tm.name, sub: 'equipa', run: () => openAgent(c.id) }); }
+    for (const tm of teams) if (t && m(tm.name)) { const c = agents.find((a) => a.id === tm.chiefId); if (c) out.push({ id: tm.id, icon: 'users', title: tm.name, sub: 'team', run: () => openAgent(c.id) }); }
     return out.slice(0, 30);
   }, [q, agents, threads, artifacts, teams, channels]);
   useEffect(() => setSel(0), [q]);
   return (
     <div className="scrim" onPointerDown={close}>
       <div className="palette" onPointerDown={(e) => e.stopPropagation()}>
-        <div className="pal-input"><Icon name="search" size={16} /><input autoFocus placeholder="Procurar agentes, conversas, coisas mostradas…" value={q} onChange={(e) => setQ(e.target.value)}
+        <div className="pal-input"><Icon name="search" size={16} /><input autoFocus placeholder="Search agents, conversations, things you’ve been shown…" value={q} onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(hits.length - 1, s + 1)); }
             else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
@@ -58,11 +58,11 @@ export function Palette() {
               {(i === 0 || groupOf(hits[i - 1]) !== groupOf(h)) && <div className="pal-group">{GROUP[groupOf(h)]}</div>}
               <button className={i === sel ? 'on' : ''} onMouseEnter={() => setSel(i)} onClick={() => { h.run(); close(); }} ref={(el) => { if (i === sel) el?.scrollIntoView({ block: 'nearest' }); }}>
                 {h.face ? <span className="pal-ic"><Face shape={h.face.shape as never} color={h.face.color} size={26} paused /></span> : <span className="pal-ic"><Icon name={h.icon!} size={15} /></span>}
-                <b>{h.title}</b><em>{groupOf(h) === 'ação' ? '' : h.sub}</em>
+                <b>{h.title}</b><em>{groupOf(h) === 'action' ? '' : h.sub}</em>
               </button>
             </div>
           ))}
-          {!hits.length && <div className="hint pad">Nada encontrado.</div>}
+          {!hits.length && <div className="hint pad">Nothing found.</div>}
         </div>
       </div>
     </div>
@@ -93,19 +93,19 @@ export function Inbox() {
   };
   return (
     <div className="inbox" ref={ref}>
-      <div className="inbox-h">Precisa de ti</div>
-      {empty && <div className="inbox-empty"><Face shape="clip" color="#e6e8eb" size={60} state="happy" /><span>Tudo tratado.</span></div>}
+      <div className="inbox-h">Needs you</div>
+      {empty && <div className="inbox-empty"><Face shape="clip" color="#e6e8eb" size={60} state="happy" /><span>All caught up.</span></div>}
       {asking.map((a) => (
-        <button key={a.id} onClick={() => openThread(a.id)}><Face shape={a.shape} color={a.color} size={30} state="ask" /><span><b>{a.name}</b> pede aprovação{live[a.id].pending > 1 ? ` (${live[a.id].pending})` : ''}</span></button>
+        <button key={a.id} onClick={() => openThread(a.id)}><Face shape={a.shape} color={a.color} size={30} state="ask" /><span><b>{a.name}</b> asks for approval{live[a.id].pending > 1 ? ` (${live[a.id].pending})` : ''}</span></button>
       ))}
       {proposals.map((p) => { const a = agents.find((x) => x.id === p.agentId); return a && (
-        <button key={p.id} onClick={() => { openAgent(a.id); setThread(a.id, p.threadId); }}><Face shape={a.shape} color={a.color} size={30} /><span><b>{a.name}</b> propõe {p.agents.length} {p.agents.length === 1 ? 'agente' : 'agentes'}</span></button>
+        <button key={p.id} onClick={() => { openAgent(a.id); setThread(a.id, p.threadId); }}><Face shape={a.shape} color={a.color} size={30} /><span><b>{a.name}</b> proposes {p.agents.length} {p.agents.length === 1 ? 'agent' : 'agents'}</span></button>
       ); })}
       {stalled.map((a) => (
-        <button key={a.id} onClick={() => openAgent(a.id)}><Face shape={a.shape} color={a.color} size={30} state="stalled" /><span><b>{a.name}</b> parou com um erro</span></button>
+        <button key={a.id} onClick={() => openAgent(a.id)}><Face shape={a.shape} color={a.color} size={30} state="stalled" /><span><b>{a.name}</b> stopped with an error</span></button>
       ))}
       {unseen.map((ar) => { const a = agents.find((x) => x.id === ar.agentId); return a && (
-        <button key={ar.id} onClick={() => showArtifact(ar.id)}><Face shape={a.shape} color={a.color} size={30} /><span><b>{a.name}</b> quer mostrar-te <i>{ar.title}</i></span></button>
+        <button key={ar.id} onClick={() => showArtifact(ar.id)}><Face shape={a.shape} color={a.color} size={30} /><span><b>{a.name}</b> wants to show you <i>{ar.title}</i></span></button>
       ); })}
     </div>
   );

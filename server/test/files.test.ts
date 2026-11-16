@@ -21,7 +21,7 @@ test('safeJoin recusa saídas da pasta', () => {
 });
 
 test('ficheiros de credenciais não são lidos', () => {
-  assert.equal(readText(root, '.env')?.text, '(ficheiro de credenciais escondido)');
+  assert.equal(readText(root, '.env')?.text, '(credentials file hidden)');
   assert.equal(listDir(root, '')?.find((e) => e.name === '.env')?.secret, true);
 });
 

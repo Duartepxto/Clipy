@@ -111,7 +111,7 @@ export function App() {
   }, []);
 
   if (!loaded) return <div className="splash"><div className="splash-drag" /></div>;
-  if (!onboarded) return <><TitleBar title="Bem-vindo" /><Onboarding /></>;
+  if (!onboarded) return <><TitleBar title="Welcome" /><Onboarding /></>;
   if (!opened) return <div className="splash"><div className="splash-drag" /><Opening ready={connected} still={settings.reduceMotion} onDone={() => setOpened(true)} /></div>;
 
   const channel = ui.channel ? channels.find((c) => c.id === ui.channel) || null : null;
@@ -129,7 +129,7 @@ export function App() {
   const art = ui.stage ? artifacts.find((a) => a.id === ui.stage!.artifactId) : null;
   const artAgent = art ? agents.find((a) => a.id === art.agentId) : null;
   const pending = Object.values(live).reduce((n, l) => n + (l.pending || 0), 0);
-  const title = ui.settings ? 'Definições' : focus ? focus.name : ui.newAgent ? 'Novo agente' : ui.newChannel ? 'Novo canal' : channel ? `#${channel.name}` : ui.settings ? 'Definições' : 'Mapa da equipa';
+  const title = ui.settings ? 'Settings' : focus ? focus.name : ui.newAgent ? 'New agent' : ui.newChannel ? 'New channel' : channel ? `#${channel.name}` : 'Team map';
 
   // uma ferramenta viva (browser, ficheiros, telemóvel…) ocupa o lugar do agente; o chat fica
   const livePanel = !!(focus && P && !inColumn && !art && !ui.settings);
@@ -150,7 +150,7 @@ export function App() {
             {column}
           </div>
         )}
-        {!connected && <div className="offline">Ligação ao Clipy perdida — a tentar outra vez…</div>}
+        {!connected && <div className="offline">Lost connection to Clipy — retrying…</div>}
       </main>
       <LookBanner />
       {ui.palette && <Palette />}
@@ -169,16 +169,16 @@ function TitleBar({ title, pending = 0 }: { title: string; pending?: number }) {
   return (
     <header className={`titlebar ${isDesktop ? 'desktop' : ''} ${isMac ? 'mac' : 'win'}`}>
       <div className="tb-left">{!isMac || !isDesktop ? <span className="tb-brand"><img src="./logo-mark.svg" alt="" height={22} />clipy</span> : null}
-{call && callAgent && <button className="tb-call" onClick={() => openAgent(callAgent.id)} title="Voltar à chamada"><i />Chamada com {callAgent.name} · {clock}<span role="button" tabIndex={0} aria-label="Desligar" onClick={(e) => { e.stopPropagation(); endCall(); }}>Desligar</span></button>}</div>
+{call && callAgent && <button className="tb-call" onClick={() => openAgent(callAgent.id)} title="Back to the call"><i />Call with {callAgent.name} · {clock}<span role="button" tabIndex={0} aria-label="Hang up" onClick={(e) => { e.stopPropagation(); endCall(); }}>Desligar</span></button>}</div>
       <div className="tb-crumb">clipy<span>—</span><b>{title}</b></div>
       {onboarded && (
         <div className="tb-right">
           <ActiveWork />
-          <button title="Novo agente" onClick={() => setUi({ newAgent: { teamId: null }, settings: false, newChannel: false })}><Icon name="plus" size={13} stroke={2} /><span className="lbl">Novo</span></button>
-          <button data-tour="search" title="Procurar" onClick={() => setUi({ palette: true })}><Icon name="search" size={13} stroke={2} /><span className="lbl">Procurar</span><kbd>{isMac ? '⌘K' : 'Ctrl K'}</kbd></button>
+          <button title="New agent" onClick={() => setUi({ newAgent: { teamId: null }, settings: false, newChannel: false })}><Icon name="plus" size={13} stroke={2} /><span className="lbl">New</span></button>
+          <button data-tour="search" title="Search" onClick={() => setUi({ palette: true })}><Icon name="search" size={13} stroke={2} /><span className="lbl">Search</span><kbd>{isMac ? '⌘K' : 'Ctrl K'}</kbd></button>
           <i className="tb-sep" />
-          <button data-tour="bell" className={`icon bell ${ui.inbox ? 'on' : ''}`} title="Precisa de ti" onClick={() => setUi((u) => ({ inbox: !u.inbox }))}><Icon name="bell" size={15} />{pending > 0 && <em>{pending}</em>}</button>
-          <button className={`icon ${ui.settings ? 'on' : ''}`} title="Definições" onClick={() => (ui.settings ? closeSettings() : openSettings())}><Icon name="gear" size={15} /></button>
+          <button data-tour="bell" className={`icon bell ${ui.inbox ? 'on' : ''}`} title="Needs you" onClick={() => setUi((u) => ({ inbox: !u.inbox }))}><Icon name="bell" size={15} />{pending > 0 && <em>{pending}</em>}</button>
+          <button className={`icon ${ui.settings ? 'on' : ''}`} title="Settings" onClick={() => (ui.settings ? closeSettings() : openSettings())}><Icon name="gear" size={15} /></button>
         </div>
       )}
     </header>
@@ -199,7 +199,7 @@ function PhoneNudge() {
   const dismiss = () => { setGone(true); try { localStorage.setItem('clipy.phoneNudge', '1'); } catch { /* sem storage */ } };
   return (
     <div className="phone-nudge" onPointerDown={(e) => e.stopPropagation()}>
-      <button className="phone-nudge-main" onClick={() => openSettings('telemovel')}><Icon name="phone" size={15} /><span><b>Leva os agentes contigo</b><em>Liga o telemóvel com um QR</em></span></button>
+      <button className="phone-nudge-main" onClick={() => openSettings('telemovel')}><Icon name="phone" size={15} /><span><b>Take your agents with you</b><em>Pair your phone with a QR</em></span></button>
       <button className="icon-btn" aria-label="Dispensar" onClick={dismiss}><Icon name="x" size={13} /></button>
     </div>
   );
@@ -213,8 +213,8 @@ function LookBanner() {
   return (
     <div className="look-banner" role="alert">
       <span className="look-dot" style={{ background: agent.color }} />
-      <div className="look-t"><b>{agent.name} quer que vejas isto</b><span>{art.note || art.title}</span></div>
-      <button className="btn sm primary" onClick={() => showArtifact(art.id)}>Ver</button>
+      <div className="look-t"><b>{agent.name} wants you to see this</b><span>{art.note || art.title}</span></div>
+      <button className="btn sm primary" onClick={() => showArtifact(art.id)}>View</button>
       <button className="icon-btn" aria-label="Dispensar" onClick={() => setUi({ look: null })}><Icon name="x" size={14} /></button>
     </div>
   );
@@ -241,8 +241,8 @@ function MapComposer() {
       <button className="recipient" onClick={() => setPick((v) => !v)} style={{ color: recipient.color }}>
         <Face shape={recipient.shape} color={recipient.color} size={24} paused />{recipient.name}<Icon name="chevDown" size={12} />
       </button>
-      <input value={text} placeholder={`Pede ao ${recipient.name} qualquer coisa…`} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void send()} />
-      <button className="send-btn" disabled={!text.trim()} onClick={() => void send()} aria-label="Enviar"><Icon name="arrowUp" size={16} stroke={2.2} /></button>
+      <input value={text} placeholder={`Ask ${recipient.name} anything…`} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void send()} />
+      <button className="send-btn" disabled={!text.trim()} onClick={() => void send()} aria-label="Send"><Icon name="arrowUp" size={16} stroke={2.2} /></button>
       {pick && (
         <div className="recipient-list" onMouseLeave={() => setPick(false)}>
           {agents.map((a) => (
@@ -262,7 +262,7 @@ function ColResize() {
       className={`col-resize ${drag ? 'on' : ''}`}
       role="separator"
       aria-orientation="vertical"
-      aria-label="Redimensionar o chat"
+      aria-label="Resize the chat"
       onDoubleClick={() => setColW(420)}
       onPointerDown={(e) => { try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch { /* sem ponteiro ativo */ } setDrag(true); }}
       onPointerMove={(e) => { if (drag) setColW(window.innerWidth - e.clientX); }}

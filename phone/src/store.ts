@@ -76,7 +76,7 @@ export async function call<T = unknown>(method: string, path: string, body?: unk
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await r.json().catch(() => ({}));
-  if (r.status === 401) { forget(); throw new ApiError('A sessão acabou. Emparelha outra vez.', 401); }
+  if (r.status === 401) { forget(); throw new ApiError('Your session ended. Pair again.', 401); }
   if (!r.ok) throw new ApiError((data as { error?: string }).error || `Erro ${r.status}`, r.status);
   return data as T;
 }
@@ -90,14 +90,14 @@ export function deviceName(): string {
   if (/iPhone/.test(ua)) return 'iPhone';
   if (/iPad/.test(ua)) return 'iPad';
   const android = /Android[^;]*;\s*([^;)]+)/.exec(m)?.[1]?.trim();
-  if (/Android/.test(ua)) return android && android !== 'K' ? android : 'Telemóvel Android';
+  if (/Android/.test(ua)) return android && android !== 'K' ? android : 'Android phone';
   return /Mac/.test(ua) ? 'Mac (navegador)' : /Windows/.test(ua) ? 'Windows (navegador)' : 'Navegador';
 }
 
 export async function pair(code: string): Promise<void> {
   const r = await fetch('./p/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, name: deviceName() }) });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error((data as { error?: string }).error || 'Não consegui emparelhar.');
+  if (!r.ok) throw new Error((data as { error?: string }).error || 'Couldn’t pair.');
   write(TOKEN_KEY, (data as { token: string }).token);
   set({ status: 'connecting', computer: (data as { computer: string }).computer || '', error: null, view: { kind: 'nav' } });
   connect();
@@ -271,7 +271,7 @@ export function unreadOf(s: State, key: string): number {
 }
 
 /** Texto simples para as pré-visualizações: sem marcas de markdown. */
-const plain = (t: string) => t.replace(/```[\s\S]*?```/g, ' código ').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`#>~|]/g, '').replace(/\s+/g, ' ').trim();
+const plain = (t: string) => t.replace(/```[\s\S]*?```/g, ' code ').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`#>~|]/g, '').replace(/\s+/g, ' ').trim();
 
 export function lastOf(s: State, key: string): string {
   const t = keyThread(s, key);
@@ -282,7 +282,7 @@ export function lastOf(s: State, key: string): string {
     const mine = (name: string) => name;
     if (m.kind === 'user') return `${mine(m.from && m.from !== profileName ? m.from : 'Tu')}: ${plain(m.text)}`;
     if (m.kind === 'text') { const who = m.from ? agentOf(s, m.from)?.name : null; return `${who ? who + ': ' : ''}${plain(m.text)}`; }
-    if (m.kind === 'approval' && m.status === 'pending') return 'Pede a tua aprovação';
+    if (m.kind === 'approval' && m.status === 'pending') return 'Asks for your approval';
     if (m.kind === 'question' && m.status === 'pending') return m.title;
   }
   // ainda não carregada: o título da conversa diz do que se falou

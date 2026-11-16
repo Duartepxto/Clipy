@@ -23,77 +23,77 @@ interface Tool {
 const tools: Tool[] = [
   {
     name: 'clipy_show',
-    description: 'Mostra algo ao utilizador no mapa do Clipy, ao lado de ti: um ficheiro que fizeste (HTML, imagem, PDF, Markdown, código), um URL, ou o ecrã do computador (screen: true). Usa quando houver algo que valha a pena ver.',
+    description: 'Show the user something on the Clipy map, next to you: a file you made (HTML, image, PDF, Markdown, code), a URL, or the computer screen (screen: true). Use it when there is something worth seeing.',
     inputSchema: {
       type: 'object',
       properties: {
-        title: { type: 'string', description: 'Nome curto do que estás a mostrar' },
-        path: { type: 'string', description: 'Caminho do ficheiro (absoluto ou relativo à tua pasta)' },
+        title: { type: 'string', description: 'Short name for what you are showing' },
+        path: { type: 'string', description: 'File path (absolute or relative to your folder)' },
         url: { type: 'string', description: 'URL http(s) a mostrar' },
-        screen: { type: 'boolean', description: 'true para mostrar o ecrã do computador ao vivo' },
-        note: { type: 'string', description: 'Uma frase a explicar o que é' },
+        screen: { type: 'boolean', description: 'true to show the computer screen live' },
+        note: { type: 'string', description: 'One sentence explaining what it is' },
         look: { type: 'boolean', description: 'true para PEDIRES ao utilizador que veja isto agora (aparece-lhe um aviso e abre-se sozinho se estiver contigo). Usa quando precisas mesmo que ele olhe.' },
       },
       required: ['title'],
     },
     run(a, ctx) {
       const agent = findAgent(ctx.agentId)!;
-      const art: Artifact = { id: id('a_'), agentId: ctx.agentId, threadId: ctx.threadId, title: String(a.title || 'Sem título').slice(0, 80), note: a.note ? String(a.note).slice(0, 300) : undefined, kind: 'file', createdAt: now() };
+      const art: Artifact = { id: id('a_'), agentId: ctx.agentId, threadId: ctx.threadId, title: String(a.title || 'Untitled').slice(0, 80), note: a.note ? String(a.note).slice(0, 300) : undefined, kind: 'file', createdAt: now() };
       if (a.look) art.look = true;
       if (a.screen) art.kind = 'screen';
       else if (a.url) {
-        if (!/^https?:\/\//i.test(a.url)) throw new Error('O URL tem de começar por http:// ou https://');
+        if (!/^https?:\/\//i.test(a.url)) throw new Error('The URL must start with http:// or https://');
         art.kind = 'url'; art.url = a.url;
       } else if (a.path) {
         const p = isAbsolute(a.path) ? a.path : resolve(agent.cwd, a.path);
-        if (!existsSync(p) || !statSync(p).isFile()) throw new Error(`Não encontrei o ficheiro ${p}`);
+        if (!existsSync(p) || !statSync(p).isFile()) throw new Error(`File not found: ${p}`);
         art.path = p; art.mime = mimeOf(p);
-      } else throw new Error('Indica path, url ou screen.');
+      } else throw new Error('Give path, url or screen.');
       db.artifacts.push(art);
       save();
       bus.emit({ type: 'artifact', artifact: art });
       addItem(ctx.threadId, { kind: 'artifact', artifactId: art.id });
-      return art.look ? `Pedi ao utilizador que veja "${art.title}".` : `Mostrei "${art.title}" ao utilizador.`;
+      return art.look ? `Asked the user to look at "${art.title}".` : `Showed "${art.title}" to the user.`;
     },
   },
   {
     name: 'clipy_ask_user',
-    description: 'Faz uma pergunta ao utilizador com 2 a 5 opções e espera pela resposta dele (aparece no computador e no telemóvel). Usa quando precisas mesmo de uma decisão; não uses para coisas que podes decidir sozinho.',
+    description: 'Ask the user a question with 2 to 5 options and wait for the answer (it shows on the computer and the phone). Use it when you really need a decision; don’t use it for things you can decide yourself.',
     inputSchema: {
       type: 'object',
-      properties: { question: { type: 'string' }, options: { type: 'array', items: { type: 'string' }, description: 'Opções curtas (2 a 5)' } },
+      properties: { question: { type: 'string' }, options: { type: 'array', items: { type: 'string' }, description: 'Short options (2 to 5)' } },
       required: ['question', 'options'],
     },
     async run(a, ctx) {
       const options = (Array.isArray(a.options) ? a.options : []).map((o: unknown) => String(o).trim().slice(0, 60)).filter(Boolean).slice(0, 5);
-      if (options.length < 2) throw new Error('Dá pelo menos 2 opções.');
+      if (options.length < 2) throw new Error('Give at least 2 options.');
       const answerText = await Promise.race([
         askQuestion(ctx.threadId, String(a.question || '').slice(0, 200), options),
-        new Promise<string>((ok) => setTimeout(() => ok('(o utilizador ainda não respondeu — continua com a tua melhor opção)'), 20 * 60_000)),
+        new Promise<string>((ok) => setTimeout(() => ok('(the user hasn’t answered yet — go ahead with your best option)'), 20 * 60_000)),
       ]);
       return `O utilizador escolheu: ${answerText}`;
     },
   },
   {
     name: 'clipy_status',
-    description: 'Atualiza a etiqueta curta que aparece por baixo de ti no mapa (máx. ~30 caracteres), ex. "a testar · 48/118". String vazia limpa.',
+    description: 'Update the short label shown under you on the map (max ~30 characters), e.g. "testing · 48/118". An empty string clears it.',
     inputSchema: { type: 'object', properties: { label: { type: 'string' } }, required: ['label'] },
     run(a, ctx) { setLabel(ctx.agentId, String(a.label || '').trim() || null); return 'ok'; },
   },
   {
     name: 'clipy_list_agents',
-    description: 'Lista os agentes da equipa: nome, papel, equipa e se estão ocupados.',
+    description: 'List the agents: name, role, team and whether they are busy.',
     inputSchema: { type: 'object', properties: {} },
     run() {
       return db.agents.map((x) => {
         const t = x.teamId ? db.teams.find((y) => y.id === x.teamId) : null;
-        return `${x.name} — ${x.role}${t ? ` (equipa ${t.name}${t.chiefId === x.id ? ', Chief' : ''})` : ''}${x.central ? ' (agente central)' : ''}`;
+        return `${x.name} — ${x.role}${t ? ` (team ${t.name}${t.chiefId === x.id ? ', Chief' : ''})` : ''}${x.central ? ' (central agent)' : ''}`;
       }).join('\n');
     },
   },
   {
     name: 'clipy_ask_agent',
-    description: 'Pede trabalho a outro agente pelo nome. Por omissão espera pela resposta dele e devolve-a (wait: false para não esperar).',
+    description: 'Ask another agent for work by name. By default it waits for their answer and returns it (wait: false to not wait).',
     inputSchema: {
       type: 'object',
       properties: { agent: { type: 'string' }, message: { type: 'string' }, wait: { type: 'boolean' } },
@@ -101,10 +101,10 @@ const tools: Tool[] = [
     },
     async run(a, ctx) {
       const target = db.agents.find((x) => x.name.toLowerCase() === String(a.agent).trim().toLowerCase());
-      if (!target) throw new Error(`Não há nenhum agente chamado ${a.agent}. Usa clipy_list_agents.`);
-      if (target.id === ctx.agentId) throw new Error('Não podes pedir trabalho a ti próprio.');
+      if (!target) throw new Error(`There is no agent called ${a.agent}. Use clipy_list_agents.`);
+      if (target.id === ctx.agentId) throw new Error('You can’t ask yourself for work.');
       const from = findAgent(ctx.agentId)!;
-      if (from.askPeers && !(await askUser(ctx.threadId, `Falar com ${target.name}`, String(a.message)))) return `${db.profile.name || 'O utilizador'} recusou que contactes ${target.name}.`;
+      if (from.askPeers && !(await askUser(ctx.threadId, `Talk to ${target.name}`, String(a.message)))) return `${db.profile.name || 'The user'} declined letting you contact ${target.name}.`;
       const thread = createThread(target.id, String(a.message), { kind: 'agent', agentId: from.id });
       addItem(ctx.threadId, { kind: 'handoff', fromAgentId: from.id, toAgentId: target.id, text: String(a.message), threadId: thread.id });
       bus.emit({ type: 'handoff', from: from.id, to: target.id, text: String(a.message).slice(0, 80) });
@@ -118,7 +118,7 @@ const tools: Tool[] = [
   {
     name: 'clipy_propose',
     centralOnly: true,
-    description: 'Propõe ao utilizador criar equipas e agentes. Aparece um cartão para aprovar. Formas: clip, laptop, braces, lens, globe, book, doc, mail. Cores sugeridas: #7cf0c8 #7db4ff #ff8a5c #c6e86b #ff8a94 #ffb04d. Engine: claude ou opencode.',
+    description: 'Propose new teams and agents to the user. A card appears for them to approve. Formas: clip, laptop, braces, lens, globe, book, doc, mail. Cores sugeridas: #7cf0c8 #7db4ff #ff8a5c #c6e86b #ff8a94 #ffb04d. Engine: claude or opencode.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -156,7 +156,7 @@ const tools: Tool[] = [
       save();
       bus.emit({ type: 'proposal', proposal: p });
       addItem(ctx.threadId, { kind: 'proposal', proposalId: p.id });
-      return 'Proposta mostrada ao utilizador. Ele vai aprovar ou recusar no cartão.';
+      return 'Proposal shown to the user. They will approve or decline it on the card.';
     },
   },
 ];
@@ -201,7 +201,7 @@ export async function handleMcp(req: IncomingMessage, res: ServerResponse) {
         }
       }
       default:
-        return { jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'método não suportado' } };
+        return { jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'method not supported' } };
     }
   };
   const out = Array.isArray(msg) ? (await Promise.all(msg.map(handleOne))).filter(Boolean) : await handleOne(msg);

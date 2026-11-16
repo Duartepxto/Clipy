@@ -9,7 +9,7 @@ import { id, now } from './util.ts';
 export const WORKSPACE = process.env.CLIPY_WORKSPACE || join(homedir(), 'Clipy');
 
 export function agentFolder(name: string): string {
-  const dir = join(WORKSPACE, name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'agente');
+  const dir = join(WORKSPACE, name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'agent');
   mkdirSync(dir, { recursive: true });
   return dir;
 }
@@ -37,7 +37,7 @@ export function newTeam(name: string, color: string): Team {
 export function ensureCentral(engine: EngineId = 'claude') {
   if (db.agents.some((a) => a.central)) return;
   newAgent({
-    name: 'Clipy', role: 'O teu agente central', tagline: 'Organizo a equipa e ajudo quando algo corre mal.',
+    name: 'Clipy', role: 'Your central agent', tagline: 'I organise the team and help when something goes wrong.',
     shape: 'clip', color: '#e6e8eb', central: true, cwd: agentFolder('Clipy'), approvals: 'ask',
   }, engine);
   save();
@@ -48,11 +48,11 @@ export function seedStarter(engine: EngineId) {
   const eng = newTeam('Engineering', '#ff8a5c');
   const res = newTeam('Research', '#7db4ff');
   const per = newTeam('Personal', '#c6e86b');
-  const max = newAgent({ name: 'Max', role: 'Engenheiro', tagline: 'Direto. Detesta builds vermelhos.', shape: 'laptop', color: '#ff8a5c', teamId: eng.id, approvals: 'edits' }, engine);
-  newAgent({ name: 'Iris', role: 'Testes e revisão', tagline: 'Encontra o bug antes de ti.', shape: 'braces', color: '#ff8a94', teamId: eng.id }, engine);
-  const nova = newAgent({ name: 'Nova', role: 'Investigadora', tagline: 'Curiosa, cita sempre as fontes.', shape: 'lens', color: '#7db4ff', teamId: res.id }, engine);
-  newAgent({ name: 'Memo', role: 'Notas e resumos', tagline: 'Transforma caos em listas.', shape: 'doc', color: '#7cf0c8', teamId: res.id }, engine);
-  const mila = newAgent({ name: 'Mila', role: 'Assistente pessoal', tagline: 'Trata do dia a dia.', shape: 'mail', color: '#c6e86b', teamId: per.id }, engine);
+  const max = newAgent({ name: 'Max', role: 'Engineer', tagline: 'Direct. Hates red builds.', shape: 'laptop', color: '#ff8a5c', teamId: eng.id, approvals: 'edits' }, engine);
+  newAgent({ name: 'Iris', role: 'Testing and review', tagline: 'Finds the bug before you do.', shape: 'braces', color: '#ff8a94', teamId: eng.id }, engine);
+  const nova = newAgent({ name: 'Nova', role: 'Researcher', tagline: 'Curious, always cites sources.', shape: 'lens', color: '#7db4ff', teamId: res.id }, engine);
+  newAgent({ name: 'Memo', role: 'Notes and summaries', tagline: 'Turns chaos into lists.', shape: 'doc', color: '#7cf0c8', teamId: res.id }, engine);
+  const mila = newAgent({ name: 'Mila', role: 'Personal assistant', tagline: 'Handles the day to day.', shape: 'mail', color: '#c6e86b', teamId: per.id }, engine);
   eng.chiefId = max.id; res.chiefId = nova.id; per.chiefId = mila.id;
   for (const t of [eng, res, per]) bus.emit({ type: 'team', team: t });
   save();

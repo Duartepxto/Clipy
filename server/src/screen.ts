@@ -17,7 +17,7 @@ const run = (cmd: string, args: string[]) => new Promise<void>((ok, fail) => {
 });
 
 async function fallback(): Promise<Buffer> {
-  if (process.platform !== 'darwin') throw new Error('O ecrã só se vê com a app do Clipy aberta no computador.');
+  if (process.platform !== 'darwin') throw new Error('The screen can only be seen with the Clipy app open on the computer.');
   const out = join(tmpdir(), `clipy-screen-${process.pid}.jpg`);
   await run('screencapture', ['-x', '-t', 'jpg', out]);
   const jpg = readFileSync(out);

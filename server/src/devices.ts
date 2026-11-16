@@ -40,16 +40,16 @@ export class PairError extends Error {
 
 /** Troca um código válido pela chave do aparelho. */
 export function claimPairing(rawCode: string, name: string, source = 'local'): { token: string; device: PairedDevice } {
-  if (tooMany(source)) throw new PairError('Demasiadas tentativas. Espera um minuto.', 429);
+  if (tooMany(source)) throw new PairError('Too many attempts. Wait a minute.', 429);
   const code = normalizeCode(rawCode);
   const exp = codes.get(code);
   if (!exp || exp < now()) {
     failures.set(source, [...(failures.get(source) || []), now()]);
-    throw new PairError('Código inválido ou expirado. Gera outro no computador.', 403);
+    throw new PairError('Invalid or expired code. Make a new one on your computer.', 403);
   }
   codes.delete(code);
   const token = randomBytes(24).toString('base64url');
-  const device = { id: id('d_'), name: (name || 'Telemóvel').trim().slice(0, 40) || 'Telemóvel', createdAt: now(), lastSeen: now(), tokenHash: hash(token) };
+  const device = { id: id('d_'), name: (name || 'Phone').trim().slice(0, 40) || 'Phone', createdAt: now(), lastSeen: now(), tokenHash: hash(token) };
   db.devices.push(device);
   save(true);
   return { token, device: publicDevice(device) };

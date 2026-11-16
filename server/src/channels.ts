@@ -12,7 +12,7 @@ const agentThread = new Map<string, string>(); // canal:agente → conversa priv
 
 export function createChannel(name: string, memberIds: string[], rule: Channel['rule'], leadId: string | null): Channel {
   const ch: Channel = {
-    id: id('c_'), name: truncate(name.trim() || 'canal', 32), memberIds: memberIds.filter((m) => findAgent(m)),
+    id: id('c_'), name: truncate(name.trim() || 'channel', 32), memberIds: memberIds.filter((m) => findAgent(m)),
     rule, leadId: leadId && memberIds.includes(leadId) ? leadId : memberIds[0] || null, threadId: id('ct_'), createdAt: now(),
   };
   db.channels.push(ch);
@@ -26,7 +26,7 @@ function transcript(ch: Channel, limit = 14): string {
     .filter((i): i is Extract<Item, { kind: 'user' | 'text' }> => i.kind === 'user' || i.kind === 'text')
     .slice(-limit)
     .map((i) => {
-      const who = i.kind === 'user' ? (i.from || db.profile.name || 'Utilizador') : (findAgent(i.from || '')?.name || 'agente');
+      const who = i.kind === 'user' ? (i.from || db.profile.name || 'User') : (findAgent(i.from || '')?.name || 'agent');
       return `${who}: ${i.text.replace(/\s+/g, ' ').slice(0, 600)}`;
     })
     .join('\n');
@@ -54,9 +54,9 @@ async function reply(ch: Channel, agentId: string, hop: number) {
   let tid = agentThread.get(key);
   const others = ch.memberIds.filter((m) => m !== agentId).map((m) => findAgent(m)?.name).filter(Boolean).join(', ');
   const prompt =
-    `[Canal #${ch.name} — membros: ${others}${others ? ' e tu' : 'só tu'}]\n` +
+    `[Channel #${ch.name} — members: ${others}${others ? ' and you' : 'just you'}]\n` +
     `Mensagens recentes:\n${transcript(ch)}\n\n` +
-    `Responde como ${a.name}, no canal, de forma curta. Se precisares de um colega, menciona-o com @Nome e ele responde a seguir. Se não tens nada útil a acrescentar, responde só "—".`;
+    `Reply as ${a.name}, in the channel, briefly. If you need a teammate, mention them with @Name and they reply next. If you have nothing useful to add, reply only "—".`;
   bus.emit({ type: 'handoff', from: ch.id, to: agentId, text: `#${ch.name}` });
   const thread = send(agentId, prompt, { threadId: tid || null, origin: { kind: 'agent', agentId: ch.id }, from: `#${ch.name}` });
   if (!tid) { tid = thread.id; agentThread.set(key, tid); thread.title = `#${ch.name}`; save(); }

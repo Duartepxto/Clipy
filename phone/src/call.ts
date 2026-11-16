@@ -28,7 +28,7 @@ export async function startCall(agentId: string) {
   if (tid) void loadItems(tid, true);
   // a transcrição na nuvem só existe se o computador tiver uma chave OpenAI
   const voice = await call<{ voice?: boolean }>('GET', '/p/me').then((r) => !!r.voice).catch(() => false);
-  const lang = 'pt-PT';
+  const lang = 'en-US';
   ctl = new CallController({
     lang,
     subscribe: subscribeStore,

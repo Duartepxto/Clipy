@@ -47,7 +47,7 @@ export function listDir(root: string, rel: string) {
 export function readText(root: string, rel: string, limit = 400_000): { text: string; truncated: boolean; mime: string } | null {
   const f = safeJoin(root, rel);
   if (!f || !existsSync(f) || !statSync(f).isFile()) return null;
-  if (SECRET.test(f.split(/[\\/]/).pop() || '')) return { text: '(ficheiro de credenciais escondido)', truncated: false, mime: 'text/plain' };
+  if (SECRET.test(f.split(/[\\/]/).pop() || '')) return { text: '(credentials file hidden)', truncated: false, mime: 'text/plain' };
   const buf = readFileSync(f);
   const slice = buf.subarray(0, limit);
   if (slice.includes(0)) return { text: '', truncated: false, mime: mimeOf(f) };

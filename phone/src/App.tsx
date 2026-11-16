@@ -69,41 +69,41 @@ function Home() {
     <div className="home">
       <div className="home-scroll">
         <header className="h-top">
-          <button className="h-avatar" onClick={() => open({ kind: 'settings' })} aria-label="Definições">{initial}</button>
-          <label className="h-search"><Icon d={IC.search} size={16} /><input placeholder="Procurar agentes" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-          <button className="h-round" onClick={() => open({ kind: 'settings' })} aria-label="Definições"><Icon d={IC.gear} size={19} /></button>
+          <button className="h-avatar" onClick={() => open({ kind: 'settings' })} aria-label="Settings">{initial}</button>
+          <label className="h-search"><Icon d={IC.search} size={16} /><input placeholder="Search agents" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+          <button className="h-round" onClick={() => open({ kind: 'settings' })} aria-label="Settings"><Icon d={IC.gear} size={19} /></button>
         </header>
 
         <section className="h-hero">
           <HeroClip />
           <span className="h-kick">{greeting(s.profile.name)}</span>
-          <h1 className="h-title">{asking.length ? `${asking.length === 1 ? 'Alguém precisa' : `${asking.length} precisam`} de ti` : working.length ? `${working.length === 1 ? 'Um agente' : `${working.length} agentes`} a trabalhar` : 'Está tudo calmo'}</h1>
-          <span className={`h-pc ${s.status}`}><i />{s.status === 'online' ? `Ligado ao ${s.computer ? `PC de ${s.computer}` : 'teu computador'}` : 'A ligar ao computador…'}</span>
+          <h1 className="h-title">{asking.length ? `${asking.length === 1 ? 'Someone needs' : `${asking.length} need`} you` : working.length ? `${working.length === 1 ? 'One agent' : `${working.length} agents`} working` : 'All quiet'}</h1>
+          <span className={`h-pc ${s.status}`}><i />{s.status === 'online' ? `Connected to ${s.computer ? `${s.computer}’s PC` : 'your computer'}` : 'Connecting to your computer…'}</span>
         </section>
 
         <div className="h-actions">
-          <button onClick={() => central && void startCall(central.id)} disabled={!central}><span><Icon d={IC.call} size={21} /></span>Falar</button>
-          <button onClick={() => central && open({ kind: 'chat', key: central.id })} disabled={!central}><span><Icon d={IC.write} size={21} /></span>Escrever</button>
-          <button onClick={() => open({ kind: 'screen' })}><span><Icon d={IC.screen} size={21} /></span>Ver o ecrã</button>
+          <button onClick={() => central && void startCall(central.id)} disabled={!central}><span><Icon d={IC.call} size={21} /></span>Talk</button>
+          <button onClick={() => central && open({ kind: 'chat', key: central.id })} disabled={!central}><span><Icon d={IC.write} size={21} /></span>Write</button>
+          <button onClick={() => open({ kind: 'screen' })}><span><Icon d={IC.screen} size={21} /></span>See the screen</button>
         </div>
 
         {pending.length > 0 && (
           <button className="h-card h-need" onClick={() => open({ kind: 'approvals' })}>
             <span className="h-need-ic">!</span>
-            <span className="h-need-t"><b>{plural(pending.length, 'pedido espera por ti', 'pedidos esperam por ti')}</b><em>{pending.slice(0, 2).map((p) => `${agentOf(s, p.agentId)?.name}: ${p.item.title}`).join(' · ')}</em></span>
+            <span className="h-need-t"><b>{plural(pending.length, 'request waiting for you', 'requests waiting for you')}</b><em>{pending.slice(0, 2).map((p) => `${agentOf(s, p.agentId)?.name}: ${p.item.title}`).join(' · ')}</em></span>
             <Icon d={IC.chev} size={18} />
           </button>
         )}
 
         {s.teams.length > 0 && (
           <div className="h-chips">
-            <button className={s.team === 'home' ? 'on' : ''} onClick={() => setTeam('home')}>Todos</button>
+            <button className={s.team === 'home' ? 'on' : ''} onClick={() => setTeam('home')}>All</button>
             {s.teams.map((t) => <button key={t.id} className={s.team === t.id ? 'on' : ''} onClick={() => setTeam(t.id)}><i style={{ background: t.color }} />{t.name}</button>)}
           </div>
         )}
 
         <section className="h-card">
-          <div className="h-card-h"><b>{team ? team.name : 'Agentes'}</b><span>{plural(agents.length, 'agente', 'agentes')}</span></div>
+          <div className="h-card-h"><b>{team ? team.name : 'Agents'}</b><span>{plural(agents.length, 'agent', 'agents')}</span></div>
           {agents.map((a, ai) => {
             const u = unreadOf(s, a.id);
             const st = stateOf(s, a.id);
@@ -113,13 +113,13 @@ function Home() {
                 <span className="h-face" style={{ background: `${a.color}1f` }}><Face shape={a.shape} color={a.color} size={40} state={st} chief={s.teams.find((t) => t.id === a.teamId)?.chiefId === a.id} /></span>
                 <span className="h-row-t">
                   <b>{a.name}<em style={{ color: a.color }}>{roleOf(a)}</em></b>
-                  <span className={busy ? 'live' : st === 'ask' ? 'ask' : ''}>{st === 'ask' ? 'precisa de ti' : busy ? s.live[a.id]?.label || STATE_TEXT[st] : lastOf(s, a.id)}</span>
+                  <span className={busy ? 'live' : st === 'ask' ? 'ask' : ''}>{st === 'ask' ? 'needs you' : busy ? s.live[a.id]?.label || STATE_TEXT[st] : lastOf(s, a.id)}</span>
                 </span>
                 {u > 0 ? <Badge n={u} /> : busy ? <i className="h-dot" style={{ background: a.color }} /> : null}
               </button>
             );
           })}
-          {!agents.length && (s.status === 'online' ? <p className="empty">{q ? 'Ninguém com esse nome.' : 'Ainda não há agentes. Cria-os no computador.'}</p> : (
+          {!agents.length && (s.status === 'online' ? <p className="empty">{q ? 'No one by that name.' : 'No agents yet. Create them on your computer.'}</p> : (
             <div className="skel" aria-label="A carregar" role="status">{[0, 1, 2, 3].map((i) => <div key={i} style={{ animationDelay: `${i * 0.12}s` }}><i /><span><b /><u /></span></div>)}</div>
           ))}
         </section>
@@ -146,9 +146,9 @@ function Approvals() {
   const list = pendingOf(s);
   return (
     <div className="screen tabpage">
-      <header className="bar"><BackBtn /><b>Aprovações</b></header>
+      <header className="bar"><BackBtn /><b>Approvals</b></header>
       <div className="scroll pad">
-        {!list.length && <div className="calm"><img src="./logo-mark.svg" alt="" height={92} /><b>Tudo em dia</b><span>Quando um agente precisar da tua autorização ou de uma resposta, aparece aqui e na barra de baixo.</span></div>}
+        {!list.length && <div className="calm"><img src="./logo-mark.svg" alt="" height={92} /><b>All caught up</b><span>When an agent needs your permission or an answer, it shows up here and in the bar below.</span></div>}
         {list.map((p) => {
           const a = agentOf(s, p.agentId);
           if (!a) return null;
@@ -157,7 +157,7 @@ function Approvals() {
             <div key={p.item.id} className="card appr-card">
               <div className="appr-who"><Face shape={a.shape} color={a.color} size={34} state="ask" /><b>{a.name}</b><span>{where}</span></div>
               {p.item.kind === 'approval' ? <ApprovalCard threadId={p.threadId} item={p.item} bare /> : <QuestionCard threadId={p.threadId} item={p.item} bare />}
-              <button className="link" onClick={() => open({ kind: 'chat', key: a.id })}>Abrir conversa</button>
+              <button className="link" onClick={() => open({ kind: 'chat', key: a.id })}>Open conversation</button>
             </div>
           );
         })}
@@ -171,19 +171,19 @@ function Settings() {
   const [sure, setSure] = useState(false);
   return (
     <div className="screen tabpage">
-      <header className="bar"><BackBtn /><b>Definições</b></header>
+      <header className="bar"><BackBtn /><b>Settings</b></header>
       <div className="scroll pad">
         <div className="card set-card">
           <img className="set-mark" src="./logo-mark.svg" alt="Clipy" height={64} />
-          <div><b>{s.computer ? `Computador de ${s.computer}` : 'O teu computador'}</b><span className={`conn ${s.status}`}>{s.status === 'online' ? 'ligado' : s.status === 'connecting' ? 'a ligar…' : 'sem ligação, a tentar outra vez'}</span></div>
+          <div><b>{s.computer ? `${s.computer}’s computer` : 'Your computer'}</b><span className={`conn ${s.status}`}>{s.status === 'online' ? 'connected' : s.status === 'connecting' ? 'connecting…' : 'offline, retrying'}</span></div>
         </div>
-        <div className="sect nopad">ESTE TELEMÓVEL</div>
-        <p className="note">O Clipy fala com o teu computador por esta ligação. Os agentes continuam a trabalhar mesmo com o telemóvel bloqueado; abre a app para ver o que fizeram e aprovar.</p>
-        <p className="note">Para a teres no ecrã principal: no menu do navegador escolhe <b>Adicionar ao ecrã principal</b> (no iPhone: Partilhar → Adicionar ao ecrã principal).</p>
+        <div className="sect nopad">THIS PHONE</div>
+        <p className="note">Clipy talks to your computer over this connection. Agents keep working even with your phone locked; open the app to see what they did and approve.</p>
+        <p className="note">To keep it on your home screen: in the browser menu choose <b>Add to Home screen</b> (on iPhone: Share → Add to Home Screen).</p>
         {!sure
-          ? <button className="btn danger" onClick={() => setSure(true)}>Esquecer este computador</button>
-          : <div className="confirm"><p>Vais ter de emparelhar outra vez com um código novo.</p><div><button className="btn" onClick={() => setSure(false)}>Cancelar</button><button className="btn danger" onClick={forget}>Esquecer</button></div></div>}
-        <p className="note dim">Clipy · {s.agents.length} agentes · v0.5.8</p>
+          ? <button className="btn danger" onClick={() => setSure(true)}>Forget this computer</button>
+          : <div className="confirm"><p>You’ll have to pair again with a new code.</p><div><button className="btn" onClick={() => setSure(false)}>Cancel</button><button className="btn danger" onClick={forget}>Forget</button></div></div>}
+        <p className="note dim">Clipy · {s.agents.length} agents · v0.5.8</p>
       </div>
     </div>
   );
@@ -192,7 +192,7 @@ function Settings() {
 function Banner() {
   const status = useStore((x) => x.status);
   if (status === 'online' || status === 'pairing') return null;
-  return <div className="banner" role="status">{status === 'connecting' ? 'A ligar ao computador…' : 'Sem ligação ao computador. A tentar outra vez…'}</div>;
+  return <div className="banner" role="status">{status === 'connecting' ? 'Connecting to your computer…' : 'No connection to your computer. Retrying…'}</div>;
 }
 
 const TAB_VIEWS = new Set(['nav', 'shown', 'approvals', 'settings']);

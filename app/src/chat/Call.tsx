@@ -8,7 +8,7 @@ import { Face } from '../ui/Face.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { setUi, useStore } from '../store.ts';
 
-const LABEL: Record<CallState, string> = { connecting: 'A ligar…', listening: 'A ouvir', hearing: 'A ouvir-te…', thinking: 'A pensar…', speaking: 'A falar', muted: 'Microfone desligado', error: 'Sem voz' };
+const LABEL: Record<CallState, string> = { connecting: 'Connecting…', listening: 'Listening', hearing: 'Hearing you…', thinking: 'Thinking…', speaking: 'Speaking', muted: 'Mic off', error: 'No voice' };
 const FACE: Record<CallState, FaceState> = { connecting: 'idle', listening: 'idle', hearing: 'happy', thinking: 'work', speaking: 'talk', muted: 'sleep', error: 'stalled' };
 
 export function useCallClock(since: number | undefined) {
@@ -39,10 +39,10 @@ export function CallView({ agent, onChat }: { agent: Agent; onChat: () => void }
   const clock = useCallClock(call?.since);
   if (!call) return null;
   const st = ask && call.state === 'thinking' ? 'listening' : call.state;
-  const label = ask && call.state !== 'speaking' ? 'Precisa de ti' : LABEL[call.state];
+  const label = ask && call.state !== 'speaking' ? 'Needs you' : LABEL[call.state];
   return (
     <div className={`call ${st}`} style={{ ['--c' as string]: agent.color }}>
-      <div className="call-top"><span className="call-dot" /><span>Chamada · {clock}</span><span className="grow" /><button className="btn sm ghost" onClick={onChat}><Icon name="chat" size={13} />Ver conversa</button></div>
+      <div className="call-top"><span className="call-dot" /><span>Call · {clock}</span><span className="grow" /><button className="btn sm ghost" onClick={onChat}><Icon name="chat" size={13} />See conversation</button></div>
       <div className="call-stage">
         <i className="call-ring" /><i className="call-ring r2" />
         <Face id={agent.id} shape={agent.shape} color={agent.color} size={176} state={ask ? 'ask' : FACE[call.state]} />
@@ -51,23 +51,23 @@ export function CallView({ agent, onChat }: { agent: Agent; onChat: () => void }
       <div className="call-state" style={{ color: ask ? 'var(--c-amber)' : undefined }}>{label}{call.detail && call.state !== 'error' ? <em> · {call.detail}</em> : null}</div>
       <div className="call-lines" aria-live="polite">
         {call.state === 'error' ? (
-          <div className="call-err"><p>{call.detail}</p>{!hasKey && /chave|OpenAI|reconhec/i.test(call.detail || '') && <button className="btn sm" onClick={() => { endCall(); setUi({ settings: true, settingsTab: 'chaves' }); }}>Abrir as chaves</button>}</div>
+          <div className="call-err"><p>{call.detail}</p>{!hasKey && /key|chave|OpenAI|recogni|reconhec/i.test(call.detail || '') && <button className="btn sm" onClick={() => { endCall(); setUi({ settings: true, settingsTab: 'chaves' }); }}>Open keys</button>}</div>
         ) : (
           <>
             {call.heard && <p className="you live">“{call.heard}”</p>}
-            {ask && <p className="ask">{ask.title}<span>{ask.kind === 'approval' ? 'Diz “sim”, “não” ou “sempre”.' : 'Diz a opção.'}</span></p>}
+            {ask && <p className="ask">{ask.title}<span>{ask.kind === 'approval' ? 'Say “yes”, “no” or “always”.' : 'Say the option.'}</span></p>}
             {call.line && <p className="agent live">{call.line}</p>}
             {!call.heard && !call.line && !ask && call.log.slice(-3).map((l, i) => <p key={i} className={l.who}>{l.who === 'you' ? '“' + l.text + '”' : l.text}</p>)}
-            {!call.log.length && !call.heard && !call.line && call.state === 'listening' && <p className="hint">Fala. Quando paras, o {agent.name} responde.</p>}
+            {!call.log.length && !call.heard && !call.line && call.state === 'listening' && <p className="hint">Speak. When you stop, {agent.name} answers.</p>}
           </>
         )}
       </div>
       <div className="call-bar">
-        <button className={`call-btn ${call.muted ? 'on' : ''}`} onClick={muteCall} aria-pressed={call.muted} title={call.muted ? 'Ligar o microfone' : 'Silenciar'}><Icon name={call.muted ? 'micOff' : 'mic'} size={20} /><span>{call.muted ? 'Ligar' : 'Silenciar'}</span></button>
-        <button className="call-btn" onClick={() => interruptCall()} disabled={call.state !== 'speaking'} title="Cortar-lhe a palavra"><Icon name="stopCircle" size={20} /><span>Interromper</span></button>
-        <button className="call-btn end" onClick={endCall} title="Desligar"><Icon name="call" size={20} /><span>Desligar</span></button>
+        <button className={`call-btn ${call.muted ? 'on' : ''}`} onClick={muteCall} aria-pressed={call.muted} title={call.muted ? 'Unmute' : 'Mute'}><Icon name={call.muted ? 'micOff' : 'mic'} size={20} /><span>{call.muted ? 'Unmute' : 'Mute'}</span></button>
+        <button className="call-btn" onClick={() => interruptCall()} disabled={call.state !== 'speaking'} title="Interrupt"><Icon name="stopCircle" size={20} /><span>Interrupt</span></button>
+        <button className="call-btn end" onClick={endCall} title="Hang up"><Icon name="call" size={20} /><span>Hang up</span></button>
       </div>
-      <p className="call-how">{call.how === 'native' ? 'Reconhecimento de voz do Android' : call.how === 'browser' ? 'Reconhecimento de voz do sistema' : call.how === 'cloud' ? 'Voz transcrita com a tua chave (OpenAI ou Groq)' : ''}</p>
+      <p className="call-how">{call.how === 'native' ? 'Android speech recognition' : call.how === 'browser' ? 'System speech recognition' : call.how === 'cloud' ? 'Voice transcribed with your key (OpenAI or Groq)' : ''}</p>
     </div>
   );
 }
@@ -80,8 +80,8 @@ export function CallBar({ agent, onCall }: { agent: Agent; onCall: () => void })
   return (
     <div className={`callbar ${call.state}`}>
       <button className="callbar-main" onClick={onCall}><span className="call-dot" /><b>{agent.name}</b><em>{LABEL[call.state]} · {clock}</em></button>
-      <button className="icon-btn" onClick={muteCall} title={call.muted ? 'Ligar o microfone' : 'Silenciar'}><Icon name={call.muted ? 'micOff' : 'mic'} size={15} /></button>
-      <button className="icon-btn danger" onClick={endCall} title="Desligar"><Icon name="call" size={15} /></button>
+      <button className="icon-btn" onClick={muteCall} title={call.muted ? 'Unmute' : 'Mute'}><Icon name={call.muted ? 'micOff' : 'mic'} size={15} /></button>
+      <button className="icon-btn danger" onClick={endCall} title="Hang up"><Icon name="call" size={15} /></button>
     </div>
   );
 }

@@ -17,7 +17,7 @@ export function startCall(agentId: string) {
   if (ctl) endCall();
   const k = getState().settings.keys;
   const hasKey = !!(k?.OPENAI_API_KEY || k?.GROQ_API_KEY);
-  const lang = 'pt-PT';
+  const lang = 'en-US';
   ctl = new CallController({
     lang,
     subscribe: subscribeStore,

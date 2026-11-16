@@ -18,20 +18,20 @@ const markDone = () => { try { localStorage.setItem(KEY, 'done'); } catch { /* s
 function steps(name: string): Step[] {
   const firstChief = () => getState().agents.find((a) => getState().teams.some((t) => t.chiefId === a.id));
   return [
-    { target: null, title: 'Vou mostrar-te a casa', text: 'Leva menos de um minuto.', before: closeFocus },
-    { target: '[data-tour="central"]', title: 'Este sou eu', text: 'Fico no centro. Pede-me equipas e agentes novos, pergunta-me o que se passa, ou dá-me trabalho e eu encaminho.', pad: 18 },
-    { target: '[data-tour="team"]', title: 'As tuas equipas', text: 'Os agentes juntam-se em equipas. O da coroa é o Chief: recebe pedidos e passa-os ao colega certo.', pad: 14 },
-    { target: '[data-tour="agent"]', title: 'Agentes a sério', text: 'Cada um é o Claude Code ou o OpenCode a correr no teu PC. A cara diz o que estão a fazer: a trabalhar, à espera, a precisar de ti (fica âmbar).', pad: 16 },
-    { target: '[data-tour="composer"]', title: 'Pede aqui', text: 'Escreve o que queres e escolhe a quem. Se não souberes a quem, pede-me a mim.', pad: 8 },
+    { target: null, title: 'Let me show you around', text: 'It takes less than a minute.', before: closeFocus },
+    { target: '[data-tour="central"]', title: 'This is me', text: 'I sit in the middle. Ask me for teams and new agents, ask what’s going on, or give me work and I’ll route it.', pad: 18 },
+    { target: '[data-tour="team"]', title: 'Your teams', text: 'Agents work in teams. The one with the crown is the Chief: it takes requests and hands them to the right teammate.', pad: 14 },
+    { target: '[data-tour="agent"]', title: 'Real agents', text: 'Each one is Claude Code or OpenCode running on your computer. Their face shows what they’re doing: working, waiting, or needing you (it turns amber).', pad: 16 },
+    { target: '[data-tour="composer"]', title: 'Ask here', text: 'Write what you want and pick who. If you’re not sure who, ask me.', pad: 8 },
     {
-      target: '[data-tour="ring"]', title: 'O revólver', text: 'À volta de cada agente estão os sistemas dele: perfil, engine, computador, apps, aprovações, rotinas, memória e atividade. Roda com a roda do rato, arrastando ou com as setas; o que fica à direita abre. A ranhura vazia fecha tudo. Quando ele usa um sistema, vês um risco de luz a chegar pela linha.',
+      target: '[data-tour="ring"]', title: 'The ring', text: 'Around each agent are its systems: profile, engine, computer, apps, approvals, routines, memory and activity. Spin it with the mouse wheel, by dragging or with the arrow keys; whatever sits on the right opens. The empty slot closes everything. When the agent uses a system, a streak of light runs down the line.',
       before: () => { const c = firstChief(); if (c) openAgent(c.id); }, pad: 4,
     },
-    { target: '[data-tour="tools"]', title: 'Ferramentas', text: 'Ecrã do computador, ficheiros, editor de texto, comandos, browser e telemóvel Android: tudo o que o agente usa, à mão e ao lado do chat.', pad: 6 },
-    { target: '[data-tour="column"]', title: 'O chat', text: 'Vês cada passo do trabalho, aprovas o que é preciso aqui mesmo, e quando ele fizer algo para veres, aparece um cartão “quer mostrar-te”.', pad: 0 },
-    { target: '[data-tour="bell"]', title: 'Quando precisam de ti', text: 'Pedidos de aprovação e coisas para veres juntam-se aqui. Também recebes uma notificação.', before: closeFocus, pad: 8 },
-    { target: '[data-tour="search"]', title: 'Encontra tudo', text: 'Ctrl/⌘ K procura agentes, conversas e tudo o que te mostraram.', pad: 6 },
-    { target: null, title: 'Pronto!', text: 'Experimenta pedir-me: “cria-me uma equipa para lançar um site”. Podes rever este tour nas Definições.' },
+    { target: '[data-tour="tools"]', title: 'Tools', text: 'Computer screen, files, text editor, commands, browser and an Android phone: everything the agent uses, right next to the chat.', pad: 6 },
+    { target: '[data-tour="column"]', title: 'The chat', text: 'You see every step of the work, approve what’s needed right here, and when the agent makes something for you to see, a “wants to show you” card appears.', pad: 0 },
+    { target: '[data-tour="bell"]', title: 'When they need you', text: 'Approval requests and things to look at gather here. You get a notification too.', before: closeFocus, pad: 8 },
+    { target: '[data-tour="search"]', title: 'Find anything', text: 'Ctrl/⌘ K searches agents, conversations and everything you’ve been shown.', pad: 6 },
+    { target: null, title: 'All set!', text: 'Try asking me: “build me a team to launch a website”. You can take this tour again from Settings.' },
   ];
 }
 
@@ -96,7 +96,7 @@ export function Tour({ onEnd }: { onEnd: () => void }) {
   const cardY = gy + 10;
 
   return (
-    <div className="tour" role="dialog" aria-label="Tour do Clipy">
+    <div className="tour" role="dialog" aria-label="Clipy tour">
       {box
         ? <div className="tour-hole" style={{ left: box.x, top: box.y, width: box.w, height: box.h }} />
         : <div className="tour-dim" />}
@@ -108,10 +108,10 @@ export function Tour({ onEnd }: { onEnd: () => void }) {
         <h3>{step.title}</h3>
         <p>{step.text}</p>
         <div className="tour-actions">
-          {i < list.length - 1 && <button className="btn ghost sm" onClick={finish}>Saltar</button>}
+          {i < list.length - 1 && <button className="btn ghost sm" onClick={finish}>Skip</button>}
           <span className="grow" />
-          {i > 0 && <button className="btn sm" onClick={() => setI(i - 1)}>Voltar</button>}
-          <button className="btn primary sm" onClick={next}>{i === list.length - 1 ? 'Começar' : 'Seguinte'}</button>
+          {i > 0 && <button className="btn sm" onClick={() => setI(i - 1)}>Back</button>}
+          <button className="btn primary sm" onClick={next}>{i === list.length - 1 ? 'Let’s go' : 'Next'}</button>
         </div>
       </div>
     </div>

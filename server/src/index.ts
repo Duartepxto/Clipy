@@ -71,7 +71,7 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
   setMcpBase(url);
   startRoutines();
   setPhoneDir(o.phoneDir ?? process.env.CLIPY_PHONE_DIR ?? (appDir ? join(appDir, '..', 'phone') : null));
-  if (db.settings.phoneAccess) startPhone().catch((e) => console.error('telemóvel:', (e as Error).message));
+  if (db.settings.phoneAccess) startPhone().catch((e) => console.error('phone:', (e as Error).message));
   sweepArchive();
   const sweep = setInterval(sweepArchive, 3_600_000);
   return {
@@ -84,7 +84,7 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const s = await startServer({ port: Number(process.env.CLIPY_PORT) || 8877, appDir: process.env.CLIPY_APP_DIR || null });
-  console.log(`Clipy a correr em ${s.url} · dados em ${HOME}`);
+  console.log(`Clipy running at ${s.url} · data in ${HOME}`);
   const bye = () => { s.close(); process.exit(0); };
   process.on('SIGINT', bye);
   process.on('SIGTERM', bye);

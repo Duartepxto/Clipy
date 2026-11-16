@@ -29,8 +29,8 @@ export function FilesPanel({ agent }: { agent: Agent }) {
   const crumbs = dir ? dir.split('/') : [];
   const isImg = file && /\.(png|jpe?g|gif|webp|svg)$/i.test(file.path);
   return (
-    <Panel icon="folder" kicker="Ficheiros" title={agent.cwd.split(/[\\/]/).filter(Boolean).pop() || agent.cwd} fill
-      actions={isDesktop && <button className="btn sm ghost" onClick={() => revealPath(agent.cwd)}>Abrir pasta</button>}>
+    <Panel icon="folder" kicker="Files" title={agent.cwd.split(/[\\/]/).filter(Boolean).pop() || agent.cwd} fill
+      actions={isDesktop && <button className="btn sm ghost" onClick={() => revealPath(agent.cwd)}>Open folder</button>}>
       <div className="files">
         <div className="tree">
           <div className="crumbs">
@@ -38,7 +38,7 @@ export function FilesPanel({ agent }: { agent: Agent }) {
             {crumbs.map((c, i) => <span key={i}>/<button onClick={() => setDir(crumbs.slice(0, i + 1).join('/'))}>{c}</button></span>)}
           </div>
           {err && <div className="hint warn">{err}</div>}
-          {entries?.length === 0 && <div className="hint">Pasta vazia. Quando {agent.name} criar ficheiros, aparecem aqui.</div>}
+          {entries?.length === 0 && <div className="hint">Empty folder. When {agent.name} creates files, they show up here.</div>}
           {entries?.map((e) => (
             <button key={e.path} className={`entry ${file?.path === e.path ? 'on' : ''}`} onClick={() => void open(e)}>
               <Icon name={e.dir ? 'folder' : 'file'} size={14} /><span>{e.name}</span>{!e.dir && <em>{fmtSize(e.size)}</em>}
@@ -46,19 +46,19 @@ export function FilesPanel({ agent }: { agent: Agent }) {
           ))}
         </div>
         <div className="file-view">
-          {!file && <div className="empty-panel"><Icon name="file" size={28} /><p>Escolhe um ficheiro para o ver.</p></div>}
+          {!file && <div className="empty-panel"><Icon name="file" size={28} /><p>Pick a file to view it.</p></div>}
           {file && (
             <>
               <div className="file-bar">
                 <span className="mono">{file.path}</span>
-                {file.truncated && <em>mostrado em parte</em>}
+                {file.truncated && <em>partly shown</em>}
                 <span className="grow" />
-                {isDesktop && <button className="icon-btn" title="Abrir com a app predefinida" onClick={() => openPath(`${agent.cwd}/${file.path}`)}><Icon name="external" size={14} /></button>}
+                {isDesktop && <button className="icon-btn" title="Open with the default app" onClick={() => openPath(`${agent.cwd}/${file.path}`)}><Icon name="external" size={14} /></button>}
               </div>
               {isImg ? <div className="img-view"><img src={`/api/agents/${agent.id}/raw/${encodeURIComponent(file.path)}`} alt={file.path} /></div>
                 : file.mime.startsWith('text/markdown') ? <div className="doc-view"><Markdown text={file.text} /></div>
                 : file.text ? <div className="doc-view code-view"><Markdown text={'```' + (file.path.split('.').pop() || '') + '\n' + file.text + '\n```'} /></div>
-                : <div className="empty-panel"><p>Ficheiro binário.</p></div>}
+                : <div className="empty-panel"><p>Binary file.</p></div>}
             </>
           )}
         </div>

@@ -88,7 +88,7 @@ export function startOpenCode(o: EngineOptions): EngineSession {
     const code = typeof u.rawInput?.code === 'string' ? u.rawInput.code : '';
     if (code) {
       const calls = [...code.matchAll(/tools\.(\w+)\.(\w+)\(([^)]*)\)/g)];
-      if (!calls.length) return 'Correu código';
+      if (!calls.length) return 'Ran code';
       return calls.map(([, server, tool, args]) => {
         const a: Record<string, string> = {};
         for (const [, k, v] of args.matchAll(/(\w+)\s*:\s*["'`]([^"'`]*)["'`]/g)) a[k] = v;
@@ -97,10 +97,10 @@ export function startOpenCode(o: EngineOptions): EngineSession {
     }
     const p = u.locations?.[0]?.path || u.rawInput?.filePath || u.rawInput?.path;
     switch (u.kind) {
-      case 'read': return p ? `Leu ${base(p)}` : u.title;
-      case 'edit': return p ? `Editou ${base(p)}` : u.title;
-      case 'execute': return u.rawInput?.description || (u.rawInput?.command ? `Correu \`${String(u.rawInput.command).slice(0, 60)}\`` : u.title);
-      case 'search': return u.rawInput?.pattern ? `Procurou “${String(u.rawInput.pattern).slice(0, 40)}”` : u.title;
+      case 'read': return p ? `Read ${base(p)}` : u.title;
+      case 'edit': return p ? `Edited ${base(p)}` : u.title;
+      case 'execute': return u.rawInput?.description || (u.rawInput?.command ? `Ran \`${String(u.rawInput.command).slice(0, 60)}\`` : u.title);
+      case 'search': return u.rawInput?.pattern ? `Searched “${String(u.rawInput.pattern).slice(0, 40)}”` : u.title;
       case 'fetch': return u.rawInput?.url ? `Abriu ${String(u.rawInput.url).replace(/^https?:\/\//, '').slice(0, 50)}` : u.title;
       default: return String(u.title || u.name || 'ferramenta').replace(/^clipy_/, '');
     }
@@ -119,11 +119,11 @@ export function startOpenCode(o: EngineOptions): EngineSession {
         if (o.approvals === 'auto' || (o.approvals === 'edits' && kind === 'edit')) return answer(reqId, 'allow');
         const raw = p.toolCall?.rawInput || {};
         o.emit({
-          t: 'permission', reqId, tool: p.toolCall?.title || kind || 'ação', title: prettyTitle(p.toolCall || {}),
+          t: 'permission', reqId, tool: p.toolCall?.title || kind || 'action', title: prettyTitle(p.toolCall || {}),
           detail: raw.command || JSON.stringify(raw, null, 2).slice(0, 4000),
         });
       } else {
-        send({ id: m.id, error: { code: -32601, message: 'método não suportado pelo Clipy' } });
+        send({ id: m.id, error: { code: -32601, message: 'method not supported by Clipy' } });
       }
       return;
     }
@@ -153,7 +153,7 @@ export function startOpenCode(o: EngineOptions): EngineSession {
       : { edit: 'ask', bash: 'ask', webfetch: 'ask' };
     proc = spawnCli('opencode', ['acp'], { cwd: o.cwd, stdio: ['pipe', 'pipe', 'pipe'], env: { ...o.env, OPENCODE_CONFIG_CONTENT: JSON.stringify({ permission }) } });
     alive = true;
-    proc.on('error', (e) => { alive = false; o.emit({ t: 'error', message: `Não consegui abrir o OpenCode (${e.message}). Está instalado?` }); });
+    proc.on('error', (e) => { alive = false; o.emit({ t: 'error', message: `Couldn’t start OpenCode (${e.message}). Is it installed?` }); });
     proc.stderr?.on('data', (d) => { stderr = (stderr + d).slice(-4000); });
     proc.on('close', () => {
       alive = false;

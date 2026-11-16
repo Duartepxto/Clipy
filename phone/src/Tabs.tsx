@@ -13,10 +13,10 @@ export function TabBar() {
   const view = useStore((s) => s.view.kind);
   const pend = useStore((s) => pendingOf(s).length);
   const tabs: { k: 'nav' | 'shown' | 'approvals' | 'settings'; label: string; d: string; n?: number }[] = [
-    { k: 'nav', label: 'Início', d: IC.home },
-    { k: 'shown', label: 'Mostrado', d: IC.shown },
+    { k: 'nav', label: 'Home', d: IC.home },
+    { k: 'shown', label: 'Shown', d: IC.shown },
     { k: 'approvals', label: 'Aprovar', d: IC.check, n: pend },
-    { k: 'settings', label: 'Definições', d: IC.gear },
+    { k: 'settings', label: 'Settings', d: IC.gear },
   ];
   return (
     <nav className="tabbar" aria-label="Separadores" style={{ ['--i' as string]: Math.max(0, tabs.findIndex((t) => t.k === view)) }}>

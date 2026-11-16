@@ -34,15 +34,15 @@ export function Onboarding() {
       <div className="wel-art"><IntroCanvas frac={0.7} cy={0.5} maxH={430} still={reduce} onFormed={() => setAwake(true)} /></div>
       <form className="wel-copy" onSubmit={(e) => { e.preventDefault(); go(); }}>
         <span className="wel-kick">BEM-VINDO</span>
-        <h1>Olá. Eu sou o Clipy.</h1>
-        <p>Vou juntar uma equipa de agentes à tua volta. Trabalham no teu computador, com as tuas contas, e mostram-te o que estão a fazer.</p>
+        <h1>Hi. I’m Clipy.</h1>
+        <p>I’ll gather a team of agents around you. They work on your computer, with your accounts, and show you what they’re doing.</p>
         <label className="wel-field">
           <span>Como te chamas?</span>
-          <input autoFocus={awake} value={name} onChange={(e) => setName(e.target.value)} placeholder="O teu nome" maxLength={40} />
+          <input autoFocus={awake} value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" maxLength={40} />
         </label>
-        <button className="btn primary wel-go" disabled={!name.trim()}>Começar</button>
+        <button className="btn primary wel-go" disabled={!name.trim()}>Start</button>
         <p className="wel-note">
-          {found.length ? <>Encontrei {found.join(' e ')} neste computador.</> : <>Não encontrei o Claude Code nem o OpenCode. Podes instalar depois; o Clipy explica como.</>}
+          {found.length ? <>Found {found.join(' and ')} on this computer.</> : <>Couldn’t find Claude Code or OpenCode. You can install them later; Clipy shows you how.</>}
         </p>
         {error && <p className="hint warn">{error}</p>}
       </form>

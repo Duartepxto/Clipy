@@ -41,7 +41,7 @@ function body(req: IncomingMessage): Promise<any> {
     let s = '';
     req.setEncoding('utf8');
     req.on('data', (d) => { s += d; if (s.length > 2_000_000) req.destroy(); });
-    req.on('end', () => { try { ok(s ? JSON.parse(s) : {}); } catch { fail(new HttpError(400, 'JSON inválido')); } });
+    req.on('end', () => { try { ok(s ? JSON.parse(s) : {}); } catch { fail(new HttpError(400, 'invalid JSON')); } });
     req.on('error', fail);
   });
 }
@@ -56,7 +56,7 @@ const pick = <T extends object>(src: any, keys: (keyof T)[]): Partial<T> =>
 const AGENT_KEYS: (keyof Agent)[] = ['askPeers', 'alwaysAllow', 'name', 'role', 'tagline', 'shape', 'color', 'teamId', 'engine', 'model', 'effort', 'cwd', 'instructions', 'approvals', 'voice', 'speak', 'web', 'mcpServers', 'memory', 'pos'];
 const RESET_KEYS = new Set(['engine', 'model', 'effort', 'cwd', 'approvals', 'instructions', 'name', 'role', 'tagline', 'teamId', 'web', 'mcpServers']);
 
-function needAgent(idv: string) { const a = findAgent(idv); if (!a) throw new HttpError(404, 'agente não encontrado'); return a; }
+function needAgent(idv: string) { const a = findAgent(idv); if (!a) throw new HttpError(404, 'agent not found'); return a; }
 
 type Handler = (req: IncomingMessage, res: ServerResponse, p: string[], url: URL) => Promise<void> | void;
 const routes: [string, RegExp, Handler][] = [];
@@ -104,17 +104,17 @@ on('PATCH', '/api/settings', async (req, res) => {
   db.settings.parallelThreads = Math.max(1, Math.min(12, Math.round(db.settings.parallelThreads)));
   db.settings.fontSize = Math.max(12, Math.min(18, Math.round(db.settings.fontSize)));
   save();
-  if (changed.length) logActivity({ kind: 'settings', text: `Definições alteradas: ${changed.join(', ')}` });
+  if (changed.length) logActivity({ kind: 'settings', text: `Settings changed: ${changed.join(', ')}` });
   bus.emit({ type: 'settings', settings: publicSettings() });
   json(res, publicSettings());
 });
 on('PUT', '/api/settings/keys', async (req, res) => {
   const b = await body(req);
-  if (!KEY_NAMES.includes(b.name)) throw new HttpError(400, 'chave desconhecida');
+  if (!KEY_NAMES.includes(b.name)) throw new HttpError(400, 'unknown key');
   const k = readKeys();
   if (b.value) k[b.name] = String(b.value).trim(); else delete k[b.name];
   writeKeys(k);
-  logActivity({ kind: 'settings', text: `${b.value ? 'Guardou' : 'Apagou'} a chave ${b.name}` });
+  logActivity({ kind: 'settings', text: `${b.value ? 'Saved' : 'Removed'} the ${b.name} key` });
   bus.emit({ type: 'settings', settings: publicSettings() });
   json(res, publicSettings());
 });
@@ -137,7 +137,7 @@ on('POST', '/api/backup', (_q, res) => {
   const file = join(dir, `clipy-backup-${new Date().toISOString().slice(0, 10)}.json`);
   const threads = Object.fromEntries(db.threads.map((t) => [t.id, readItems(t.id)]));
   writeAtomic(file, JSON.stringify({ version: VERSION, at: Date.now(), state: db, threads }, null, 1));
-  logActivity({ kind: 'backup', text: `Cópia de segurança em ${file}` });
+  logActivity({ kind: 'backup', text: `Backup saved to ${file}` });
   json(res, { file });
 });
 on('GET', '/api/data-dir', (_q, res) => json(res, { home: HOME }));
@@ -159,15 +159,15 @@ on('GET', '/api/skills', (_q, res) => {
 on('POST', '/api/channels', async (req, res) => {
   const b = await body(req);
   const members: string[] = Array.isArray(b.memberIds) ? b.memberIds.filter((m: unknown): m is string => typeof m === 'string') : [];
-  if (members.length < 2) throw new HttpError(400, 'um canal precisa de pelo menos dois agentes');
+  if (members.length < 2) throw new HttpError(400, 'a channel needs at least two agents');
   const rule = ['lead', 'everyone', 'mentions'].includes(b.rule) ? b.rule : 'lead';
-  const ch = createChannel(String(b.name || 'canal'), members, rule, b.leadId || null);
-  logActivity({ kind: 'channel', text: `Criou o canal #${ch.name}` });
+  const ch = createChannel(String(b.name || 'channel'), members, rule, b.leadId || null);
+  logActivity({ kind: 'channel', text: `Created channel #${ch.name}` });
   json(res, ch);
 });
 on('PATCH', '/api/channels/:id', async (req, res, [cid]) => {
   const ch = db.channels.find((c) => c.id === cid);
-  if (!ch) throw new HttpError(404, 'canal não encontrado');
+  if (!ch) throw new HttpError(404, 'channel not found');
   Object.assign(ch, pick<Channel>(await body(req), ['name', 'memberIds', 'rule', 'leadId']));
   save();
   bus.emit({ type: 'channel', channel: ch });
@@ -180,9 +180,9 @@ on('GET', '/api/channels/:id/items', (_q, res, [cid]) => {
 });
 on('POST', '/api/channels/:id/post', async (req, res, [cid]) => {
   const ch = db.channels.find((c) => c.id === cid);
-  if (!ch) throw new HttpError(404, 'canal não encontrado');
+  if (!ch) throw new HttpError(404, 'channel not found');
   const text = String((await body(req)).text || '').trim();
-  if (!text) throw new HttpError(400, 'mensagem vazia');
+  if (!text) throw new HttpError(400, 'empty message');
   postToChannel(ch, text);
   json(res, { ok: true });
 });
@@ -190,9 +190,9 @@ on('POST', '/api/channels/:id/post', async (req, res, [cid]) => {
 // ── Agentes ──
 on('POST', '/api/agents', async (req, res) => {
   const b = await body(req);
-  if (!b.name) throw new HttpError(400, 'falta o nome');
+  if (!b.name) throw new HttpError(400, 'name is missing');
   const a = newAgent({ engine: db.settings.defaultEngine, effort: db.settings.defaultEffort, ...pick<Agent>(b, AGENT_KEYS) } as Agent);
-  logActivity({ kind: 'agent', text: `Criou ${a.name}`, agentId: a.id });
+  logActivity({ kind: 'agent', text: `Created ${a.name}`, agentId: a.id });
   save();
   json(res, a);
 });
@@ -201,10 +201,10 @@ on('PATCH', '/api/agents/:id', async (req, res, [aid]) => {
   const b = await body(req);
   const patch = pick<Agent>(b, AGENT_KEYS);
   if (patch.cwd) {
-    if (!isAbsolute(patch.cwd)) throw new HttpError(400, 'a pasta tem de ser um caminho absoluto');
+    if (!isAbsolute(patch.cwd)) throw new HttpError(400, 'the folder must be an absolute path');
     mkdirSync(patch.cwd, { recursive: true });
   }
-  applyAgentPatch(a, patch, 'Alterou');
+  applyAgentPatch(a, patch, 'Changed');
   json(res, a);
 });
 
@@ -229,13 +229,13 @@ on('POST', '/api/agents/:id/undo', async (req, res, [aid]) => {
   const a = needAgent(aid);
   const b = await body(req);
   const entry = readActivity(1500).find((e) => e.id === b.entryId && e.agentId === aid && e.prev);
-  if (!entry?.prev) throw new HttpError(404, 'alteração não encontrada');
-  applyAgentPatch(a, entry.prev as Partial<Agent>, 'Desfez');
+  if (!entry?.prev) throw new HttpError(404, 'change not found');
+  applyAgentPatch(a, entry.prev as Partial<Agent>, 'Undid');
   json(res, a);
 });
 on('POST', '/api/agents/:id/screen', (_q, res, [aid]) => {
   const a = needAgent(aid);
-  const art = { id: id('a_'), agentId: a.id, threadId: '', title: `Ecrã de ${a.name}`, kind: 'screen' as const, createdAt: now() };
+  const art = { id: id('a_'), agentId: a.id, threadId: '', title: `${a.name}’s screen`, kind: 'screen' as const, createdAt: now() };
   db.artifacts.push(art);
   save();
   bus.emit({ type: 'artifact', artifact: art });
@@ -243,10 +243,10 @@ on('POST', '/api/agents/:id/screen', (_q, res, [aid]) => {
 });
 on('DELETE', '/api/agents/:id', async (_q, res, [aid]) => {
   const a = needAgent(aid);
-  if (a.central) throw new HttpError(400, 'o Clipy não pode ser apagado');
+  if (a.central) throw new HttpError(400, 'Clipy can’t be deleted');
   resetAgent(a.id);
   db.agents = db.agents.filter((x) => x.id !== a.id);
-  logActivity({ kind: 'agent', text: `Apagou ${a.name}` });
+  logActivity({ kind: 'agent', text: `Deleted ${a.name}` });
   for (const c of db.channels) c.memberIds = c.memberIds.filter((m) => m !== a.id);
   for (const t of db.teams) if (t.chiefId === a.id) { t.chiefId = null; bus.emit({ type: 'team', team: t }); }
   db.routines = db.routines.filter((r) => r.agentId !== a.id);
@@ -257,13 +257,13 @@ on('DELETE', '/api/agents/:id', async (_q, res, [aid]) => {
 on('GET', '/api/agents/:id/files', (_q, res, [aid], url) => {
   const a = needAgent(aid);
   const list = listDir(a.cwd, url.searchParams.get('path') || '');
-  if (!list) throw new HttpError(404, 'pasta não encontrada');
+  if (!list) throw new HttpError(404, 'folder not found');
   json(res, { root: a.cwd, entries: list });
 });
 on('GET', '/api/agents/:id/file', (_q, res, [aid], url) => {
   const a = needAgent(aid);
   const f = readText(a.cwd, url.searchParams.get('path') || '');
-  if (!f) throw new HttpError(404, 'ficheiro não encontrado');
+  if (!f) throw new HttpError(404, 'file not found');
   json(res, f);
 });
 on('PUT', '/api/agents/:id/file', async (req, res, [aid]) => {
@@ -271,11 +271,11 @@ on('PUT', '/api/agents/:id/file', async (req, res, [aid]) => {
   const b = await body(req);
   const rel = String(b.path || '');
   const f = rel ? safeJoin(a.cwd, rel) : null;
-  if (!f) throw new HttpError(403, 'fora da pasta do agente');
-  if (isSecretName(f)) throw new HttpError(403, 'ficheiro de credenciais');
+  if (!f) throw new HttpError(403, 'outside the agent’s folder');
+  if (isSecretName(f)) throw new HttpError(403, 'credentials file');
   mkdirSync(dirname(f), { recursive: true });
   writeAtomic(f, String(b.text ?? '').slice(0, 2_000_000));
-  logActivity({ kind: 'agent', text: `Editaste ${rel} (${a.name})` });
+  logActivity({ kind: 'agent', text: `You edited ${rel} (${a.name})` });
   json(res, { ok: true });
 });
 
@@ -290,7 +290,7 @@ on('POST', '/api/phone/accel', async (_q, res) => json(res, await android.checkA
 on('GET', '/api/phone/screen', async (_q, res, _p, url) => {
   const serial = url.searchParams.get('serial') || (await android.firstDevice()) || '';
   try { const png = await android.screen(serial); res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store', 'Content-Length': png.length }).end(png); }
-  catch { throw new HttpError(404, 'sem telemóvel ligado'); }
+  catch { throw new HttpError(404, 'no phone connected'); }
 });
 on('POST', '/api/phone/start', async (req, res) => {
   const b = await body(req);
@@ -325,7 +325,7 @@ on('POST', '/api/phone/create', (_q, res) => json(res, android.createEmulator())
 on('GET', '/api/agents/:id/raw/*', (_q, res, [aid, rel]) => {
   const a = needAgent(aid);
   const f = safeJoin(a.cwd, decodeURIComponent(rel));
-  if (!f) throw new HttpError(403, 'fora da pasta do agente');
+  if (!f) throw new HttpError(403, 'outside the agent’s folder');
   sendFile(res, f);
 });
 
@@ -358,7 +358,7 @@ on('GET', '/api/agents/:id/skills', (_q, res, [aid]) => {
       const head = readFileSync(f, 'utf8').slice(0, 4000);
       const fm = /^---\s*\n([\s\S]*?)\n---/.exec(head)?.[1] || '';
       const field = (k: string) => new RegExp(`^${k}:\\s*(.+)$`, 'm').exec(fm)?.[1]?.replace(/^["']|["']$/g, '').trim();
-      out.push({ name: field('name') || e.name, description: field('description') || '', where: d.startsWith(a.cwd) ? 'pasta do agente' : 'conta', path: f });
+      out.push({ name: field('name') || e.name, description: field('description') || '', where: d.startsWith(a.cwd) ? 'agent folder' : 'account', path: f });
     }
   }
   json(res, out);
@@ -403,7 +403,7 @@ on('POST', '/api/teams', async (req, res) => {
 });
 on('PATCH', '/api/teams/:id', async (req, res, [tid]) => {
   const t = findTeam(tid);
-  if (!t) throw new HttpError(404, 'equipa não encontrada');
+  if (!t) throw new HttpError(404, 'team not found');
   Object.assign(t, pick<Team>(await body(req), ['name', 'color', 'chiefId']));
   save();
   bus.emit({ type: 'team', team: t });
@@ -422,7 +422,7 @@ on('POST', '/api/send', async (req, res) => {
   const b = await body(req);
   needAgent(b.agentId);
   const text = String(b.text || '').trim();
-  if (!text) throw new HttpError(400, 'mensagem vazia');
+  if (!text) throw new HttpError(400, 'empty message');
   const files = Array.isArray(b.files) ? b.files.filter((f: unknown) => typeof f === 'string' && isAbsolute(f as string) && existsSync(f as string)) : [];
   const t = send(b.agentId, text, { threadId: b.threadId || null, files, voice: b.voice === true });
   json(res, { threadId: t.id });
@@ -430,7 +430,7 @@ on('POST', '/api/send', async (req, res) => {
 on('GET', '/api/threads/:id/items', (_q, res, [tid]) => json(res, readItems(tid)));
 on('PATCH', '/api/threads/:id', async (req, res, [tid]) => {
   const t = findThread(tid);
-  if (!t) throw new HttpError(404, 'conversa não encontrada');
+  if (!t) throw new HttpError(404, 'conversation not found');
   const b = await body(req);
   if (typeof b.title === 'string') t.title = b.title.slice(0, 80);
   if (typeof b.archived === 'boolean') t.archived = b.archived;
@@ -441,8 +441,8 @@ on('PATCH', '/api/threads/:id', async (req, res, [tid]) => {
 });
 on('DELETE', '/api/threads/:id', (_q, res, [tid]) => {
   const t = findThread(tid);
-  if (!t) throw new HttpError(404, 'conversa não encontrada');
-  if (!deleteThread(tid)) throw new HttpError(409, 'Para a conversa antes de a apagar.');
+  if (!t) throw new HttpError(404, 'conversation not found');
+  if (!deleteThread(tid)) throw new HttpError(409, 'Stop the conversation before deleting it.');
   bus.emit({ type: 'thread', thread: { ...t, archived: true } });
   json(res, { ok: true });
 });
@@ -452,14 +452,14 @@ on('POST', '/api/threads/:id/approve', async (req, res, [tid]) => {
   const decision = b.decision === 'deny' ? 'deny' : b.decision === 'always' ? 'always' : 'allow';
   const owner = findThread(tid);
   const asked = readItems(tid).find((x) => x.id === b.itemId);
-  if (asked?.kind === 'approval') logActivity({ kind: 'approval', text: `${decision === 'deny' ? 'Recusaste' : decision === 'always' ? 'Permitiste sempre' : 'Permitiste'}: ${asked.title}`, agentId: owner?.agentId });
+  if (asked?.kind === 'approval') logActivity({ kind: 'approval', text: `${decision === 'deny' ? 'You denied' : decision === 'always' ? 'You always allowed' : 'You allowed'}: ${asked.title}`, agentId: owner?.agentId });
   answer(tid, b.itemId, decision);
   json(res, { ok: true });
 });
 
 on('POST', '/api/threads/:id/answer', async (req, res, [tid]) => {
   const b = await body(req);
-  if (typeof b.itemId !== 'string' || typeof b.answer !== 'string' || !b.answer.trim()) throw new HttpError(400, 'falta a resposta');
+  if (typeof b.itemId !== 'string' || typeof b.answer !== 'string' || !b.answer.trim()) throw new HttpError(400, 'answer is missing');
   answerQuestion(tid, b.itemId, b.answer.trim());
   json(res, { ok: true });
 });
@@ -477,7 +477,7 @@ on('POST', '/api/phone-access', async (req, res) => {
   const b = await body(req);
   const enabled = !!b.enabled;
   if (enabled) {
-    try { await startPhone(); } catch (e) { throw new HttpError(500, (e as NodeJS.ErrnoException).code === 'EADDRINUSE' ? 'A porta do telemóvel está ocupada por outra app.' : (e as Error).message); }
+    try { await startPhone(); } catch (e) { throw new HttpError(500, (e as NodeJS.ErrnoException).code === 'EADDRINUSE' ? 'The phone port is taken by another app.' : (e as Error).message); }
   } else stopPhone();
   db.settings.phoneAccess = enabled;
   save();
@@ -485,12 +485,12 @@ on('POST', '/api/phone-access', async (req, res) => {
   json(res, phoneAccess());
 });
 on('POST', '/api/phone-access/pair', async (_q, res) => {
-  if (!phoneAccess().enabled) throw new HttpError(400, 'Liga primeiro o acesso do telemóvel.');
+  if (!phoneAccess().enabled) throw new HttpError(400, 'Turn on phone access first.');
   json(res, await createPairing());
 });
 on('DELETE', '/api/phone-access/devices/:id', (_q, res, [did]) => {
-  if (!removeDevice(did)) throw new HttpError(404, 'aparelho não encontrado');
-  logActivity({ kind: 'settings', text: 'Removeste um telemóvel' });
+  if (!removeDevice(did)) throw new HttpError(404, 'device not found');
+  logActivity({ kind: 'settings', text: 'You removed a phone' });
   bus.emit({ type: 'phone' });
   json(res, phoneAccess());
 });
@@ -498,7 +498,7 @@ on('DELETE', '/api/phone-access/devices/:id', (_q, res, [did]) => {
 // ── Propostas do Clipy ──
 on('POST', '/api/proposals/:id', async (req, res, [pid]) => {
   const p = db.proposals.find((x) => x.id === pid);
-  if (!p || p.status !== 'pending') throw new HttpError(404, 'proposta não encontrada');
+  if (!p || p.status !== 'pending') throw new HttpError(404, 'proposal not found');
   const b = await body(req);
   if (b.accept) {
     const teamByName = new Map(db.teams.map((t) => [t.name.toLowerCase(), t]));
@@ -513,19 +513,19 @@ on('POST', '/api/proposals/:id', async (req, res, [pid]) => {
   p.status = b.accept ? 'accepted' : 'declined';
   save();
   bus.emit({ type: 'proposal', proposal: p });
-  if (b.accept) send(p.agentId, 'Aprovei a tua proposta: a equipa já está no mapa.', { threadId: p.threadId });
+  if (b.accept) send(p.agentId, 'I approved your proposal: the team is on the map now.', { threadId: p.threadId });
   json(res, p);
 });
 
 // ── Artefactos ──
 on('GET', '/api/artifacts/:id/raw/*', (_q, res, [aid, rel]) => {
   const art = db.artifacts.find((x) => x.id === aid);
-  if (!art?.path) throw new HttpError(404, 'artefacto não encontrado');
+  if (!art?.path) throw new HttpError(404, 'artifact not found');
   // ficheiros relativos (css, imagens de uma página) servem-se da mesma pasta
   const want = decodeURIComponent(rel);
   const base = art.path.split(/[\\/]/).pop();
   const f = !want || want === base ? art.path : safeJoin(dirname(art.path), want);
-  if (!f) throw new HttpError(403, 'fora da pasta do artefacto');
+  if (!f) throw new HttpError(403, 'outside the artifact’s folder');
   sendFile(res, f);
 });
 
@@ -534,7 +534,7 @@ function cleanSchedule(s: any): Routine['schedule'] {
   if (s?.kind === 'interval') return { kind: 'interval', minutes: Math.max(5, Math.min(60 * 24 * 30, Number(s.minutes) || 60)) };
   if (s?.kind === 'once') {
     const at = Number(s.at);
-    if (!Number.isFinite(at) || at < now() - 60_000) throw new HttpError(400, 'a hora tem de ser no futuro');
+    if (!Number.isFinite(at) || at < now() - 60_000) throw new HttpError(400, 'the time must be in the future');
     return { kind: 'once', at };
   }
   const days = Array.isArray(s?.days) ? [...new Set(s.days.map(Number).filter((d: number) => d >= 0 && d <= 6))] as number[] : undefined;
@@ -555,7 +555,7 @@ on('POST', '/api/routines', async (req, res) => {
 });
 on('PATCH', '/api/routines/:id', async (req, res, [rid]) => {
   const r = db.routines.find((x) => x.id === rid);
-  if (!r) throw new HttpError(404, 'rotina não encontrada');
+  if (!r) throw new HttpError(404, 'routine not found');
   const b = await body(req);
   if (b.schedule) b.schedule = cleanSchedule(b.schedule);
   Object.assign(r, pick<Routine>(b, ['title', 'prompt', 'schedule', 'enabled']));
@@ -573,7 +573,7 @@ on('DELETE', '/api/routines/:id', (_q, res, [rid]) => {
 });
 on('POST', '/api/routines/:id/run', (_q, res, [rid]) => {
   const r = db.routines.find((x) => x.id === rid);
-  if (!r) throw new HttpError(404, 'rotina não encontrada');
+  if (!r) throw new HttpError(404, 'routine not found');
   runRoutine(r);
   json(res, { ok: true });
 });

@@ -31,17 +31,17 @@ interface Native { listen(lang: string): void; cancel(): void }
 
 const W = (typeof window === 'undefined' ? {} : window) as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec; ClipyAndroid?: Native & Record<string, unknown>; __clipyHeard?: (t: string, final: boolean) => void; __clipyListenEnd?: (r: string) => void };
 
-/** Percebe "sim", "não", "sempre" ditos em português. */
+/** Understands "yes", "no", "always" (in English or Portuguese). */
 export function parseYesNo(text: string): YesNo | null {
   const t = text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z ]/g, ' ').trim();
   if (!t || t.split(/\s+/).length > 6) return null;
-  if (/\b(sempre|permite sempre|autoriza sempre)\b/.test(t)) return 'always';
-  if (/\b(nao|recusa|recuso|nega|cancela|para|pare|de maneira nenhuma)\b/.test(t)) return 'no';
-  if (/\b(sim|pode|podes|claro|ok|okay|autoriza|permite|aprovado|aprova|avanca|vai|faz|esta bem|combinado)\b/.test(t)) return 'yes';
+  if (/\b(always|always allow|sempre|permite sempre|autoriza sempre)\b/.test(t)) return 'always';
+  if (/\b(no|nope|deny|don t|dont|cancel|stop|nao|recusa|recuso|nega|cancela|para|pare|de maneira nenhuma)\b/.test(t)) return 'no';
+  if (/\b(yes|yeah|yep|sure|go ahead|allow|approve|approved|do it|sim|pode|podes|claro|ok|okay|autoriza|permite|aprovado|aprova|avanca|vai|faz|esta bem|combinado)\b/.test(t)) return 'yes';
   return null;
 }
 
-const clean = (t: string) => t.replace(/```[\s\S]*?```/g, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*_#>|~]/g, '').replace(/https?:\/\/\S+/g, 'um link').replace(/\s+/g, ' ').trim();
+const clean = (t: string) => t.replace(/```[\s\S]*?```/g, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*_#>|~]/g, '').replace(/https?:\/\/\S+/g, 'a link').replace(/\s+/g, ' ').trim();
 
 /** Codifica áudio mono a 16 kHz em WAV de 16 bits. */
 export function toWav(chunks: Float32Array[], rate: number): Blob {
@@ -126,7 +126,7 @@ export class VoiceCall {
     if (W.ClipyAndroid?.listen) this.mode = 'native';
     else if (W.SpeechRecognition || W.webkitSpeechRecognition) this.mode = 'browser';
     else if (this.h.transcribe) this.mode = 'cloud';
-    else { this.fail('Este aparelho não reconhece voz. Junta uma chave OpenAI ou Groq (grátis) em Definições → Chaves.'); return; }
+    else { this.fail('This device can’t recognise speech. Add an OpenAI or Groq key (free) in Settings → Keys.'); return; }
     this.listen();
   }
   hangup() {
@@ -159,7 +159,7 @@ export class VoiceCall {
   private again(ms = 250) {
     const now = Date.now();
     this.recent = [...this.recent.filter((t) => now - t < 4000), now];
-    if (this.recent.length > 8) { this.fail('O reconhecimento de voz não está a responder.'); return; }
+    if (this.recent.length > 8) { this.fail('Speech recognition isn’t responding.'); return; }
     setTimeout(() => this.listen(), ms);
   }
   private releaseMic() {
@@ -172,11 +172,11 @@ export class VoiceCall {
     W.__clipyHeard = (t, final) => { if (final) { void this.heard(t); } else { this.set('hearing'); this.h.onHeard?.(t, false); } };
     W.__clipyListenEnd = (why) => {
       if (!this.live) return;
-      if (why === 'permission') this.fail('Permite o microfone à app Clipy nas definições do Android.');
-      else if (why === 'unavailable') { if (this.h.transcribe) { this.mode = 'cloud'; this.listen(); } else this.fail('Este Android não tem reconhecimento de voz. Instala o "Serviços de voz da Google".'); }
+      if (why === 'permission') this.fail('Allow the microphone for the Clipy app in Android settings.');
+      else if (why === 'unavailable') { if (this.h.transcribe) { this.mode = 'cloud'; this.listen(); } else this.fail('This Android has no speech recognition. Install "Speech Recognition & Synthesis by Google".'); }
       else this.again(why === 'busy' ? 600 : 150);
     };
-    try { W.ClipyAndroid!.listen(this.h.lang); } catch { this.fail('Não consegui usar o microfone.'); }
+    try { W.ClipyAndroid!.listen(this.h.lang); } catch { this.fail('Couldn’t use the microphone.'); }
   }
 
   private listenBrowser() {
@@ -190,7 +190,7 @@ export class VoiceCall {
     };
     r.onerror = (e) => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') this.fail('Permite o microfone para poderes falar.');
-      else if (e.error === 'network') { this.rec = null; if (this.h.transcribe) { this.mode = 'cloud'; this.listen(); } else this.fail('O reconhecimento de voz precisa de ligação à internet que aqui não está disponível. Junta uma chave OpenAI ou Groq (grátis) em Definições → Chaves.'); }
+      else if (e.error === 'network') { this.rec = null; if (this.h.transcribe) { this.mode = 'cloud'; this.listen(); } else this.fail('Speech recognition needs an internet connection that isn’t available here. Add an OpenAI or Groq key (free) in Settings → Keys.'); }
     };
     r.onend = () => { if (this.rec === r) { this.rec = null; if (this.live && !this.speaking && !this.muted && this.state !== 'error') this.again(); } };
     this.rec = r;
@@ -200,7 +200,7 @@ export class VoiceCall {
   /** Grava, deteta quando paras de falar e envia o troço para transcrever. */
   private async listenCloud() {
     if (this.stream) return; // já está a ouvir
-    if (!navigator.mediaDevices?.getUserMedia) { this.fail('O navegador só deixa usar o microfone em ligações seguras. Usa a app Android ou o Clipy no computador.'); return; }
+    if (!navigator.mediaDevices?.getUserMedia) { this.fail('The browser only allows the microphone on secure connections. Use the Android app or Clipy on your computer.'); return; }
     try { this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
     catch { this.fail('Permite o microfone para poderes falar.'); return; }
     const ctx = new AudioContext();

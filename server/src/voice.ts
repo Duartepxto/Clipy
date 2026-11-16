@@ -16,10 +16,10 @@ export const hasTranscriptionKey = () => !!provider();
 
 export async function transcribe(b: { audio?: unknown; mime?: unknown; lang?: unknown }): Promise<{ text: string }> {
   const p = provider();
-  if (!p) throw new HttpError(400, 'Falta uma chave OpenAI ou Groq (Definições → Chaves) para a voz neste computador.');
+  if (!p) throw new HttpError(400, 'Voice on this computer needs an OpenAI or Groq key (Settings → Keys).');
   const audio = Buffer.from(String(b.audio || ''), 'base64');
-  if (audio.length < 800) throw new HttpError(400, 'Áudio demasiado curto.');
-  if (audio.length > 12_000_000) throw new HttpError(413, 'Áudio demasiado grande.');
+  if (audio.length < 800) throw new HttpError(400, 'Audio too short.');
+  if (audio.length > 12_000_000) throw new HttpError(413, 'Audio too large.');
   const mime = String(b.mime || 'audio/webm');
   const ext = /wav/.test(mime) ? 'wav' : /mp4|m4a/.test(mime) ? 'm4a' : /ogg/.test(mime) ? 'ogg' : 'webm';
   const form = new FormData();
@@ -28,6 +28,6 @@ export async function transcribe(b: { audio?: unknown; mime?: unknown; lang?: un
   if (b.lang) form.append('language', String(b.lang).slice(0, 2));
   const r = await fetch(p.url, { method: 'POST', headers: { Authorization: `Bearer ${p.key}` }, body: form });
   const out = await r.json().catch(() => ({})) as { text?: string; error?: { message?: string } };
-  if (!r.ok) throw new HttpError(502, out.error?.message || 'A transcrição falhou.');
+  if (!r.ok) throw new HttpError(502, out.error?.message || 'Transcription failed.');
   return { text: String(out.text || '').trim() };
 }

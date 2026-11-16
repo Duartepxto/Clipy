@@ -46,10 +46,10 @@ export function Panel({ icon, kicker, title, desc, actions, tabs, children, fill
       <div className="kp-top">
         {live && <LiveWho />}
         {back ? <button className="kp-back" onClick={back.onClick}><Icon name="back" size={13} />{back.label}</button>
-          : !live && <button className="kp-back" onClick={() => setUi({ panel: null, chatOpen: true })}><Icon name="back" size={13} />Voltar ao chat</button>}
+          : !live && <button className="kp-back" onClick={() => setUi({ panel: null, chatOpen: true })}><Icon name="back" size={13} />Back to chat</button>}
         <span className="grow" />
         {actions}
-        <button className="icon-btn" onClick={onClose || (() => setUi({ panel: null }))} aria-label="Fechar" title="Fechar (Esc)"><Icon name="x" size={15} /></button>
+        <button className="icon-btn" onClick={onClose || (() => setUi({ panel: null }))} aria-label="Close" title="Close (Esc)"><Icon name="x" size={15} /></button>
       </div>
       <header className="kp-head">
         <span className="kp-ic"><Icon name={icon} size={20} /></span>
@@ -139,12 +139,12 @@ export function Confirm({ text, yes, onYes, onNo }: { text: ReactNode; yes: stri
   return (
     <div className="kp-confirm">
       <p>{text}</p>
-      <div><button className="btn sm" onClick={onNo}>Cancelar</button><button className="btn sm danger" onClick={onYes}>{yes}</button></div>
+      <div><button className="btn sm" onClick={onNo}>Cancel</button><button className="btn sm danger" onClick={onYes}>{yes}</button></div>
     </div>
   );
 }
 
-const STATE_TEXT: Record<FaceState, string> = { idle: 'livre', work: 'a trabalhar', talk: 'a responder', ask: 'precisa de ti', sleep: 'a dormir', happy: 'terminou', stalled: 'parou com um erro' };
+const STATE_TEXT: Record<FaceState, string> = { idle: 'free', work: 'working', talk: 'replying', ask: 'needs you', sleep: 'asleep', happy: 'done', stalled: 'stopped with an error' };
 /** O agente no canto de uma ferramenta viva: a mesma cara, pequena, com o estado em que está. */
 function LiveWho() {
   const agent = useStore((s) => s.agents.find((a) => a.id === s.ui.focus));
@@ -152,7 +152,7 @@ function LiveWho() {
   if (!agent) return null;
   const st: FaceState = live?.state || 'idle';
   return (
-    <button className={`kp-who ${st}`} onClick={() => setUi({ panel: null })} title="Voltar ao agente">
+    <button className={`kp-who ${st}`} onClick={() => setUi({ panel: null })} title="Back to the agent">
       <Face id={agent.id} shape={agent.shape} color={agent.color} size={34} state={st} />
       <span><b style={{ color: agent.color }}>{agent.name}</b><em>{live?.label || STATE_TEXT[st]}</em></span>
     </button>

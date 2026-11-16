@@ -9,13 +9,13 @@ import { CommandsList } from './SystemPanels.tsx';
 
 interface Tool { key: SystemKey | 'screen'; label: string; icon: IconName; hint: string }
 const TOOLS: Tool[] = [
-  { key: 'screen', label: 'Ecrã', icon: 'screen', hint: 'Ver o ecrã deste computador' },
-  { key: 'files', label: 'Ficheiros', icon: 'folder', hint: 'Explorador de ficheiros' },
-  { key: 'editor', label: 'Editor', icon: 'edit', hint: 'Editor de texto' },
-  { key: 'changes', label: 'Alterações', icon: 'diff', hint: 'O que mudou nos ficheiros' },
-  { key: 'term', label: 'Comandos', icon: 'terminal', hint: 'Comandos que correu' },
-  { key: 'browser', label: 'Browser', icon: 'globe', hint: 'Páginas que abriu' },
-  { key: 'phone', label: 'Telemóvel', icon: 'phone', hint: 'Emulador ou telemóvel Android' },
+  { key: 'screen', label: 'Screen', icon: 'screen', hint: 'See this computer’s screen' },
+  { key: 'files', label: 'Files', icon: 'folder', hint: 'File explorer' },
+  { key: 'editor', label: 'Editor', icon: 'edit', hint: 'Text editor' },
+  { key: 'changes', label: 'Changes', icon: 'diff', hint: 'What changed in the files' },
+  { key: 'term', label: 'Commands', icon: 'terminal', hint: 'Commands it ran' },
+  { key: 'browser', label: 'Browser', icon: 'globe', hint: 'Pages it opened' },
+  { key: 'phone', label: 'Phone', icon: 'phone', hint: 'Android emulator or phone' },
 ];
 
 export function ToolRail({ agent }: { agent: Agent }) {
@@ -43,7 +43,7 @@ export function ToolRail({ agent }: { agent: Agent }) {
 }
 
 export const TermPanel = ({ agent }: { agent: Agent }) => (
-  <Panel icon="terminal" kicker="Comandos" title="O que correu" desc={`Comandos que ${agent.name} correu neste computador. Toca num para abrir a conversa.`}>
+  <Panel icon="terminal" kicker="Commands" title="What it ran" desc={`Commands ${agent.name} ran on this computer. Tap one to open the conversation.`}>
     <CommandsList agent={agent} />
   </Panel>
 );
@@ -68,10 +68,10 @@ export function EditorPanel({ agent }: { agent: Agent }) {
 
   const open = async (e: Entry) => {
     if (e.dir) { setDir(e.path); return; }
-    if (dirty && !confirm('Há alterações por guardar. Descartar?')) return;
+    if (dirty && !confirm('You have unsaved changes. Discard them?')) return;
     try {
       const r = await api<{ text: string; mime: string }>('GET', `/api/agents/${agent.id}/file?path=${encodeURIComponent(e.path)}`);
-      if (!r.mime.startsWith('text') && r.text === '') { setErr('Este ficheiro não é de texto.'); return; }
+      if (!r.mime.startsWith('text') && r.text === '') { setErr('This isn’t a text file.'); return; }
       setErr(null); setFile(e.path); setOrig(r.text); setText(r.text); setState('idle');
     } catch (x) { setErr((x as Error).message); }
   };
@@ -83,14 +83,14 @@ export function EditorPanel({ agent }: { agent: Agent }) {
   };
   const crumbs = dir ? dir.split('/') : [];
   return (
-    <Panel icon="edit" kicker="Editor" title={file ? file.split('/').pop() : 'Escolhe um ficheiro'} fill>
+    <Panel icon="edit" kicker="Editor" title={file ? file.split('/').pop() : 'Pick a file'} fill>
       <div className="files">
         <div className="tree">
           <div className="crumbs">
             <button onClick={() => setDir('')}>{agent.name}</button>
             {crumbs.map((c, i) => <span key={i}>/<button onClick={() => setDir(crumbs.slice(0, i + 1).join('/'))}>{c}</button></span>)}
           </div>
-          {entries?.length === 0 && <div className="hint">Pasta vazia.</div>}
+          {entries?.length === 0 && <div className="hint">Empty folder.</div>}
           {entries?.map((e) => (
             <button key={e.path} className={`entry ${file === e.path ? 'on' : ''}`} onClick={() => void open(e)}>
               <Icon name={e.dir ? 'folder' : 'file'} size={14} /><span>{e.name}</span>
@@ -99,14 +99,14 @@ export function EditorPanel({ agent }: { agent: Agent }) {
         </div>
         <div className="file-view">
           {err && <div className="hint warn" style={{ padding: '10px 14px' }}>{err}</div>}
-          {file === null ? <div className="empty-panel"><Icon name="edit" size={28} /><p>Escolhe um ficheiro para editar.</p></div> : (
+          {file === null ? <div className="empty-panel"><Icon name="edit" size={28} /><p>Pick a file to edit.</p></div> : (
             <>
               <div className="file-bar">
                 <span className="mono">{file}</span>
-                {dirty && <em className="dirty">por guardar</em>}
-                {state === 'saved' && <em className="saved"><Icon name="check" size={12} /> guardado</em>}
+                {dirty && <em className="dirty">unsaved</em>}
+                {state === 'saved' && <em className="saved"><Icon name="check" size={12} /> saved</em>}
                 <span className="grow" />
-                <button className="btn sm primary" disabled={!dirty || state === 'saving'} onClick={() => void save()}>Guardar</button>
+                <button className="btn sm primary" disabled={!dirty || state === 'saving'} onClick={() => void save()}>Save</button>
               </div>
               <textarea
                 ref={area} className="editor-area" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)}

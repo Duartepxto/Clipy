@@ -36,19 +36,19 @@ export function Pair() {
     <div className="pair">
       <canvas ref={cv} className="pair-intro" aria-hidden="true" />
       <div className="pair-space" />
-      <h1>Olá! Sou o <em>Clipy</em>.</h1>
-      <p className="pair-sub">Liga este telemóvel ao Clipy do teu computador.</p>
+      <h1>Hi! I’m <em>Clipy</em>.</h1>
+      <p className="pair-sub">Connect this phone to Clipy on your computer.</p>
       <ol className="pair-steps">
-        <li>No computador abre <b>Definições → Telemóvel</b>.</li>
-        <li>Liga o acesso e carrega em <b>Emparelhar</b>.</li>
-        <li>Lê o QR code ou escreve o código aqui.</li>
+        <li>On your computer, open <b>Settings → Phone</b>.</li>
+        <li>Turn on access and press <b>Pair</b>.</li>
+        <li>Scan the QR code or type the code here.</li>
       </ol>
       <form onSubmit={(e) => { e.preventDefault(); if (code.length === 8) void go(code); }}>
-        <input value={show(code)} onChange={(e) => setCode(clean(e.target.value))} placeholder="XXXX-XXXX" inputMode="text" autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} aria-label="Código de emparelhamento" />
-        <button className="btn solid" disabled={busy || code.length < 8}>{busy ? 'A ligar…' : 'Ligar'}</button>
+        <input value={show(code)} onChange={(e) => setCode(clean(e.target.value))} placeholder="XXXX-XXXX" inputMode="text" autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} aria-label="Code de emparelhamento" />
+        <button className="btn solid" disabled={busy || code.length < 8}>{busy ? 'Connecting…' : 'Connect'}</button>
       </form>
       {err && <p className="pair-err" role="alert">{err}</p>}
-      <p className="pair-note">O computador e o telemóvel têm de estar na mesma rede, ou ligados pelo Tailscale.</p>
+      <p className="pair-note">Your computer and phone must be on the same network, or connected through Tailscale.</p>
     </div>
   );
 }

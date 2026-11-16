@@ -61,16 +61,16 @@ export function ChangesPanel({ agent }: { agent: Agent }) {
   const files = new Set(turns.flatMap((t) => t.edits.map((e) => e.path))).size;
 
   return (
-    <Panel icon="edit" kicker="Alterações" title={files ? `${files} ${files === 1 ? 'ficheiro mudado' : 'ficheiros mudados'}` : 'Nada mudado'} fill
-      desc={`O que ${agent.name} mudou nos ficheiros, pedido a pedido. Toca num ficheiro para ver o antes e o depois.`}>
+    <Panel icon="edit" kicker="Changes" title={files ? `${files} ${files === 1 ? 'file changed' : 'files changed'}` : 'Nothing changed'} fill
+      desc={`What ${agent.name} changed in the files, request by request. Tap a file to see before and after.`}>
       <div className="chg">
-        {acts && !turns.length && <Empty icon="edit">Ainda não mudou nenhum ficheiro (nos últimos 14 dias).</Empty>}
+        {acts && !turns.length && <Empty icon="edit">Hasn’t changed any files yet (in the last 14 days).</Empty>}
         {turns.map((t) => (
           <section key={t.key} className="chg-turn">
             <header>
-              <span className="chg-ask">{t.ask ? `“${t.ask.length > 110 ? t.ask.slice(0, 110) + '…' : t.ask}”` : 'Trabalho por iniciativa própria'}</span>
+              <span className="chg-ask">{t.ask ? `“${t.ask.length > 110 ? t.ask.slice(0, 110) + '…' : t.ask}”` : 'Work on its own initiative'}</span>
               <button className="chg-th" onClick={() => { setThread(agent.id, t.threadId); setUi({ panel: null, chatOpen: true }); }}>
-                {threads.find((x) => x.id === t.threadId)?.title || 'conversa'} · {when(t.ts)} <Icon name="arrowRight" size={11} />
+                {threads.find((x) => x.id === t.threadId)?.title || 'conversation'} · {when(t.ts)} <Icon name="arrowRight" size={11} />
               </button>
             </header>
             {t.edits.map((e) => {
@@ -89,10 +89,10 @@ export function ChangesPanel({ agent }: { agent: Agent }) {
                   </button>
                   {on && (
                     <div className="chg-diff">
-                      {!e.before && !e.after && <p className="chg-none">A engine não disse o que mudou. Abre o ficheiro para ver.</p>}
+                      {!e.before && !e.after && <p className="chg-none">The engine didn’t say what changed. Open the file to see.</p>}
                       {e.before && <pre className="del">{e.before.slice(0, 6000).split('\n').map((l, i) => <span key={i}>{l || ' '}</span>)}</pre>}
                       {e.after && <pre className="add">{e.after.slice(0, 6000).split('\n').map((l, i) => <span key={i}>{l || ' '}</span>)}</pre>}
-                      <div className="chg-acts"><button className="btn sm" onClick={() => void openPath(e.path)}>Abrir o ficheiro</button></div>
+                      <div className="chg-acts"><button className="btn sm" onClick={() => void openPath(e.path)}>Open file</button></div>
                     </div>
                   )}
                 </div>

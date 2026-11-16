@@ -11,7 +11,7 @@ import { api, openSettings, setUi, useStore } from '../store.ts';
 import { agentSystems, settingsSystems, type AgentSystem, type Facts } from './systems.ts';
 
 const STATE_TEXT: Record<FaceState, string> = {
-  idle: 'livre', work: 'a trabalhar', talk: 'a responder', ask: 'precisa de ti', sleep: 'a dormir', happy: 'terminou', stalled: 'parado',
+  idle: 'free', work: 'working', talk: 'replying', ask: 'needs you', sleep: 'asleep', happy: 'done', stalled: 'stopped',
 };
 const STATE_COLOR: Partial<Record<FaceState, string>> = { work: '#7cf0c8', talk: '#7cf0c8', ask: '#ffb04d', stalled: '#ff5d6c', happy: '#c6e86b' };
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -183,14 +183,14 @@ export function Revolver({ agent, at, R, labels, compact = false, hub = false }:
                 <button
                   className={`rev-chip ${on ? 'on' : ''} ${hot ? 'hot' : ''} ${s?.tone || ''} ${s ? '' : 'empty'} ${s?.global ? 'global' : ''}`}
                   style={{ left: R, transform: `translate(-50%, -50%) rotate(${-(a + rot)}deg) scale(${on ? 1.18 : 1})`, animationDelay: `${120 + i * 55}ms` }}
-                  aria-label={s ? `${s.label}: ${s.value} · ${s.status}` : 'Nada aberto'}
+                  aria-label={s ? `${s.label}: ${s.value} · ${s.status}` : 'Nothing open'}
                   onPointerDown={(e) => startDrag(e, i)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}
                 >
                   {s ? <Icon name={s.icon} size={20} stroke={1.7} /> : <span className="rev-gap" />}
                   {s?.tone === 'warn' && <em className="rev-badge" />}
                   <span className={`rev-label side-${side} ${showText ? 'show' : ''}`}>
-                    <b>{s ? s.label : 'Nada aberto'}</b>
-                    <i>{s ? s.value : 'gira para abrir um sistema'}</i>
+                    <b>{s ? s.label : 'Nothing open'}</b>
+                    <i>{s ? s.value : 'spin to open a system'}</i>
                     {s && <u>{s.status}</u>}
                   </span>
                 </button>
@@ -203,8 +203,8 @@ export function Revolver({ agent, at, R, labels, compact = false, hub = false }:
       {live?.system && <div className="receive" style={{ ['--c' as string]: agent.color }}><i /><i /></div>}
 
       <div className="rev-name">
-        <h2>{hub ? 'Tu' : agent.name}</h2>
-        <div className="rev-role" style={{ color: agent.color }}>{hub ? 'DEFINIÇÕES' : agent.central ? 'AGENTE CENTRAL' : `${team && team.chiefId === agent.id ? 'CHIEF · ' : ''}${(team?.name || agent.role).toUpperCase()}`}</div>
+        <h2>{hub ? 'You' : agent.name}</h2>
+        <div className="rev-role" style={{ color: agent.color }}>{hub ? 'SETTINGS' : agent.central ? 'CENTRAL AGENT' : `${team && team.chiefId === agent.id ? 'CHIEF · ' : ''}${(team?.name || agent.role).toUpperCase()}`}</div>
         <div className="rev-state" style={{ color: STATE_COLOR[st] || 'var(--c-text-3)' }}><i style={{ background: STATE_COLOR[st] || 'var(--c-text-3)' }} />{live?.label || STATE_TEXT[st]}</div>
       </div>
     </div>
@@ -218,7 +218,7 @@ export function SystemStrip({ agent }: { agent: Agent }) {
   const panel = useStore((s) => s.ui.panel);
   const items = useMemo(() => agentSystems(agent, state, facts), [agent, state, facts]);
   return (
-    <div className="sys-strip" role="tablist" aria-label="Sistemas" style={{ ['--c' as string]: agent.color }}>
+    <div className="sys-strip" role="tablist" aria-label="Systems" style={{ ['--c' as string]: agent.color }}>
       {items.map((it) => (
         <button key={it.key} role="tab" aria-selected={it.key === panel} className={`ss ${it.key === panel ? 'on' : ''} ${it.tone || ''}`} title={`${it.label}: ${it.value}`} aria-label={`${it.label}: ${it.value}`}
           onClick={() => (it.key === 'settings' ? openSettings() : setUi({ panel: it.key as never, stage: null }))}>

@@ -95,33 +95,33 @@ function systemPrompt(agent: Agent): string {
   const team = agent.teamId ? db.teams.find((t) => t.id === agent.teamId) : null;
   const mates = db.agents.filter((a) => a.id !== agent.id).map((a) => {
     const tm = a.teamId ? db.teams.find((t) => t.id === a.teamId)?.name : null;
-    return `- ${a.name}${a.central ? ' (Clipy, o agente central)' : ''}: ${a.role}${tm ? ` · equipa ${tm}` : ''}${team && team.chiefId === a.id ? ' · Chief' : ''}`;
+    return `- ${a.name}${a.central ? ' (Clipy, the central agent)' : ''}: ${a.role}${tm ? ` · team ${tm}` : ''}${team && team.chiefId === a.id ? ' · Chief' : ''}`;
   }).join('\n');
-  const user = db.profile.name || 'o utilizador';
+  const user = db.profile.name || 'the user';
   const lines = [
-    `És ${agent.name}, ${agent.role}, um agente da app Clipy, que trabalha para ${user} no computador dele.`,
-    db.settings.aboutMe.trim() ? `Sobre ${user}: ${db.settings.aboutMe.trim()}` : '',
-    agent.tagline ? `A tua personalidade: ${agent.tagline}` : '',
-    team ? `Fazes parte da equipa ${team.name}${team.chiefId === agent.id ? ', da qual és o Chief: encaminhas pedidos para o colega certo' : ''}.` : '',
-    `Responde na língua em que falarem contigo. Sê direto e curto; diz o que fizeste e o que precisas.`,
+    `You are ${agent.name}, ${agent.role}, an agent in the Clipy app, working for ${user} on their computer.`,
+    db.settings.aboutMe.trim() ? `About ${user}: ${db.settings.aboutMe.trim()}` : '',
+    agent.tagline ? `Your personality: ${agent.tagline}` : '',
+    team ? `You are part of the ${team.name} team${team.chiefId === agent.id ? ', and you are its Chief: route requests to the right teammate' : ''}.` : '',
+    `Reply in the language you are spoken to in. Be direct and brief; say what you did and what you need.`,
     '',
-    'Tens ferramentas do Clipy (servidor MCP "clipy"):',
-    '- clipy_show: quando produzires algo que vale a pena ver (página HTML, imagem, PDF, documento, relatório, diff) ou quiseres mostrar o ecrã, mostra-o ao utilizador. Ele vê-o no mapa, ao teu lado.',
-    '- clipy_status: atualiza a etiqueta curta que aparece por baixo de ti no mapa (ex. "a testar · 48/118"). Usa-a em trabalhos longos.',
-    '- clipy_ask_agent: pede trabalho a um colega pelo nome. Usa-a quando a tarefa é claramente da área de outro.',
-    '- clipy_list_agents: vê a equipa.',
-    agent.central ? '- clipy_propose: és o Clipy, o agente central. Quando te pedirem uma equipa ou novos agentes, propõe-nos com esta ferramenta (o utilizador aprova num cartão). Também ajudas a perceber o que correu mal noutros agentes.' : '',
+    'You have Clipy tools (MCP server "clipy"):',
+    '- clipy_show: when you produce something worth seeing (HTML page, image, PDF, document, report, diff) or want to show the screen, show it to the user. They see it on the map, next to you.',
+    '- clipy_status: update the short label under you on the map (e.g. "testing · 48/118"). Use it on long jobs.',
+    '- clipy_ask_agent: ask a teammate for work by name. Use it when the task clearly belongs to someone else.',
+    '- clipy_list_agents: see the team.',
+    agent.central ? '- clipy_propose: you are Clipy, the central agent. When asked for a team or new agents, propose them with this tool (the user approves on a card). You also help figure out what went wrong with other agents.' : '',
     '',
-    mates ? `A equipa:\n${mates}` : '',
-    agent.instructions ? `\nInstruções de ${user} para ti:\n${agent.instructions}` : '',
-    agent.web === false ? `\nNão uses a web: não pesquises nem abras páginas; ${user} desligou isso.` : '',
+    mates ? `The team:\n${mates}` : '',
+    agent.instructions ? `\nInstructions from ${user} for you:\n${agent.instructions}` : '',
+    agent.web === false ? `\nDon’t use the web: no searches and no pages; ${user} turned that off.` : '',
   ];
   return lines.filter((l) => l !== '').join('\n');
 }
 
 // ── Conversas ────────────────────────────────────────────────────────────
 export function createThread(agentId: string, title: string, origin: Thread['origin'] = { kind: 'user' }): Thread {
-  const t: Thread = { id: id('t_'), agentId, title: truncate(title.replace(/\s+/g, ' ').trim() || 'Nova conversa', 60), engineSessionId: null, createdAt: now(), updatedAt: now(), origin };
+  const t: Thread = { id: id('t_'), agentId, title: truncate(title.replace(/\s+/g, ' ').trim() || 'New conversation', 60), engineSessionId: null, createdAt: now(), updatedAt: now(), origin };
   db.threads.push(t);
   save();
   bus.emit({ type: 'thread', thread: t });
@@ -218,7 +218,7 @@ function onEngine(run: Run, e: EngineEvent) {
     case 'error': {
       const agent = findAgent(run.agentId);
       if (e.auth && agent) {
-        addItem(tid, { kind: 'notice', tone: 'auth', text: `${engineName(agent.engine)} não tem sessão iniciada neste computador. ${agent.engine === 'claude' ? 'Abre um terminal, corre `claude` e escreve `/login`.' : 'Abre um terminal e corre `opencode auth login`.'} Depois volta a enviar a mensagem.` });
+        addItem(tid, { kind: 'notice', tone: 'auth', text: `${engineName(agent.engine)} isn’t signed in on this computer. ${agent.engine === 'claude' ? 'Open a terminal, run `claude` and type `/login`.' : 'Open a terminal and run `opencode auth login`.'} Then send the message again.` });
       } else addItem(tid, { kind: 'notice', tone: 'error', text: e.message });
       break;
     }
@@ -316,14 +316,14 @@ export interface SendOpts { threadId?: string | null; files?: string[]; from?: s
 
 /** Numa chamada de voz o agente responde como quem fala: curto, sem formatação. A transcrição guarda só o que foi dito. */
 const VOICE_HINT = [
-  '(Chamada de voz: responde como se estivesses a falar: frases curtas e naturais, sem markdown, listas, tabelas, código nem emojis,',
-  'no máximo três frases, a menos que te peçam mais. Se precisares de fazer trabalho, diz numa frase o que vais fazer e faz.)',
+  '(Voice call: answer as if you were speaking: short, natural sentences, no markdown, lists, tables, code or emojis,',
+  'three sentences at most unless asked for more. Reply in the language you are spoken to in. If you need to do work, say in one sentence what you will do and do it.)',
 ].join(' ') + '\n\n';
 
 /** Envia uma mensagem a um agente. Cria uma conversa nova se não houver. */
 export function send(agentId: string, text: string, o: SendOpts = {}): Thread {
   const agent = findAgent(agentId);
-  if (!agent) throw new Error('agente desconhecido');
+  if (!agent) throw new Error('unknown agent');
   let thread = o.threadId ? findThread(o.threadId) : undefined;
   if (!thread) thread = createThread(agentId, text, o.origin);
   addItem(thread.id, { kind: 'user', text, from: o.from, files: o.files?.length ? o.files : undefined });
@@ -346,7 +346,7 @@ export function waitTurn(threadId: string, timeoutMs = 20 * 60_000): Promise<str
   const run = runs.get(threadId);
   if (!run || !run.running) return Promise.resolve(run?.lastText || '');
   return new Promise((resolve) => {
-    const t = setTimeout(() => resolve('(ainda a trabalhar — a resposta vai aparecer na conversa dele)'), timeoutMs);
+    const t = setTimeout(() => resolve('(still working — the answer will appear in their conversation)'), timeoutMs);
     run.turnWaiters.push((s) => { clearTimeout(t); resolve(s); });
   });
 }

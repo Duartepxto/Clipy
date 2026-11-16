@@ -7,7 +7,7 @@ import { api, closeFocus, loadThread, openAgent, openChannel, setUi, useStore } 
 import { Markdown } from './Markdown.tsx';
 
 const EMPTY: Item[] = [];
-const RULE: Record<Channel['rule'], string> = { lead: 'responde o líder', everyone: 'respondem todos', mentions: 'só quem for mencionado' };
+const RULE: Record<Channel['rule'], string> = { lead: 'the lead replies', everyone: 'everyone replies', mentions: 'only who’s mentioned' };
 
 export function ChannelColumn({ channel }: { channel: Channel }) {
   const items = useStore((s) => s.items[channel.threadId]) || EMPTY;
@@ -36,14 +36,14 @@ export function ChannelColumn({ channel }: { channel: Channel }) {
     <aside className="column" aria-label={`Canal ${channel.name}`}>
       <header className="col-head">
         <span className="chan-badge">#</span>
-        <div className="col-title"><b className="col-h">{channel.name}</b><div className="chan-sub">{members.length} agentes · {RULE[channel.rule]}</div></div>
-        <button className="icon-btn" title="Apagar canal" onClick={() => setConfirm((v) => !v)}><Icon name="trash" size={15} /></button>
-        <button className="icon-btn" title="Fechar" onClick={closeFocus}><Icon name="x" size={15} /></button>
+        <div className="col-title"><b className="col-h">{channel.name}</b><div className="chan-sub">{members.length} agents · {RULE[channel.rule]}</div></div>
+        <button className="icon-btn" title="Delete channel" onClick={() => setConfirm((v) => !v)}><Icon name="trash" size={15} /></button>
+        <button className="icon-btn" title="Close" onClick={closeFocus}><Icon name="x" size={15} /></button>
       </header>
       {confirm && (
         <div className="inline-confirm" style={{ margin: '10px 14px 0' }}>
-          <p>Apagar o canal #{channel.name}? As conversas privadas de cada agente ficam.</p>
-          <div className="card-actions"><button className="btn" onClick={() => setConfirm(false)}>Manter</button><button className="btn danger" onClick={() => { void api('DELETE', `/api/channels/${channel.id}`); closeFocus(); }}>Apagar</button></div>
+          <p>Delete #{channel.name}? Each agent’s private conversations stay.</p>
+          <div className="card-actions"><button className="btn" onClick={() => setConfirm(false)}>Keep</button><button className="btn danger" onClick={() => { void api('DELETE', `/api/channels/${channel.id}`); closeFocus(); }}>Delete</button></div>
         </div>
       )}
       <div className="chan-members">
@@ -56,7 +56,7 @@ export function ChannelColumn({ channel }: { channel: Channel }) {
           <div className="empty-chat">
             <div className="chan-badge big">#</div>
             <h3>#{channel.name}</h3>
-            <p>Escreve uma mensagem e {channel.rule === 'everyone' ? 'todos respondem' : channel.rule === 'mentions' ? 'responde quem mencionares com @Nome' : `${members.find((m) => m.id === channel.leadId)?.name || 'o líder'} responde`}. Os agentes também se chamam uns aos outros com @Nome.</p>
+            <p>Write a message and {channel.rule === 'everyone' ? 'everyone replies' : channel.rule === 'mentions' ? 'whoever you mention with @Name replies' : `${members.find((m) => m.id === channel.leadId)?.name || 'the lead'} replies`}. Agents call each other with @Name too.</p>
           </div>
         )}
         {items.map((it) => {
@@ -66,7 +66,7 @@ export function ChannelColumn({ channel }: { channel: Channel }) {
             return (
               <div key={it.id} className="chan-msg">
                 {a && <button className="chan-av" onClick={() => openAgent(a.id)}><Face shape={a.shape} color={a.color} size={34} paused /></button>}
-                <div><b style={{ color: a?.color }}>{a?.name || 'agente'}</b><Markdown text={it.text} /></div>
+                <div><b style={{ color: a?.color }}>{a?.name || 'agent'}</b><Markdown text={it.text} /></div>
               </div>
             );
           }
@@ -75,19 +75,19 @@ export function ChannelColumn({ channel }: { channel: Channel }) {
         {working.length > 0 && (
           <div className="working">
             <div className="stack">{working.map((m) => <Face key={m.id} shape={m.shape} color={m.color} size={28} state="work" />)}</div>
-            <span className="shimmer">{working.map((m) => m.name).join(', ')} {working.length === 1 ? 'está a pensar' : 'estão a pensar'}…</span>
+            <span className="shimmer">{working.map((m) => m.name).join(', ')} {working.length === 1 ? 'is thinking' : 'are thinking'}…</span>
           </div>
         )}
       </div>
       <div className="composer-wrap">
         <div className="mention-row">{members.map((m) => <button key={m.id} style={{ color: m.color }} onClick={() => mention(m.name)}>@{m.name}</button>)}</div>
         <div className="composer">
-          <textarea ref={ta} rows={1} value={text} placeholder={`Escreve em #${channel.name}…`} onChange={(e) => setText(e.target.value)}
+          <textarea ref={ta} rows={1} value={text} placeholder={`Message #${channel.name}…`} onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
               if (sendKey === 'enter' ? !e.shiftKey : e.ctrlKey || e.metaKey) { e.preventDefault(); void send(); }
             }} />
-          <div className="composer-bar"><span className="grow" /><button className="send-btn" disabled={!text.trim()} onClick={() => void send()} aria-label="Enviar"><Icon name="arrowUp" size={16} stroke={2.2} /></button></div>
+          <div className="composer-bar"><span className="grow" /><button className="send-btn" disabled={!text.trim()} onClick={() => void send()} aria-label="Send"><Icon name="arrowUp" size={16} stroke={2.2} /></button></div>
         </div>
       </div>
     </aside>
@@ -112,10 +112,10 @@ export function NewChannel() {
   };
   return (
     <aside className="column new-agent">
-      <header className="col-head"><b className="col-h">Novo canal</b><span className="grow" /><button className="icon-btn" onClick={() => setUi({ newChannel: false })} aria-label="Fechar"><Icon name="x" size={15} /></button></header>
+      <header className="col-head"><b className="col-h">New channel</b><span className="grow" /><button className="icon-btn" onClick={() => setUi({ newChannel: false })} aria-label="Close"><Icon name="x" size={15} /></button></header>
       <div className="col-body pad">
-        <label className="field"><span>Nome</span><input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: lançamento" maxLength={32} /></label>
-        <div className="field"><span>Quem está no canal (mínimo 2)</span>
+        <label className="field"><span>Name</span><input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="E.g. launch" maxLength={32} /></label>
+        <div className="field"><span>Who’s in the channel (at least 2)</span>
           <div className="pick-grid">
             {agents.map((a) => (
               <button key={a.id} className={members.includes(a.id) ? 'on' : ''} style={{ ['--c' as string]: a.color }} onClick={() => toggle(a.id)}>
@@ -124,18 +124,18 @@ export function NewChannel() {
             ))}
           </div>
         </div>
-        <div className="field"><span>Quem responde</span>
-          <div className="seg small">{(['lead', 'everyone', 'mentions'] as const).map((r) => <button key={r} className={rule === r ? 'on' : ''} onClick={() => setRule(r)}>{{ lead: 'O líder', everyone: 'Todos', mentions: 'Quem mencionar' }[r]}</button>)}</div>
+        <div className="field"><span>Who replies</span>
+          <div className="seg small">{(['lead', 'everyone', 'mentions'] as const).map((r) => <button key={r} className={rule === r ? 'on' : ''} onClick={() => setRule(r)}>{{ lead: 'The lead', everyone: 'Everyone', mentions: 'Whoever’s mentioned' }[r]}</button>)}</div>
         </div>
         {rule === 'lead' && members.length > 0 && (
-          <label className="field"><span>Líder</span>
+          <label className="field"><span>Lead</span>
             <select value={lead || members[0]} onChange={(e) => setLead(e.target.value)}>{members.map((m) => <option key={m} value={m}>{agents.find((a) => a.id === m)?.name}</option>)}</select>
           </label>
         )}
         {err && <div className="hint warn">{err}</div>}
-        <p className="hint">Num canal os agentes vêem as mensagens recentes uns dos outros e podem passar a vez com @Nome (no máximo 4 passagens seguidas).</p>
+        <p className="hint">In a channel, agents see each other’s recent messages and can hand over with @Name (at most 4 hand-overs in a row).</p>
       </div>
-      <div className="col-foot"><button className="btn primary wide" disabled={members.length < 2} onClick={() => void create()}>Criar canal</button></div>
+      <div className="col-foot"><button className="btn primary wide" disabled={members.length < 2} onClick={() => void create()}>Create channel</button></div>
     </aside>
   );
 }

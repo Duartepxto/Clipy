@@ -9,7 +9,7 @@ import { FlowsCanvas } from './FlowsCanvas.tsx';
 import { bounds, layout, line } from './layout.ts';
 
 const STATE_TEXT: Record<FaceState, string> = {
-  idle: 'livre', work: 'a trabalhar', talk: 'a responder', ask: 'precisa de ti', sleep: 'a dormir', happy: 'terminou', stalled: 'parado',
+  idle: 'free', work: 'working', talk: 'replying', ask: 'needs you', sleep: 'asleep', happy: 'done', stalled: 'stopped',
 };
 const STATE_COLOR: Partial<Record<FaceState, string>> = { work: '#7cf0c8', talk: '#7cf0c8', ask: '#ffb04d', stalled: '#ff5d6c', happy: '#c6e86b' };
 
@@ -240,7 +240,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
             <div key={s.id} className="team-label" data-tour={si === 0 ? 'team' : undefined} style={{ left: s.x + (right ? 72 : -72), top: s.y - 34, transform: right ? 'none' : 'translateX(-100%)', textAlign: right ? 'left' : 'right', opacity: focus ? 0 : dim ? 0.15 : 1, pointerEvents: focus ? 'none' : undefined }}>
               <div className="team-name" style={{ color: t.color }}>{t.name.toUpperCase()}</div>
               <div className="team-sub">{chief ? `Chief · ${chief.name}` : 'sem Chief'} · {count}</div>
-              <button className="team-add" title={`Novo agente em ${t.name}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => setUi({ newAgent: { teamId: t.id } })}><Icon name="plus" size={11} stroke={2} /></button>
+              <button className="team-add" title={`New agent in ${t.name}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => setUi({ newAgent: { teamId: t.id } })}><Icon name="plus" size={11} stroke={2} /></button>
             </div>
           );
         })}
@@ -259,16 +259,16 @@ export function MapView({ rightInset }: { rightInset: number }) {
           return (
             <div key={a.id} className={`node ${isFocus ? 'focused' : ''}`} style={{ left: p.x, top: p.y, opacity: dim ? 0.1 : 1, zIndex: isFocus ? 5 : 2 }}>
               <div className="node-glow" style={{ background: `radial-gradient(circle at 50% 50%, ${a.color}${st === 'work' || st === 'talk' ? '30' : '18'}, transparent 62%)` }} />
-              <div className="node-hit" data-tour={tourMark} style={{ width: size, height: size }} onPointerDown={(e) => onDown(e, a.id)} role="button" tabIndex={0} aria-label={`Abrir ${a.name}`} onKeyDown={(e) => e.key === 'Enter' && openAgent(a.id)}>
+              <div className="node-hit" data-tour={tourMark} style={{ width: size, height: size }} onPointerDown={(e) => onDown(e, a.id)} role="button" tabIndex={0} aria-label={`Open ${a.name}`} onKeyDown={(e) => e.key === 'Enter' && openAgent(a.id)}>
                 <Face id={a.id} shape={a.shape} state={st} color={a.color} size={size} chief={!!n?.chief} />
               </div>
               {!isFocus && (
                 <div className="node-label">
                   <b style={{ color: a.central ? 'var(--c-text)' : a.color }}>{a.name}</b>
-                  <span style={{ color: STATE_COLOR[st] || 'var(--c-text-3)' }}>{l?.label || (a.central && !l?.runningThreads.length ? (agents.length > 1 ? 'tu · centro' : 'olá!') : STATE_TEXT[st])}</span>
+                  <span style={{ color: STATE_COLOR[st] || 'var(--c-text-3)' }}>{l?.label || (a.central && !l?.runningThreads.length ? (agents.length > 1 ? 'you · centre' : 'hi!') : STATE_TEXT[st])}</span>
                 </div>
               )}
-              {!!l?.pending && <span className="node-badge" title="Precisa de ti">{l.pending}</span>}
+              {!!l?.pending && <span className="node-badge" title="Needs you">{l.pending}</span>}
               {(onCall ? call!.line : l?.bubble) && (st === 'work' || st === 'talk') && !isFocus && (
                 <div className={`node-caption ${st}`} key={onCall ? call!.line : l?.bubble} style={{ ['--c' as string]: a.color }}>
                   <i className="cap-wave" aria-hidden="true"><b /><b /><b /></i><span>{onCall ? call!.line : l?.bubble}</span>
@@ -296,20 +296,20 @@ export function MapView({ rightInset }: { rightInset: number }) {
         />
       )}
 
-      {focus && <button className="back-link map-back" onPointerDown={(e) => e.stopPropagation()} onClick={closeFocus}><Icon name="back" size={14} /><span className="lbl">Mapa da equipa</span> <kbd>esc</kbd></button>}
+      {focus && <button className="back-link map-back" onPointerDown={(e) => e.stopPropagation()} onClick={closeFocus}><Icon name="back" size={14} /><span className="lbl">Team map</span> <kbd>esc</kbd></button>}
       <div className={`map-ctl ${focus ? "hide" : ""}`} onPointerDown={(e) => e.stopPropagation()}>
-        <button onClick={() => setLegend((v) => !v)} className={legend ? 'on' : ''}><Icon name="info" size={14} /><span className="lbl">Legenda</span></button>
+        <button onClick={() => setLegend((v) => !v)} className={legend ? 'on' : ''}><Icon name="info" size={14} /><span className="lbl">Legend</span></button>
         <i />
-        <button onClick={() => zoomBy(1 / 1.2)} aria-label="Afastar"><Icon name="zoomOut" size={14} /></button>
-        <button onClick={() => zoomBy(1.2)} aria-label="Aproximar"><Icon name="zoomIn" size={14} /></button>
-        <button onClick={fit} title="Enquadrar tudo"><Icon name="fit" size={14} /><span className="lbl">Enquadrar</span></button>
+        <button onClick={() => zoomBy(1 / 1.2)} aria-label="Zoom out"><Icon name="zoomOut" size={14} /></button>
+        <button onClick={() => zoomBy(1.2)} aria-label="Zoom in"><Icon name="zoomIn" size={14} /></button>
+        <button onClick={fit} title="Fit everything"><Icon name="fit" size={14} /><span className="lbl">Fit</span></button>
         {legend && (
           <div className="legend">
             {(['work', 'ask', 'happy', 'stalled', 'idle'] as FaceState[]).map((s) => (
               <div key={s}><i style={{ background: STATE_COLOR[s] || '#726c61', boxShadow: `0 0 8px ${STATE_COLOR[s] || 'transparent'}` }} />{STATE_TEXT[s]}</div>
             ))}
-            <div><Icon name="crown" size={12} />Chief da equipa</div>
-            <div><span className="legend-dot" />riscos de luz: trabalho a passar entre agentes</div>
+            <div><Icon name="crown" size={12} />Team chief</div>
+            <div><span className="legend-dot" />streaks of light: work passing between agents</div>
           </div>
         )}
       </div>

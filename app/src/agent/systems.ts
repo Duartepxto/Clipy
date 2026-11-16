@@ -39,19 +39,19 @@ export function agentSystems(a: Agent, s: State, f: Facts): AgentSystem[] {
   const unseen = shown.filter((x) => !s.ui.seen[x.id]).length;
   const busy = !!l?.runningThreads.length;
   const nextR = routines.find((r) => r.enabled);
-  const level = { ask: 'Pede tudo', edits: 'Edita sozinho', auto: 'Autónomo' }[a.approvals];
+  const level = { ask: 'Asks first', edits: 'Edits alone', auto: 'Autonomous' }[a.approvals];
   const apps = (a.mcpServers?.length || 0) + 1;
   return [
-    { key: 'profile', icon: 'users', label: 'Perfil', value: a.central ? 'Agente central' : team ? `${team.chiefId === a.id ? 'Chief' : short(a.role, 14)} · ${team.name}` : short(a.role), status: short(a.tagline || 'ficha, voz e histórico', 26) },
-    { key: 'engine', icon: 'cpu', label: 'Engine', value: `${eng?.name || a.engine} · ${short(model, 14)}`, status: !eng?.installed ? 'não instalado' : busy ? 'a pensar' : l?.context ? `${k(l.context.used)} de ${k(l.context.size)}` : 'pronto', tone: !eng?.installed ? 'bad' : undefined },
-    { key: 'computer', icon: 'screen', label: 'Computador', value: a.web === false ? 'Este PC · sem web' : 'Este PC · com web', status: short(a.cwd.split(/[\\/]/).slice(-2).join('/'), 24) },
-    { key: 'apps', icon: 'sliders', label: 'Apps', value: `${apps} ${apps === 1 ? 'app' : 'apps'}${f.skills ? ` · ${f.skills} skills` : ''}`, status: 'MCP e skills' },
-    { key: 'approvals', icon: 'shield', label: 'Aprovações', value: level, status: l?.pending ? `${l.pending} à tua espera` : 'nada pendente', tone: l?.pending ? 'warn' : a.approvals === 'auto' ? 'bad' : undefined },
-    { key: 'routines', icon: 'clock', label: 'Rotinas', value: routines.length ? `${routines.filter((r) => r.enabled).length} ativas` : 'nenhuma', status: nextR ? (nextR.schedule.kind === 'daily' ? `próxima às ${nextR.schedule.time}` : nextR.schedule.kind === 'once' ? 'uma vez, agendada' : `a cada ${nextR.schedule.minutes} min`) : 'trabalho sozinho' },
-    { key: 'memory', icon: 'read', label: 'Memória', value: a.engine === 'opencode' ? 'AGENTS.md' : 'CLAUDE.md', status: f.memoryLines === undefined ? 'notas que lê sempre' : f.memoryLines ? `${f.memoryLines} linhas` : 'vazia' },
-    { key: 'activity', icon: 'clipboard', label: 'Atividade', value: busy ? 'A trabalhar' : l?.state === 'stalled' ? 'Parou com erro' : threads.length ? `${threads.length} ${threads.length === 1 ? 'conversa' : 'conversas'}` : 'Livre', status: unseen ? `${unseen} por ver` : f.weekTurns ? `${f.weekTurns} respostas na semana` : 'conversas e o que mostrou', tone: l?.state === 'stalled' ? 'bad' : unseen ? 'warn' : busy ? 'good' : undefined },
+    { key: 'profile', icon: 'users', label: 'Profile', value: a.central ? 'Central agent' : team ? `${team.chiefId === a.id ? 'Chief' : short(a.role, 14)} · ${team.name}` : short(a.role), status: short(a.tagline || 'details, voice and history', 26) },
+    { key: 'engine', icon: 'cpu', label: 'Engine', value: `${eng?.name || a.engine} · ${short(model, 14)}`, status: !eng?.installed ? 'not installed' : busy ? 'thinking' : l?.context ? `${k(l.context.used)} of ${k(l.context.size)}` : 'ready', tone: !eng?.installed ? 'bad' : undefined },
+    { key: 'computer', icon: 'screen', label: 'Computer', value: a.web === false ? 'This PC · no web' : 'This PC · with web', status: short(a.cwd.split(/[\\/]/).slice(-2).join('/'), 24) },
+    { key: 'apps', icon: 'sliders', label: 'Apps', value: `${apps} ${apps === 1 ? 'app' : 'apps'}${f.skills ? ` · ${f.skills} skills` : ''}`, status: 'MCP and skills' },
+    { key: 'approvals', icon: 'shield', label: 'Approvals', value: level, status: l?.pending ? `${l.pending} waiting for you` : 'nothing pending', tone: l?.pending ? 'warn' : a.approvals === 'auto' ? 'bad' : undefined },
+    { key: 'routines', icon: 'clock', label: 'Routines', value: routines.length ? `${routines.filter((r) => r.enabled).length} active` : 'none', status: nextR ? (nextR.schedule.kind === 'daily' ? `next at ${nextR.schedule.time}` : nextR.schedule.kind === 'once' ? 'once, scheduled' : `every ${nextR.schedule.minutes} min`) : 'work on its own' },
+    { key: 'memory', icon: 'read', label: 'Memory', value: a.engine === 'opencode' ? 'AGENTS.md' : 'CLAUDE.md', status: f.memoryLines === undefined ? 'notes it always reads' : f.memoryLines ? `${f.memoryLines} lines` : 'empty' },
+    { key: 'activity', icon: 'clipboard', label: 'Activity', value: busy ? 'Working' : l?.state === 'stalled' ? 'Stopped with an error' : threads.length ? `${threads.length} ${threads.length === 1 ? 'conversation' : 'conversations'}` : 'Free', status: unseen ? `${unseen} unseen` : f.weekTurns ? `${f.weekTurns} replies this week` : 'conversations and what it showed', tone: l?.state === 'stalled' ? 'bad' : unseen ? 'warn' : busy ? 'good' : undefined },
     ...(a.central ? [
-      { key: 'settings', icon: 'gear', label: 'Definições', value: 'Tu e a app', status: 'engines, chaves, aspeto…', global: true },
+      { key: 'settings', icon: 'gear', label: 'Settings', value: 'You and the app', status: 'engines, keys, look…', global: true },
     ] as AgentSystem[] : []),
   ];
 }
@@ -59,20 +59,20 @@ export function agentSystems(a: Agent, s: State, f: Facts): AgentSystem[] {
 /** As definições, à volta do Clipy quando abres a roda (como o "You" do Orbit). */
 export const SETTINGS_KEYS = ['rotinas', 'engines', 'chaves', 'telemovel', 'aparencia', 'chat', 'agentes', 'uso', 'dados', 'sobre'] as const;
 export type SettingsKey = typeof SETTINGS_KEYS[number];
-const THEME_NAME: Record<string, string> = { brasa: 'Brasa', noite: 'Noite estrelada', 'por-do-sol': 'Pôr do sol', aurora: 'Aurora', oceano: 'Oceano' };
+const THEME_NAME: Record<string, string> = { brasa: 'Ember', noite: 'Starry night', 'por-do-sol': 'Sunset', aurora: 'Aurora', oceano: 'Ocean' };
 export function settingsSystems(s: State): AgentSystem[] {
   const ready = s.engines.filter((e) => e.installed && e.signedIn !== false).length;
   const keys = Object.values(s.settings.keys).filter(Boolean).length;
   return [
-    { key: 'rotinas', icon: 'clock', label: 'Rotinas', value: s.routines.length ? `${s.routines.filter((r) => r.enabled).length} ligadas` : 'Nenhuma', status: 'trabalho agendado' },
-    { key: 'engines', icon: 'cpu', label: 'Engines', value: `${ready} de ${s.engines.length} prontas`, status: s.engines.map((e) => e.name).join(' · '), tone: ready ? undefined : 'warn' },
-    { key: 'chaves', icon: 'key', label: 'Chaves', value: keys ? `${keys} ${keys === 1 ? 'chave' : 'chaves'}` : 'Nenhuma', status: 'APIs e ditado' },
-    { key: 'telemovel', icon: 'phone', label: 'Telemóvel', value: s.settings.phoneAccess ? 'Acesso ligado' : 'Desligado', status: 'Android e navegador' },
-    { key: 'aparencia', icon: 'sparkle', label: 'Aparência', value: THEME_NAME[s.settings.theme] || s.settings.theme, status: `${s.settings.fontSize}px${s.settings.reduceMotion ? ' · sem movimento' : ''}` },
-    { key: 'chat', icon: 'chat', label: 'Chat e avisos', value: s.settings.notifications ? 'Avisos ligados' : 'Sem avisos', status: s.settings.sendKey === 'enter' ? 'Enter envia' : 'Ctrl Enter envia' },
-    { key: 'agentes', icon: 'sliders', label: 'Agentes', value: `${s.settings.parallelThreads} em paralelo`, status: `novos no ${s.engines.find((e) => e.id === s.settings.defaultEngine)?.name || s.settings.defaultEngine}` },
-    { key: 'uso', icon: 'gauge', label: 'Uso', value: 'Últimos 7 dias', status: 'por agente' },
-    { key: 'dados', icon: 'folder', label: 'Dados', value: 'No teu computador', status: 'cópias e registo' },
-    { key: 'sobre', icon: 'info', label: 'Sobre', value: `Clipy v${s.host.version}`, status: 'atalhos e tour' },
+    { key: 'rotinas', icon: 'clock', label: 'Routines', value: s.routines.length ? `${s.routines.filter((r) => r.enabled).length} on` : 'None', status: 'scheduled work' },
+    { key: 'engines', icon: 'cpu', label: 'Engines', value: `${ready} of ${s.engines.length} ready`, status: s.engines.map((e) => e.name).join(' · '), tone: ready ? undefined : 'warn' },
+    { key: 'chaves', icon: 'key', label: 'Keys', value: keys ? `${keys} ${keys === 1 ? 'key' : 'keys'}` : 'None', status: 'APIs and dictation' },
+    { key: 'telemovel', icon: 'phone', label: 'Phone', value: s.settings.phoneAccess ? 'Access on' : 'Off', status: 'Android and browser' },
+    { key: 'aparencia', icon: 'sparkle', label: 'Appearance', value: THEME_NAME[s.settings.theme] || s.settings.theme, status: `${s.settings.fontSize}px${s.settings.reduceMotion ? ' · no motion' : ''}` },
+    { key: 'chat', icon: 'chat', label: 'Chat & alerts', value: s.settings.notifications ? 'Alerts on' : 'No alerts', status: s.settings.sendKey === 'enter' ? 'Enter sends' : 'Ctrl Enter sends' },
+    { key: 'agentes', icon: 'sliders', label: 'Agents', value: `${s.settings.parallelThreads} in parallel`, status: `new ones on ${s.engines.find((e) => e.id === s.settings.defaultEngine)?.name || s.settings.defaultEngine}` },
+    { key: 'uso', icon: 'gauge', label: 'Usage', value: 'Last 7 days', status: 'by agent' },
+    { key: 'dados', icon: 'folder', label: 'Data', value: 'On your computer', status: 'backups and log' },
+    { key: 'sobre', icon: 'info', label: 'About', value: `Clipy v${s.host.version}`, status: 'shortcuts and tour' },
   ];
 }

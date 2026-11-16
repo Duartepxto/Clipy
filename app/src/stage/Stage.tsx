@@ -9,7 +9,7 @@ import { setUi, useStore } from '../store.ts';
 /** O palco: o que um agente te mostra, ao lado da coluna, à escala real. */
 export function Stage({ artifact, agent }: { artifact: Artifact; agent: Agent }) {
   const st = useStore((s) => s.live[agent.id]?.state || 'idle');
-  const kind = artifact.kind === 'screen' ? 'ecrã' : artifact.kind === 'url' ? 'web' : (artifact.path?.split('.').pop() || 'ficheiro').toLowerCase();
+  const kind = artifact.kind === 'screen' ? 'screen' : artifact.kind === 'url' ? 'web' : (artifact.path?.split('.').pop() || 'file').toLowerCase();
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setUi({ stage: null }); } };
     window.addEventListener('keydown', k, true);
@@ -19,13 +19,13 @@ export function Stage({ artifact, agent }: { artifact: Artifact; agent: Agent })
     <section className="stage">
       <div className="stage-head">
         <Face shape={agent.shape} color={agent.color} size={28} state={st} />
-        <span className="stage-who"><b style={{ color: agent.color }}>{agent.name}</b> está a mostrar-te</span>
+        <span className="stage-who"><b style={{ color: agent.color }}>{agent.name}</b> is showing you</span>
         <span className="chip">{artifact.title}<em>{kind}</em></span>
         <span className="grow" />
-        {artifact.path && isDesktop && <button className="icon-btn" title="Mostrar na pasta" onClick={() => revealPath(artifact.path!)}><Icon name="folder" size={15} /></button>}
-        {artifact.path && isDesktop && <button className="icon-btn" title="Abrir com a app predefinida" onClick={() => openPath(artifact.path!)}><Icon name="external" size={15} /></button>}
-        {artifact.url && <button className="icon-btn" title="Abrir no browser" onClick={() => openExternal(artifact.url!)}><Icon name="external" size={15} /></button>}
-        <button className="btn sm" onClick={() => setUi({ stage: null })}>Voltar ao mapa <kbd>esc</kbd></button>
+        {artifact.path && isDesktop && <button className="icon-btn" title="Show in folder" onClick={() => revealPath(artifact.path!)}><Icon name="folder" size={15} /></button>}
+        {artifact.path && isDesktop && <button className="icon-btn" title="Open with the default app" onClick={() => openPath(artifact.path!)}><Icon name="external" size={15} /></button>}
+        {artifact.url && <button className="icon-btn" title="Open in the browser" onClick={() => openExternal(artifact.url!)}><Icon name="external" size={15} /></button>}
+        <button className="btn sm" onClick={() => setUi({ stage: null })}>Back to the map <kbd>esc</kbd></button>
       </div>
       {artifact.note && <div className="stage-note">{artifact.note}</div>}
       <div className="stage-body"><Viewer artifact={artifact} /></div>
@@ -48,7 +48,7 @@ function Viewer({ artifact }: { artifact: Artifact }) {
 
 function TextView({ src, markdown, name }: { src: string; markdown: boolean; name: string }) {
   const [text, setText] = useState<string | null>(null);
-  useEffect(() => { void fetch(src).then((r) => r.text()).then(setText).catch(() => setText('(não consegui ler o ficheiro)')); }, [src]);
+  useEffect(() => { void fetch(src).then((r) => r.text()).then(setText).catch(() => setText('(couldn’t read the file)')); }, [src]);
   if (text === null) return <div className="loading">A abrir…</div>;
   if (markdown) return <div className="doc-view"><Markdown text={text} /></div>;
   const lang = name.split('.').pop();
@@ -65,17 +65,17 @@ function ScreenView() {
     if (!on) return;
     navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false })
       .then((s) => { stream = s; if (v.current) v.current.srcObject = s; })
-      .catch((e) => { setErr(e.message || 'Sem permissão para ver o ecrã'); setOn(false); });
+      .catch((e) => { setErr(e.message || 'No permission to see the screen'); setOn(false); });
     return () => stream?.getTracks().forEach((t) => t.stop());
   }, [on]);
   if (!on) {
     return (
       <div className="screen-gate">
         <Icon name="screen" size={36} />
-        <h3>Ver o ecrã ao vivo</h3>
-        <p>O agente quer mostrar-te o ecrã do computador onde está a trabalhar. Nada é gravado nem sai do teu PC.</p>
+        <h3>See the screen live</h3>
+        <p>The agent wants to show you the screen of the computer it’s working on. Nothing is recorded or leaves your PC.</p>
         {err && <p className="err">{err}</p>}
-        <button className="btn primary" onClick={() => { setErr(null); setOn(true); }}>Mostrar ecrã</button>
+        <button className="btn primary" onClick={() => { setErr(null); setOn(true); }}>Show screen</button>
       </div>
     );
   }

@@ -30,7 +30,7 @@ export interface CallAdapter {
 
 type Pend = Extract<Item, { kind: 'approval' | 'question' }>;
 const norm = (t: string) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
-const ORD = ['A primeira', 'A segunda', 'A terceira', 'A quarta'];
+const ORD = ['First', 'Second', 'Third', 'Fourth'];
 
 export class CallController {
   info: CallInfo;
@@ -57,7 +57,7 @@ export class CallController {
     if (!agent) return;
     this.a.onChange(this.info);
     this.eng = new VoiceCall({
-      lang: this.a.lang || 'pt-PT', voiceName: agent.voice,
+      lang: this.a.lang || 'en-US', voiceName: agent.voice,
       send: (t) => this.say(t),
       transcribe: this.a.transcribe,
       onState: (state, detail) => this.patch({ state, detail, how: this.eng?.how ?? null }),
@@ -92,15 +92,15 @@ export class CallController {
         const yn = parseYesNo(text);
         if (yn) {
           await this.a.approve(tid, p.id, yn === 'yes' ? 'allow' : yn === 'no' ? 'deny' : 'always');
-          this.eng?.say(yn === 'no' ? 'Está bem, recusei.' : yn === 'always' ? 'Feito, e fica sempre permitido.' : 'Feito.');
+          this.eng?.say(yn === 'no' ? 'Okay, denied.' : yn === 'always' ? 'Done, and it’s always allowed now.' : 'Done.');
           return;
         }
       } else {
         const n = norm(text);
-        const idx = /\b(primeir|um)\b/.test(n) ? 0 : /\b(segund|dois)/.test(n) ? 1 : /\b(terceir|tres)/.test(n) ? 2 : -1;
+        const idx = /\b(first|one|primeir|um)\b/.test(n) ? 0 : /\b(second|two|segund|dois)/.test(n) ? 1 : /\b(third|three|terceir|tres)/.test(n) ? 2 : -1;
         const hit = p.options.find((o) => { const x = norm(o); return x && (n.includes(x) || x.includes(n)); }) ?? p.options[idx];
         await this.a.answer(tid, p.id, hit || text);
-        this.eng?.say('Anotado.');
+        this.eng?.say('Got it.');
         return;
       }
     }
@@ -119,9 +119,9 @@ export class CallController {
     const after = items.slice(u + 1);
     for (const it of after) {
       if (this.said.has(it.id)) continue;
-      if (it.kind === 'approval' && it.status === 'pending') { this.said.add(it.id); eng.say(`Preciso da tua aprovação: ${it.title.replace(/[`*]/g, '')}. Diz sim, não ou sempre.`); }
-      else if (it.kind === 'question' && it.status === 'pending') { this.said.add(it.id); eng.say(`${it.title} ${it.options.map((o, i) => `${ORD[i] || 'Outra'}: ${o}.`).join(' ')}`); }
-      else if (it.kind === 'notice' && it.tone === 'error') { this.said.add(it.id); eng.say('Houve um erro. Vê a conversa para saber mais.'); }
+      if (it.kind === 'approval' && it.status === 'pending') { this.said.add(it.id); eng.say(`I need your approval: ${it.title.replace(/[`*]/g, '')}. Say yes, no or always.`); }
+      else if (it.kind === 'question' && it.status === 'pending') { this.said.add(it.id); eng.say(`${it.title} ${it.options.map((o, i) => `${ORD[i] || 'Another'}: ${o}.`).join(' ')}`); }
+      else if (it.kind === 'notice' && it.tone === 'error') { this.said.add(it.id); eng.say('Something went wrong. Check the conversation for details.'); }
     }
     const texts = after.filter((x): x is Extract<Item, { kind: 'text' }> => x.kind === 'text' && !x.from && x.text.trim().length > 0);
     const last = texts[texts.length - 1];

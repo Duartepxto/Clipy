@@ -123,7 +123,7 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error((data as { error?: string }).error || `Erro ${r.status}`);
+  if (!r.ok) throw new Error((data as { error?: string }).error || `Error ${r.status}`);
   return data as T;
 }
 
@@ -175,7 +175,7 @@ function speakItem(threadId: string, item: Item) {
   const a = t && state.agents.find((x) => x.id === t.agentId);
   if (!a?.speak) return;
   spoken.add(item.id);
-  const u = new SpeechSynthesisUtterance(item.text.replace(/```[\s\S]*?```/g, ' (código) ').replace(/[*_#>`|]/g, '').slice(0, 1200));
+  const u = new SpeechSynthesisUtterance(item.text.replace(/```[\s\S]*?```/g, ' (code) ').replace(/[*_#>`|]/g, '').slice(0, 1200));
   const v = speechSynthesis.getVoices().find((x) => x.name === a.voice);
   if (v) { u.voice = v; u.lang = v.lang; }
   speechSynthesis.speak(u);
@@ -242,7 +242,7 @@ function notifyLive(agentId: string, l: Live) {
   if (document.hasFocus() || !state.settings.notifications || typeof Notification === 'undefined') return;
   const a = state.agents.find((x) => x.id === agentId);
   if (!a) return;
-  const body = l.state === 'ask' ? `${a.name} precisa de ti.` : l.state === 'happy' && before === 'work' || before === 'talk' && l.state === 'happy' ? `${a.name} terminou.` : l.state === 'stalled' ? `${a.name} parou com um erro.` : null;
+  const body = l.state === 'ask' ? `${a.name} needs you.` : l.state === 'happy' && before === 'work' || before === 'talk' && l.state === 'happy' ? `${a.name} is done.` : l.state === 'stalled' ? `${a.name} stopped with an error.` : null;
   if (!body) return;
   const show = () => { const n = new Notification('Clipy', { body, silent: l.state !== 'ask' }); n.onclick = () => { window.focus(); openAgent(agentId); }; };
   if (Notification.permission === 'granted') show();
@@ -256,7 +256,7 @@ function lookAt(art: { id: string; agentId: string; title: string }) {
   setUi({ look: art.id });
   if (state.settings.sounds) chime();
   if (document.hasFocus() || !state.settings.notifications || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-  const n = new Notification('Clipy', { body: `${a?.name || 'Um agente'} quer que vejas: ${art.title}` });
+  const n = new Notification('Clipy', { body: `${a?.name || 'An agent'} wants you to see: ${art.title}` });
   n.onclick = () => { window.focus(); showArtifact(art.id); };
 }
 

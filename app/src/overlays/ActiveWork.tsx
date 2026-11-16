@@ -24,20 +24,20 @@ export function ActiveWork() {
   const asking = rows.filter((r) => r.l?.state === 'ask').length;
   return (
     <div className="aw" ref={ref}>
-      <button className={`aw-pill ${asking ? 'ask' : ''} ${open ? 'on' : ''}`} onClick={() => setOpen((v) => !v)} title="Conversas a trabalhar">
+      <button className={`aw-pill ${asking ? 'ask' : ''} ${open ? 'on' : ''}`} onClick={() => setOpen((v) => !v)} title="Conversations at work">
         <span className="aw-faces">{rows.slice(0, 3).map((r) => <i key={r.tid} style={{ background: r.a.color }} />)}</span>
-        {rows.length} a trabalhar{asking ? ` · ${asking} à espera` : ''}
+        {rows.length} working{asking ? ` · ${asking} waiting` : ''}
       </button>
       {open && (
-        <div className="aw-pop" role="dialog" aria-label="A trabalhar agora">
-          <span className="aw-h">A trabalhar agora</span>
+        <div className="aw-pop" role="dialog" aria-label="Working now">
+          <span className="aw-h">Working now</span>
           {rows.map(({ a, tid, t, l }) => (
             <div key={tid} className="aw-row">
               <button className="aw-main" onClick={() => { openAgent(a.id); setThread(a.id, tid); setOpen(false); }}>
                 <Face shape={a.shape} color={a.color} size={30} state={l?.state || 'work'} />
-                <span><b>{a.name}<em> · {l?.state === 'ask' ? 'precisa de ti' : l?.label || l?.bubble || 'a trabalhar…'}</em></b><small>{t?.title || 'conversa'}</small></span>
+                <span><b>{a.name}<em> · {l?.state === 'ask' ? 'needs you' : l?.label || l?.bubble || 'working…'}</em></b><small>{t?.title || 'conversation'}</small></span>
               </button>
-              <button className="aw-stop" title="Parar" onClick={() => void api('POST', `/api/threads/${tid}/stop`)}><Icon name="stopCircle" size={15} /></button>
+              <button className="aw-stop" title="Stop" onClick={() => void api('POST', `/api/threads/${tid}/stop`)}><Icon name="stopCircle" size={15} /></button>
             </div>
           ))}
         </div>

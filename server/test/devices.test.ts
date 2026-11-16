@@ -12,7 +12,7 @@ test('um código serve uma vez e dá uma chave que autentica', () => {
   const { token, device } = d.claimPairing(d.formatCode(code).toLowerCase(), 'Pixel de Teste', 'a');
   assert.equal(device.name, 'Pixel de Teste');
   assert.equal(d.authenticate(token)?.id, device.id);
-  assert.throws(() => d.claimPairing(code, 'x', 'a'), /inválido/);
+  assert.throws(() => d.claimPairing(code, 'x', 'a'), /Invalid/);
 });
 
 test('chaves falsas ou vazias não autenticam', () => {
@@ -30,8 +30,8 @@ test('revogar um aparelho apaga a chave', () => {
 });
 
 test('travar tentativas seguidas com códigos errados', () => {
-  for (let i = 0; i < 6; i++) assert.throws(() => d.claimPairing('ERRADO00', 'x', 'atacante'), /inválido/);
-  assert.throws(() => d.claimPairing('ERRADO00', 'x', 'atacante'), /Demasiadas/);
+  for (let i = 0; i < 6; i++) assert.throws(() => d.claimPairing('ERRADO00', 'x', 'atacante'), /Invalid/);
+  assert.throws(() => d.claimPairing('ERRADO00', 'x', 'atacante'), /Too many/);
   // outro aparelho não é afetado
   const { code } = d.createPairingCode();
   assert.ok(d.claimPairing(code, 'ok', 'outro').token);

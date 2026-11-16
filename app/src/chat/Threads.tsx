@@ -8,11 +8,11 @@ import type { Panel } from '../store.ts';
 
 export function ago(t: number) {
   const s = (Date.now() - t) / 1000;
-  if (s < 60) return 'agora';
-  if (s < 3600) return `há ${Math.floor(s / 60)} min`;
-  if (s < 86400) return `há ${Math.floor(s / 3600)} h`;
-  if (s < 7 * 86400) return `há ${Math.floor(s / 86400)} d`;
-  return new Date(t).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' });
+  if (s < 60) return 'now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  if (s < 7 * 86400) return `${Math.floor(s / 86400)} d ago`;
+  return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
 const patchThread = (id: string, b: Partial<Thread>) => api('PATCH', `/api/threads/${id}`, b);
@@ -32,8 +32,8 @@ function useDismiss(open: boolean, close: () => void) {
 }
 
 function originText(t: Thread, agents: Agent[]) {
-  if (t.origin?.kind === 'routine') return 'rotina';
-  if (t.origin?.kind === 'agent') { const o = t.origin.agentId; return `de ${agents.find((a) => a.id === o)?.name || 'um colega'}`; }
+  if (t.origin?.kind === 'routine') return 'routine';
+  if (t.origin?.kind === 'agent') { const o = t.origin.agentId; return `from ${agents.find((a) => a.id === o)?.name || 'a teammate'}`; }
   return '';
 }
 
@@ -75,9 +75,9 @@ export function ThreadPicker({ agent, threadId, mine, onClose }: { agent: Agent;
     if (sure === t.id) {
       return (
         <div key={t.id} className="tp-row confirm">
-          <span>Apagar <b>{t.title}</b>? Os ficheiros que o agente criou ficam.</span>
-          <button className="btn sm" onClick={() => setSure(null)}>Não</button>
-          <button className="btn sm danger" onClick={() => void del(t)}>Apagar</button>
+          <span>Delete <b>{t.title}</b>? Files the agent made stay.</span>
+          <button className="btn sm" onClick={() => setSure(null)}>No</button>
+          <button className="btn sm danger" onClick={() => void del(t)}>Delete</button>
         </div>
       );
     }
@@ -86,29 +86,29 @@ export function ThreadPicker({ agent, threadId, mine, onClose }: { agent: Agent;
         <button className="tp-main" onClick={() => pick(t.id)}>
           <span className={`tp-dot ${run ? 'run' : ''}`} style={{ ['--c' as string]: agent.color }} />
           <span className="tp-title">{t.title}</span>
-          <span className="tp-meta">{[originText(t, agents), run ? 'a trabalhar' : ago(t.updatedAt)].filter(Boolean).join(' · ')}</span>
+          <span className="tp-meta">{[originText(t, agents), run ? 'working' : ago(t.updatedAt)].filter(Boolean).join(' · ')}</span>
         </button>
         <span className="tp-acts">
-          <button title={t.pinned ? 'Desafixar' : 'Fixar no topo'} onClick={() => void patchThread(t.id, { pinned: !t.pinned })}><Icon name="pin" size={13} /></button>
-          <button title="Mudar o nome" onClick={() => setEdit(t.id)}><Icon name="edit" size={13} /></button>
-          <button title={run ? 'Para-a primeiro' : 'Apagar'} disabled={run} onClick={() => setSure(t.id)}><Icon name="trash" size={13} /></button>
+          <button title={t.pinned ? 'Unpin' : 'Pin to top'} onClick={() => void patchThread(t.id, { pinned: !t.pinned })}><Icon name="pin" size={13} /></button>
+          <button title="Rename" onClick={() => setEdit(t.id)}><Icon name="edit" size={13} /></button>
+          <button title={run ? 'Stop it first' : 'Delete'} disabled={run} onClick={() => setSure(t.id)}><Icon name="trash" size={13} /></button>
         </span>
       </div>
     );
   };
 
   return (
-    <div className="thread-pop" ref={ref} role="dialog" aria-label={`Conversas com ${agent.name}`}>
+    <div className="thread-pop" ref={ref} role="dialog" aria-label={`Conversations with ${agent.name}`}>
       <div className="tp-head">
         <Icon name="search" size={14} />
-        <input placeholder={`Procurar nas ${mine.length} conversas`} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
-        <button className="btn sm" onClick={() => pick(null)}><Icon name="plus" size={13} /> Nova</button>
+        <input placeholder={`Search ${mine.length} conversations`} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+        <button className="btn sm" onClick={() => pick(null)}><Icon name="plus" size={13} /> New</button>
       </div>
       {err && <p className="tp-err">{err}</p>}
       <div className="tp-list">
-        {!!pinned.length && <><span className="tp-sec">Fixadas</span>{pinned.map(row)}</>}
-        {!!rest.length && <><span className="tp-sec">{pinned.length ? 'Recentes' : 'Conversas'}</span>{rest.map(row)}</>}
-        {!list.length && <p className="tp-empty">{q ? 'Nenhuma conversa com esse nome.' : 'Ainda não falaste com este agente.'}</p>}
+        {!!pinned.length && <><span className="tp-sec">Pinned</span>{pinned.map(row)}</>}
+        {!!rest.length && <><span className="tp-sec">{pinned.length ? 'Recent' : 'Conversations'}</span>{rest.map(row)}</>}
+        {!list.length && <p className="tp-empty">{q ? 'No conversation by that name.' : 'You haven’t talked to this agent yet.'}</p>}
       </div>
     </div>
   );
@@ -116,12 +116,12 @@ export function ThreadPicker({ agent, threadId, mine, onClose }: { agent: Agent;
 
 // ── exportar ──
 function toMarkdown(agent: Agent, t: Thread | undefined, items: Item[]) {
-  const out = [`# ${t?.title || `Conversa com ${agent.name}`}`, '', `_${agent.name} · ${new Date(t?.createdAt || Date.now()).toLocaleString('pt-PT')}_`, ''];
+  const out = [`# ${t?.title || `Conversation with ${agent.name}`}`, '', `_${agent.name} · ${new Date(t?.createdAt || Date.now()).toLocaleString('en-GB')}_`, ''];
   for (const it of items) {
-    if (it.kind === 'user') out.push(`**Tu:** ${it.text}`, '');
+    if (it.kind === 'user') out.push(`**You:** ${it.text}`, '');
     else if (it.kind === 'text' && it.text.trim()) out.push(`**${agent.name}:** ${it.text}`, '');
     else if (it.kind === 'tool') out.push(`> ${it.status === 'error' ? '✗' : '✓'} ${it.title}`, '');
-    else if (it.kind === 'approval') out.push(`> Pedido: ${it.title} (${it.status})`, '');
+    else if (it.kind === 'approval') out.push(`> Request: ${it.title} (${it.status})`, '');
     else if (it.kind === 'notice') out.push(`> ${it.text}`, '');
   }
   return out.join('\n');
@@ -133,7 +133,7 @@ function download(name: string, text: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
-const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 50) || 'conversa';
+const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 50) || 'conversation';
 
 // ── o menu "…" do chat ──
 type Entry = { icon: IconName; label: string; hint?: string; danger?: boolean; disabled?: boolean; run: () => void | Promise<void> } | 'sep' | { head: string };
@@ -148,30 +148,30 @@ export function ChatMenu({ agent, thread, running, onRename, onClose }: { agent:
   const md = async () => { if (!thread) return ''; await loadThread(thread.id); return toMarkdown(agent, thread, items || []); };
 
   const entries: Entry[] = [
-    { head: 'Conversa' },
-    { icon: 'edit', label: 'Mudar o nome', disabled: !thread, run: () => { onRename(); onClose(); } },
-    { icon: 'pin', label: thread?.pinned ? 'Desafixar' : 'Fixar no topo', disabled: !thread, run: async () => { await patchThread(thread!.id, { pinned: !thread!.pinned }); onClose(); } },
-    { icon: 'copy', label: 'Copiar a conversa', hint: 'Em Markdown', disabled: !items?.length, run: async () => { await navigator.clipboard.writeText(await md()); flash('Copiada'); } },
-    { icon: 'download', label: 'Exportar para ficheiro', disabled: !items?.length, run: async () => { download(`${slug(thread?.title || agent.name)}.md`, await md()); onClose(); } },
-    { icon: 'stopCircle', label: 'Parar o trabalho', disabled: !running, run: async () => { await api('POST', `/api/threads/${thread!.id}/stop`); onClose(); } },
-    { icon: 'archive', label: 'Arquivar', hint: 'Sai da lista; os dados ficam', disabled: !thread || running, run: async () => { await patchThread(thread!.id, { archived: true }); setThread(agent.id, null); onClose(); } },
-    { icon: 'trash', label: 'Apagar a conversa', danger: true, disabled: !thread || running, run: () => setSure(true) },
+    { head: 'Conversation' },
+    { icon: 'edit', label: 'Rename', disabled: !thread, run: () => { onRename(); onClose(); } },
+    { icon: 'pin', label: thread?.pinned ? 'Unpin' : 'Pin to top', disabled: !thread, run: async () => { await patchThread(thread!.id, { pinned: !thread!.pinned }); onClose(); } },
+    { icon: 'copy', label: 'Copy conversation', hint: 'As Markdown', disabled: !items?.length, run: async () => { await navigator.clipboard.writeText(await md()); flash('Copied'); } },
+    { icon: 'download', label: 'Export to file', disabled: !items?.length, run: async () => { download(`${slug(thread?.title || agent.name)}.md`, await md()); onClose(); } },
+    { icon: 'stopCircle', label: 'Stop working', disabled: !running, run: async () => { await api('POST', `/api/threads/${thread!.id}/stop`); onClose(); } },
+    { icon: 'archive', label: 'Archive', hint: 'Leaves the list; data stays', disabled: !thread || running, run: async () => { await patchThread(thread!.id, { archived: true }); setThread(agent.id, null); onClose(); } },
+    { icon: 'trash', label: 'Delete conversation', danger: true, disabled: !thread || running, run: () => setSure(true) },
     'sep',
     { head: agent.name },
-    { icon: 'user', label: 'Perfil', run: () => panel('profile') },
-    { icon: 'cpu', label: 'Engine e modelo', run: () => panel('engine') },
-    { icon: 'brain', label: 'Memória', run: () => panel('memory') },
-    { icon: 'shield', label: 'Aprovações', run: () => panel('approvals') },
-    { icon: 'activity', label: 'Atividade', run: () => panel('activity') },
+    { icon: 'user', label: 'Profile', run: () => panel('profile') },
+    { icon: 'cpu', label: 'Engine & model', run: () => panel('engine') },
+    { icon: 'brain', label: 'Memory', run: () => panel('memory') },
+    { icon: 'shield', label: 'Approvals', run: () => panel('approvals') },
+    { icon: 'activity', label: 'Activity', run: () => panel('activity') },
   ];
 
   if (sure && thread) {
     return (
       <div className="chat-menu" ref={ref} role="dialog">
-        <p className="cm-sure">Apagar <b>{thread.title}</b>? A transcrição desaparece; os ficheiros que {agent.name} criou ficam.</p>
+        <p className="cm-sure">Delete <b>{thread.title}</b>? The transcript goes; files {agent.name} made stay.</p>
         <div className="cm-sure-b">
-          <button className="btn sm" onClick={() => setSure(false)}>Cancelar</button>
-          <button className="btn sm danger" onClick={async () => { await api('DELETE', `/api/threads/${thread.id}`); setThread(agent.id, null); onClose(); }}>Apagar</button>
+          <button className="btn sm" onClick={() => setSure(false)}>Cancel</button>
+          <button className="btn sm danger" onClick={async () => { await api('DELETE', `/api/threads/${thread.id}`); setThread(agent.id, null); onClose(); }}>Delete</button>
         </div>
       </div>
     );
@@ -202,7 +202,7 @@ export function OtherActivity({ agent, threadId, mine }: { agent: Agent; threadI
   return (
     <button className="other-act" style={{ ['--c' as string]: agent.color }} onClick={() => setThread(agent.id, t.id)}>
       <i className="tp-dot run" />
-      <span>{others.length > 1 ? `${others.length} outras conversas a trabalhar` : <>A trabalhar em <b>{t.title}</b></>}</span>
+      <span>{others.length > 1 ? `${others.length} other conversations working` : <>Working on <b>{t.title}</b></>}</span>
       <Icon name="arrowRight" size={13} />
     </button>
   );

@@ -9,11 +9,11 @@ export function startEngine(engine: EngineId, o: EngineOptions): EngineSession {
 }
 
 const CLAUDE_MODELS = [
-  { id: 'default', name: 'Predefinido da conta' },
-  { id: 'opus', name: 'Opus (mais capaz)' },
-  { id: 'sonnet', name: 'Sonnet (equilibrado)' },
-  { id: 'haiku', name: 'Haiku (rápido)' },
-  { id: 'opus[1m]', name: 'Opus · contexto 1M' },
+  { id: 'default', name: 'Account default' },
+  { id: 'opus', name: 'Opus (most capable)' },
+  { id: 'sonnet', name: 'Sonnet (balanced)' },
+  { id: 'haiku', name: 'Haiku (fast)' },
+  { id: 'opus[1m]', name: 'Opus · 1M context' },
 ];
 
 let cache: EngineInfo[] | null = null;
@@ -44,7 +44,7 @@ export async function detectEngines(force = false): Promise<EngineInfo[]> {
     {
       id: 'opencode', name: 'OpenCode',
       installed: opencode?.code === 0, version: opencode?.code === 0 ? opencode.out.trim().replace(/^opencode\s*v?/i, '') : null,
-      models: [{ id: 'default', name: 'Predefinido do OpenCode' }, ...ocModels], defaultModel: 'default',
+      models: [{ id: 'default', name: 'OpenCode default' }, ...ocModels], defaultModel: 'default',
       signInHint: 'Abre um terminal e corre `opencode auth login`. Os modelos gratuitos funcionam sem conta.', signedIn: opencode?.code === 0 ? true : null,
     },
   ];

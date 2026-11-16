@@ -17,13 +17,13 @@ const I = {
 const fileName = (a: Artifact) => a.path?.split(/[\\/]/).pop() || '';
 export const rawSrc = (a: Artifact) => `./api/artifacts/${a.id}/raw/${encodeURIComponent(fileName(a))}?token=${encodeURIComponent(token() || '')}`;
 const isImg = (a: Artifact) => a.kind === 'file' && (/^image\//.test(a.mime || '') || /\.(png|jpe?g|gif|webp|svg)$/i.test(a.path || ''));
-const kindOf = (a: Artifact) => (a.kind === 'screen' ? 'ecrã ao vivo' : a.kind === 'url' ? 'página' : (fileName(a).split('.').pop() || 'ficheiro').toUpperCase());
+const kindOf = (a: Artifact) => (a.kind === 'screen' ? 'live screen' : a.kind === 'url' ? 'page' : (fileName(a).split('.').pop() || 'file').toUpperCase());
 const when = (t: number) => {
   const s = (Date.now() - t) / 1000;
-  if (s < 60) return 'agora';
-  if (s < 3600) return `há ${Math.floor(s / 60)} min`;
-  if (s < 86400) return `há ${Math.floor(s / 3600)} h`;
-  return new Date(t).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' });
+  if (s < 60) return 'now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 };
 
 /** Abre um artefacto: ficheiro no visualizador, página no navegador, ecrã ao vivo. */
@@ -43,9 +43,9 @@ export function Viewer({ art, onClose }: { art: Artifact; onClose: () => void })
   return (
     <div className="sheet" role="dialog" aria-label={art.title}>
       <header className="bar">
-        <button className="back" onClick={onClose} aria-label="Fechar"><Icon d={I.x} size={22} /></button>
+        <button className="back" onClick={onClose} aria-label="Close"><Icon d={I.x} size={22} /></button>
         <div className="bar-t"><b>{art.title}</b><span>{fileName(art)}</span></div>
-        <a className="icon-btn" href={src} target="_blank" rel="noreferrer" aria-label="Abrir à parte"><Icon d="M14 4h6v6 M20 4l-9 9 M18 14v6H4V6h6" size={19} /></a>
+        <a className="icon-btn" href={src} target="_blank" rel="noreferrer" aria-label="Open separately"><Icon d="M14 4h6v6 M20 4l-9 9 M18 14v6H4V6h6" size={19} /></a>
       </header>
       <div className={`viewer ${isImg(art) ? 'img' : ''}`}>{isImg(art) ? <img src={src} alt={art.title} /> : <iframe title={art.title} src={src} sandbox="allow-scripts" />}</div>
     </div>
@@ -64,16 +64,16 @@ export function Shown() {
   const shown = who === 'all' ? list : list.filter((a) => a.agentId === who);
   return (
     <div className="screen tabpage">
-      <header className="bar"><BackBtn /><div className="bar-t"><b>Mostrado</b><span>o que os agentes te quiseram mostrar</span></div></header>
+      <header className="bar"><BackBtn /><div className="bar-t"><b>Shown</b><span>what your agents wanted to show you</span></div></header>
       <div className="scroll pad">
         <button className="live-card" onClick={() => open({ kind: 'screen' })}>
           <span className="lc-ic"><Icon d={I.screen} size={22} /></span>
-          <span className="lc-t"><b>Ecrã do computador</b><span>Vê ao vivo o que os agentes estão a fazer</span></span>
+          <span className="lc-t"><b>Computer screen</b><span>Watch what your agents are doing, live</span></span>
           <i className="lc-dot" />
         </button>
         {people.length > 1 && (
           <div className="chips" role="tablist">
-            <button className={who === 'all' ? 'on' : ''} onClick={() => setWho('all')}>Todos <em>{list.length}</em></button>
+            <button className={who === 'all' ? 'on' : ''} onClick={() => setWho('all')}>All <em>{list.length}</em></button>
             {people.map((a) => (
               <button key={a.id} className={who === a.id ? 'on' : ''} onClick={() => setWho(a.id)} style={{ ['--c' as string]: a.color }}>
                 <i />{a.name} <em>{list.filter((x) => x.agentId === a.id).length}</em>
@@ -84,7 +84,7 @@ export function Shown() {
         {!shown.length && (
           <div className="shown-empty">
             <Face shape="clip" color="#f1e7d0" size={72} state="idle" />
-            <p>Ainda ninguém te mostrou nada. Quando um agente acabar um trabalho e o quiser mostrar (um ficheiro, uma imagem, uma página), aparece aqui.</p>
+            <p>Nothing shown yet. When an agent finishes something and wants to show you (a file, an image, a page), it appears here.</p>
           </div>
         )}
         <div className="shown-grid">
@@ -102,7 +102,7 @@ function Tile({ art, agent, onOpen, i }: { art: Artifact; agent: Agent | null; o
     <button className={`tile ${img ? 'has-img' : ''}`} onClick={onOpen} style={{ animationDelay: `${Math.min(i, 12) * 30}ms`, ['--c' as string]: agent?.color || '#999' }}>
       <span className="tile-pic">
         {img ? <img src={rawSrc(art)} alt="" loading="lazy" /> : <span className="tile-ic"><Icon d={art.kind === 'url' ? I.globe : I.file} size={26} /><em>{kindOf(art)}</em></span>}
-        {art.look && <i className="tile-look">para ti</i>}
+        {art.look && <i className="tile-look">for you</i>}
       </span>
       <span className="tile-t"><b>{art.title}</b><span>{agent?.name || 'Agente'} · {when(art.createdAt)}</span></span>
     </button>
@@ -130,14 +130,14 @@ export function ScreenLive() {
         if (document.hidden) { await new Promise((r) => setTimeout(r, 800)); continue; }
         try {
           const r = await fetch('./p/screen', { headers: { Authorization: `Bearer ${token() || ''}` }, cache: 'no-store' });
-          if (!r.ok) { const j = await r.json().catch(() => ({})); setErr(j.error || 'Não consegui ver o ecrã.'); await new Promise((x) => setTimeout(x, 4000)); continue; }
+          if (!r.ok) { const j = await r.json().catch(() => ({})); setErr(j.error || 'Couldn’t see the screen.'); await new Promise((x) => setTimeout(x, 4000)); continue; }
           const url = URL.createObjectURL(await r.blob());
           if (!on) { URL.revokeObjectURL(url); break; }
           if (urlRef.current) URL.revokeObjectURL(urlRef.current);
           urlRef.current = url;
           setSrc(url); setErr(null);
           n++; setFps(n / ((performance.now() - t0) / 1000));
-        } catch { setErr('Sem ligação ao computador.'); await new Promise((x) => setTimeout(x, 3000)); }
+        } catch { setErr('No connection to your computer.'); await new Promise((x) => setTimeout(x, 3000)); }
         await new Promise((x) => setTimeout(x, 350));
       }
     })();
@@ -148,25 +148,25 @@ export function ScreenLive() {
     <div className="screen screen-live">
       <header className="bar">
         <BackBtn />
-        <div className="bar-t"><b>Ecrã do computador</b><span>{err ? 'parado' : paused ? 'em pausa' : src ? `ao vivo · ${fps.toFixed(1)} imagens/s` : 'a ligar…'}</span></div>
-        <button className="icon-btn" onClick={() => setZoom((z) => !z)} aria-label={zoom ? 'Ajustar ao ecrã' : 'Tamanho real'}><Icon d={I.fit} size={19} /></button>
+        <div className="bar-t"><b>Computer screen</b><span>{err ? 'stopped' : paused ? 'paused' : src ? `live · ${fps.toFixed(1)} fps` : 'connecting…'}</span></div>
+        <button className="icon-btn" onClick={() => setZoom((z) => !z)} aria-label={zoom ? 'Fit to screen' : 'Actual size'}><Icon d={I.fit} size={19} /></button>
         <button className="icon-btn" onClick={() => setPaused((p) => !p)} aria-label={paused ? 'Continuar' : 'Pausa'}><Icon d={paused ? I.play : I.pause} size={19} /></button>
       </header>
       <div className={`sl-view ${zoom ? 'zoom' : ''}`}>
-        {src && <img src={src} alt="Ecrã do computador" onDoubleClick={() => setZoom((z) => !z)} />}
-        {!src && !err && <div className="sl-wait"><span className="spin" />A pedir o ecrã ao computador…</div>}
+        {src && <img src={src} alt="Computer screen" onDoubleClick={() => setZoom((z) => !z)} />}
+        {!src && !err && <div className="sl-wait"><span className="spin" />Asking your computer for the screen…</div>}
         {err && (
           <div className="sl-err">
             <Icon d={I.screen} size={34} />
             <p>{err}</p>
-            {!src && <button className="btn" onClick={() => void call('GET', '/p/me').then(() => { setErr(null); setPaused(true); setTimeout(() => setPaused(false), 50); })}>Tentar outra vez</button>}
+            {!src && <button className="btn" onClick={() => void call('GET', '/p/me').then(() => { setErr(null); setPaused(true); setTimeout(() => setPaused(false), 50); })}>Try again</button>}
           </div>
         )}
       </div>
       {!!working.length && (
         <div className="sl-who">
           {working.slice(0, 4).map((a) => <span key={a.id}><Face shape={a.shape} color={a.color} size={26} state="work" />{a.name}</span>)}
-          <em>{working.length === 1 ? 'está a trabalhar' : 'estão a trabalhar'}</em>
+          <em>{working.length === 1 ? 'is working' : 'are working'}</em>
         </div>
       )}
     </div>

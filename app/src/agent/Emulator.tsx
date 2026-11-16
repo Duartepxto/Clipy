@@ -48,7 +48,7 @@ function Screen({ serial }: { serial: string }) {
   return (
     <div className="emu-frame">
       {src
-        ? <img ref={img} src={src} alt="Ecrã do Android" draggable={false}
+        ? <img ref={img} src={src} alt="Android screen" draggable={false}
             onPointerDown={(e) => { (e.currentTarget as Element).setPointerCapture(e.pointerId); down.current = { ...at(e), t: Date.now() }; }}
             onPointerUp={(e) => {
               const a = down.current; down.current = null;
@@ -57,7 +57,7 @@ function Screen({ serial }: { serial: string }) {
               if (Math.hypot(b.x - a.x, b.y - a.y) < 24) send({ type: 'tap', x: b.x, y: b.y });
               else send({ type: 'swipe', x: a.x, y: a.y, x2: b.x, y2: b.y, ms: Math.min(700, Math.max(120, Date.now() - a.t)) });
             }} />
-        : <div className="emu-wait"><span className="spin" />A abrir o ecrã…</div>}
+        : <div className="emu-wait"><span className="spin" />Opening the screen…</div>}
     </div>
   );
 }
@@ -93,94 +93,94 @@ export function PhonePanel({ agent }: { agent: Agent }) {
   const job = st?.job;
   const hasImage = (st?.images.length || 0) > 0;
 
-  const title = cur ? label(cur) : booting ? 'A arrancar…' : !st ? 'A procurar…' : 'Nenhum ligado';
+  const title = cur ? label(cur) : booting ? 'Starting…' : !st ? 'Looking…' : 'None connected';
   return (
-    <Panel icon="phone" kicker="Telemóvel" title={title} fill
-      actions={<button className="btn sm ghost" onClick={() => void load()}><Icon name="retry" size={13} />Procurar</button>}>
+    <Panel icon="phone" kicker="Phone" title={title} fill
+      actions={<button className="btn sm ghost" onClick={() => void load()}><Icon name="retry" size={13} />Refresh</button>}>
       <div className="emu">
         {cur ? (
           <>
             <Screen serial={cur.serial} />
             <div className="emu-side">
               {ready.length > 1 && (
-                <Sec label="Aparelho">
-                  <div className="kp-list">{ready.map((d) => <Item key={d.serial} title={label(d)} meta={d.emulator ? 'emulador' : 'telemóvel por USB'} right={d.serial === cur.serial ? <Icon name="check" size={14} /> : undefined} onClick={() => setSel(d.serial)} />)}</div>
+                <Sec label="Device">
+                  <div className="kp-list">{ready.map((d) => <Item key={d.serial} title={label(d)} meta={d.emulator ? 'emulator' : 'phone over USB'} right={d.serial === cur.serial ? <Icon name="check" size={14} /> : undefined} onClick={() => setSel(d.serial)} />)}</div>
                 </Sec>
               )}
-              <Sec label="Botões">
+              <Sec label="Buttons">
                 <div className="emu-keys">
-                  <button onClick={() => key('back')} title="Voltar"><Icon name="back" size={16} /></button>
-                  <button onClick={() => key('home')} title="Início"><Icon name="stopCircle" size={16} /></button>
-                  <button onClick={() => key('recents')} title="Apps recentes"><Icon name="clipboard" size={16} /></button>
-                  <button onClick={() => key('power')} title="Ligar / desligar o ecrã"><Icon name="bolt" size={16} /></button>
+                  <button onClick={() => key('back')} title="Back"><Icon name="back" size={16} /></button>
+                  <button onClick={() => key('home')} title="Home"><Icon name="stopCircle" size={16} /></button>
+                  <button onClick={() => key('recents')} title="Recent apps"><Icon name="clipboard" size={16} /></button>
+                  <button onClick={() => key('power')} title="Screen on / off"><Icon name="bolt" size={16} /></button>
                 </div>
                 <form className="emu-type" onSubmit={(e) => { e.preventDefault(); if (!text) return; void act('text', () => api('POST', '/api/phone/input', { serial: cur.serial, type: 'text', text }).then(() => setText(''))); }}>
-                  <input className="kp-input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Escrever no campo aberto" disabled={!!busy} />
-                  <button className="btn sm" disabled={!text || !!busy}>Escrever</button>
+                  <input className="kp-input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Type into the focused field" disabled={!!busy} />
+                  <button className="btn sm" disabled={!text || !!busy}>Type</button>
                 </form>
               </Sec>
-              <Sec label="O Clipy neste aparelho">
+              <Sec label="Clipy on this device">
                 <Rows>
-                  <Row label="Instalar a app" hint={st?.clipyApk ? 'A app Android do Clipy, a que vai para o teu telemóvel.' : 'A APK não está neste computador: corre "pnpm android".'}>
-                    <button className="btn sm" disabled={!st?.clipyApk || !!busy} onClick={() => void act('install', () => api('POST', '/api/phone/install', { serial: cur.serial }), 'Instalado.')}>{busy === 'install' ? 'A instalar…' : 'Instalar'}</button>
+                  <Row label="Install the app" hint={st?.clipyApk ? 'Clipy’s Android app, the one that goes on your phone.' : 'The APK isn’t on this computer: run "pnpm android".'}>
+                    <button className="btn sm" disabled={!st?.clipyApk || !!busy} onClick={() => void act('install', () => api('POST', '/api/phone/install', { serial: cur.serial }), 'Installed.')}>{busy === 'install' ? 'Installing…' : 'Install'}</button>
                   </Row>
-                  <Row label="Ligar a este computador" hint="Abre a app já emparelhada: é como o teu telemóvel vai funcionar.">
-                    <button className="btn sm primary" disabled={!!busy} onClick={() => void act('connect', () => api('POST', '/api/phone/connect', { serial: cur.serial }), 'Aberto no aparelho.')}>{busy === 'connect' ? 'A ligar…' : 'Ligar'}</button>
+                  <Row label="Connect to this computer" hint="Opens the app already paired: just how your phone will work.">
+                    <button className="btn sm primary" disabled={!!busy} onClick={() => void act('connect', () => api('POST', '/api/phone/connect', { serial: cur.serial }), 'Opened on the device.')}>{busy === 'connect' ? 'Connecting…' : 'Connect'}</button>
                   </Row>
-                  {cur.emulator && <Row label="Desligar o emulador"><button className="btn sm ghost" disabled={!!busy} onClick={() => void act('stop', () => api('POST', '/api/phone/stop', { serial: cur.serial }))}>Desligar</button></Row>}
+                  {cur.emulator && <Row label="Shut down the emulator"><button className="btn sm ghost" disabled={!!busy} onClick={() => void act('stop', () => api('POST', '/api/phone/stop', { serial: cur.serial }))}>Shut down</button></Row>}
                 </Rows>
                 {note && <p className={`kp-note ${note.ok ? '' : 'warn'}`}>{note.text}</p>}
               </Sec>
-              <p className="kp-note">Clica no ecrã para tocar e arrasta para deslizar. {agent.name} também pode usar este aparelho.</p>
+              <p className="kp-note">Click the screen to tap and drag to swipe. {agent.name} can use this device too.</p>
             </div>
           </>
         ) : (
           <div className="emu-none">
-            {!st && <div className="emu-wait"><span className="spin" />A procurar o Android…</div>}
+            {!st && <div className="emu-wait"><span className="spin" />Looking for Android…</div>}
             {st && !st.sdk && (
-              <Empty icon="phone">O Android Studio não está instalado, por isso não há emuladores. Instala-o em developer.android.com/studio, abre-o uma vez, e volta aqui. Também podes ligar um telemóvel por USB com a depuração USB ligada.</Empty>
+              <Empty icon="phone">Android Studio isn’t installed, so there are no emulators. Install it from developer.android.com/studio, open it once, and come back. You can also plug in a phone over USB with USB debugging on.</Empty>
             )}
             {st && !!st.sdk && (
               <>
-                {booting && <p className="kp-note"><span className="spin" /> A arrancar o emulador… demora cerca de um minuto da primeira vez.</p>}
+                {booting && <p className="kp-note"><span className="spin" /> Starting the emulator… it takes about a minute the first time.</p>}
                 {st.devices.filter((d) => d.state !== 'device').map((d) => (
-                  <p key={d.serial} className="kp-note warn">{d.serial}: {d.state === 'unauthorized' ? 'aceita a depuração USB no telemóvel.' : d.state}</p>
+                  <p key={d.serial} className="kp-note warn">{d.serial}: {d.state === 'unauthorized' ? 'accept USB debugging on the phone.' : d.state}</p>
                 ))}
                 {st.avds.length > 0 && (
-                  <Sec label="Emuladores">
+                  <Sec label="Emulators">
                     <div className="kp-list">{st.avds.map((a) => (
-                      <Item key={a.name} icon={<Icon name="phone" size={14} />} title={a.name.replace(/_/g, ' ')} meta={a.serial ? 'a arrancar…' : a.booting ? 'a arrancar…' : 'desligado'}
-                        right={<button className="btn sm primary" disabled={!!busy || a.booting || !!a.serial} onClick={() => void act('start', () => api('POST', '/api/phone/start', { avd: a.name }))}>Ligar</button>} />
+                      <Item key={a.name} icon={<Icon name="phone" size={14} />} title={a.name.replace(/_/g, ' ')} meta={a.serial ? 'starting…' : a.booting ? 'starting…' : 'off'}
+                        right={<button className="btn sm primary" disabled={!!busy || a.booting || !!a.serial} onClick={() => void act('start', () => api('POST', '/api/phone/start', { avd: a.name }))}>Start</button>} />
                     ))}</div>
                   </Sec>
                 )}
                 {st.avds.length === 0 && !job && (
-                  <Sec label="Ainda não tens um emulador">
-                    <p>O Clipy cria-te um Pixel com Android 15. {hasImage ? 'Já tens a imagem do sistema, é só criar.' : st.cmdline ? 'Descarrega o sistema Android (cerca de 1,5 GB) da Google.' : 'Descarrega as ferramentas e o sistema Android (cerca de 1,6 GB) da Google.'}</p>
+                  <Sec label="No emulator yet">
+                    <p>Clipy creates a Pixel with Android 15 for you. {hasImage ? 'You already have the system image, just create it.' : st.cmdline ? 'Downloads the Android system (about 1.5 GB) from Google.' : 'Downloads the tools and the Android system (about 1.6 GB) from Google.'}</p>
                     <div className="kp-actions" style={{ justifyContent: 'flex-start' }}>
-                      <button className="btn primary" disabled={!!busy} onClick={() => void act('create', () => api('POST', '/api/phone/create'))}><Icon name="plus" size={14} />Criar emulador</button>
+                      <button className="btn primary" disabled={!!busy} onClick={() => void act('create', () => api('POST', '/api/phone/create'))}><Icon name="plus" size={14} />Create emulator</button>
                     </div>
                   </Sec>
                 )}
                 {job && (!job.done || !!job.error) && (
-                  <Sec label="A criar o emulador">
+                  <Sec label="Creating the emulator">
                     <div className="emu-job">
-                      <div className="emu-step"><b>{job.error ? 'Falhou' : job.done ? 'Pronto' : job.step}</b>{job.pct != null && !job.done && <span className="kp-mono">{job.pct}%</span>}</div>
+                      <div className="emu-step"><b>{job.error ? 'Failed' : job.done ? 'Ready' : job.step}</b>{job.pct != null && !job.done && <span className="kp-mono">{job.pct}%</span>}</div>
                       {job.pct != null && !job.done && <div className="kp-bar"><i style={{ width: `${job.pct}%`, background: 'var(--c-text-2)' }} /></div>}
                       {job.error && <p className="kp-note warn">{job.error}</p>}
-                      {job.done && !job.error && <p className="kp-note">Já está na lista. Carrega em “Ligar”.</p>}
+                      {job.done && !job.error && <p className="kp-note">It’s in the list now. Press “Start”.</p>}
                       {!job.done && <pre className="emu-log">{job.log.slice(-6).join('\n')}</pre>}
-                      {job.done && <button className="btn sm ghost" onClick={() => void act('again', () => api('POST', '/api/phone/create'))} hidden={!job.error}>Tentar outra vez</button>}
+                      {job.done && <button className="btn sm ghost" onClick={() => void act('again', () => api('POST', '/api/phone/create'))} hidden={!job.error}>Try again</button>}
                     </div>
                   </Sec>
                 )}
                 {st.emulator && (
-                  <Sec label="Aceleração">
-                    {st.accel ? <p className={`kp-note ${st.accel.ok ? '' : 'warn'}`}>{st.accel.ok ? 'O computador acelera emuladores.' : `Sem aceleração: ${st.accel.text}. Liga a “Plataforma do Hipervisor do Windows” nas funcionalidades do Windows e reinicia.`}</p>
-                      : <button className="btn sm ghost" onClick={() => void act('accel', () => api('POST', '/api/phone/accel'))} disabled={!!busy}>{busy === 'accel' ? 'A ver…' : 'Ver se o computador acelera emuladores'}</button>}
+                  <Sec label="Acceleration">
+                    {st.accel ? <p className={`kp-note ${st.accel.ok ? '' : 'warn'}`}>{st.accel.ok ? 'This computer accelerates emulators.' : `No acceleration: ${st.accel.text}. Turn on “Windows Hypervisor Platform” in Windows features and restart.`}</p>
+                      : <button className="btn sm ghost" onClick={() => void act('accel', () => api('POST', '/api/phone/accel'))} disabled={!!busy}>{busy === 'accel' ? 'Checking…' : 'Check if this computer accelerates emulators'}</button>}
                   </Sec>
                 )}
-                <p className="kp-note">Também aparece aqui um telemóvel ligado por USB com a depuração USB ligada.</p>
+                <p className="kp-note">A phone plugged in over USB with USB debugging on shows up here too.</p>
               </>
             )}
           </div>

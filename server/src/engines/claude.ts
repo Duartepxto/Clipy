@@ -56,7 +56,7 @@ export function startClaude(o: EngineOptions): EngineSession {
     alive = true;
     proc.on('error', (e) => {
       alive = false;
-      o.emit({ t: 'error', message: `Não consegui abrir o Claude Code (${e.message}). Está instalado?` });
+      o.emit({ t: 'error', message: `Couldn’t start Claude Code (${e.message}). Is it installed?` });
       if (turnOpen) { turnOpen = false; o.emit({ t: 'turn_end', stop: 'error', error: e.message }); }
     });
     proc.stderr?.on('data', (d) => { stderr = (stderr + d).slice(-4000); });
@@ -64,7 +64,7 @@ export function startClaude(o: EngineOptions): EngineSession {
       alive = false;
       if (turnOpen) {
         turnOpen = false;
-        const msg = stderr.trim().split('\n').slice(-3).join(' ') || `o processo terminou (código ${code})`;
+        const msg = stderr.trim().split('\n').slice(-3).join(' ') || `the process exited (code ${code})`;
         o.emit({ t: 'turn_end', stop: 'error', error: msg });
       }
       o.emit({ t: 'exit' });
@@ -180,7 +180,7 @@ export function startClaude(o: EngineOptions): EngineSession {
       if (!p) return;
       pendingPerm.delete(reqId);
       const response = decision === 'deny'
-        ? { behavior: 'deny', message: 'O utilizador recusou esta ação.' }
+        ? { behavior: 'deny', message: 'The user denied this action.' }
         : { behavior: 'allow', updatedInput: p.input, ...(decision === 'always' && p.suggestions ? { updatedPermissions: p.suggestions } : {}) };
       write({ type: 'control_response', response: { subtype: 'success', request_id: reqId, response } });
     },
