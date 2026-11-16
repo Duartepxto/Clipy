@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.5.7 — A Edição Bronze · 2026-11-16
+
+### Adicionado
+- **Site novo, "A Edição Bronze"**, como uma revista: abertura com uma moldura onde o Clipy se forma em partículas e que se abre ao descer; índice fixo com numeração romana; sete capítulos que alternam noite, papel e bronze (A equipa, Conversas, O palco, No bolso, Voz, Privado, Transferir); títulos que entram palavra a palavra; gravações da app em janelas que se endireitam com o scroll; palavras de trabalho a flutuar; o vídeo do telemóvel num telemóvel que roda; números que contam.
+- **Vídeo do showcase do telemóvel** (`docs/media/showcase-phone.mp4`), num só take e a funcionar de verdade: intro, ligação com o código, início, separadores, conversa nova com o Clipy e a resposta dele. `scripts/showcase-web.mjs` grava-o outra vez.
+
+### Corrigido
+- **No Android, os botões do início e a barra de baixo não respondiam** quando o toque caía no ícone: o efeito de encolher ao carregar cancelava o clique no WebView. Agora escurece em vez de encolher.
+- Um toque demorado num botão selecionava o texto e podia abrir uma pesquisa na web; a interface já não é selecionável (as mensagens sim).
+- No mapa ficavam etiquetas "quer mostrar-te" de ecrãs antigos para sempre; agora só o que os agentes mostram, e só no último dia.
+- Os controlos do mapa (Legenda, zoom, Enquadrar) escondem-se quando um agente está aberto, em vez de ficarem por baixo da roda.
+- "1 conversa antiga".
+
 ## v0.5.6 — arrumação e pormenores · 2026-11-15
 
 Uma volta por tudo, em [docs/ANALISE.md](docs/ANALISE.md).

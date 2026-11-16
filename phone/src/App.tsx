@@ -183,7 +183,7 @@ function Settings() {
         {!sure
           ? <button className="btn danger" onClick={() => setSure(true)}>Esquecer este computador</button>
           : <div className="confirm"><p>Vais ter de emparelhar outra vez com um código novo.</p><div><button className="btn" onClick={() => setSure(false)}>Cancelar</button><button className="btn danger" onClick={forget}>Esquecer</button></div></div>}
-        <p className="note dim">Clipy · {s.agents.length} agentes · v0.5.6</p>
+        <p className="note dim">Clipy · {s.agents.length} agentes · v0.5.7</p>
       </div>
     </div>
   );

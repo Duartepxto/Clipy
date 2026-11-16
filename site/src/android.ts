@@ -1,7 +1,7 @@
 // Página "Clipy para Android": descarregar a APK e ligar ao computador.
 import '../../brand/tokens.css';
 import '../../app/src/themes.css';
-import './style.css';
+import './base.css';
 import './android.css';
 import '../../android/app/src/main/assets/intro.js';
 

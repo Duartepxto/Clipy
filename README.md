@@ -106,6 +106,8 @@ com o teu computador, em casa ou pelo Tailscale, com uma chave por aparelho que 
 quiseres. Em **Mostrado** vês tudo o que os agentes te quiseram mostrar (ficheiros, imagens, páginas)
 e, se deixares, **o ecrã do computador ao vivo**, para acompanhares o que estão a fazer.
 
+<p align="center"><a href="docs/media/showcase-phone.mp4">▶ Vídeo: a app do telemóvel a funcionar, num só take</a></p>
+
 <p align="center"><img src="docs/media/phone.gif" alt="No telemóvel: abrir o Max, aprovar um pedido e ver a resposta" width="300"></p>
 
 ### A caixa de escrever
