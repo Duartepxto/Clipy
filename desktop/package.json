@@ -1,7 +1,7 @@
 {
   "name": "@clipy/desktop",
   "private": true,
-  "version": "0.5.7",
+  "version": "0.5.8",
   "description": "Clipy — agents that stick with you.",
   "author": "Duarte Peixoto",
   "license": "Apache-2.0",
@@ -55,7 +55,16 @@
       "installerSidebar": "build/installerSidebar.bmp",
       "uninstallerSidebar": "build/installerSidebar.bmp",
       "createDesktopShortcut": "always",
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "include": "build/installer.nsh",
+      "installerHeader": "build/installerHeader.bmp",
+      "installerLanguages": [
+        "pt_PT"
+      ],
+      "language": "2070",
+      "displayLanguageSelector": false,
+      "runAfterFinish": true,
+      "uninstallDisplayName": "Clipy"
     },
     "mac": {
       "target": [
@@ -77,7 +86,26 @@
       }
     },
     "dmg": {
-      "title": "Clipy ${version}"
+      "title": "Clipy ${version}",
+      "background": "build/background.png",
+      "window": {
+        "width": 540,
+        "height": 380
+      },
+      "iconSize": 96,
+      "contents": [
+        {
+          "x": 150,
+          "y": 205,
+          "type": "file"
+        },
+        {
+          "x": 390,
+          "y": 205,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
     },
     "linux": {
       "target": [

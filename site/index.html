@@ -54,6 +54,7 @@
             <a class="btn light" data-dl="win" href="https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-Setup.exe">Transferir para Windows</a>
             <a class="btn" data-dl="mac" href="https://github.com/Duartepxto/clipy-site/releases/latest">Mac</a>
             <a class="btn" href="./android/">Android</a>
+            <button class="btn play" id="play" type="button"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M4.5 2.6v10.8c0 .5.55.8.97.53l8.4-5.4a.63.63 0 0 0 0-1.06l-8.4-5.4a.63.63 0 0 0-.97.53z"/></svg>Ver o trailer</button>
           </div>
         </div>
         <span class="scroll-hint" id="hint" aria-hidden="true">Desce</span>
@@ -178,6 +179,11 @@
       </footer>
     </section>
   </main>
+
+  <div class="cinema" id="cinema" hidden role="dialog" aria-label="Trailer do Clipy">
+    <button class="cinema-x" id="cinema-x" type="button" aria-label="Fechar">×</button>
+    <video id="trailer" src="./media/trailer.mp4" controls playsinline preload="none"></video>
+  </div>
 
   <script type="module" src="./src/main.ts"></script>
 </body>

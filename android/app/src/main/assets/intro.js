@@ -100,10 +100,13 @@
     const warm = front;
     const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 
+    // manual: o trailer pede cada fotograma num tempo exato (render(t)), sem relógio próprio
+    let manualT = 0;
     function frame(ms) {
-      const t = reduce ? 10 : (ms - t0) / 1000;
+      const t = opts.manual ? manualT : reduce ? 10 : (ms - t0) / 1000;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
+      if (opts.lookAt) { const g = opts.lookAt(t); gaze.tx = g.x; gaze.ty = g.y; }
       gaze.x += (gaze.tx - gaze.x) * 0.06; gaze.y += (gaze.ty - gaze.y) * 0.06;
 
       // luz: um halo suave, só
@@ -230,10 +233,12 @@
       }
 
       if (!done && t > DONE) { done = true; opts.onDone && opts.onDone(); }
-      raf = requestAnimationFrame(frame);
+      if (!opts.manual) raf = requestAnimationFrame(frame);
     }
-    raf = requestAnimationFrame(frame);
+    if (!opts.manual) raf = requestAnimationFrame(frame);
     return {
+      render(t) { manualT = t; frame(0); },
+      resize: size,
       replay() { t0 = performance.now(); done = false; },
       stop() { cancelAnimationFrame(raf); removeEventListener('resize', size); removeEventListener('deviceorientation', onTilt); removeEventListener('pointermove', onPoint); canvas.removeEventListener('pointerdown', onDown); },
     };

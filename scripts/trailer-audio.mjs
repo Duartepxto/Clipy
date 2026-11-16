@@ -121,62 +121,56 @@ function bass(start, len, m, vol = 0.12) {
   }
 }
 
-// ── arranjo ──
-const beat = 60 / 96;
-// abertura
-drone(0, 9.5, 33, 0.06);
-drone(0.2, 9.0, 45, 0.025);
-[0.35, 1.45, 2.55].forEach((t, i) => { pluck(t + 0.05, [76, 74, 72][i], 0.07, 3.5, (i - 1) * 0.4, 0.6); kick(t + 0.05, 0.12); });
-whoosh(3.2, 0.95, 0.08, 1);
-boom(4.15, 0.3);
-whoosh(4.15, 1.6, 0.18, -1);
-// o clipe forma-se: brilho a subir e o sino dos olhos
-whoosh(5.4, 1.8, 0.07, 1);
-for (let i = 0; i < 14; i++) pluck(5.4 + i * 0.12, 81 + [0, 3, 7, 12][i % 4], 0.018 + i * 0.002, 6, Math.sin(i) * 0.6, 0.8);
-bell(7.05, 81, 0.11);
-bell(7.07, 88, 0.04);
-// o título
-boom(9.7, 0.3);
-pad(9.7, 5.2, [45, 52, 59, 60, 64], 0.06, 1600);
-bell(9.75, 76, 0.05);
-whoosh(14.3, 1.2, 0.14, 1);
-// groove: Am9 · Fmaj7 · C · G6, dois compassos cada
+// ── arranjo ("A Edição Bronze", 76 s; ver docs/TRAILER.md) ──
+// Mais calmo do que um groove: a voz manda, a música assenta por baixo.
+const beat = 60 / 84;
+// 1 · frases soltas: um drone e um toque por frase
+drone(0, 8, 33, 0.055);
+drone(0.3, 7.5, 45, 0.022);
+[0.6, 2.4, 4.2].forEach((t, i) => pluck(t + 0.1, [76, 74, 71][i], 0.06, 3.2, (i - 1) * 0.4, 0.7));
+// 2 · a luz acende e o Clipy forma-se: brilho a subir, o sino quando abre os olhos
+whoosh(6.4, 1.6, 0.06, 1);
+for (let i = 0; i < 18; i++) pluck(7 + i * 0.15, 79 + [0, 3, 7, 10, 12][i % 5], 0.012 + i * 0.0015, 6, Math.sin(i * 1.3) * 0.6, 0.85);
+bell(9.75, 81, 0.1);
+bell(9.77, 88, 0.035);
+boom(9.75, 0.22);
+pad(9.75, 5.2, [45, 52, 59, 60, 64], 0.05, 1500);
+whoosh(14.3, 1.1, 0.1, 1);
+// 3–7 · a app: Am9 · Fmaj7 · C · G6, suave, a dois compassos por acorde
 const CH = [
   { root: 45, tones: [57, 60, 64, 67, 71] }, { root: 41, tones: [53, 57, 60, 64, 69] },
   { root: 48, tones: [55, 60, 64, 67, 72] }, { root: 43, tones: [55, 59, 62, 64, 67] },
 ];
-const g0 = 15.6, gEnd = 55.2;
+const g0 = 15, gEnd = 58;
 for (let bar = 0, t = g0; t < gEnd - 0.01; bar++, t += beat * 4) {
   const c = CH[Math.floor(bar / 2) % 4];
-  if (bar % 2 === 0) pad(t, Math.min(beat * 8, gEnd - t), c.tones.slice(0, 4), 0.05, 1500 + (bar % 4) * 200);
+  if (bar % 2 === 0) pad(t, Math.min(beat * 8, gEnd - t), c.tones.slice(0, 4), 0.042, 1300 + (bar % 4) * 150);
   for (let b = 0; b < 4; b++) {
     const tb = t + b * beat;
     if (tb >= gEnd) break;
-    kick(tb, b === 0 ? 0.3 : 0.22);
-    hat(tb + beat / 2, 0.035);
-    if (b % 2 === 1) hat(tb, 0.018);
-    bass(tb, beat * 0.9, c.root + (b === 3 ? 7 : 0), 0.13);
-    bass(tb + beat * 0.5, beat * 0.4, c.root + 12, 0.05);
-    // arpejo em colcheias, com eco
-    for (let e = 0; e < 2; e++) {
-      const te = tb + e * beat / 2;
-      if (te >= gEnd) break;
-      const note = c.tones[(b * 2 + e + bar) % c.tones.length] + 12;
-      pluck(te, note, 0.04, 4, ((b * 2 + e) % 2 ? 0.45 : -0.45), 0.5);
-      pluck(te + beat * 0.75, note, 0.014, 4, ((b * 2 + e) % 2 ? -0.45 : 0.45), 0.6);
-    }
+    kick(tb, b === 0 ? 0.16 : 0.1);
+    hat(tb + beat / 2, 0.016);
+    bass(tb, beat * 0.9, c.root + (b === 3 ? 7 : 0), 0.09);
+    const note = c.tones[(b + bar) % c.tones.length] + 12;
+    pluck(tb, note, 0.026, 4, (b % 2 ? 0.45 : -0.45), 0.6);
+    pluck(tb + beat * 0.75, note, 0.009, 4, (b % 2 ? -0.45 : 0.45), 0.7);
   }
 }
-// mudanças de cena
-for (const t of [23, 29, 35.5, 41, 46.5, 51.5]) { whoosh(t - 0.7, 0.9, 0.09, 1); boom(t, 0.12); }
-// fim: resolve e respira
-whoosh(54.4, 1.0, 0.12, 1);
-boom(55.2, 0.35);
-pad(55.2, 3.2, [41, 53, 57, 60, 64], 0.06, 1500);
-pad(58.4, 3.2, [48, 55, 59, 62, 64], 0.06, 1700);
-bell(58.9, 84, 0.08);
-bell(59.0, 79, 0.05);
-drone(55.2, 6.8, 36, 0.04);
+for (const t of [24, 32, 39, 46]) { whoosh(t - 0.7, 0.9, 0.06, 1); boom(t, 0.08); }
+// 8 · papel: só um acorde e três toques nos números
+whoosh(57.4, 0.9, 0.08, 1);
+pad(58, 7, [48, 55, 59, 62, 64], 0.045, 1700);
+[59, 59.35, 59.7].forEach((t, i) => pluck(t, 84 + [0, 4, 7][i], 0.045, 3, (i - 1) * 0.5, 0.6));
+// 9 · o fim: a luz volta, o Clipy forma-se outra vez e tudo resolve
+whoosh(64.4, 1.4, 0.07, 1);
+for (let i = 0; i < 16; i++) pluck(65 + i * 0.16, 79 + [0, 3, 7, 12][i % 4], 0.011 + i * 0.0015, 6, Math.sin(i) * 0.6, 0.85);
+bell(67.75, 81, 0.09);
+boom(67.75, 0.25);
+pad(67.75, 6.6, [41, 53, 57, 60, 64], 0.05, 1500);
+pad(71.2, 4, [45, 52, 57, 60, 64], 0.045, 1600);
+bell(69.2, 84, 0.06);
+bell(69.25, 79, 0.04);
+drone(67.75, 8, 33, 0.035);
 
 // ── reverb (Schroeder: 4 pentes + 2 passa-tudo) e mistura ──
 function reverb(input) {

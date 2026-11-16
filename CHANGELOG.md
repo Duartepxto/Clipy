@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.5.8 — trailer, instalador e gravações novas · 2026-11-16
+
+### Adicionado
+- **Trailer novo** (1:16, 1080p), com guião em [docs/TRAILER.md](docs/TRAILER.md): frases soltas, o Clipy de bronze a formar-se debaixo de uma luz, a app a funcionar em capítulos, o telemóvel, "tudo no teu computador" e o fim. **Narração em português de Portugal** com uma voz neural (`scripts/trailer-voice.mjs`), música sintetizada que baixa por baixo da voz. No site, "Ver o trailer" abre-o em ecrã inteiro.
+- **Instalador com a cara do Clipy:** boas-vindas e final no escuro da marca, com o Clipy de bronze debaixo de uma luz e textos nossos ("Olá! Vamos instalar o Clipy.", "O Clipy está pronto."), cabeçalho próprio, em português, e ligação para o site no fim. No Mac, a janela do .dmg tem fundo próprio ("Arrasta o Clipy para as Aplicações").
+
+### Mudado
+- **Todas as gravações da app são da versão atual** (site e README): mapa, roda, conversa, mostrar, entre agentes, definições, ferramentas, caixa de escrever, telemóvel, temas e a primeira abertura.
+
 ## v0.5.7 — A Edição Bronze · 2026-11-16
 
 ### Adicionado

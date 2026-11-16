@@ -15,7 +15,7 @@ const HOME = process.env.DEMO_HOME || join(tmpdir(), 'clipy-demo-home');
 const WS = process.env.DEMO_WS || join(tmpdir(), 'clipy-demo-ws');
 const PORT = 8879, PHONE = 8880;
 const API = `http://127.0.0.1:${PORT}`;
-const MODEL = process.env.DEMO_MODEL || 'opencode/big-pickle';
+const MODEL = process.env.DEMO_MODEL || 'opencode/deepseek-v4.1-flash-free';
 const OUT_MEDIA = join(ROOT, 'docs', 'media');
 const OUT_SITE = join(ROOT, 'site', 'public', 'media');
 const H = { 'Content-Type': 'application/json', 'X-Clipy': '1' };
@@ -118,7 +118,7 @@ const SCENES = {
   phone: {
     phone: true, size: '430x900', ms: 22000, delay: 2500, ask: 'Max',
     send: [[3500, 'Max', 'Cria o ficheiro tarefas.md com 3 tarefas para hoje.']],
-    script: [[800, `(() => { const r = [...document.querySelectorAll('.row')].find((x) => x.textContent.includes('Max')); r && r.click(); })()`], [1500, `(() => { const t = setInterval(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Permitir'); if (b) { setTimeout(() => b.click(), 1200); clearInterval(t); } }, 300); setTimeout(() => clearInterval(t), 30000); })()`]],
+    script: [[800, `(() => { const r = [...document.querySelectorAll('.h-row')].find((x) => x.textContent.includes('Max')); r && r.click(); })()`], [1500, `(() => { const t = setInterval(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Permitir'); if (b) { setTimeout(() => b.click(), 1200); clearInterval(t); } }, 300); setTimeout(() => clearInterval(t), 30000); })()`]],
   },
 };
 

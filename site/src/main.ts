@@ -118,6 +118,14 @@ new IntersectionObserver((es) => es.forEach((e) => {
 // ── Mac primeiro no Mac ──
 if (/Mac/.test(navigator.platform)) $$('.hero-cta').forEach((c) => { const m = c.querySelector('[data-dl="mac"]'); const w = c.querySelector('[data-dl="win"]'); if (m && w) { m.classList.add('light'); w.classList.remove('light'); c.prepend(m); } });
 
+// ── trailer ──
+const cinema = $('#cinema'), trailer = $<HTMLVideoElement>('#trailer');
+const closeCinema = () => { trailer.pause(); cinema.hidden = true; };
+$('#play').addEventListener('click', () => { cinema.hidden = false; trailer.currentTime = 0; void trailer.play().catch(() => {}); });
+$('#cinema-x').addEventListener('click', closeCinema);
+cinema.addEventListener('click', (e) => { if (e.target === cinema) closeCinema(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !cinema.hidden) closeCinema(); });
+
 let ticking = false;
 const frame = () => { ticking = false; onGate(); onIndex(); onScrollFx(); };
 addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }, { passive: true });

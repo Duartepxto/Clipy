@@ -16,7 +16,7 @@ const frames = join(tmpdir(), 'clipy-trailer-frames');
 const wav = join(tmpdir(), 'clipy-trailer.wav');
 const outFile = join(ROOT, 'site', 'public', 'media', 'trailer.mp4');
 
-if (!opt['no-build']) execFileSync(process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm', ['--filter', '@clipy/site', 'build'], { cwd: ROOT, stdio: 'inherit', shell: process.platform === 'win32' });
+if (!opt['no-build'] && !opt['audio-only']) execFileSync(process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm', ['--filter', '@clipy/site', 'build'], { cwd: ROOT, stdio: 'inherit', shell: process.platform === 'win32' });
 const dist = join(ROOT, 'site', 'dist');
 
 // servidor estático para o site construído (os vídeos precisam de pedidos com intervalos)
@@ -35,6 +35,7 @@ const server = createServer((req, res) => {
 });
 await new Promise((ok) => server.listen(5290, '127.0.0.1', ok));
 
+if (!opt['audio-only']) {
 rmSync(frames, { recursive: true, force: true });
 mkdirSync(frames, { recursive: true });
 const electron = join(ROOT, 'desktop', 'node_modules', '.bin', process.platform === 'win32' ? 'electron.cmd' : 'electron');
@@ -45,13 +46,27 @@ await new Promise((ok, fail) => {
   p.on('exit', (c) => (c === 0 ? ok() : fail(new Error(`electron saiu com ${c}`))));
 });
 server.close();
+} else server.close();
 
 console.log('a sintetizar a banda sonora…');
-execFileSync(process.execPath, [join(ROOT, 'scripts', 'trailer-audio.mjs'), wav], { stdio: 'inherit' });
+const dur = Number(opt.to) || 76;
+execFileSync(process.execPath, [join(ROOT, 'scripts', 'trailer-audio.mjs'), wav, String(dur)], { stdio: 'inherit' });
+
+// a voz: cada frase no seu tempo; a música baixa por baixo dela (sidechain) e sobe nas pausas
+console.log('a misturar a voz…');
+const { LINES } = await import('./trailer-voice.mjs');
+const voiceDir = join(ROOT, 'site', 'trailer-voice');
+const mix = join(tmpdir(), 'clipy-trailer-mix.wav');
+const vin = LINES.flatMap((_, k) => ['-i', join(voiceDir, `l${k + 1}.mp3`)]);
+const delays = LINES.map(([at], k) => `[${k + 1}:a]aresample=48000,adelay=${Math.round(at * 1000)}|${Math.round(at * 1000)},volume=1.6[v${k}]`).join(';');
+const vmix = `${LINES.map((_, k) => `[v${k}]`).join('')}amix=inputs=${LINES.length}:normalize=0,highpass=f=80,acompressor=threshold=0.12:ratio=3:attack=5:release=120,apad=whole_dur=${dur},asplit=2[voice][key]`;
+const duck = `[0:a][key]sidechaincompress=threshold=0.03:ratio=7:attack=40:release=500:makeup=1[music]`;
+const fin = `[music]volume=0.85[m];[m][voice]amix=inputs=2:normalize=0,alimiter=limit=0.95,atrim=0:${dur}[out]`;
+execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-i', wav, ...vin, '-filter_complex', `${delays};${vmix};${duck};${fin}`, '-map', '[out]', '-ar', '48000', mix], { stdio: 'inherit' });
 
 console.log('a juntar o vídeo…');
 mkdirSync(join(ROOT, 'site', 'public', 'media'), { recursive: true });
 const from = Number(opt.from) || 0;
-execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-framerate', String(fps), '-i', join(frames, '%05d.jpg'), '-ss', String(from), '-i', wav,
+execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-framerate', String(fps), '-i', join(frames, '%05d.jpg'), '-ss', String(from), '-i', mix,
   '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-c:a', 'aac', '-b:a', '256k', '-shortest', '-movflags', '+faststart', outFile], { stdio: 'inherit' });
 console.log('trailer →', outFile);

@@ -167,3 +167,12 @@ body.ed::after { content: ""; position: fixed; inset: 0; pointer-events: none; z
   .reveal-words .w > span, .fade { transform: none !important; opacity: 1 !important; transition: none; }
   .tilt { transform: none; } .wave i { animation: none; height: 40%; }
 }
+
+/* trailer em ecrã inteiro */
+button.btn { background: none; cursor: pointer; font-family: var(--f-sans); }
+.btn.play svg { opacity: .8; }
+.cinema { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgba(5, 4, 3, .94); backdrop-filter: blur(10px); animation: fadein .35s ease; }
+.cinema[hidden] { display: none; }
+.cinema video { width: min(92vw, calc(84vh * 16 / 9)); aspect-ratio: 16 / 9; border-radius: 12px; background: #000; box-shadow: 0 60px 140px -40px rgba(214, 138, 78, .35); }
+.cinema-x { position: absolute; top: 18px; right: 22px; width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(243, 235, 221, .25); background: none; color: var(--cream); font: 300 28px/1 var(--f-sans); cursor: pointer; }
+@keyframes fadein { from { opacity: 0; } }

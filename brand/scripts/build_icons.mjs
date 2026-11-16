@@ -112,13 +112,36 @@ function maskable(size = 512) {
 </svg>`;
 }
 
-/** Imagem lateral do instalador do Windows (164×314). */
+/** Imagem lateral do instalador do Windows (164×314): o mesmo fundo das páginas (0B0A08), com a luz por cima do Clipy. */
+const SPOT = `<linearGradient id="spot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe2b0" stop-opacity=".16"/><stop offset="1" stop-color="#ffe2b0" stop-opacity="0"/></linearGradient>
+  <radialGradient id="pool" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${AMBER}" stop-opacity=".28"/><stop offset="1" stop-color="${AMBER}" stop-opacity="0"/></radialGradient>`;
 function installerSide() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 164 314" width="164" height="314">${DEFS}
-  <rect width="164" height="314" fill="url(#bg)"/><rect width="164" height="314" fill="url(#glow)"/>
-  <g transform="translate(82 128)">${clip({ h: 150 })}</g>
-  <text x="82" y="258" text-anchor="middle" font-family="Geist, Segoe UI, sans-serif" font-weight="700" font-size="24" fill="#f1ebdf" letter-spacing="-.5">clipy</text>
-  <text x="82" y="280" text-anchor="middle" font-family="Geist Mono, Consolas, monospace" font-size="8.5" fill="#a39b8b" letter-spacing="1.2">AGENTS THAT STICK</text>
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 164 314" width="164" height="314">${DEFS}<defs>${SPOT}</defs>
+  <rect width="164" height="314" fill="#0B0A08"/>
+  <path d="M70 0 H94 L150 214 H14 Z" fill="url(#spot)"/>
+  <ellipse cx="82" cy="206" rx="54" ry="8" fill="url(#pool)"/>
+  <g transform="translate(82 120)">${clip({ h: 150 })}</g>
+  <text x="82" y="256" text-anchor="middle" font-family="Segoe UI, Geist, sans-serif" font-weight="700" font-size="26" fill="#f3ebdd" letter-spacing="-.8">clipy</text>
+  <text x="82" y="276" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="11" fill="#d29a63">agentes que ficam contigo</text>
+</svg>`;
+}
+/** Cabeçalho das páginas do meio do instalador (150×57). */
+function installerHeader() {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 57" width="150" height="57">${DEFS}
+  <rect width="150" height="57" fill="#ffffff"/>
+  <g transform="translate(128 29) scale(.62)">${clip({ h: 70 })}</g>
+</svg>`;
+}
+/** Fundo da janela do .dmg (540×380): arrasta o Clipy para Aplicações. */
+function dmgBackground() {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 380" width="540" height="380">${DEFS}<defs>${SPOT}</defs>
+  <rect width="540" height="380" fill="#0B0A08"/>
+  <path d="M250 0 H290 L420 300 H120 Z" fill="url(#spot)" opacity=".7"/>
+  <text x="270" y="58" text-anchor="middle" font-family="Segoe UI, Helvetica, sans-serif" font-weight="700" font-size="22" fill="#f3ebdd" letter-spacing="-.5">Arrasta o Clipy para as Aplicações</text>
+  <text x="270" y="82" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="14" fill="#d29a63">e abre-o de lá</text>
+  <path d="M232 205 H300" stroke="#d29a63" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="2 8"/>
+  <path d="M296 197 L308 205 L296 213" fill="none" stroke="#d29a63" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="270" y="350" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="12" fill="#847b6e">duartepxto.github.io/clipy-site</text>
 </svg>`;
 }
 
@@ -130,6 +153,8 @@ const svgFiles = {
   'icons/tray.svg': trayIcon('#e3a46a'),
   'icons/tray-template.svg': trayIcon('#000'),
   'icons/installer-side.svg': installerSide(),
+  'icons/installer-header.svg': installerHeader(),
+  'icons/dmg-background.svg': dmgBackground(),
 };
 for (const [f, s] of Object.entries(svgFiles)) writeFileSync(join(root, f), s);
 
@@ -163,11 +188,16 @@ mkdirSync(desk, { recursive: true });
 writeFileSync(join(desk, 'icon.ico'), ico);
 writeFileSync(join(desk, 'icon.png'), icon(1024));
 writeFileSync(join(desk, 'icon-mac.png'), render(svgFiles['icons/clipy-icon-mac.svg'], 1024));
+writeFileSync(join(desk, 'background.png'), render(svgFiles['icons/dmg-background.svg'], 540));
+writeFileSync(join(desk, 'background@2x.png'), render(svgFiles['icons/dmg-background.svg'], 1080));
 const side = join(desk, 'installer-side.png');
 writeFileSync(side, render(svgFiles['icons/installer-side.svg'], 164));
 try {
   const ff = createRequire(join(repo, 'package.json'))('ffmpeg-static');
   execFileSync(ff, ['-y', '-loglevel', 'error', '-i', side, '-pix_fmt', 'bgr24', join(desk, 'installerSidebar.bmp')]);
+  const head = join(desk, 'installer-header.png');
+  writeFileSync(head, render(svgFiles['icons/installer-header.svg'], 150));
+  execFileSync(ff, ['-y', '-loglevel', 'error', '-i', head, '-pix_fmt', 'bgr24', join(desk, 'installerHeader.bmp')]);
 } catch (e) { console.warn('sem ffmpeg: installerSidebar.bmp não gerado', e.message); }
 
 // o que a app instalada usa em tempo de execução (janela, bandeja): vai dentro do pacote

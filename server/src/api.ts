@@ -20,7 +20,7 @@ import { transcribe } from './voice.ts';
 import QRCode from 'qrcode';
 import { ANDROID_PAGE } from '../../shared/links.ts';
 
-export const VERSION = '0.5.7';
+export const VERSION = '0.5.8';
 
 const KEY_NAMES = ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY', 'GEMINI_API_KEY', 'GROQ_API_KEY'];
 export function publicSettings(): Settings {
