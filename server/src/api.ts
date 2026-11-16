@@ -589,7 +589,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, url: 
     const m = url.pathname.match(re);
     if (!m) continue;
     // proteção CSRF: pedidos que alteram estado precisam do cabeçalho próprio
-    if (method !== 'GET' && req.headers['x-clipy'] !== '1') { json(res, { error: 'pedido recusado' }, 403); return true; }
+    if (method !== 'GET' && req.headers['x-clipy'] !== '1') { json(res, { error: 'request refused' }, 403); return true; }
     try { await h(req, res, m.slice(1), url); }
     catch (e) {
       const status = e instanceof HttpError ? e.status : 500;

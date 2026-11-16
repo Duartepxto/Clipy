@@ -124,7 +124,7 @@ function ToolRun({ items }: { items: Extract<Item, { kind: 'tool' }>[] }) {
   const [open, setOpen] = useState(false);
   const running = items.find((t) => t.status === 'running');
   const failed = items.some((t) => t.status === 'error');
-  const label = running ? running.title : items.length === 1 ? items[0].title : `${items.length} passos · ${items[items.length - 1].title}`;
+  const label = running ? running.title : items.length === 1 ? items[0].title : `${items.length} steps · ${items[items.length - 1].title}`;
   return (
     <div className="tools">
       <button className="tool" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
@@ -201,7 +201,7 @@ export function Chat({ cid }: { cid: string }) {
     try { await sendMessage(cid, t); } catch (e) { setErr((e as Error).message); setDraft(t); }
   };
   const status = ch ? ch.memberIds.map((m) => agentOf(s, m)?.name).filter(Boolean).join(' · ') : dm ? (s.live[dm.id]?.label || (dm.tagline && stateOf(s, dm.id) === 'idle' ? dm.tagline : STATE_TEXT[stateOf(s, dm.id)])) : '';
-  const typingName = typingIds.length ? `${typingIds.map((i) => agentOf(s, i)?.name).filter(Boolean).slice(0, 2).join(' e ')} a escrever…` : null;
+  const typingName = typingIds.length ? `${typingIds.map((i) => agentOf(s, i)?.name).filter(Boolean).slice(0, 2).join(' and ')} typing…` : null;
   if (!ch && !dm) return <div className="screen"><header className="bar"><BackBtn /><b>Conversation</b></header><p className="empty">This conversation no longer exists.</p></div>;
 
   return (

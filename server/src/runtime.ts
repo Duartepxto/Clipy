@@ -250,7 +250,7 @@ function onEngine(run: Run, e: EngineEvent) {
       if (transient && db.settings.autoRetry && !run.retried && run.lastPrompt) {
         run.retried = true;
         const again = run.lastPrompt;
-        addItem(tid, { kind: 'notice', tone: 'info', text: 'Algo falhou. A tentar outra vez…' });
+        addItem(tid, { kind: 'notice', tone: 'info', text: 'Something failed. Trying again…' });
         run.running = true;
         setTimeout(() => startTurn(run, again.text, again.files), 3000);
         break;

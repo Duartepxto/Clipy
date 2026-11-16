@@ -1,5 +1,5 @@
-// Grava a app real (Electron) com agentes a trabalhar de verdade, para o README, o site e o trailer.
-// Cada cena grava fotogramas (CLIPY_RECORD) e depois sai em MP4 (site/trailer) e GIF (README).
+// Records the real app (Electron) with agents doing real work, for the README.
+// Each scene captures frames (CLIPY_RECORD) and is encoded to a GIF (docs/media).
 //
 //   node scripts/record.mjs prep            # prepara uma equipa de demonstração (dados à parte)
 //   node scripts/record.mjs map revolver …  # grava cenas (sem nomes: todas)
@@ -17,7 +17,6 @@ const PORT = 8879, PHONE = 8880;
 const API = `http://127.0.0.1:${PORT}`;
 const MODEL = process.env.DEMO_MODEL || 'opencode/deepseek-v4.1-flash-free';
 const OUT_MEDIA = join(ROOT, 'docs', 'media');
-const OUT_SITE = join(ROOT, 'site', 'public', 'media');
 const H = { 'Content-Type': 'application/json', 'X-Clipy': '1' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const j = (m, p, b, base = API, extra = {}) => fetch(base + p, { method: m, headers: { ...H, ...extra }, body: b && JSON.stringify(b) }).then((r) => r.json());
@@ -160,8 +159,6 @@ async function scene(name, s) {
     }
   } else await done;
   mkdirSync(OUT_MEDIA, { recursive: true });
-  mkdirSync(OUT_SITE, { recursive: true });
-  execFileSync(process.execPath, [join(ROOT, 'scripts', 'encode.mjs'), frames, join(OUT_SITE, name), '--mp4', '--width=1600'], { stdio: 'inherit' });
   execFileSync(process.execPath, [join(ROOT, 'scripts', 'encode.mjs'), frames, join(OUT_MEDIA, name), '--gif', `--gif-width=${s.phone ? 380 : 800}`], { stdio: 'inherit' });
 }
 

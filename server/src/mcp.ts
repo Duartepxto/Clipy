@@ -192,7 +192,7 @@ export async function handleMcp(req: IncomingMessage, res: ServerResponse) {
         return reply({ tools: tools.filter((t) => central || !t.centralOnly).map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
       case 'tools/call': {
         const tool = tools.find((t) => t.name === m.params?.name && (central || !t.centralOnly));
-        if (!tool) return { jsonrpc: '2.0', id: m.id, error: { code: -32602, message: 'ferramenta desconhecida' } };
+        if (!tool) return { jsonrpc: '2.0', id: m.id, error: { code: -32602, message: 'unknown tool' } };
         try {
           const text = await tool.run(m.params?.arguments || {}, ctx);
           return reply({ content: [{ type: 'text', text }] });
