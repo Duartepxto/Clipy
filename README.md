@@ -5,225 +5,225 @@
   <img src="brand/logo/clipy-lockup@2x.png" alt="Clipy" width="300">
 </picture>
 
-**Agentes que ficam contigo.** · *Agents that stick with you.*
+**Agents that stick with you.**
 
-A tua equipa de agentes de IA num mapa à tua volta. O Claude Code e o OpenCode que já usas,
-a trabalhar no teu computador, com as tuas contas. Falas com eles, vês o trabalho a passar
-de um para o outro e aprovas o que importa. No Windows, no Mac, no Android e no iPhone.
+Your team of AI agents, on a map around you. The Claude Code and OpenCode you already use,
+working on your computer with your accounts. Talk to them, watch work pass from one to the
+next and approve what matters. On Windows, Mac, Android and iPhone.
 
-[![Release](https://img.shields.io/github/v/release/Duartepxto/Clipy?label=vers%C3%A3o&color=ffb04d&labelColor=1a1712)](../../releases/latest)
+[![Release](https://img.shields.io/github/v/release/Duartepxto/Clipy?label=release&color=ffb04d&labelColor=1a1712)](../../releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/Duartepxto/Clipy/ci.yml?branch=main&label=CI&labelColor=1a1712)](../../actions/workflows/ci.yml)
-[![Licença](https://img.shields.io/badge/licen%C3%A7a-Apache--2.0-f1e7d0?labelColor=1a1712)](LICENSE)
+[![License](https://img.shields.io/badge/license-Apache--2.0-f1e7d0?labelColor=1a1712)](LICENSE)
 
-<img src="docs/media/intro.gif" alt="O clipe forma-se em arame, abre os olhos e apresenta-se; depois abre o mapa da equipa" width="780">
+<img src="docs/media/intro.gif" alt="The clip forms out of particles, opens its eyes and says hi; then the team map opens" width="780">
 
-<sub>Tudo o que vês aqui é a app real, gravada por um script (<code>scripts/record.mjs</code>) com agentes a trabalhar de verdade.</sub>
+<sub>Everything here is the real app, recorded by a script (<code>scripts/record.mjs</code>) with agents doing real work.</sub>
 
-**[Transferir](https://duartepxto.github.io/clipy-site/)** · [Trailer](site/public/media/trailer.mp4) · [Site](https://duartepxto.github.io/clipy-site/) · [Novidades](CHANGELOG.md) · [Correr a partir do código](#correr-a-partir-do-código)
+**[Download](https://duartepxto.github.io/clipy-site/)** · [Website](https://duartepxto.github.io/clipy-site/) · [What’s new](CHANGELOG.md) · [Run from source](#run-from-source)
 
 </div>
 
 ---
 
-## O que é
+## What it is
 
-### Uma equipa à tua volta
+### A team around you
 
-Tu ao centro, as equipas à volta, cada uma com um Chief. Cada agente é uma personagem de
-partículas na sua cor que olha para o teu rato, e a cara diz o que está a fazer: a trabalhar,
-a responder, precisa de ti, terminou, parado. Quando pedes algo, um enxame de partículas leva o
-pedido pela linha até ao agente, com uma pílula a dizer o que leva; quem recebe dá uma volta e
-acende-se, e a resposta volta pelo mesmo caminho. Por baixo de quem fala aparece a legenda.
+You in the middle, teams around you, each with a chief. Every agent is a particle character in
+its own colour that follows your mouse, and its face tells you what it’s doing: working,
+replying, needs you, done, stopped. When you ask for something, a swarm of light carries the
+request down the line to the right agent, with a pill saying what’s inside; the receiver lights
+up and the answer travels back the same way. A caption shows under whoever is talking.
 
-<p align="center"><img src="docs/media/map.gif" alt="Três agentes a trabalhar ao mesmo tempo no mapa, com os pedidos a viajar pelas linhas" width="780"></p>
+<p align="center"><img src="docs/media/map.gif" alt="Three agents working at once on the map, with requests travelling down the lines" width="780"></p>
 
-### Cada agente, os seus sistemas
+### Every agent, its own systems
 
-Clica num agente e a câmara voa até ele. À volta gira o revólver: perfil, engine, computador,
-apps, aprovações, rotinas, memória e atividade. Roda com a roda do rato ou as setas; o sistema
-escolhido abre no sítio do chat, todos com o mesmo desenho, e ao fechar o chat volta.
+Click an agent and the camera flies to it. Around it spins the revolver: profile, engine,
+computer, apps, approvals, routines, memory and activity. Spin it with the mouse wheel or the
+arrow keys; the chosen system opens where the chat was, all with the same design.
 
-<p align="center"><img src="docs/media/revolver.gif" alt="O revólver de sistemas a rodar à volta do Max, com cada painel a abrir no sítio do chat" width="780"></p>
+<p align="center"><img src="docs/media/revolver.gif" alt="The systems revolver spinning around Max, each panel opening in place of the chat" width="780"></p>
 
-### O que fazem, à vista
+### What they do, in plain sight
 
-Ficheiros, editor, comandos, browser e telemóvel estão em ícones no topo do chat. Abrem no
-lugar do agente, que fica no canto com a cara do que está a fazer; o chat não sai do sítio.
+Files, editor, changes, commands, browser and phone sit as icons above the chat. They open in
+the agent’s place while the agent watches from the corner; the chat stays where it is.
 
-<p align="center"><img src="docs/media/tools.gif" alt="As ferramentas do Max: ficheiros, comandos e browser a ocupar o lugar do agente" width="780"></p>
+<p align="center"><img src="docs/media/tools.gif" alt="Max’s tools: files, commands and browser taking the agent’s place" width="780"></p>
 
-### Tu aprovas o que importa
+### You approve what matters
 
-Vês cada passo do trabalho. Antes de mexer em ficheiros ou correr comandos, o agente pede:
-permitir, recusar ou permitir sempre (revogável). Cada agente tem o seu nível (pede tudo,
-edita sozinho ou autónomo) e, quando precisa de uma decisão, pergunta-te com opções.
+You see every step. Before touching files or running commands, the agent asks: allow, deny or
+always allow (revocable). Each agent has its own level — asks first, edits alone or full auto —
+and when it needs a decision, it asks you with options.
 
-<p align="center"><img src="docs/media/chat.gif" alt="O Max pede para criar um ficheiro; aprovado, cria-o e responde" width="780"></p>
+<p align="center"><img src="docs/media/chat.gif" alt="Max asks to create a file; once allowed, it creates it and replies" width="780"></p>
 
-### Mostram-te o que fizeram
+### They show you what they made
 
-Um agente que fez algo diz-te. **Ver** põe-no ao lado dele, à escala real: uma página, um PDF,
-uma imagem ou o ecrã do computador. Se for mesmo importante, pede-te para olhar.
+An agent that made something tells you. **View** puts it next to the agent, full size: a page,
+a PDF, an image or the computer’s screen. If it really matters, it asks you to take a look.
 
-<p align="center"><img src="docs/media/show.gif" alt="O Max mostra o painel do lançamento ao lado da conversa" width="780"></p>
+<p align="center"><img src="docs/media/show.gif" alt="Max shows the launch dashboard next to the conversation" width="780"></p>
 
-### Falam uns com os outros
+### They talk to each other
 
-Um agente pede trabalho a outro com `clipy_ask_agent`, e tu vês o pedido e a resposta a
-viajar no mapa. Em **canais**, vários agentes trabalham contigo e passam a vez com `@Nome`.
-O Clipy, o agente central, propõe equipas novas num cartão que aprovas.
+An agent asks another for work with `clipy_ask_agent`, and you watch the request and the answer
+travel across the map. In **channels**, several agents work with you and hand over with `@Name`.
+Clipy, the central agent, proposes new teams on a card you approve.
 
-<p align="center"><img src="docs/media/handoff.gif" alt="O Clipy pergunta à Nova e a resposta volta pelo mapa" width="780"></p>
+<p align="center"><img src="docs/media/handoff.gif" alt="Clipy asks Nova and the answer comes back across the map" width="780"></p>
 
-### Tudo à volta de ti
+### Everything around you
 
-A roda no canto leva-te ao Clipy, e as definições giram à volta dele tal como os sistemas de
-cada agente: sobre ti, engines, chaves, telemóvel, aparência, chat e avisos, agentes, uso,
-dados e sobre. Cada página abre na coluna; nada abre por cima do mapa.
+The wheel in the corner takes you to Clipy, and settings spin around it just like each agent’s
+systems: about you, engines, keys, phone, appearance, chat and alerts, agents, usage, data and
+about. Every page opens in the side column; nothing covers the map.
 
-<p align="center"><img src="docs/media/settings.gif" alt="As definições a rodar à volta do Clipy, cada uma a abrir na coluna" width="780"></p>
+<p align="center"><img src="docs/media/settings.gif" alt="Settings spinning around Clipy, each opening in the column" width="780"></p>
 
-### Fala com eles
+### Talk to them
 
-O ícone do telefone no chat liga uma **chamada de voz**: falas, o agente responde em voz alta
-à medida que escreve, com a legenda por baixo dele no mapa. Quando precisa de ti lê o pedido e
-tu dizes "sim", "não" ou "sempre". Podes silenciar, cortar-lhe a palavra e ver a conversa sem
-desligar. No Android usa o reconhecimento de voz do telemóvel; no computador transcreve com uma
-chave OpenAI ou Groq (a Groq é grátis) em **Definições → Chaves**.
+The phone icon in the chat starts a **voice call**: you talk, the agent answers out loud as it
+writes, with the caption under it on the map. When it needs you it reads the request and you
+say “yes”, “no” or “always”. Mute, interrupt or read the conversation without hanging up. On
+Android it uses the phone’s speech recognition; on the computer it transcribes with an OpenAI or
+Groq key (Groq is free) in **Settings → Keys**.
 
-### Um Android dentro da app
+### An Android phone inside the app
 
-O ícone do telemóvel no agente abre um **emulador Android** (ou o teu telemóvel por USB): vês o
-ecrã, tocas e deslizas com o rato, instalas o Clipy e ligas o aparelho ao computador num clique.
-Se não tens emulador, o Clipy cria um Pixel com Android 15 quando lhe pedires.
+The phone icon on an agent opens an **Android emulator** (or your own phone over USB): see the
+screen, tap and swipe with the mouse, install Clipy and pair the device in one click. No
+emulator yet? Clipy creates a Pixel with Android 15 when you ask.
 
-### Contigo, no bolso
+### In your pocket
 
-Em **Definições → Telemóvel**, três passos: um QR abre a [página da app Android](https://duartepxto.github.io/clipy-site/android/)
-para a instalares, ligas o acesso, e outro QR liga-a a este computador: a app lê-o com a câmara, sem escreveres nada. No iPhone, a mesma app abre no navegador e fica no
-ecrã principal. Equipas, canais, conversas e aprovações, sem lojas nem contas: fala diretamente
-com o teu computador, em casa ou pelo Tailscale, com uma chave por aparelho que revogas quando
-quiseres. Em **Mostrado** vês tudo o que os agentes te quiseram mostrar (ficheiros, imagens, páginas)
-e, se deixares, **o ecrã do computador ao vivo**, para acompanhares o que estão a fazer.
+In **Settings → Phone**, three steps: a QR opens the [Android app page](https://duartepxto.github.io/clipy-site/android/)
+to install it, you turn access on, and another QR pairs it with this computer — the app scans it
+with the camera, nothing to type. On iPhone, the same app opens in the browser and lives on your
+Home Screen. Teams, channels, conversations and approvals, with no stores and no accounts: it
+talks straight to your computer, at home or over Tailscale, with a per-device key you can revoke
+anytime. In **Shown** you see everything your agents wanted to show you (files, images, pages)
+and, if you allow it, **your computer’s screen live**, to follow what they’re doing.
 
-<p align="center"><a href="docs/media/showcase-phone.mp4">▶ Vídeo: a app do telemóvel a funcionar, num só take</a></p>
+<p align="center"><a href="docs/media/showcase-phone.mp4">▶ Video: the phone app working, in one take</a></p>
 
-<p align="center"><img src="docs/media/phone.gif" alt="No telemóvel: abrir o Max, aprovar um pedido e ver a resposta" width="300"></p>
+<p align="center"><img src="docs/media/phone.gif" alt="On the phone: open Max, approve a request and see the answer" width="300"></p>
 
-### A caixa de escrever
+### The composer
 
-Anexos, pasta e comandos rápidos no **+**, ditado, modo de aprovação, modelo, esforço e um
-anel de contexto e uso. Os textos passam a ícones quando falta espaço.
+Attachments, folder and quick commands under **+**, dictation, approval mode, model, effort and
+a context-and-usage ring. Labels turn into icons when space runs out.
 
-<p align="center"><img src="docs/media/composer.gif" alt="Os menus da caixa de escrever: adicionar, modo e contexto" width="780"></p>
+<p align="center"><img src="docs/media/composer.gif" alt="The composer menus: add, mode and context" width="780"></p>
 
-### Cinco céus
+### Five skies
 
-Brasa, Noite estrelada, Pôr do sol, Aurora e Oceano, com fundo animado.
+Ember, Starry night, Sunset, Aurora and Ocean, each with an animated background.
 
-<p align="center"><img src="docs/media/themes.gif" alt="O mapa a mudar entre os cinco temas" width="780"></p>
+<p align="center"><img src="docs/media/themes.gif" alt="The map switching between the five themes" width="780"></p>
 
-### Conversas como deve ser
+### Conversations done right
 
-Cada agente tem as suas conversas: procura, fixa no topo, muda o nome, apaga, exporta em Markdown
-ou copia, tudo no seletor e no menu **…** do chat. Se outra conversa do mesmo agente estiver a
-trabalhar, aparece um aviso para lá saltares. Na barra de cima, **N a trabalhar** junta todas as
-conversas ativas de todos os agentes, para abrires ou parares cada uma. E **Alterações** mostra,
-pedido a pedido, que ficheiros o agente mudou, com o antes e o depois.
+Each agent has its own conversations: search, pin, rename, delete, export to Markdown or copy,
+all from the picker and the chat’s **…** menu. If another conversation of the same agent is
+working, a notice lets you jump there. In the top bar, **N working** gathers every active
+conversation of every agent, to open or stop each one. And **Changes** shows, request by
+request, which files the agent changed, with before and after.
 
-### E mais
+### And more
 
-- **Rotinas:** trabalho agendado (todos os dias, de x em x tempo, ou uma vez) que cada agente faz sozinho.
-- **Memória, skills e apps (MCP)** por agente; histórico de alterações com desfazer.
-- **Fica na bandeja:** fechar a janela não pára os agentes nem as rotinas.
-- **Primeiro arranque e tour** apresentados pelo próprio Clipy.
-- **Local primeiro:** os dados ficam em `~/.clipy`; as chaves de API num ficheiro à parte que a app nunca volta a mostrar. Sem conta, sem telemetria.
+- **Routines:** scheduled work (every day, every so often, or once) each agent does on its own.
+- **Memory, skills and apps (MCP)** per agent; change history with undo.
+- **Lives in the tray:** closing the window doesn’t stop your agents or routines.
+- **First run and tour** presented by Clipy itself.
+- **Local first:** data lives in `~/.clipy`; API keys in a separate file the app never shows again. No account, no telemetry.
 
-## Instalar
+## Install
 
 | | |
 |---|---|
-| **Windows** | [`Clipy-Setup.exe`](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-Setup.exe) (ou `Clipy-Setup-x.y.z.exe` na [release](../../releases/latest)) |
-| **Mac** | [Apple Silicon](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-mac-AppleSilicon.dmg) ou [Intel](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-mac-Intel.dmg) |
-| **Android** | [Página da app](https://duartepxto.github.io/clipy-site/android/) com a APK, ou pelo QR em Definições → Telemóvel |
-| **iPhone** | Pelo QR "Navegador / iPhone": abre no Safari e adiciona ao ecrã principal |
+| **Windows** | [`Clipy-Setup.exe`](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-Setup.exe) (or `Clipy-Setup-x.y.z.exe` in the [release](../../releases/latest)) |
+| **Mac** | [Apple Silicon](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-mac-AppleSilicon.dmg) or [Intel](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-mac-Intel.dmg) |
+| **Android** | [App page](https://duartepxto.github.io/clipy-site/android/) with the APK, or via the QR in Settings → Phone |
+| **iPhone** | Via the “Browser / iPhone” QR: opens in Safari, add it to your Home Screen |
 
-Precisas de pelo menos uma engine instalada e com sessão iniciada:
+You need at least one engine installed and signed in:
 
 ```bash
-npm i -g opencode-ai                 # depois: opencode auth login (os modelos gratuitos funcionam sem conta)
-npm i -g @anthropic-ai/claude-code   # depois: claude  →  /login
+npm i -g opencode-ai                 # then: opencode auth login (free models work without an account)
+npm i -g @anthropic-ai/claude-code   # then: claude  →  /login
 ```
 
-> Os instaladores ainda não são assinados: no Windows, carrega em *Mais informações → Executar
-> mesmo assim*; no Mac, abre com o botão direito → *Abrir*.
+> The installers aren’t signed yet: on Windows, click *More info → Run anyway*; on Mac,
+> right-click → *Open*.
 
-## Correr a partir do código
+## Run from source
 
-Requisitos: Node 24+ e pnpm.
+Requirements: Node 24+ and pnpm.
 
 ```bash
 git clone https://github.com/Duartepxto/Clipy && cd Clipy
 pnpm install
-pnpm dev                 # servidor (8877) + app (http://127.0.0.1:5277)
-pnpm dev:desktop         # a janela de desktop (Electron)
-pnpm dev:phone           # a app do telemóvel (5278; liga o acesso do telemóvel nas Definições)
-pnpm dev:site            # o site (http://127.0.0.1:5280)
-pnpm test                # testes do servidor
-pnpm android             # a app Android (precisa do Android Studio) → phone/public/clipy.apk
-pnpm package:win         # instalador Windows  (ou package:mac num Mac)
+pnpm dev                 # server (8877) + app (http://127.0.0.1:5277)
+pnpm dev:desktop         # the desktop window (Electron)
+pnpm dev:phone           # the phone app (5278; turn on phone access in Settings)
+pnpm dev:site            # the website (http://127.0.0.1:5280)
+pnpm test                # server tests
+pnpm android             # the Android app (needs Android Studio) → phone/public/clipy.apk
+pnpm package:win         # Windows installer  (or package:mac on a Mac)
 ```
 
-### Gravar os GIFs e o trailer
+### Recording the GIFs
 
 ```bash
 pnpm build
-node scripts/record.mjs prep          # uma equipa de demonstração, à parte dos teus dados
-node scripts/record.mjs               # grava todas as cenas → docs/media/*.gif e site/public/media/*.mp4
-node scripts/render-trailer.mjs       # o trailer (1080p60, com banda sonora sintetizada) → site/public/media/trailer.mp4
+node scripts/record.mjs prep          # a demo team, kept apart from your data
+node scripts/record.mjs               # records every scene → docs/media/*.gif
 ```
 
-### Ícones e logótipo
+### Icons and logo
 
 ```bash
-pnpm --filter @clipy/brand build:icons   # app, barra, bandeja, instalador, favicons, PWA, iPhone, Android e logótipo
+pnpm --filter @clipy/brand build:icons   # app, taskbar, tray, installer, favicons, PWA, iPhone, Android and logo
 ```
 
-## Estrutura
+## Layout
 
-| Pasta | Conteúdo |
+| Folder | What’s inside |
 |---|---|
-| [`server/`](server/) | Servidor local: drivers do Claude Code e do OpenCode, runtime, MCP próprio, canais, rotinas, telemóvel, API e WebSocket |
-| [`app/`](app/) | A app (React + Vite): mapa, revólver, chat, painéis, definições, temas |
-| [`phone/`](phone/) | A app do telemóvel (PWA em React). Desenho de referência em [`design/phone/`](design/phone/) |
-| [`android/`](android/) | A app Android: uma casca nativa leve que liga ao teu computador |
-| [`site/`](site/) | O site e o trailer (Vite) |
-| [`desktop/`](desktop/) | App Electron para Windows e Mac |
-| [`shared/`](shared/) | Tipos partilhados entre servidor e apps |
-| [`brand/`](brand/) | Marca: logótipo, ícones, tokens, fontes, as personagens de partículas e o clipe em arame ([BRAND.md](brand/BRAND.md), [regras de design](brand/DESIGN-RULES.md)) |
-| [`scripts/`](scripts/) | Desenvolvimento, empacotamento, gravações e trailer |
+| [`server/`](server/) | Local server: Claude Code and OpenCode drivers, runtime, Clipy’s MCP server, channels, routines, phone, API and WebSocket |
+| [`app/`](app/) | The app (React + Vite): map, revolver, chat, panels, settings, themes |
+| [`phone/`](phone/) | The phone app (React PWA). Reference design in [`design/phone/`](design/phone/) |
+| [`android/`](android/) | The Android app: a light native shell that connects to your computer |
+| [`site/`](site/) | The website (Vite), built from the app’s own particle engines |
+| [`desktop/`](desktop/) | Electron app for Windows and Mac |
+| [`shared/`](shared/) | Types shared by the server and the apps |
+| [`brand/`](brand/) | Brand: logo, icons, tokens, fonts, the particle characters and the wire clip ([BRAND.md](brand/BRAND.md), [design rules](brand/DESIGN-RULES.md)) |
+| [`scripts/`](scripts/) | Development, packaging and recordings |
 
-**Por dentro:** cada conversa tem a sua sessão de engine (`claude -p` em stream-json, ou
-`opencode acp`). Os agentes recebem um servidor MCP do Clipy com `clipy_show`, `clipy_status`,
-`clipy_ask_agent`, `clipy_ask_user`, `clipy_list_agents` e, o Clipy central, `clipy_propose`.
-O telemóvel fala com o computador por uma porta própria (8878, só ligada se o pedires) que
-serve a app, a APK e um subconjunto pequeno da API, sempre com a chave do aparelho
+**Under the hood:** each conversation has its own engine session (`claude -p` in stream-json,
+or `opencode acp`). Agents get a Clipy MCP server with `clipy_show`, `clipy_status`,
+`clipy_ask_agent`, `clipy_ask_user`, `clipy_list_agents` and, for central Clipy, `clipy_propose`.
+The phone talks to the computer through its own port (8878, only open if you ask for it) that
+serves the app, the APK and a small slice of the API, always with the device’s key
 ([`server/src/phone.ts`](server/src/phone.ts)).
 
-## Versões
+## Versions
 
-| Versão | Conteúdo |
+| Version | What’s in it |
 |---|---|
-| v0.1 · marca | Nome, logótipo, tokens, personagens de partículas |
-| v0.2 · a app | Mapa, revólver, chat, aprovações, canais, telemóvel (PWA), site e trailer |
-| v0.3 · arrumada | Um só desenho para todos os painéis, definições à volta do Clipy, ferramentas no lugar do agente, envios em partículas, app Android, ícones novos, site novo |
-| v0.4 · voz e emulador | Chamadas de voz com os agentes, emulador Android na app, app Android que lê o QR, convite para ligar o telemóvel |
-| **v0.5 · como no Orbit** | Conversas (procurar, fixar, renomear, apagar, exportar, menu …), Alterações, "a trabalhar" na barra, Mostrado e ecrã ao vivo no telemóvel, site online com página da app Android |
-| a seguir | Notificações push, Live Activities, Codex e mais engines, trailer novo |
+| v0.1 · brand | Name, logo, tokens, particle characters |
+| v0.2 · the app | Map, revolver, chat, approvals, channels, phone (PWA), website |
+| v0.3 · tidy | One design for every panel, settings around Clipy, tools in the agent’s place, particle hand-offs, Android app, new icons, new website |
+| v0.4 · voice and emulator | Voice calls with agents, Android emulator in the app, Android app that scans the QR, invite to pair your phone |
+| **v0.5 · conversations** | Conversations (search, pin, rename, delete, export, … menu), Changes, “working” in the top bar, Shown and live screen on the phone, custom installer, everything in English, new website |
+| next | Push notifications, Live Activities, Codex and more engines |
 
-O detalhe de cada versão está no [CHANGELOG](CHANGELOG.md).
+Details for every version are in the [CHANGELOG](CHANGELOG.md).
 
-## Licença
+## License
 
-Apache-2.0. Fontes (Bricolage Grotesque, Geist, Geist Mono) sob SIL OFL 1.1, em `brand/fonts/`.
-A app Android inclui o [jsQR](https://github.com/cozmo/jsQR) (Apache-2.0) para ler o QR.
+Apache-2.0. Fonts (Bricolage Grotesque, Geist, Geist Mono) under SIL OFL 1.1, in `brand/fonts/`.
+The Android app includes [jsQR](https://github.com/cozmo/jsQR) (Apache-2.0) to scan QR codes.

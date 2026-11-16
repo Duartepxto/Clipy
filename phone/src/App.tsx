@@ -120,7 +120,7 @@ function Home() {
             );
           })}
           {!agents.length && (s.status === 'online' ? <p className="empty">{q ? 'No one by that name.' : 'No agents yet. Create them on your computer.'}</p> : (
-            <div className="skel" aria-label="A carregar" role="status">{[0, 1, 2, 3].map((i) => <div key={i} style={{ animationDelay: `${i * 0.12}s` }}><i /><span><b /><u /></span></div>)}</div>
+            <div className="skel" aria-label="Loading" role="status">{[0, 1, 2, 3].map((i) => <div key={i} style={{ animationDelay: `${i * 0.12}s` }}><i /><span><b /><u /></span></div>)}</div>
           ))}
         </section>
 

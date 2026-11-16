@@ -276,7 +276,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
               )}
               {art && !isFocus && (
                 <button className="node-art" onPointerDown={(e) => e.stopPropagation()} onClick={() => showArtifact(art.id)}>
-                  <Icon name="eye" size={13} /> <span><b>{a.name}</b> quer mostrar-te <i>{art.title}</i></span>
+                  <Icon name="eye" size={13} /> <span><b>{a.name}</b> wants to show you <i>{art.title}</i></span>
                 </button>
               )}
             </div>

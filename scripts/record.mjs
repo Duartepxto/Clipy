@@ -22,13 +22,13 @@ const H = { 'Content-Type': 'application/json', 'X-Clipy': '1' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const j = (m, p, b, base = API, extra = {}) => fetch(base + p, { method: m, headers: { ...H, ...extra }, body: b && JSON.stringify(b) }).then((r) => r.json());
 // um painel pequeno que o Max lê e mostra
-const DASHBOARD = `<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>Lançamento · painel</title>
+const DASHBOARD = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Launch · dashboard</title>
 <style>body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#0b1020;color:#e8ecff;padding:40px}h1{font-size:28px;margin:0 0 6px}p{color:#9aa6d6;margin:0 0 28px}
 .g{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.c{background:#121a36;border:1px solid #23305e;border-radius:16px;padding:20px}.c b{display:block;font-size:34px;margin-top:6px}
 .c span{color:#9aa6d6;font-size:13px}.up{color:#7cf0c8}.bar{height:120px;display:flex;align-items:flex-end;gap:10px;margin-top:22px}.bar i{flex:1;background:linear-gradient(#7db4ff,#4a63d9);border-radius:6px 6px 0 0}</style></head>
-<body><h1>Lançamento — semana 3</h1><p>Atualizado pelo Max a partir dos dados da equipa.</p>
-<div class="g"><div class="c"><span>Inscrições</span><b>2 418</b><span class="up">+18% esta semana</span></div><div class="c"><span>Ativos hoje</span><b>612</b><span class="up">+7%</span></div><div class="c"><span>Builds verdes</span><b>118/118</b><span class="up">sem falhas</span></div></div>
-<div class="c" style="margin-top:16px"><span>Inscrições por dia</span><div class="bar"><i style="height:30%"></i><i style="height:42%"></i><i style="height:38%"></i><i style="height:55%"></i><i style="height:61%"></i><i style="height:74%"></i><i style="height:92%"></i></div></div></body></html>`;
+<body><h1>Launch — week 3</h1><p>Updated by Max from the team’s data.</p>
+<div class="g"><div class="c"><span>Signups</span><b>2,418</b><span class="up">+18% this week</span></div><div class="c"><span>Active today</span><b>612</b><span class="up">+7%</span></div><div class="c"><span>Green builds</span><b>118/118</b><span class="up">no failures</span></div></div>
+<div class="c" style="margin-top:16px"><span>Signups per day</span><div class="bar"><i style="height:30%"></i><i style="height:42%"></i><i style="height:38%"></i><i style="height:55%"></i><i style="height:61%"></i><i style="height:74%"></i><i style="height:92%"></i></div></div></body></html>`;
 
 const electron = join(ROOT, 'desktop', 'node_modules', '.bin', process.platform === 'win32' ? 'electron.cmd' : 'electron');
 const env0 = { ...process.env, CLIPY_HOME: HOME, CLIPY_WORKSPACE: WS, CLIPY_PORT: String(PORT), CLIPY_PHONE_PORT: String(PHONE) };
@@ -50,10 +50,10 @@ async function prep() {
     const A = await agentsByName();
     for (const a of Object.values(A)) await j('PATCH', `/api/agents/${a.id}`, { engine: 'opencode', model: MODEL, approvals: 'auto' });
     await j('PATCH', '/api/settings', { theme: 'brasa' });
-    await j('POST', '/api/channels', { name: 'lançamento', memberIds: [A.Max.id, A.Nova.id, A.Iris.id], rule: 'everyone' });
+    await j('POST', '/api/channels', { name: 'launch', memberIds: [A.Max.id, A.Nova.id, A.Iris.id], rule: 'everyone' });
     // ficheiros que os agentes vão usar
     writeFileSync(join(A.Max.cwd, 'dashboard.html'), DASHBOARD);
-    writeFileSync(join(A.Nova.cwd, 'fontes.md'), '# Fontes\n\n- Relatório de mercado 2026\n- Entrevistas com 12 clientes\n- Notas da equipa de produto\n');
+    writeFileSync(join(A.Nova.cwd, 'sources.md'), '# Sources\n\n- Market report 2026\n- Interviews with 12 customers\n- Product team notes\n');
     // um telemóvel emparelhado para a cena do telemóvel
     await j('POST', '/api/phone-access', { enabled: true });
     const pair = await j('POST', '/api/phone-access/pair');
@@ -77,11 +77,11 @@ const aria = (label) => `(() => { const b = document.querySelector('[aria-label=
 const SCENES = {
   intro: {
     fresh: true, ms: 13000, delay: 300,
-    script: [[3600, typeIn('.wel-field input', 'A')], [3800, typeIn('.wel-field input', 'An')], [4000, typeIn('.wel-field input', 'Ana')], [5200, click('Começar')]],
+    script: [[3600, typeIn('.wel-field input', 'A')], [3800, typeIn('.wel-field input', 'An')], [4000, typeIn('.wel-field input', 'Ana')], [5200, click('Start')]],
   },
   map: {
     open: '#notour&noopen', ms: 14000,
-    send: [[200, 'Nova', 'Pesquisa em 3 frases o que é o protocolo MCP. Usa clipy_status para mostrares o que estás a fazer.'], [900, 'Iris', 'Lista os ficheiros da tua pasta e diz quantos são.'], [1600, 'Max', 'Lê o dashboard.html e resume-o numa frase.']],
+    send: [[200, 'Nova', 'Research in 3 sentences what the MCP protocol is. Use clipy_status to show what you are doing.'], [900, 'Iris', 'List the files in your folder and say how many there are.'], [1600, 'Max', 'Read dashboard.html and sum it up in one sentence.']],
   },
   revolver: {
     open: '#notour&noopen&agent=@Max', ms: 11000, delay: 3200,
@@ -89,15 +89,15 @@ const SCENES = {
   },
   chat: {
     open: '#notour&noopen&agent=@Max', ms: 30000, ask: 'Max',
-    script: [[700, sendUi('Cria já o ficheiro ideias.md com 3 ideias curtas para o lançamento. Não penses muito.')], [1500, approveWhen()]],
+    script: [[700, sendUi('Create the file ideas.md right now with 3 short ideas for the launch. Don’t overthink it.')], [1500, approveWhen()]],
   },
   show: {
     open: '#notour&noopen&agent=@Max', ms: 16000,
-    script: [[700, sendUi('Mostra-me o dashboard.html com a ferramenta clipy_show (title "Dashboard", look true).')]],
+    script: [[700, sendUi('Show me dashboard.html with the clipy_show tool (title "Dashboard", look true).')]],
   },
   handoff: {
     open: '#notour&noopen', ms: 18000,
-    send: [[300, 'Clipy', 'Usa clipy_ask_agent para perguntar à Nova qual é a capital da Austrália e depois diz-me a resposta numa frase.']],
+    send: [[300, 'Clipy', 'Use clipy_ask_agent to ask Nova what the capital of Australia is, then tell me the answer in one sentence.']],
   },
   settings: {
     open: '#notour&noopen&settings=telemovel', ms: 12000, delay: 3200,
@@ -105,7 +105,7 @@ const SCENES = {
   },
   tools: {
     open: '#notour&noopen&agent=@Max', ms: 12000, delay: 3200,
-    script: [[1000, aria('Explorador de ficheiros')], [2600, `(() => { const e = [...document.querySelectorAll('.entry')].find((x) => x.textContent.includes('dashboard')); e && e.click(); })()`], [5200, aria('Comandos que correu')], [7200, aria('Páginas que abriu')], [9600, key('Escape')]],
+    script: [[1000, aria('File explorer')], [2600, `(() => { const e = [...document.querySelectorAll('.entry')].find((x) => x.textContent.includes('dashboard')); e && e.click(); })()`], [5200, aria('Commands it ran')], [7200, aria('Pages it opened')], [9600, key('Escape')]],
   },
   themes: {
     open: '#notour&noopen', ms: 9000,
@@ -113,12 +113,12 @@ const SCENES = {
   },
   composer: {
     open: '#notour&noopen&agent=@Max', ms: 9000,
-    script: [[600, aria('Adicionar')], [2000, key('Escape')], [2500, click('Edições') + ' || ' + click('Auto') + ' || ' + click('Manual')], [3900, key('Escape')], [4400, aria('Contexto e uso')], [6200, key('Escape')], [6700, click('Médio')]],
+    script: [[600, aria('Add')], [2000, key('Escape')], [2500, click('Edits') + ' || ' + click('Auto') + ' || ' + click('Manual')], [3900, key('Escape')], [4400, aria('Context and usage')], [6200, key('Escape')], [6700, click('Medium')]],
   },
   phone: {
     phone: true, size: '430x900', ms: 22000, delay: 2500, ask: 'Max',
-    send: [[3500, 'Max', 'Cria o ficheiro tarefas.md com 3 tarefas para hoje.']],
-    script: [[800, `(() => { const r = [...document.querySelectorAll('.h-row')].find((x) => x.textContent.includes('Max')); r && r.click(); })()`], [1500, `(() => { const t = setInterval(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Permitir'); if (b) { setTimeout(() => b.click(), 1200); clearInterval(t); } }, 300); setTimeout(() => clearInterval(t), 30000); })()`]],
+    send: [[3500, 'Max', 'Create the file tasks.md with 3 tasks for today.']],
+    script: [[800, `(() => { const r = [...document.querySelectorAll('.h-row')].find((x) => x.textContent.includes('Max')); r && r.click(); })()`], [1500, `(() => { const t = setInterval(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Allow'); if (b) { setTimeout(() => b.click(), 1200); clearInterval(t); } }, 300); setTimeout(() => clearInterval(t), 30000); })()`]],
   },
 };
 

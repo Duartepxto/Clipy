@@ -200,7 +200,7 @@ function PhoneNudge() {
   return (
     <div className="phone-nudge" onPointerDown={(e) => e.stopPropagation()}>
       <button className="phone-nudge-main" onClick={() => openSettings('telemovel')}><Icon name="phone" size={15} /><span><b>Take your agents with you</b><em>Pair your phone with a QR</em></span></button>
-      <button className="icon-btn" aria-label="Dispensar" onClick={dismiss}><Icon name="x" size={13} /></button>
+      <button className="icon-btn" aria-label="Dismiss" onClick={dismiss}><Icon name="x" size={13} /></button>
     </div>
   );
 }
@@ -215,7 +215,7 @@ function LookBanner() {
       <span className="look-dot" style={{ background: agent.color }} />
       <div className="look-t"><b>{agent.name} wants you to see this</b><span>{art.note || art.title}</span></div>
       <button className="btn sm primary" onClick={() => showArtifact(art.id)}>View</button>
-      <button className="icon-btn" aria-label="Dispensar" onClick={() => setUi({ look: null })}><Icon name="x" size={14} /></button>
+      <button className="icon-btn" aria-label="Dismiss" onClick={() => setUi({ look: null })}><Icon name="x" size={14} /></button>
     </div>
   );
 }

@@ -33,7 +33,7 @@ export function CallLayer() {
     return (
       <div className="call-pill" role="status">
         <button className="call-pill-main" onClick={() => setCallMinimized(false)}><i /><b>{agent.name}</b><span>{LABEL[info.state]} · {clock}</span></button>
-        <button className="call-pill-end" onClick={endCall} aria-label="Desligar"><Icon d={CALL} size={16} /></button>
+        <button className="call-pill-end" onClick={endCall} aria-label="Hang up"><Icon d={CALL} size={16} /></button>
       </div>
     );
   }

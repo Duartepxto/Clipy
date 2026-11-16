@@ -44,7 +44,7 @@ export function Pair() {
         <li>Scan the QR code or type the code here.</li>
       </ol>
       <form onSubmit={(e) => { e.preventDefault(); if (code.length === 8) void go(code); }}>
-        <input value={show(code)} onChange={(e) => setCode(clean(e.target.value))} placeholder="XXXX-XXXX" inputMode="text" autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} aria-label="Code de emparelhamento" />
+        <input value={show(code)} onChange={(e) => setCode(clean(e.target.value))} placeholder="XXXX-XXXX" inputMode="text" autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} aria-label="Pairing code" />
         <button className="btn solid" disabled={busy || code.length < 8}>{busy ? 'Connecting…' : 'Connect'}</button>
       </form>
       {err && <p className="pair-err" role="alert">{err}</p>}

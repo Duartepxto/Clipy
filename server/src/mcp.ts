@@ -29,10 +29,10 @@ const tools: Tool[] = [
       properties: {
         title: { type: 'string', description: 'Short name for what you are showing' },
         path: { type: 'string', description: 'File path (absolute or relative to your folder)' },
-        url: { type: 'string', description: 'URL http(s) a mostrar' },
+        url: { type: 'string', description: 'http(s) URL to show' },
         screen: { type: 'boolean', description: 'true to show the computer screen live' },
         note: { type: 'string', description: 'One sentence explaining what it is' },
-        look: { type: 'boolean', description: 'true para PEDIRES ao utilizador que veja isto agora (aparece-lhe um aviso e abre-se sozinho se estiver contigo). Usa quando precisas mesmo que ele olhe.' },
+        look: { type: 'boolean', description: 'true to ASK the user to look at this now (they get a notice, and it opens by itself if they are with you). Use it when you really need them to look.' },
       },
       required: ['title'],
     },
@@ -109,20 +109,20 @@ const tools: Tool[] = [
       addItem(ctx.threadId, { kind: 'handoff', fromAgentId: from.id, toAgentId: target.id, text: String(a.message), threadId: thread.id });
       bus.emit({ type: 'handoff', from: from.id, to: target.id, text: String(a.message).slice(0, 80) });
       send(target.id, String(a.message), { threadId: thread.id, from: from.name });
-      if (a.wait === false) return `Pedi a ${target.name}. A resposta vai aparecer na conversa dele.`;
+      if (a.wait === false) return `Asked ${target.name}. The answer will show up in their conversation.`;
       const reply = await waitTurn(thread.id);
       bus.emit({ type: 'handoff', from: target.id, to: from.id, text: reply.replace(/\s+/g, ' ').slice(0, 80) });
-      return `${target.name} respondeu:\n\n${reply || '(sem texto)'}`;
+      return `${target.name} replied:\n\n${reply || '(no text)'}`;
     },
   },
   {
     name: 'clipy_propose',
     centralOnly: true,
-    description: 'Propose new teams and agents to the user. A card appears for them to approve. Formas: clip, laptop, braces, lens, globe, book, doc, mail. Cores sugeridas: #7cf0c8 #7db4ff #ff8a5c #c6e86b #ff8a94 #ffb04d. Engine: claude or opencode.',
+    description: 'Propose new teams and agents to the user. A card appears for them to approve. Shapes: clip, laptop, braces, lens, globe, book, doc, mail. Suggested colours: #7cf0c8 #7db4ff #ff8a5c #c6e86b #ff8a94 #ffb04d. Engine: claude or opencode.',
     inputSchema: {
       type: 'object',
       properties: {
-        summary: { type: 'string', description: 'Uma frase a explicar a proposta' },
+        summary: { type: 'string', description: 'One sentence explaining the proposal' },
         teams: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, color: { type: 'string' } }, required: ['name'] } },
         agents: {
           type: 'array',
