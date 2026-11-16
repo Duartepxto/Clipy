@@ -230,7 +230,7 @@ export function Chat({ cid }: { cid: string }) {
               if (!others.length && !shown) return null;
               return (
                 <div className="ec-links">
-                  {!!others.length && <button onClick={() => setThreads(true)}><b>{others.length}</b> {others.length === 1 ? 'conversa' : 'conversas'} {others.every((t) => t.origin?.kind === 'agent') ? 'com colegas' : 'antigas'}</button>}
+                  {!!others.length && <button onClick={() => setThreads(true)}><b>{others.length}</b> {others.length === 1 ? 'conversa' : 'conversas'} {others.every((t) => t.origin?.kind === 'agent') ? 'com colegas' : others.length === 1 ? 'antiga' : 'antigas'}</button>}
                   {!!shown && <button onClick={() => open({ kind: 'shown' })}><b>{shown}</b> {shown === 1 ? 'coisa mostrada' : 'coisas mostradas'}</button>}
                 </div>
               );

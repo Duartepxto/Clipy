@@ -27,13 +27,16 @@ const log = (...m) => console.log(new Date().toISOString().slice(11, 19), ...m);
 // ── ler a página da app (WebView) por dentro ──
 let port = 9333;
 async function target() {
-  const socks = adb('shell', 'cat', '/proc/net/unix').split('\n').map((l) => l.trim().split(/\s+/).pop()).filter((s) => s && s.includes('devtools_remote'));
-  if (!socks.length) throw new Error('A WebView não está a deixar depurar (usa a APK de depuração).');
-  adb('forward', `tcp:${port}`, `localabstract:${socks[socks.length - 1].replace(/^@/, '')}`);
+  // o processo da app que está a correr agora (depois de limpar os dados, é outro)
+  let pid = '';
+  try { pid = adb('shell', 'pidof', PKG).split(/\s+/)[0]; } catch { /* ainda a arrancar */ }
+  if (!pid) throw new Error('A app ainda não está a correr.');
+  adb('forward', `tcp:${port}`, `localabstract:webview_devtools_remote_${pid}`);
   const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
   // a página visível: depois de ligar, a app (http) substitui a página local da ligação
   const pages = list.filter((p) => p.type === 'page');
   const page = pages.find((p) => p.url.startsWith('http') && JSON.parse(p.description || '{}').visible !== false) || pages.find((p) => JSON.parse(p.description || '{}').visible) || pages[0] || list[0];
+  try { const d = JSON.parse(page.description || '{}'); if (d.width) web = { x: d.screenX || 0, y: d.screenY || 0, w: d.width, h: d.height }; } catch { /* sem descrição */ }
   return page.webSocketDebuggerUrl;
 }
 async function evaluate(expr) {
@@ -69,10 +72,19 @@ async function tap(sel, { text = false } = {}) {
     const b = el.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, iw: innerWidth };
   })()`);
   if (!r) throw new Error(`Não encontrei: ${sel}`);
+  if (!web) web = webBounds();
   const k = web.w / r.iw;
   const x = Math.round(web.x + r.x * k), y = Math.round(web.y + r.y * k);
   adb('shell', 'input', 'tap', String(x), String(y));
   log('toque', sel);
+}
+/** Toca e confirma que o toque teve efeito (se calhar a meio de uma animação, toca outra vez). */
+async function tapUntil(sel, cond, opts = {}) {
+  for (let i = 0; i < 4; i++) {
+    await tap(sel, opts);
+    try { await waitFor(cond, 2500); return; } catch { log('outra vez', sel); }
+  }
+  throw new Error(`O toque em ${sel} não fez nada`);
 }
 /** Escreve como se fosse no teclado. */
 function type(s) {
@@ -98,14 +110,13 @@ await sleep(1500);
 // 1. abrir a app a partir do ecrã principal
 adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1');
 await sleep(1500);
-web = webBounds();
 await waitFor(`!!document.getElementById('go')`);
 await sleep(4600); // a intro: as partículas juntam-se, os olhos abrem, o texto entra
 
 // 2. ligar ao computador com o código
-await tap('#go');
+await tapUntil('#go', `!document.getElementById('s-how').hidden`);
 await sleep(1400);
-await tap('#manual');
+await tapUntil('#manual', `!document.getElementById('s-code').hidden`);
 await sleep(1200);
 const pair = await (await fetch(`${SERVER}/api/phone-access/pair`, { method: 'POST', headers: { 'X-Clipy': '1', 'Content-Type': 'application/json' }, body: '{}' })).json();
 await evaluate(`document.getElementById('u').value = ''`);
@@ -121,7 +132,6 @@ await tap('#f button[type=submit]');
 
 // 3. a app abre, com a abertura de cada vez
 await sleep(2500);
-web = webBounds();
 await waitFor(`!!document.querySelector('.tabbar')`, 30000);
 await sleep(4200); // deixa a abertura acabar e o Clipy do início formar-se
 
@@ -130,11 +140,10 @@ await evaluate(`document.querySelector('.home-scroll').scrollTo({ top: 360, beha
 await sleep(1800);
 await evaluate(`document.querySelector('.home-scroll').scrollTo({ top: 0, behavior: 'smooth' })`);
 await sleep(1400);
-for (const t of ['Mostrado', 'Aprovar', 'Definições', 'Início']) { await tap(t, { text: true }); await sleep(1700); }
+for (const t of ['Mostrado', 'Aprovar', 'Definições', 'Início']) { await tapUntil(t, `document.querySelector('.tabbar button.on')?.textContent.includes(${JSON.stringify(t)})`, { text: true }); await sleep(1700); }
 
 // 5. falar com o Clipy
-await tap('Escrever', { text: true });
-await waitFor(`!!document.querySelector('textarea')`, 8000).catch(async () => { log('outra vez'); await tap('Escrever', { text: true }); await waitFor(`!!document.querySelector('textarea')`); });
+await tapUntil('.h-row', `!!document.querySelector('textarea')`);
 await sleep(1600);
 const before = await evaluate(`document.querySelectorAll('.msg:not(.mine) .md').length`);
 await tap('textarea');
