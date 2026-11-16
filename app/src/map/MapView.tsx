@@ -171,7 +171,8 @@ export function MapView({ rightInset }: { rightInset: number }) {
   const worldTf = `translate(${size.w / 2 + cam.x}px, ${size.h / 2 + cam.y}px) scale(${cam.k})`;
   const running = (id: string) => (live[id]?.runningThreads.length || 0) > 0;
   const hotLinks = links.filter((l) => running(l.to) || running(l.from)).map((l) => (running(l.to) ? { from: l.from, to: l.to } : { from: l.to, to: l.from }));
-  const latestUnseen = (a: Agent) => artifacts.filter((x) => x.agentId === a.id && !ui.seen[x.id]).sort((x, y) => y.createdAt - x.createdAt)[0];
+  // o que um agente te quer mostrar e ainda não viste (só do último dia; o ecrã que tu abres não conta)
+  const latestUnseen = (a: Agent) => artifacts.filter((x) => x.agentId === a.id && x.kind !== 'screen' && !ui.seen[x.id] && Date.now() - x.createdAt < 86_400_000).sort((x, y) => y.createdAt - x.createdAt)[0];
 
   return (
     <div
@@ -296,7 +297,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
       )}
 
       {focus && <button className="back-link map-back" onPointerDown={(e) => e.stopPropagation()} onClick={closeFocus}><Icon name="back" size={14} /><span className="lbl">Mapa da equipa</span> <kbd>esc</kbd></button>}
-      <div className="map-ctl" onPointerDown={(e) => e.stopPropagation()}>
+      <div className={`map-ctl ${focus ? "hide" : ""}`} onPointerDown={(e) => e.stopPropagation()}>
         <button onClick={() => setLegend((v) => !v)} className={legend ? 'on' : ''}><Icon name="info" size={14} /><span className="lbl">Legenda</span></button>
         <i />
         <button onClick={() => zoomBy(1 / 1.2)} aria-label="Afastar"><Icon name="zoomOut" size={14} /></button>

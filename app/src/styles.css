@@ -903,3 +903,5 @@ button:not(:disabled):active, .btn:not(:disabled):active, .send:not(:disabled):a
 .opening-word { position: absolute; left: 0; right: 0; top: calc(46% + 21vh); text-align: center; font: 600 22px var(--f-display); letter-spacing: -.03em; color: #f3e6cc; opacity: 0; animation: open-word 1s cubic-bezier(.2,.8,.2,1) 2.9s forwards; }
 @keyframes open-word { from { opacity: 0; transform: translateY(8px); letter-spacing: .1em; } to { opacity: .9; transform: none; letter-spacing: -.03em; } }
 .tb-brand img { display: block; margin: -4px -2px -4px -4px; }
+.map-ctl { transition: opacity .25s, transform .25s; }
+.map-ctl.hide { opacity: 0; transform: translateY(8px); pointer-events: none; }

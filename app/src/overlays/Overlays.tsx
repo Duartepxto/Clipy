@@ -84,7 +84,7 @@ export function Inbox() {
   }, []);
   const asking = agents.filter((a) => live[a.id]?.pending);
   const stalled = agents.filter((a) => live[a.id]?.state === 'stalled');
-  const unseen = artifacts.filter((a) => !seen[a.id]).sort((a, b) => b.createdAt - a.createdAt).slice(0, 6);
+  const unseen = artifacts.filter((a) => a.kind !== 'screen' && !seen[a.id] && Date.now() - a.createdAt < 7 * 86_400_000).sort((a, b) => b.createdAt - a.createdAt).slice(0, 6);
   const empty = !asking.length && !proposals.length && !unseen.length && !stalled.length;
   const openThread = (agentId: string) => {
     openAgent(agentId);
