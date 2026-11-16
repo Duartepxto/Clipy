@@ -53,7 +53,7 @@ if (process.argv.includes('--release')) {
   ].filter(([a]) => existsSync(join(dir, a))).map(([a, b]) => `${join(dir, a)}#${b}`);
   const files = named.map((n) => { const [p, b] = n.split('#'); const to = join(dir, b); if (p !== to) copyFileSync(p, to); return to; });
   try { sh('gh', ['release', 'delete', tag, '-R', REPO, '-y']); } catch { /* nova */ }
-  sh('gh', ['release', 'create', tag, '-R', REPO, '--title', `Clipy ${version}`, '--notes', `Clipy ${version}. Windows: Clipy-Setup.exe · Mac: Apple Silicon ou Intel · Android: Clipy-Android.apk\n\nNovidades: https://duartepxto.github.io/clipy-site/`, ...files]);
+  sh('gh', ['release', 'create', tag, '-R', REPO, '--title', `Clipy ${version}`, '--notes', `Clipy ${version}. Windows: Clipy-Setup.exe · Mac: Apple Silicon or Intel · Android: Clipy-Android.apk\n\nWhat’s new: https://duartepxto.github.io/clipy-site/`, ...files]);
   rmSync(dir, { recursive: true, force: true });
 }
 console.log('Site → https://duartepxto.github.io/clipy-site/');
