@@ -14,6 +14,7 @@ import { removeDevice } from './devices.ts';
 import { rescheduled, runRoutine } from './routines.ts';
 import { allLive, answer, answerQuestion, cancelQueued, deleteThread, editItem, interruptAndSend, isRunning, pendingItems, resetAgent, send, sendQueuedNow, stop } from './runtime.ts';
 import { restore } from './checkpoints.ts';
+import { words } from './recall.ts';
 import { ensureCentral, newAgent, newTeam, seedStarter } from './seed.ts';
 import { db, DEFAULT_SETTINGS, findAgent, findTeam, findThread, HOME, logActivity, readActivity, readItems, readKeys, save, writeKeys } from './store.ts';
 import { HttpError, id, now, writeAtomic } from './util.ts';
@@ -374,6 +375,25 @@ on('POST', '/api/threads/:id/interrupt-send', async (req, res, [tid]) => {
   const files = Array.isArray(b.files) ? b.files.filter((f: unknown) => typeof f === 'string' && isAbsolute(f as string) && existsSync(f as string)) : [];
   interruptAndSend(tid, text, files);
   json(res, { threadId: tid });
+});
+// pesquisa no texto de todas as conversas (a paleta ⌘K): as mensagens que mais batem, mais recentes primeiro
+on('GET', '/api/search', (_q, res, _p, url) => {
+  const q = words(String(url.searchParams.get('q') || '').slice(0, 200));
+  if (!q.length) { json(res, []); return; }
+  const need = q.length >= 4 ? 2 : q.length;
+  const hits: { threadId: string; agentId: string; itemId: string; ts: number; who: string; snippet: string; score: number }[] = [];
+  for (const t of db.threads) {
+    for (const it of readItems(t.id)) {
+      if (it.kind !== 'user' && it.kind !== 'text') continue;
+      const have = new Set(words(it.text));
+      const score = q.filter((w) => have.has(w)).length;
+      if (score < need) continue;
+      const low = it.text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+      const at = Math.max(0, low.indexOf(q[0]) - 50);
+      hits.push({ threadId: t.id, agentId: t.agentId, itemId: it.id, ts: it.ts, who: it.kind === 'user' ? (it.from || 'you') : (findAgent(t.agentId)?.name || 'agent'), snippet: `${at ? '…' : ''}${it.text.slice(at, at + 160).replace(/\s+/g, ' ')}`, score });
+    }
+  }
+  json(res, hits.sort((a, b) => b.score - a.score || b.ts - a.ts).slice(0, 15).map(({ score: _s, ...h }) => h));
 });
 // desfazer (e refazer) o que um turno mudou na pasta do agente
 on('POST', '/api/threads/:id/checkpoint/:item/:action', async (_q, res, [tid, iid, action]) => {

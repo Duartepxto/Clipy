@@ -12,6 +12,8 @@ import { HOME } from './store.ts';
 import { which } from './util.ts';
 
 const EXCLUDE = [
+  // a memória tem o seu próprio arquivo: desfazer o trabalho não apaga o que o agente aprendeu
+  '/MEMORY.md', '/memory/',
   '.git/', 'node_modules/', '.venv/', 'venv/', '__pycache__/', 'dist/', 'build/', 'release/', 'out/', '.next/', '.cache/', '.gradle/', 'target/',
   '*.log', '.DS_Store', 'Thumbs.db', '*.tmp',
   // binários grandes: não se desfazem por aqui (e não enchem o disco)
@@ -51,6 +53,8 @@ export async function snapshot(a: Agent, label: string): Promise<string | null> 
   try {
     if (!(await ensureRepo(a))) return null;
     if (!(await git(a, ['add', '-A', '--', '.'])).ok) return null;
+    // repositórios criados antes desta regra: a memória deixa de ser seguida
+    await git(a, ['rm', '-r', '--cached', '-q', '--ignore-unmatch', '--', 'MEMORY.md', 'memory']);
     // ficheiros gigantes não entram (vídeos, dumps): o instantâneo fica leve
     const staged = await git(a, ['diff', '--cached', '--name-only', '-z']);
     const big = staged.out.split('\0').filter(Boolean).filter((f) => { try { return statSync(join(a.cwd, f)).size > MAX_FILE_MB * 1024 * 1024; } catch { return false; } });

@@ -5,7 +5,7 @@ import { bus } from './bus.ts';
 import { engineName, startEngine, type EngineEvent, type EngineSession } from './engines/index.ts';
 import { db, dropItems, findAgent, findThread, getItem, putItem, readItems, readKeys, save } from './store.ts';
 import { firstSentence, id, now, truncate } from './util.ts';
-import { maybeSummarize, memoryPrompt, scheduleCapture } from './memory.ts';
+import { maybeSummarize, memoryPrompt, scheduleCapture, teamPrompt } from './memory.ts';
 import { changedSince, snapshot } from './checkpoints.ts';
 import { blockedUntil, classifyError, notePlanLimit, planLabel, planLimits } from './plan.ts';
 import { recallBlock, recentWork } from './recall.ts';
@@ -160,6 +160,7 @@ function systemPrompt(agent: Agent, threadId = ''): string {
       'Other agents’ permission requests reach you through clipy_request_permission and are decided by rules; you don’t need to answer them in chat.',
     ] : []),
     memoryPrompt(agent),
+    teamPrompt(agent),
     agent.memory === false ? '' : recentWork(agent, threadId),
     '',
     mates ? `The team:\n${mates}` : '',

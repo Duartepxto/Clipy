@@ -6,7 +6,7 @@ import { isAbsolute, resolve } from 'node:path';
 import type { Artifact, Proposal, ProposedAgent, Shape } from '../../shared/types.ts';
 import { bus } from './bus.ts';
 import { mimeOf } from './files.ts';
-import { addItem, askQuestion, askUser, resolveToken, setLabel } from './runtime.ts';
+import { addItem, allLive, askQuestion, askUser, resolveToken, setLabel } from './runtime.ts';
 import { requestPermission } from './babyseat.ts';
 import { createRequest, retryThread, whenDone } from './requests.ts';
 import { manageTools } from './manage.ts';
@@ -204,6 +204,20 @@ ${done.result || '(no text)'}`;
       bus.emit({ type: 'proposal', proposal: p });
       addItem(ctx.threadId, { kind: 'proposal', proposalId: p.id });
       return 'Proposal shown to the user. They will approve or decline it on the card.';
+    },
+  },
+  {
+    name: 'clipy_open_work',
+    centralOnly: true,
+    description: 'See the work going on right now: requests between agents still open (who asked whom, what, for how long) and conversations with an agent working. Use it before handing out new work or when the user asks what is going on.',
+    inputSchema: { type: 'object', properties: {} },
+    run() {
+      const name = (id: string) => findAgent(id)?.name || '?';
+      const age = (ts: number) => { const m = Math.round((Date.now() - ts) / 60_000); return m < 60 ? `${m} min` : `${Math.round(m / 60)} h`; };
+      const reqs = db.requests.filter((r) => r.status === 'running').map((r) => `- ${name(r.fromAgentId)} → ${name(r.toAgentId)} (${r.id}, ${age(r.createdAt)}): ${r.brief.replace(/\s+/g, ' ').slice(0, 140)}`);
+      const live = allLive();
+      const busy = db.agents.filter((a) => live[a.id]?.runningThreads.length).map((a) => `- ${a.name}: ${live[a.id].runningThreads.map((t) => `“${db.threads.find((x) => x.id === t)?.title || t}” (${t})`).join(', ')}${live[a.id].state === 'ask' ? ' — waiting for the user' : ''}`);
+      return [`Open requests between agents (${reqs.length}):`, ...(reqs.length ? reqs : ['- none']), '', `Agents working now (${busy.length}):`, ...(busy.length ? busy : ['- none'])].join('\n');
     },
   },
   {

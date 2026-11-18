@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Agent, Item, Thread } from '../../shared/types.ts';
 import type { Tool } from './mcp.ts';
+import { WORKSPACE } from './seed.ts';
 import { appendArchive, applyUpdate, loadForPrompt, MemoryConflict, redact, sweepExpired, topicIndex, type UpdateArgs } from './memory-notes.ts';
 import { bus } from './bus.ts';
 import { publicSettings } from './actions.ts';
@@ -74,6 +75,45 @@ export function memoryPrompt(a: Agent): string {
   ].filter((l) => l !== '').join('\n');
 }
 
+// ── Equipa: pasta partilhada e caderno comum ─────────────────────────────
+// <pasta de trabalho>/_teams/<Equipa>/TEAM.md  — o que toda a equipa deve saber (entra no prompt de todos)
+// <pasta de trabalho>/_teams/<Equipa>/shared/  — para passar ficheiros entre os membros
+export function teamDir(team: { name: string; id: string }): string {
+  const safe = team.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || team.id;
+  return join(WORKSPACE, '_teams', safe);
+}
+const TEAM_TEMPLATE = (name: string) => `# ${name} — team notes
+
+What everyone in ${name} should know: people, projects, decisions, where things are.
+
+`;
+export function ensureTeamFolder(team: { name: string; id: string }): string {
+  const dir = teamDir(team);
+  try {
+    mkdirSync(join(dir, 'shared'), { recursive: true });
+    if (!existsSync(join(dir, 'TEAM.md'))) writeAtomic(join(dir, 'TEAM.md'), TEAM_TEMPLATE(team.name));
+  } catch { /* sem permissões */ }
+  return dir;
+}
+
+/** O bloco da equipa no prompt de cada membro. */
+export function teamPrompt(a: Agent): string {
+  const team = a.teamId ? db.teams.find((t) => t.id === a.teamId) : null;
+  if (!team) return '';
+  const dir = ensureTeamFolder(team);
+  let raw = '';
+  try { raw = readFileSync(join(dir, 'TEAM.md'), 'utf8').trim(); } catch { /* vazio */ }
+  const m = loadForPrompt(raw);
+  return [
+    '',
+    `Your team’s shared folder: ${join(dir, 'shared')} — put files there that teammates need (it counts as inside your job).`,
+    `Team notes (${join(dir, 'TEAM.md')}; change them with memory_update and notebook: "team"):`,
+    '<team-notes>',
+    (m.text.length > 6000 ? `${m.text.slice(0, 6000)}\n…` : m.text) || '(empty)',
+    '</team-notes>',
+  ].join('\n');
+}
+
 /** Arquiva as entradas com prazo vencido de todos os agentes. */
 export function sweepAllExpired(): number {
   let n = 0;
@@ -81,7 +121,24 @@ export function sweepAllExpired(): number {
     if (a.memory === false) continue;
     try { n += sweepExpired(memoryIndex(a), join(memoryDir(a), 'archive.md')); } catch { /* ignora */ }
   }
+  for (const t of db.teams) {
+    try { const d = teamDir(t); n += sweepExpired(join(d, 'TEAM.md'), join(d, 'archive.md')); } catch { /* ignora */ }
+  }
   return n;
+}
+
+/** memory_update no caderno da equipa (TEAM.md). */
+export function updateTeamNotes(a: Agent, args: UpdateArgs): string {
+  const team = a.teamId ? db.teams.find((t) => t.id === a.teamId) : null;
+  if (!team) throw new Error(`${a.name} isn’t in a team.`);
+  const dir = ensureTeamFolder(team);
+  const file = join(dir, 'TEAM.md');
+  const cur = existsSync(file) ? readFileSync(file, 'utf8') : TEAM_TEMPLATE(team.name);
+  const r = applyUpdate(cur, { ...args, source: args.source || `by ${a.name}` });
+  appendArchive(join(dir, 'archive.md'), r.archive);
+  if (r.text !== cur) writeAtomic(file, r.text);
+  logActivity({ kind: 'memory', agentId: a.id, text: `${a.name} team notes (${team.name}) ${args.action}: ${truncate((args.text || args.oldText || '').replace(/\s+/g, ' '), 100)}` });
+  return r.message;
 }
 
 /** Aplica um memory_update de um agente e guarda (arquivo primeiro, depois o MEMORY.md). */
@@ -283,6 +340,7 @@ export const memoryTools: Tool[] = [
         action: { type: 'string', enum: ['append', 'replace', 'remove', 'supersede'] },
         text: { type: 'string', description: 'The fact (max 1000 characters)' },
         old_text: { type: 'string', description: 'Part of the existing line, matching exactly one line' },
+        notebook: { type: 'string', enum: ['mine', 'team'], description: 'mine (default): your MEMORY.md · team: your team’s TEAM.md, seen by every teammate' },
         until: { type: 'string', description: 'YYYY-MM-DD: the day it stops being true (optional)' },
       },
       required: ['action'],
@@ -290,7 +348,8 @@ export const memoryTools: Tool[] = [
     run(a, ctx) {
       const agent = findAgent(ctx.agentId)!;
       try {
-        return updateMemory(agent, { action: a.action, text: a.text ? String(a.text) : undefined, oldText: a.old_text ? String(a.old_text) : undefined, until: a.until ? String(a.until) : undefined });
+        const args = { action: a.action, text: a.text ? String(a.text) : undefined, oldText: a.old_text ? String(a.old_text) : undefined, until: a.until ? String(a.until) : undefined };
+        return a.notebook === 'team' ? updateTeamNotes(agent, args) : updateMemory(agent, args);
       } catch (e) {
         if (e instanceof MemoryConflict) throw new Error(`Not saved: ${e.message}`);
         throw e;
