@@ -73,6 +73,7 @@ function Rotinas() {
 // ── Engines ──
 const ENGINE_META: Record<string, { by: string; mark: string; tint: string; install: string; site: string }> = {
   claude: { by: 'Anthropic', mark: '✳', tint: '#d97757', install: 'npm i -g @anthropic-ai/claude-code', site: 'https://docs.anthropic.com/claude-code' },
+  codex: { by: 'OpenAI · ChatGPT', mark: '>_', tint: '#a6e8cc', install: 'npm i -g @openai/codex@latest', site: 'https://developers.openai.com/codex' },
   opencode: { by: 'SST · open source', mark: '▌', tint: '#e8e6e3', install: 'npm i -g opencode-ai', site: 'https://opencode.ai' },
 };
 function Engines() {

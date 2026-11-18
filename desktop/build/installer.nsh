@@ -19,7 +19,7 @@
   !ifdef MUI_WELCOMEPAGE_TEXT
     !undef MUI_WELCOMEPAGE_TEXT
   !endif
-  !define MUI_WELCOMEPAGE_TEXT "Your AI agents, on a map around you.$\r$\n$\r$\nClipy turns the Claude Code and OpenCode you already use into a team that works on your computer, with your accounts. Nothing goes through our servers.$\r$\n$\r$\nClick Next to continue."
+  !define MUI_WELCOMEPAGE_TEXT "Your AI agents, on a map around you.$\r$\n$\r$\nClipy turns Claude Code, OpenCode and Codex into a team that works on your computer, with your accounts. Nothing goes through our servers.$\r$\n$\r$\nClick Next to continue."
   !ifdef MUI_FINISHPAGE_TITLE
     !undef MUI_FINISHPAGE_TITLE
   !endif

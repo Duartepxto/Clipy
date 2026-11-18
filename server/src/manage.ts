@@ -39,7 +39,7 @@ function cleanAgentChanges(raw: Record<string, unknown>): Partial<Agent> {
   if (p.color && !/^#[0-9a-f]{6}$/i.test(p.color)) throw new Error('Colour must be #rrggbb.');
   if (p.approvals && !['ask', 'edits', 'auto'].includes(p.approvals)) throw new Error('approvals must be ask, edits or auto.');
   if (p.effort && !['low', 'medium', 'high', 'max'].includes(p.effort)) throw new Error('effort must be low, medium, high or max.');
-  if (p.engine && !['claude', 'opencode'].includes(p.engine)) throw new Error('engine must be claude or opencode.');
+  if (p.engine && !['claude', 'opencode', 'codex'].includes(p.engine)) throw new Error('engine must be claude, opencode or codex.');
   for (const k of ['name', 'role', 'tagline', 'instructions', 'model'] as const) if (p[k] !== undefined) (p as Record<string, unknown>)[k] = String(p[k]).slice(0, k === 'instructions' ? 8000 : 80);
   return p;
 }
@@ -67,7 +67,7 @@ export const manageTools: Tool[] = [
     centralOnly: true,
     description: [
       'Change an agent’s settings. changes can have: name, role, tagline, shape (clip laptop braces lens globe book doc mail), color (#rrggbb), team (team name, or "" for none),',
-      'engine (claude|opencode), model, effort (low|medium|high|max), instructions, approvals (ask|edits|auto), web, memory, askPeers, speak, voice, cwd, mcpServers, alwaysAllow.',
+      'engine (claude|opencode|codex), model, effort (low|medium|high|max), instructions, approvals (ask|edits|auto), web, memory, askPeers, speak, voice, cwd, mcpServers, alwaysAllow.',
       'Approvals, alwaysAllow, folder, apps, web, askPeers and engine ask the user on a card first; the rest applies at once and can be undone in the agent’s history.',
     ].join(' '),
     inputSchema: {

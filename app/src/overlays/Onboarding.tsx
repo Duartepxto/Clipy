@@ -42,7 +42,7 @@ export function Onboarding() {
         </label>
         <button className="btn primary wel-go" disabled={!name.trim()}>Start</button>
         <p className="wel-note">
-          {found.length ? <>Found {found.join(' and ')} on this computer.</> : <>Couldn’t find Claude Code or OpenCode. You can install them later; Clipy shows you how.</>}
+          {found.length ? <>Found {found.join(' and ')} on this computer.</> : <>Couldn’t find Claude Code, OpenCode or Codex. You can install them later; Clipy shows you how.</>}
         </p>
         {error && <p className="hint warn">{error}</p>}
       </form>

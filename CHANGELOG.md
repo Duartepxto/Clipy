@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.7.1 — Codex with ChatGPT sign-in · 2026-11-18
+
+- Choose Codex as an agent engine and sign in with your ChatGPT account through `codex login`.
+- Codex streams replies into Clipy, resumes conversations and connects to Clipy’s MCP tools.
+
 ## v0.7.0 — agents that hand work on, remember and undo · 2026-11-18
 
 ### Added

@@ -21,7 +21,7 @@ function steps(name: string): Step[] {
     { target: null, title: 'Let me show you around', text: 'It takes less than a minute.', before: closeFocus },
     { target: '[data-tour="central"]', title: 'This is me', text: 'I sit in the middle. Ask me for teams and new agents, ask what’s going on, or give me work and I’ll route it.', pad: 18 },
     { target: '[data-tour="team"]', title: 'Your teams', text: 'Agents work in teams. The one with the crown is the Chief: it takes requests and hands them to the right teammate.', pad: 14 },
-    { target: '[data-tour="agent"]', title: 'Real agents', text: 'Each one is Claude Code or OpenCode running on your computer. Their face shows what they’re doing: working, waiting, or needing you (it turns amber).', pad: 16 },
+    { target: '[data-tour="agent"]', title: 'Real agents', text: 'Each one is Claude Code, OpenCode or Codex running on your computer. Their face shows what they’re doing: working, waiting, or needing you (it turns amber).', pad: 16 },
     { target: '[data-tour="composer"]', title: 'Ask here', text: 'Write what you want and pick who. If you’re not sure who, ask me.', pad: 8 },
     {
       target: '[data-tour="ring"]', title: 'The ring', text: 'Around each agent are its systems: profile, engine, computer, apps, approvals, routines, memory and activity. Spin it with the mouse wheel, by dragging or with the arrow keys; whatever sits on the right opens. The empty slot closes everything. When the agent uses a system, a streak of light runs down the line.',

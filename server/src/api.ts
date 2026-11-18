@@ -25,7 +25,7 @@ import { AGENT_KEYS, applyAgentPatch, createRoutine, createTeam, deleteAgent, de
 import QRCode from 'qrcode';
 import { ANDROID_PAGE } from '../../shared/links.ts';
 
-export const VERSION = '0.7.0';
+export const VERSION = '0.7.1';
 
 export { publicSettings };
 
@@ -69,7 +69,7 @@ on('POST', '/api/engines/refresh', async (_q, res) => {
 on('POST', '/api/onboard', async (req, res) => {
   const b = await body(req);
   db.profile.name = String(b.name || '').slice(0, 40);
-  const engine = b.engine === 'opencode' ? 'opencode' : 'claude';
+  const engine = b.engine === 'codex' || b.engine === 'opencode' ? b.engine : 'claude';
   ensureCentral(engine);
   const central = db.agents.find((a) => a.central)!;
   central.engine = engine;
@@ -293,7 +293,9 @@ on('PUT', '/api/agents/:id/memory', async (req, res, [aid]) => {
 // ── Skills que a engine encontra ──
 on('GET', '/api/agents/:id/skills', (_q, res, [aid]) => {
   const a = needAgent(aid);
-  const dirs = a.engine === 'opencode'
+  const dirs = a.engine === 'codex'
+    ? [join(a.cwd, '.agents', 'skills'), join(homedir(), '.agents', 'skills')]
+    : a.engine === 'opencode'
     ? [join(homedir(), '.config', 'opencode', 'skills'), join(a.cwd, '.opencode', 'skills'), join(homedir(), '.claude', 'skills'), join(a.cwd, '.claude', 'skills')]
     : [join(homedir(), '.claude', 'skills'), join(a.cwd, '.claude', 'skills')];
   const out: { name: string; description: string; where: string; path: string }[] = [];

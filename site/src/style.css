@@ -83,6 +83,7 @@ code { font-family: var(--mono); font-size: .86em; }
 .strip-logos b { display: inline-flex; align-items: center; gap: 9px; color: var(--text-2); font-weight: 500; font-size: 15px; }
 .mark { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: #ffffff0d; font-style: normal; font-size: 14px; color: var(--text); }
 .mark.claude { color: #d97757; background: #d977571c; }
+.mark.codex { color: #a6e8cc; background: #a6e8cc18; }
 .mark.oc { color: #9ec5ff; background: #7db4ff18; }
 .mark.mcp { color: var(--amber); background: #ffb04d18; }
 
@@ -102,7 +103,6 @@ code { font-family: var(--mono); font-size: .86em; }
 /* ── engines ── */
 .engines { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .engine { padding: 28px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); display: flex; flex-direction: column; }
-.engine-x { grid-column: 1 / -1; }
 .engine-h { display: flex; align-items: center; gap: 13px; }
 .engine-h .mark { width: 42px; height: 42px; border-radius: 12px; font-size: 20px; }
 .engine-h b { display: block; font-size: 18px; letter-spacing: -.02em; }

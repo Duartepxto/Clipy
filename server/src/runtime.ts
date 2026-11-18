@@ -292,7 +292,7 @@ function onEngine(run: Run, e: EngineEvent) {
     case 'error': {
       const agent = findAgent(run.agentId);
       if (e.auth && agent) {
-        addItem(tid, { kind: 'notice', tone: 'auth', text: `${engineName(agent.engine)} isn’t signed in on this computer. ${agent.engine === 'claude' ? 'Open a terminal, run `claude` and type `/login`.' : 'Open a terminal and run `opencode auth login`.'} Then send the message again.` });
+        addItem(tid, { kind: 'notice', tone: 'auth', text: `${engineName(agent.engine)} isn’t signed in on this computer. ${agent.engine === 'claude' ? 'Open a terminal, run `claude` and type `/login`.' : agent.engine === 'codex' ? 'Open a terminal and run `codex login`.' : 'Open a terminal and run `opencode auth login`.'} Then send the message again.` });
       } else addItem(tid, { kind: 'notice', tone: 'error', text: e.message });
       break;
     }

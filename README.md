@@ -7,7 +7,7 @@
 
 **Agents that stick with you.**
 
-Your team of AI agents, on a map around you. The Claude Code and OpenCode you already use,
+Your team of AI agents, on a map around you. Claude Code, OpenCode and Codex,
 working on your computer with your accounts. Talk to them, watch work pass from one to the
 next and approve what matters. On Windows, Mac, Android and iPhone.
 
@@ -154,7 +154,11 @@ You need at least one engine installed and signed in:
 ```bash
 npm i -g opencode-ai                 # then: opencode auth login (free models work without an account)
 npm i -g @anthropic-ai/claude-code   # then: claude  →  /login
+npm i -g @openai/codex@latest         # then: codex login
 ```
+
+For Codex, sign in with ChatGPT when `codex login` opens your browser. In Clipy, go to
+**Settings → Engines → Check again**, then choose **Codex** in an agent’s **Engine** panel.
 
 > The installers aren’t signed yet: on Windows, click *More info → Run anyway*; on Mac,
 > right-click → *Open*.
@@ -193,7 +197,7 @@ pnpm --filter @clipy/brand build:icons   # app, taskbar, tray, installer, favico
 
 | Folder | What’s inside |
 |---|---|
-| [`server/`](server/) | Local server: Claude Code and OpenCode drivers, runtime, Clipy’s MCP server, channels, routines, phone, API and WebSocket |
+| [`server/`](server/) | Local server: Claude Code, OpenCode and Codex drivers, runtime, Clipy’s MCP server, channels, routines, phone, API and WebSocket |
 | [`app/`](app/) | The app (React + Vite): map, revolver, chat, panels, settings, themes |
 | [`phone/`](phone/) | The phone app (React PWA). Reference design in [`design/phone/`](design/phone/) |
 | [`android/`](android/) | The Android app: a light native shell that connects to your computer |
@@ -204,7 +208,7 @@ pnpm --filter @clipy/brand build:icons   # app, taskbar, tray, installer, favico
 | [`scripts/`](scripts/) | Development, packaging and recordings |
 
 **Under the hood:** each conversation has its own engine session (`claude -p` in stream-json,
-or `opencode acp`). Agents get a Clipy MCP server with `clipy_show`, `clipy_status`,
+`opencode acp` or `codex app-server`). Agents get a Clipy MCP server with `clipy_show`, `clipy_status`,
 `clipy_ask_agent`, `clipy_ask_user`, `clipy_list_agents` and, for central Clipy, `clipy_propose`.
 The phone talks to the computer through its own port (8878, only open if you ask for it) that
 serves the app, the APK and a small slice of the API, always with the device’s key
@@ -214,6 +218,7 @@ serves the app, the APK and a small slice of the API, always with the device’s
 
 | Version | What’s in it |
 |---|---|
+| v0.7.1 | Codex with ChatGPT sign-in |
 | v0.1 · brand | Name, logo, tokens, particle characters |
 | v0.2 · the app | Map, revolver, chat, approvals, channels, phone (PWA), website |
 | v0.3 · tidy | One design for every panel, settings around Clipy, tools in the agent’s place, particle hand-offs, Android app, new icons, new website |

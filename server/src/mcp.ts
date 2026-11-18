@@ -165,7 +165,7 @@ ${done.result || '(no text)'}`;
   {
     name: 'clipy_propose',
     centralOnly: true,
-    description: 'Propose new teams and agents to the user. A card appears for them to approve. Shapes: clip, laptop, braces, lens, globe, book, doc, mail. Suggested colours: #7cf0c8 #7db4ff #ff8a5c #c6e86b #ff8a94 #ffb04d. Engine: claude or opencode.',
+    description: 'Propose new teams and agents to the user. A card appears for them to approve. Shapes: clip, laptop, braces, lens, globe, book, doc, mail. Suggested colours: #7cf0c8 #7db4ff #ff8a5c #c6e86b #ff8a94 #ffb04d. Engine: claude, opencode or codex.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -190,7 +190,7 @@ ${done.result || '(no text)'}`;
         name: String(x.name).slice(0, 24), role: String(x.role || '').slice(0, 60), tagline: x.tagline ? String(x.tagline).slice(0, 120) : undefined,
         shape: SHAPES.includes(x.shape) ? x.shape : SHAPES[(i % (SHAPES.length - 1)) + 1],
         color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : ['#7cf0c8', '#7db4ff', '#ff8a5c', '#c6e86b', '#ff8a94'][i % 5],
-        team: x.team ? String(x.team) : undefined, engine: x.engine === 'opencode' ? 'opencode' : x.engine === 'claude' ? 'claude' : undefined,
+        team: x.team ? String(x.team) : undefined, engine: x.engine === 'codex' || x.engine === 'opencode' || x.engine === 'claude' ? x.engine : undefined,
         model: x.model ? String(x.model) : undefined, instructions: x.instructions ? String(x.instructions) : undefined,
         approvals: ['ask', 'edits', 'auto'].includes(x.approvals) ? x.approvals : undefined,
       }));
@@ -255,7 +255,7 @@ export async function handleMcp(req: IncomingMessage, res: ServerResponse) {
     const reply = (result: unknown) => ({ jsonrpc: '2.0', id: m.id, result });
     switch (m.method) {
       case 'initialize':
-        return reply({ protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'clipy', version: '0.7.0' } });
+        return reply({ protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'clipy', version: '0.7.1' } });
       case 'ping':
         return reply({});
       case 'tools/list':

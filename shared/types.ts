@@ -1,7 +1,7 @@
 // Tipos partilhados entre o servidor e a app.
 // Só sintaxe "apagável" (sem enums) para correr direto no Node 24.
 
-export type EngineId = 'claude' | 'opencode';
+export type EngineId = 'claude' | 'opencode' | 'codex';
 export type Shape = 'clip' | 'laptop' | 'braces' | 'lens' | 'globe' | 'book' | 'doc' | 'mail' | 'you';
 export type FaceState = 'idle' | 'work' | 'talk' | 'ask' | 'sleep' | 'happy' | 'stalled';
 /** ask: pede antes de qualquer ação · edits: edita ficheiros sozinho · auto: faz tudo sozinho */
