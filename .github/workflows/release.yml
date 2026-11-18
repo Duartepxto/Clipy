@@ -5,6 +5,10 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to rebuild (leave blank for an artifact-only build)
+        type: string
 
 permissions:
   contents: write
@@ -22,8 +26,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      RELEASE_TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -38,28 +45,28 @@ jobs:
         working-directory: desktop
         run: npx electron-builder --${{ matrix.target }} --publish never
       - name: App Android (já compilada em phone/public)
-        if: matrix.target == 'win'
+        if: matrix.target == 'win' && env.RELEASE_TAG != ''
         shell: bash
         run: |
-          cp phone/public/clipy.apk "release/Clipy-Android-${GITHUB_REF_NAME#v}.apk" 2>/dev/null || true
+          cp phone/public/clipy.apk "release/Clipy-Android-${RELEASE_TAG#v}.apk"
           # nome fixo, para o QR do site apontar sempre para a última versão
           cp phone/public/clipy.apk release/Clipy-Android.apk
       - uses: actions/upload-artifact@v4
+        if: env.RELEASE_TAG == ''
         with:
           name: clipy-${{ matrix.target }}
           path: |
             release/*.dmg
             release/*.exe
-            release/*.apk
           if-no-files-found: error
       - name: Anexar à release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: env.RELEASE_TAG != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "Ver CHANGELOG.md"
-          for f in release/*.dmg release/*.exe release/*.apk; do
-            [ -f "$f" ] && gh release upload "$GITHUB_REF_NAME" "$f" --clobber
-          done
-          true
+          shopt -s nullglob
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --verify-tag --title "$RELEASE_TAG" --notes "Ver CHANGELOG.md" || gh release view "$RELEASE_TAG" >/dev/null
+          fi
+          gh release upload "$RELEASE_TAG" release/*.dmg release/*.exe release/*.apk --clobber
