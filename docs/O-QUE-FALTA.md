@@ -1,7 +1,7 @@
 # O que uma app de agentes precisa — e onde o Clipy está
 
 Comparação com o que eu (Claude Code) tenho e uso para trabalhar bem, e com o que uma
-equipa de agentes precisa para comunicar e não se perder. Estado em 18 nov 2026.
+equipa de agentes precisa para comunicar e não se perder. Estado em 18 nov 2026 (atualizado depois dos pedidos duráveis e dos incidentes).
 
 ✅ já existe · 🟡 existe em parte · ❌ falta
 
@@ -13,7 +13,7 @@ equipa de agentes precisa para comunicar e não se perder. Estado em 18 nov 2026
 | Canais com vários agentes e `@Nome` | ✅ | |
 | Proteção contra ciclos (A→B→A) e cadeias longas | ✅ | novo: recusa ciclos e mais de 4 níveis |
 | Permissões estruturadas, sem chat | ✅ | novo: `clipy_request_permission` ([BABY-SEAT.md](BABY-SEAT.md)) |
-| Pedido assíncrono com resposta automática | ❌ | com `wait:false` a resposta fica na conversa do outro e quem pediu nunca sabe. Falta um "avisa-me quando acabares" que injete a resposta na conversa de quem pediu. |
+| Pedido assíncrono com resposta automática | ✅ | novo: `clipy_ask_agent` não bloqueia; a resposta volta sozinha a quem pediu, com o que o servidor viu (comandos, ficheiros). Os pedidos ficam gravados (`requests.ts`). |
 | Quadro de tarefas partilhado | ❌ | hoje o trabalho combina-se em texto livre. Um quadro (tarefa, dono, estado, dependências) que os agentes leem e atualizam por ferramenta evita trabalho duplicado e mostra no mapa quem está bloqueado por quem. |
 | Pasta partilhada da equipa | ❌ | cada agente só vê a sua pasta; para passar ficheiros entre agentes tem de pedir permissão fora do âmbito. Uma `Clipy/<equipa>/shared/` dentro do âmbito resolve. |
 | Contrato de resposta | 🟡 | quem pede recebe texto livre. Pedir "resposta em JSON com {feito, ficheiros, falta}" torna as passagens fiáveis. |
@@ -25,8 +25,9 @@ equipa de agentes precisa para comunicar e não se perder. Estado em 18 nov 2026
 | Erro real em vez de "erro" | ✅ | novo |
 | Retomar sessão só com IDs da engine certa | ✅ | novo (era a causa do "só diz erro") |
 | Parar e interromper sem aviso de erro falso | ✅ | novo |
-| Fila sobrevive a reiniciar o Clipy | ❌ | `run.queue` e as aprovações pendentes vivem só em memória. Ao fechar a app perdem-se: gravar a fila em `state.json` e voltar a pedir as aprovações ao arrancar. |
+| Fila sobrevive a reiniciar o Clipy | ✅ | novo: mensagens na fila voltam à fila, aprovações penduradas expiram, pedidos entre agentes cortados correm outra vez (uma vez), conversas cortadas ficam avisadas. |
 | Limite de uso do Claude (5 h e semanal) | 🟡 | a barra semanal é uma estimativa. O stream do Claude Code traz `rate_limit_event`: ler isso dá o estado real, e quando o limite é atingido a app devia pausar a fila e mostrar "volta às 14:00" em vez de falhar turno a turno. |
+| Falhas | ✅ | novo: uma falha vai para o Clipy (conversa Incidents), que repete (máx. 2), corrige definições que pode mudar, ou diz-te o que falta. |
 | Turno preso | ❌ | um turno sem eventos durante muito tempo (ex.: comando que nunca acaba) não tem timeout. Avisar aos 10 min e oferecer Parar. |
 | Retry inteligente | 🟡 | repete uma vez a qualquer erro "transitório". Devia distinguir rate-limit (esperar) de erro de rede (repetir já). |
 
@@ -60,7 +61,7 @@ equipa de agentes precisa para comunicar e não se perder. Estado em 18 nov 2026
 
 ## Ordem que eu seguiria
 
-1. Fila e aprovações persistentes (perde-se trabalho hoje).
+1. ~~Fila e aprovações persistentes~~ — feito, com os pedidos duráveis e os incidentes.
 2. Ler `rate_limit_event` e pausar a fila no limite (a barra semanal passa a ser real).
 3. Checkpoints git por turno, com "desfazer o que o agente fez".
 4. Resposta assíncrona entre agentes e quadro de tarefas.

@@ -31,7 +31,25 @@ interface Run {
   held: boolean;
   lastPrompt: { text: string; files: string[] } | null;
   retried: boolean;
+  /** o que o servidor viu acontecer desde que a conversa ficou ocupada (para os relatórios entre agentes) */
+  evidence: Evidence;
 }
+
+export interface Evidence { tools: number; commands: string[]; files: Set<string> }
+const newEvidence = (): Evidence => ({ tools: 0, commands: [], files: new Set() });
+
+/**
+ * Ganchos para quem precisa de saber quando uma conversa acaba (pedidos entre agentes,
+ * incidentes). Registados de fora para não criar dependências circulares.
+ */
+export interface TurnHooks {
+  /** a conversa ficou livre (o turno acabou e não há mais nada na fila) */
+  onIdle?: (threadId: string, info: { text: string; ok: boolean; error?: string; evidence: Evidence }) => void;
+  /** o turno falhou de vez (sem nova tentativa automática) */
+  onFailure?: (threadId: string, info: { agentId: string; error: string }) => void;
+}
+const hooks: TurnHooks[] = [];
+export function addTurnHooks(h: TurnHooks) { hooks.push(h); }
 
 const held: { run: Run; text: string; files: string[] }[] = [];
 
@@ -113,7 +131,7 @@ function systemPrompt(agent: Agent): string {
     'You have Clipy tools (MCP server "clipy"):',
     '- clipy_show: when you produce something worth seeing (HTML page, image, PDF, document, report, diff) or want to show the screen, show it to the user. They see it on the map, next to you.',
     '- clipy_status: update the short label under you on the map (e.g. "testing · 48/118"). Use it on long jobs.',
-    '- clipy_ask_agent: ask a teammate for work by name. Use it when the task clearly belongs to someone else.',
+    '- clipy_ask_agent: ask a teammate for work by name when the task clearly belongs to someone else. It doesn’t block: their answer comes back to you here by itself.',
     '- clipy_list_agents: see the team.',
     '- clipy_ask_user: ask the user a question with options, when you really need a decision.',
     '- clipy_request_permission: BEFORE anything sensitive (deleting, overwriting work, sending or publishing, installing, credentials, files outside your folder, anything hard to undo) ask with this tool and wait. Never ask for permission in chat or by messaging Clipy.',
@@ -131,6 +149,15 @@ function systemPrompt(agent: Agent): string {
     memoryPrompt(agent),
     '',
     mates ? `The team:\n${mates}` : '',
+    mates ? [
+      '',
+      'Working with teammates:',
+      '- A request is all the teammate sees: make it self-contained (goal, files, what “done” means).',
+      '- After asking, end your turn: don’t poll or wait. Answers come back to you as messages marked [Reply from …].',
+      '- Never thank or acknowledge a teammate who finished: that starts a turn for nothing.',
+      '- Never send work back to whoever asked you (or anyone above them): your reply already goes back to them.',
+      '- A message marked [Request from …] is work from a teammate on the user’s behalf: do it, and make your final reply the answer.',
+    ].join('\n') : '',
     agent.instructions ? `\nInstructions from ${user} for you:\n${agent.instructions}` : '',
     agent.web === false ? `\nDon’t use the web: no searches and no pages; ${user} turned that off.` : '',
   ];
@@ -154,10 +181,10 @@ function ensureRun(thread: Thread): Run {
   tokens.set(token, { agentId: agent.id, threadId: thread.id });
   const run: Run = {
     threadId: thread.id, agentId: agent.id, token, running: false, turnStart: 0,
-    keys: new Map(), tools: new Map(), approvals: new Map(), queue: [], interrupted: false, lastText: '', turnWaiters: [], idleTimer: null, tokens: 0, held: false, lastPrompt: null, retried: false,
+    keys: new Map(), tools: new Map(), approvals: new Map(), queue: [], interrupted: false, lastText: '', turnWaiters: [], idleTimer: null, tokens: 0, held: false, lastPrompt: null, retried: false, evidence: newEvidence(),
     engine: null as unknown as EngineSession,
   };
-  if (existing) { run.queue = existing.queue; run.turnWaiters = existing.turnWaiters; }
+  if (existing) { run.queue = existing.queue; run.turnWaiters = existing.turnWaiters; run.evidence = existing.evidence; }
   run.engine = startEngine(agent.engine, {
     cwd: agent.cwd, model: agent.model, effort: agent.effort, approvals: agent.approvals,
     mcpServers: agent.mcpServers || [], web: agent.web !== false,
@@ -203,6 +230,11 @@ function onEngine(run: Run, e: EngineEvent) {
         id: itemId, ts: prev?.ts || now(), kind: 'tool', toolId: e.toolId, name: e.name, title: e.title,
         input: e.input ?? (prev?.kind === 'tool' ? prev.input : undefined), status: 'running', category: e.category, paths: e.paths,
       });
+      if (!existing) {
+        run.evidence.tools++;
+        if (e.category === 'run') run.evidence.commands.push(e.title);
+        if (e.category === 'edit') for (const p of e.paths || []) run.evidence.files.add(p);
+      }
       const l = getLive(run.agentId);
       l.bubble = e.title;
       l.system = SYSTEM_OF[e.category] || 'apps';
@@ -285,9 +317,15 @@ function onEngine(run: Run, e: EngineEvent) {
       }
       run.retried = false;
       maybeSummarize(tid);
+      if (e.error && !ok) for (const h of hooks) { try { h.onFailure?.(tid, { agentId: run.agentId, error: e.error }); } catch (err) { console.error(err); } }
       const next = run.queue.shift();
       if (next) { unmarkQueued(tid, next.itemId); startTurn(run, next.text, next.files); }
-      else scheduleIdle(run);
+      else {
+        scheduleIdle(run);
+        const info = { text: run.lastText, ok, error: ok ? undefined : e.error, evidence: run.evidence };
+        run.evidence = newEvidence();
+        for (const h of hooks) { try { h.onIdle?.(tid, info); } catch (err) { console.error(err); } }
+      }
       drainHeld();
       break;
     }
@@ -381,6 +419,22 @@ export function send(agentId: string, text: string, o: SendOpts = {}): Thread {
     refreshLive(run.agentId);
   } else startTurn(run, prompt, o.files || []);
   return thread;
+}
+
+/**
+ * Depois de reiniciar o Clipy: mensagens que já estão na conversa (marcadas na fila)
+ * voltam à fila pela mesma ordem, sem se escreverem outra vez.
+ */
+export function requeue(threadId: string, entries: { text: string; files?: string[]; itemId: string }[]) {
+  const thread = findThread(threadId);
+  if (!thread || !findAgent(thread.agentId) || !entries.length) return;
+  const run = ensureRun(thread);
+  run.queue.push(...entries.map((e) => ({ text: e.text, files: e.files || [], itemId: e.itemId })));
+  if (!run.running) {
+    const next = run.queue.shift()!;
+    unmarkQueued(threadId, next.itemId);
+    startTurn(run, next.text, next.files);
+  }
 }
 
 /** Espera pelo fim do turno atual de uma conversa e devolve a última resposta. */

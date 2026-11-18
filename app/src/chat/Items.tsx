@@ -253,6 +253,7 @@ export function Handoff({ item }: { item: Extract<Item, { kind: 'handoff' }> }) 
     <button className="handoff-row" onClick={() => { openAgent(to.id); if (item.threadId) setThread(to.id, item.threadId); }}>
       <Face shape={to.shape} color={to.color} size={24} />
       <span>Asked <b style={{ color: to.color }}>{to.name}</b>: {item.text}</span>
+      {item.status && <em className={`handoff-st ${item.status}`}>{item.status === 'working' ? 'working…' : item.status === 'done' ? 'replied' : 'couldn’t finish'}</em>}
       <Icon name="chevron" size={13} />
     </button>
   );

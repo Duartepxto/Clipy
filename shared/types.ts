@@ -71,7 +71,7 @@ export interface Thread {
   createdAt: number;
   updatedAt: number;
   /** origem: o utilizador, uma rotina ou outro agente */
-  origin?: { kind: 'user' } | { kind: 'routine'; routineId: string } | { kind: 'agent'; agentId: string };
+  origin?: { kind: 'user' } | { kind: 'routine'; routineId: string } | { kind: 'agent'; agentId: string; requestId?: string };
   archived?: boolean;
   /** fixada no topo da lista de conversas */
   pinned?: boolean;
@@ -96,7 +96,11 @@ export type Item =
   | { id: string; ts: number; kind: 'question'; reqId: string; title: string; options: string[]; status: 'pending' | 'answered' | 'expired'; answer?: string }
   | { id: string; ts: number; kind: 'artifact'; artifactId: string }
   | { id: string; ts: number; kind: 'proposal'; proposalId: string }
-  | { id: string; ts: number; kind: 'handoff'; toAgentId: string; fromAgentId: string; text: string; threadId?: string }
+  | {
+      id: string; ts: number; kind: 'handoff'; toAgentId: string; fromAgentId: string; text: string; threadId?: string;
+      /** pedido durável por trás (ver AgentRequest) e o seu estado */
+      requestId?: string; status?: 'working' | 'done' | 'failed';
+    }
   | { id: string; ts: number; kind: 'notice'; text: string; tone: 'info' | 'error' | 'auth' }
   | {
       id: string; ts: number; kind: 'turn'; durationMs: number; costUsd?: number; tokens?: number; stop?: string;
@@ -255,6 +259,8 @@ export interface Settings {
    * O plano Claude não publica o valor: é uma estimativa a afinar.
    */
   weeklyTokenLimit: number;
+  /** quando o trabalho de um agente falha, o Clipy é avisado e decide (repetir ou dizer-te o que falta) */
+  incidentsToClipy: boolean;
   // ligações: que chaves existem (o valor nunca sai do servidor)
   keys: Record<string, boolean>;
 }
@@ -268,6 +274,33 @@ export interface Channel {
   leadId: string | null;
   threadId: string;
   createdAt: number;
+}
+
+/**
+ * Um pedido de trabalho de um agente a outro (clipy_ask_agent). Fica gravado: sobrevive
+ * a fechar o Clipy, e a resposta volta sozinha à conversa de quem pediu.
+ */
+export interface AgentRequest {
+  id: string;
+  fromAgentId: string;
+  fromThreadId: string;
+  toAgentId: string;
+  toThreadId: string;
+  /** o pedido que deu origem a este (cadeia A → B → C), e o primeiro da cadeia */
+  parentId: string | null;
+  rootId: string;
+  depth: number;
+  brief: string;
+  status: 'running' | 'done' | 'failed';
+  result?: string;
+  /** o que o servidor viu o agente fazer (não o que ele diz) */
+  evidence?: { tools: number; commands: string[]; files: string[] };
+  /** a resposta já chegou a quem pediu */
+  reported: boolean;
+  /** já foi repetido depois de um reinício do Clipy */
+  rerun?: boolean;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export interface ActivityEntry { id: string; ts: number; kind: string; text: string; agentId?: string; prev?: Record<string, unknown>; next?: Record<string, unknown> }

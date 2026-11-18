@@ -54,7 +54,7 @@ export interface State {
 
 const DEFAULT_CLIENT_SETTINGS: Settings = {
   aboutMe: '', defaultEngine: 'claude', defaultEffort: 'medium', parallelThreads: 4, autoRetry: true, archiveAfterDays: 0, launchAtLogin: false, phoneAccess: false, phoneScreen: false,
-  theme: 'brasa', font: 'geist', fontSize: 14, toolSteps: 'collapsed', sendKey: 'enter', sounds: true, notifications: true, reduceMotion: false, weeklyTokenLimit: 5_000_000, keys: {},
+  theme: 'brasa', font: 'geist', fontSize: 14, toolSteps: 'collapsed', sendKey: 'enter', sounds: true, notifications: true, reduceMotion: false, weeklyTokenLimit: 5_000_000, incidentsToClipy: true, keys: {},
 };
 
 let state: State = {
@@ -162,8 +162,11 @@ function flowFor(threadId: string, item: Item) {
   if (!a) return;
   if (item.kind === 'user' && !item.from) pushFlow(routeTo(a.id), '#ffb04d', 'ask', `“${brief(item.text, 30)}”`);
   else if (item.kind === 'turn' && t.origin?.kind !== 'agent') {
+    // o texto da resposta: da conversa, se estiver carregada, ou a 1.ª frase que o mapa já mostra;
+    // nunca a palavra "resposta", que repetia a pílula de chegada ("✓ resposta")
     const last = [...(state.items[threadId] || [])].reverse().find((x) => x.kind === 'text');
-    pushFlow(routeTo(a.id).reverse(), a.color, 'reply', last && last.kind === 'text' ? brief(last.text) : 'resposta');
+    const said = last && last.kind === 'text' ? last.text : state.live[a.id]?.bubble || '';
+    pushFlow(routeTo(a.id).reverse(), a.color, 'reply', said ? brief(said) : '');
   }
 }
 

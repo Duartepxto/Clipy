@@ -335,6 +335,7 @@ function Agentes() {
       <Rows>
         <Row label="Parallel conversations" hint="The rest wait their turn."><div className="kp-range"><input type="range" min={1} max={12} value={s.parallelThreads} onChange={(e) => void patch({ parallelThreads: Number(e.target.value) })} /><b className="kp-mono">{s.parallelThreads}</b></div></Row>
         <Toggle label="Retry on failure" hint="Retries once, 3 s later, when the error is temporary." on={s.autoRetry} onChange={(v) => void patch({ autoRetry: v })} />
+        <Toggle label="Clipy handles failures" hint="When an agent’s work stops with an error, Clipy is told in its Incidents conversation and retries it or tells you what’s missing." on={s.incidentsToClipy} onChange={(v) => void patch({ incidentsToClipy: v })} />
         <Row label="Archive idle conversations"><Pills value={String(s.archiveAfterDays)} options={[{ id: '0', label: 'Never' }, { id: '30', label: '30 d' }, { id: '90', label: '90 d' }, { id: '180', label: '180 d' }]} onChange={(v) => void patch({ archiveAfterDays: Number(v) })} /></Row>
         {isDesktop && <Toggle label="Open Clipy at login" on={s.launchAtLogin} onChange={(v) => { void patch({ launchAtLogin: v }); void desktop?.setLaunchAtLogin?.(v); }} />}
       </Rows>

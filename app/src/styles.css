@@ -255,6 +255,10 @@ code, .mono { font-family: var(--f-mono); font-size: .92em; }
 .handoff-row { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border-radius: 12px; border: 1px dashed var(--c-line-strong); font-size: 12.5px; color: var(--c-text-2); text-align: left; }
 .handoff-row:hover { border-color: var(--c-text-3); color: var(--c-text); }
 .handoff-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.handoff-st { flex: none; font: 500 10.5px var(--f-mono); font-style: normal; color: var(--c-text-3); }
+.handoff-st.working { color: var(--c-amber); }
+.handoff-st.done { color: var(--c-mint); }
+.handoff-st.failed { color: var(--c-red, #ff8a94); }
 
 .card { border-radius: 14px; border: 1px solid var(--c-line-strong); background: var(--c-card); padding: 13px; display: flex; flex-direction: column; gap: 9px; animation: pop .35s; text-align: left; }
 .card.approval.pending { border-color: #ffb04d66; background: linear-gradient(#ffb04d0c, #ffb04d05); box-shadow: 0 0 0 4px #ffb04d0a; }

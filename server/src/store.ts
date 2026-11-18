@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { ActivityEntry, Agent, Artifact, Channel, Item, PairedDevice, Profile, Proposal, Routine, Settings, Team, Thread } from '../../shared/types.ts';
+import type { ActivityEntry, Agent, AgentRequest, Artifact, Channel, Item, PairedDevice, Profile, Proposal, Routine, Settings, Team, Thread } from '../../shared/types.ts';
 import { now, writeAtomic } from './util.ts';
 
 export const HOME = process.env.CLIPY_HOME || join(homedir(), '.clipy');
@@ -17,6 +17,8 @@ interface State {
   channels: Channel[];
   /** telemóveis emparelhados: guarda-se só o hash da chave */
   devices: (PairedDevice & { tokenHash: string })[];
+  /** pedidos entre agentes (duráveis) */
+  requests: AgentRequest[];
   settings: Omit<Settings, 'keys'>;
 }
 
@@ -25,6 +27,7 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'keys'> = {
   theme: 'brasa', font: 'geist', fontSize: 14, toolSteps: 'collapsed', sendKey: 'enter', sounds: true, notifications: true, reduceMotion: false,
   // ponto de partida para o Claude Pro (o limite real não é público): afina nas definições
   weeklyTokenLimit: 5_000_000,
+  incidentsToClipy: true,
 };
 
 const STATE_FILE = join(HOME, 'state.json');
@@ -33,7 +36,7 @@ const threadFile = (threadId: string) => join(HOME, 'threads', `${threadId}.json
 function empty(): State {
   return {
     profile: { name: '', onboarded: false, createdAt: now() },
-    teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [], channels: [], devices: [], settings: { ...DEFAULT_SETTINGS },
+    teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [], channels: [], devices: [], requests: [], settings: { ...DEFAULT_SETTINGS },
   };
 }
 

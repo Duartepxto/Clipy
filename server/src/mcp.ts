@@ -6,11 +6,12 @@ import { isAbsolute, resolve } from 'node:path';
 import type { Artifact, Proposal, ProposedAgent, Shape } from '../../shared/types.ts';
 import { bus } from './bus.ts';
 import { mimeOf } from './files.ts';
-import { addItem, askQuestion, askUser, createThread, resolveToken, send, setLabel, waitTurn } from './runtime.ts';
+import { addItem, askQuestion, askUser, resolveToken, setLabel } from './runtime.ts';
 import { requestPermission } from './babyseat.ts';
+import { createRequest, retryThread, whenDone } from './requests.ts';
 import { manageTools } from './manage.ts';
 import { memoryTools } from './memory.ts';
-import { db, findAgent, readItems, save } from './store.ts';
+import { db, findAgent, save } from './store.ts';
 import { id, now } from './util.ts';
 
 const SHAPES: Shape[] = ['clip', 'laptop', 'braces', 'lens', 'globe', 'book', 'doc', 'mail'];
@@ -96,30 +97,38 @@ const tools: Tool[] = [
   },
   {
     name: 'clipy_ask_agent',
-    description: 'Ask another agent for work by name. By default it waits for their answer and returns it (wait: false to not wait).',
+    description: [
+      'Ask another agent (by name) for work or advice. It does NOT block: end your turn after asking — their answer comes back to you automatically, here,',
+      'as a new message with what Clipy saw them do. Ask several agents in a row, then end your turn once. Don’t poll, don’t wait, don’t thank them when they finish.',
+      'The message is all they see: make it self-contained (goal, files, what “done” means). Use rework: true only to send the same agent more work on something it already finished.',
+      'wait: true blocks until they answer (up to 20 min) — only for a quick fact you need to continue.',
+    ].join(' '),
     inputSchema: {
       type: 'object',
-      properties: { agent: { type: 'string' }, message: { type: 'string' }, wait: { type: 'boolean' } },
+      properties: {
+        agent: { type: 'string', description: 'Agent name' },
+        message: { type: 'string', description: 'Self-contained brief' },
+        rework: { type: 'boolean', description: 'More work on something this agent already finished for this request' },
+        wait: { type: 'boolean', description: 'Block until the answer (only for quick facts)' },
+      },
       required: ['agent', 'message'],
     },
     async run(a, ctx) {
       const target = db.agents.find((x) => x.name.toLowerCase() === String(a.agent).trim().toLowerCase());
       if (!target) throw new Error(`There is no agent called ${a.agent}. Use clipy_list_agents.`);
-      if (target.id === ctx.agentId) throw new Error('You can’t ask yourself for work.');
-      // sem ciclos nem cadeias sem fim: A → B → A, ou mais de 4 pedidos encadeados
-      const chain = askChain(ctx.threadId);
-      if (chain.includes(target.id)) throw new Error(`${target.name} is already waiting on this chain of requests (${chain.map((x) => findAgent(x)?.name).join(' → ')}). Do the work yourself or answer with what you have.`);
-      if (chain.length >= 4) throw new Error('This request is already 4 agents deep. Do the work yourself or answer with what you have.');
       const from = findAgent(ctx.agentId)!;
-      if (from.askPeers && !(await askUser(ctx.threadId, `Talk to ${target.name}`, String(a.message)))) return `${db.profile.name || 'The user'} declined letting you contact ${target.name}.`;
-      const thread = createThread(target.id, String(a.message), { kind: 'agent', agentId: from.id });
-      addItem(ctx.threadId, { kind: 'handoff', fromAgentId: from.id, toAgentId: target.id, text: String(a.message), threadId: thread.id });
-      bus.emit({ type: 'handoff', from: from.id, to: target.id, text: String(a.message).slice(0, 80) });
-      send(target.id, String(a.message), { threadId: thread.id, from: from.name });
-      if (a.wait === false) return `Asked ${target.name}. The answer will show up in their conversation.`;
-      const reply = await waitTurn(thread.id);
-      bus.emit({ type: 'handoff', from: target.id, to: from.id, text: reply.replace(/\s+/g, ' ').slice(0, 80) });
-      return `${target.name} replied:\n\n${reply || '(no text)'}`;
+      const brief = String(a.message || '').trim();
+      if (!brief) throw new Error('The message is empty.');
+      if (from.askPeers && !(await askUser(ctx.threadId, `Talk to ${target.name}`, brief))) return `${db.profile.name || 'The user'} declined letting you contact ${target.name}.`;
+      const { request } = createRequest(from, ctx.threadId, target, brief, { rework: a.rework === true });
+      if (a.wait === true) {
+        const done = await Promise.race([whenDone(request.id), new Promise<null>((ok) => setTimeout(() => ok(null), 20 * 60_000))]);
+        if (!done) return `${target.name} is still working (${request.id}). Their answer will come back to you here automatically — end your turn.`;
+        return `${target.name} ${done.status === 'done' ? 'replied' : 'couldn’t finish'}:
+
+${done.result || '(no text)'}`;
+      }
+      return `Asked ${target.name} (${request.id}). Their answer comes back to you here automatically. If you have nothing else to do now, end your turn.`;
     },
   },
   {
@@ -197,26 +206,16 @@ const tools: Tool[] = [
       return 'Proposal shown to the user. They will approve or decline it on the card.';
     },
   },
+  {
+    name: 'clipy_retry_thread',
+    centralOnly: true,
+    description: 'Retry an agent’s conversation that stopped with an error (from an incident report). The agent continues the same conversation with your note. At most 2 retries per conversation.',
+    inputSchema: { type: 'object', properties: { thread: { type: 'string', description: 'Conversation id (t_…)' }, note: { type: 'string', description: 'One line: what to do differently, if anything' } }, required: ['thread'] },
+    run(a) { return retryThread(String(a.thread || ''), String(a.note || '').slice(0, 400), 'Clipy'); },
+  },
   ...manageTools,
   ...memoryTools,
 ];
-
-/** Agentes na cadeia de pedidos que levou a esta conversa (do pedido original até este agente). */
-function askChain(threadId: string): string[] {
-  const out: string[] = [];
-  let t = db.threads.find((x) => x.id === threadId);
-  for (let i = 0; t && i < 10; i++) {
-    out.unshift(t.agentId);
-    if (t.origin?.kind !== 'agent') break;
-    const asker = t.origin.agentId;
-    // a conversa de quem pediu: a mais recente desse agente com um handoff para esta
-    const tid = t.id;
-    t = db.threads.filter((x) => x.agentId === asker).sort((a, b) => b.updatedAt - a.updatedAt)
-      .find((x) => readItems(x.id).some((it) => it.kind === 'handoff' && it.threadId === tid));
-    if (!t) out.unshift(asker);
-  }
-  return out;
-}
 
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((ok, fail) => {

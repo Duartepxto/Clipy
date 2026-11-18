@@ -13,6 +13,7 @@ import { startRoutines, stopRoutines } from './routines.ts';
 import { setMcpBase, shutdown, sweepArchive } from './runtime.ts';
 import { ensureCentral } from './seed.ts';
 import { ensureAllMemory } from './memory.ts';
+import { recoverAfterRestart } from './requests.ts';
 import { db, HOME, save } from './store.ts';
 
 import { setCapturer, type Capturer } from './screen.ts';
@@ -72,6 +73,8 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
   });
   const url = `http://${host}:${port}`;
   setMcpBase(url);
+  // depois de fechar o Clipy: fila, pedidos entre agentes e aprovações voltam a estar certos
+  recoverAfterRestart();
   startRoutines();
   setPhoneDir(o.phoneDir ?? process.env.CLIPY_PHONE_DIR ?? (appDir ? join(appDir, '..', 'phone') : null));
   if (db.settings.phoneAccess) startPhone().catch((e) => console.error('phone:', (e as Error).message));
