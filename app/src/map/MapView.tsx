@@ -100,13 +100,18 @@ export function MapView({ rightInset }: { rightInset: number }) {
   }, [focus?.id, rightInset, size.w, size.h, agents.length, teams.length, fl.x, fl.compact]);
 
   // ── pan, zoom e arrastar agentes ──
-  const gesture = useRef<{ kind: 'pan' | 'node'; id?: string; sx: number; sy: number; cx: number; cy: number; moved: boolean } | null>(null);
+  // arrastar o Chief leva a equipa inteira com o mesmo movimento; um membro mexe-se sozinho
+  const gesture = useRef<{ kind: 'pan' | 'node'; id?: string; sx: number; sy: number; cx: number; cy: number; moved: boolean; group?: { id: string; x: number; y: number }[] } | null>(null);
   const onDown = (e: React.PointerEvent, nodeId?: string) => {
     if (e.button !== 0) return;
     e.stopPropagation();
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     const p = nodeId ? pos(nodeId) : { x: cam.x, y: cam.y };
-    gesture.current = { kind: nodeId ? 'node' : 'pan', id: nodeId, sx: e.clientX, sy: e.clientY, cx: p.x, cy: p.y, moved: false };
+    const nd = nodeId ? nodes.get(nodeId) : undefined;
+    const team = nd?.teamId ? teams.find((t) => t.id === nd.teamId) : undefined;
+    const leads = !!nodeId && !!team && spots.some((s) => s.id === team.id && s.chiefId === nodeId);
+    const group = leads ? agents.filter((a) => a.teamId === team!.id).map((a) => ({ id: a.id, ...pos(a.id) })) : undefined;
+    gesture.current = { kind: nodeId ? 'node' : 'pan', id: nodeId, sx: e.clientX, sy: e.clientY, cx: p.x, cy: p.y, moved: false, group };
   };
   const onMove = (e: React.PointerEvent) => {
     const g = gesture.current;
@@ -116,6 +121,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
     g.moved = true;
     setAnimate(false);
     if (g.kind === 'pan') setCam((c) => ({ ...c, x: g.cx + dx, y: g.cy + dy }));
+    else if (g.group) setDrag((d) => ({ ...d, ...Object.fromEntries(g.group!.map((m) => [m.id, { x: m.x + dx / cam.k, y: m.y + dy / cam.k }])) }));
     else if (g.id) setDrag((d) => ({ ...d, [g.id!]: { x: g.cx + dx / cam.k, y: g.cy + dy / cam.k } }));
   };
   const onUp = () => {
@@ -124,8 +130,11 @@ export function MapView({ rightInset }: { rightInset: number }) {
     if (!g) return;
     if (g.kind === 'node' && g.id) {
       if (g.moved) {
-        const p = drag[g.id];
-        if (p) void api('PATCH', `/api/agents/${g.id}`, { pos: { x: Math.round(p.x), y: Math.round(p.y) } }).then(() => setDrag((d) => { const n = { ...d }; delete n[g.id!]; return n; }));
+        // grava a posição de cada um que se mexeu (o Chief e, se for o caso, a equipa)
+        for (const id of g.group ? g.group.map((m) => m.id) : [g.id]) {
+          const p = drag[id];
+          if (p) void api('PATCH', `/api/agents/${id}`, { pos: { x: Math.round(p.x), y: Math.round(p.y) } }).then(() => setDrag((d) => { const n = { ...d }; delete n[id]; return n; }));
+        }
       } else openAgent(g.id);
     } else if (!g.moved && ui.focus) closeFocus();
   };
@@ -171,6 +180,12 @@ export function MapView({ rightInset }: { rightInset: number }) {
   const worldTf = `translate(${size.w / 2 + cam.x}px, ${size.h / 2 + cam.y}px) scale(${cam.k})`;
   const running = (id: string) => (live[id]?.runningThreads.length || 0) > 0;
   const hotLinks = links.filter((l) => running(l.to) || running(l.from)).map((l) => (running(l.to) ? { from: l.from, to: l.to } : { from: l.to, to: l.from }));
+  const linkGroups = new Map<string, typeof links>();
+  for (const l of links) {
+    const key = nodes.get(l.to)?.teamId ?? nodes.get(l.from)?.teamId ?? 'loose';
+    linkGroups.set(key, [...(linkGroups.get(key) ?? []), l]);
+  }
+  const linkRelevant = (l: (typeof links)[number]) => l.kind === 'team' || running(l.from) || running(l.to) || (!!focus && (l.from === focus.id || l.to === focus.id));
   // o que um agente te quer mostrar e ainda não viste (só do último dia; o ecrã que tu abres não conta)
   const latestUnseen = (a: Agent) => artifacts.filter((x) => x.agentId === a.id && x.kind !== 'screen' && !ui.seen[x.id] && Date.now() - x.createdAt < 86_400_000).sort((x, y) => y.createdAt - x.createdAt)[0];
 
@@ -200,17 +215,21 @@ export function MapView({ rightInset }: { rightInset: number }) {
               );
             })}
           </defs>
-          {links.map((l) => {
-            const d = line(pos(l.from), pos(l.to));
-            const hot = running(l.to) || running(l.from);
-            return (
-              <g key={l.from + l.to} opacity={focus ? 0.06 : 1} style={{ transition: 'opacity .5s' }}>
-                <path d={d} fill="none" stroke={`url(#g-${l.from}-${l.to})`} strokeWidth={hot ? 1.6 : 1} />
-              </g>
-            );
-          })}
+          {[...linkGroups].map(([team, group]) => (
+            <g key={team} className="link-group" data-team={team}>
+              {group.map((l) => {
+                const hot = running(l.to) || running(l.from);
+                const rel = linkRelevant(l);
+                return (
+                  <g key={l.from + l.to} opacity={focus ? (rel ? 0.5 : 0.04) : rel ? 0.9 : 0.3} style={{ transition: 'opacity .5s' }}>
+                    <path d={line(pos(l.from), pos(l.to))} fill="none" stroke={`url(#g-${l.from}-${l.to})`} strokeWidth={hot ? 1.2 : 0.8} />
+                  </g>
+                );
+              })}
+            </g>
+          ))}
           {channels.map((c) => chPos[c.id] && c.memberIds.map((m) => (
-            <path key={c.id + m} d={line(chPos[c.id], pos(m))} fill="none" stroke={agents.find((a) => a.id === m)?.color || '#888'} strokeOpacity={focus ? 0.04 : 0.45} strokeWidth="1" strokeDasharray="2 6" strokeLinecap="round" />
+            <path key={c.id + m} d={line(chPos[c.id], pos(m))} fill="none" stroke={agents.find((a) => a.id === m)?.color || '#888'} strokeOpacity={focus ? 0.04 : 0.22} strokeWidth="0.8" strokeDasharray="2 6" strokeLinecap="round" />
           )))}
         </svg>
 
@@ -236,8 +255,9 @@ export function MapView({ rightInset }: { rightInset: number }) {
           const chief = agents.find((a) => a.id === t.chiefId);
           const dim = focus && focus.teamId !== t.id;
           const right = s.labelSide === 'right';
+          const at = pos(s.chiefId); // segue o Chief, também enquanto o arrastas
           return (
-            <div key={s.id} className="team-label" data-tour={si === 0 ? 'team' : undefined} style={{ left: s.x + (right ? 72 : -72), top: s.y - 34, transform: right ? 'none' : 'translateX(-100%)', textAlign: right ? 'left' : 'right', opacity: focus ? 0 : dim ? 0.15 : 1, pointerEvents: focus ? 'none' : undefined }}>
+            <div key={s.id} className="team-label" data-tour={si === 0 ? 'team' : undefined} style={{ left: at.x + (right ? 72 : -72), top: at.y - 34, transform: right ? 'none' : 'translateX(-100%)', textAlign: right ? 'left' : 'right', opacity: focus ? 0 : dim ? 0.15 : 1, pointerEvents: focus ? 'none' : undefined }}>
               <div className="team-name" style={{ color: t.color }}>{t.name.toUpperCase()}</div>
               <div className="team-sub">{chief ? `Chief · ${chief.name}` : 'sem Chief'} · {count}</div>
               <button className="team-add" title={`New agent in ${t.name}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => setUi({ newAgent: { teamId: t.id } })}><Icon name="plus" size={11} stroke={2} /></button>

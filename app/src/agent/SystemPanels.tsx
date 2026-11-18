@@ -292,10 +292,12 @@ export function MemoryPanel({ agent }: { agent: Agent }) {
   useEffect(() => { void api<{ file: string; text: string }>('GET', `/api/agents/${agent.id}/memory`).then((d) => { setData(d); setText(d.text); setSaved(true); }); }, [agent.id, agent.engine, agent.cwd]);
   const save = async () => { await api('PUT', `/api/agents/${agent.id}/memory`, { text }); setSaved(true); };
   const lines = text.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#')).length;
-  const file = data?.file.split(/[\\/]/).pop() || 'AGENTS.md';
+  const file = data?.file.split(/[\\/]/).pop() || 'MEMORY.md';
   return (
     <Panel icon="read" kicker="Memory" title={lines ? `${lines} ${lines === 1 ? 'note' : 'notes'}` : 'Nothing saved yet'}
-      desc={`${agent.engine === 'opencode' ? 'OpenCode' : 'Claude Code'} reads ${file} at the start of every conversation; ${agent.name} updates it too.`}
+      desc={agent.memory === false
+        ? `Memory is off for ${agent.name}: ${file} isn’t read. Turn it on in the profile.`
+        : `${file} goes into every conversation; ${agent.name} keeps it up to date, with details in memory/ and summaries of long conversations in memory/conversations/.`}
       actions={<button className="btn sm primary" disabled={saved} onClick={() => void save()}>{saved ? 'Saved' : 'Save'}</button>}>
       <textarea className="kp-code" value={text} spellCheck={false} placeholder={`# What ${agent.name} should always know\n\n- Facts about the project\n- Your preferences\n- Decisions already made`}
         onChange={(e) => { setText(e.target.value); setSaved(false); }} onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); void save(); } }} />

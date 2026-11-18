@@ -6,7 +6,7 @@ import { startTour } from './Tour.tsx';
 
 // ── ⌘K: procurar qualquer coisa ──
 interface Hit { id: string; icon?: IconName; face?: { shape: string; color: string }; title: string; sub: string; run: () => void; group?: string }
-const GROUP: Record<string, string> = { channel: 'Channels', agent: 'Agents', conversation: 'Conversations', shown: 'Shown', action: 'Actions', team: 'Teams' };
+const GROUP: Record<string, string> = { channel: 'Channels', agent: 'Agents', conversation: 'Conversations', shown: 'Shown', action: 'Actions', team: 'Teams', message: 'In messages' };
 const groupOf = (h: Hit) => h.group || (h.face ? 'agent' : h.sub === 'channel' ? 'channel' : h.sub.startsWith('conversation') ? 'conversation' : h.sub.startsWith('shown') ? 'shown' : h.sub === 'team' ? 'team' : 'action');
 
 export function Palette() {
@@ -18,6 +18,14 @@ export function Palette() {
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
   const close = () => setUi({ palette: false });
+  // o texto das mensagens procura-se no servidor (com uma pequena pausa enquanto escreves)
+  const [found, setFound] = useState<{ threadId: string; agentId: string; ts: number; who: string; snippet: string }[]>([]);
+  useEffect(() => {
+    const t = q.trim();
+    if (t.length < 3) { setFound([]); return; }
+    const h = setTimeout(() => { void api<typeof found>('GET', `/api/search?q=${encodeURIComponent(t)}`).then(setFound).catch(() => setFound([])); }, 220);
+    return () => clearTimeout(h);
+  }, [q]);
   const hits = useMemo<Hit[]>(() => {
     const t = q.trim().toLowerCase();
     const m = (s: string) => !t || s.toLowerCase().includes(t);
@@ -39,8 +47,15 @@ export function Palette() {
     ];
     out.push(...actions.filter((a) => m(a.title)));
     for (const tm of teams) if (t && m(tm.name)) { const c = agents.find((a) => a.id === tm.chiefId); if (c) out.push({ id: tm.id, icon: 'users', title: tm.name, sub: 'team', run: () => openAgent(c.id) }); }
-    return out.slice(0, 30);
-  }, [q, agents, threads, artifacts, teams, channels]);
+    const head = out.slice(0, 22);
+    for (const f of found) {
+      const a = agents.find((x) => x.id === f.agentId);
+      if (!a) continue;
+      const th = threads.find((x) => x.id === f.threadId);
+      head.push({ id: `msg-${f.threadId}-${f.ts}`, icon: 'search', title: f.snippet, sub: `${f.who} · ${new Date(f.ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}${th ? '' : ' · archived'}`, group: 'message', run: () => { openAgent(a.id); setThread(a.id, f.threadId); } });
+    }
+    return head;
+  }, [q, agents, threads, artifacts, teams, channels, found]);
   useEffect(() => setSel(0), [q]);
   return (
     <div className="scrim" onPointerDown={close}>

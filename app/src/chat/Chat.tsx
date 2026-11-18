@@ -8,7 +8,7 @@ import { ToolRail } from '../agent/Tools.tsx';
 import { CallBar, CallView } from './Call.tsx';
 import { Composer } from './Composer.tsx';
 import { ChatMenu, OtherActivity, ThreadPicker } from './Threads.tsx';
-import { Approval, ArtifactCard, Question, AssistantText, group, Handoff, Notice, ProposalCard, Thinking, ToolGroup, TurnMeta, UserMsg } from './Items.tsx';
+import { Approval, ArtifactCard, CheckpointRow, Question, AssistantText, group, Handoff, Notice, ProposalCard, Thinking, ToolGroup, TurnMeta, UserMsg } from './Items.tsx';
 
 const EMPTY: Item[] = [];
 const STATE_TEXT: Record<string, string> = { idle: 'free', work: 'working', talk: 'replying', ask: 'needs you', sleep: 'asleep', happy: 'done', stalled: 'stuck' };
@@ -43,7 +43,21 @@ export function ChatColumn({ agent }: { agent: Agent }) {
   const blocks = useMemo(() => group(items), [items]);
   const lastUser = [...items].reverse().find((i) => i.kind === 'user');
   const streamingText = items.some((i) => (i.kind === 'text' || i.kind === 'thinking') && i.streaming);
+  // salvaguarda: o mesmo texto do agente duas vezes seguidas (ex.: bloco parcial + final com ids diferentes) mostra-se uma vez
+  const repeats = useMemo(() => {
+    const dup = new Set<string>();
+    let prev: Item | null = null;
+    for (const i of items) {
+      if (i.kind === 'text' && prev?.kind === 'text' && prev.text.trim() === i.text.trim()) dup.add(i.id);
+      if (i.kind === 'text' || i.kind === 'user') prev = i;
+    }
+    return (i: Item) => dup.has(i.id);
+  }, [items]);
+  // o balão do mapa repete a 1.ª frase da resposta; na conversa a resposta já está escrita por cima
+  const lastText = [...items].reverse().find((i) => i.kind === 'text');
+  const bubbleIsText = !!live?.bubble && lastText?.kind === 'text' && lastText.text.replace(/\s+/g, ' ').includes(live.bubble.replace(/…$/, '').trim());
   const st = live?.state || 'idle';
+  const workingLabel = st === 'ask' ? `${agent.name} is waiting for your answer` : (!bubbleIsText && live?.bubble) || 'Working…';
   const toolSteps = useStore((s) => s.settings.toolSteps);
   const wide = useStore((s) => s.ui.colW) > 600;
   const call = useStore((s) => s.call);
@@ -107,8 +121,10 @@ export function ChatColumn({ agent }: { agent: Agent }) {
           if (b.kind === 'tools') return toolSteps === 'hidden' && !b.items.some((t) => t.status === 'running') ? null : <ToolGroup key={b.id} items={b.items} />;
           const it = b.item;
           switch (it.kind) {
-            case 'user': return <UserMsg key={it.id} text={it.text} from={it.from} files={it.files} onRetry={it === lastUser && !running ? () => void sendMessage(agent.id, it.text, it.files) : undefined} />;
-            case 'text': return it.text.trim() ? <AssistantText key={it.id} text={it.text} streaming={it.streaming} /> : null;
+            case 'user': return <UserMsg key={it.id} text={it.text} from={it.from} files={it.files}
+              queue={it.queued && running ? { threadId: threadId!, itemId: it.id, state: 'queued' } : it.cancelled ? { threadId: threadId!, itemId: it.id, state: 'cancelled' } : undefined}
+              onRetry={it === lastUser && !running && !it.queued ? () => void sendMessage(agent.id, it.text, it.files) : undefined} />;
+            case 'text': return it.text.trim() && !repeats(it) ? <AssistantText key={it.id} text={it.text} streaming={it.streaming} /> : null;
             case 'thinking': return it.text.trim() ? <Thinking key={it.id} text={it.text} streaming={it.streaming} /> : null;
             case 'approval': return <Approval key={it.id} item={it} threadId={threadId!} agent={agent} />;
             case 'question': return <Question key={it.id} item={it} threadId={threadId!} agent={agent} />;
@@ -116,6 +132,7 @@ export function ChatColumn({ agent }: { agent: Agent }) {
             case 'proposal': return <ProposalCard key={it.id} id={it.proposalId} />;
             case 'handoff': return <Handoff key={it.id} item={it} />;
             case 'notice': return <Notice key={it.id} item={it} />;
+            case 'checkpoint': return <CheckpointRow key={it.id} item={it} threadId={threadId!} agent={agent} />;
             case 'turn': return <TurnMeta key={it.id} item={it} />;
             default: return null;
           }
@@ -123,7 +140,7 @@ export function ChatColumn({ agent }: { agent: Agent }) {
         {running && !streamingText && (
           <div className="working">
             <Face shape={agent.shape} color={agent.color} size={30} state={st === 'ask' ? 'ask' : 'work'} />
-            <span className="shimmer">{st === 'ask' ? `${agent.name} is waiting for your answer` : live?.bubble || 'Working…'}</span>
+            <span className="shimmer">{workingLabel}</span>
           </div>
         )}
       </div>

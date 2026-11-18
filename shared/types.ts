@@ -71,16 +71,18 @@ export interface Thread {
   createdAt: number;
   updatedAt: number;
   /** origem: o utilizador, uma rotina ou outro agente */
-  origin?: { kind: 'user' } | { kind: 'routine'; routineId: string } | { kind: 'agent'; agentId: string };
+  origin?: { kind: 'user' } | { kind: 'routine'; routineId: string } | { kind: 'agent'; agentId: string; requestId?: string };
   archived?: boolean;
   /** fixada no topo da lista de conversas */
   pinned?: boolean;
+  /** tamanho da conversa (caracteres) no último resumo automático para a memória */
+  summarizedChars?: number;
 }
 
 export type ItemStatus = 'running' | 'ok' | 'error';
 
 export type Item =
-  | { id: string; ts: number; kind: 'user'; text: string; from?: string; files?: string[] }
+  | { id: string; ts: number; kind: 'user'; text: string; from?: string; files?: string[]; /** enviada com o agente a trabalhar; ainda não processada */ queued?: boolean; /** tirada da fila antes de ser enviada */ cancelled?: boolean }
   | { id: string; ts: number; kind: 'text'; text: string; streaming?: boolean; from?: string }
   | { id: string; ts: number; kind: 'thinking'; text: string; streaming?: boolean }
   | {
@@ -94,9 +96,41 @@ export type Item =
   | { id: string; ts: number; kind: 'question'; reqId: string; title: string; options: string[]; status: 'pending' | 'answered' | 'expired'; answer?: string }
   | { id: string; ts: number; kind: 'artifact'; artifactId: string }
   | { id: string; ts: number; kind: 'proposal'; proposalId: string }
-  | { id: string; ts: number; kind: 'handoff'; toAgentId: string; fromAgentId: string; text: string; threadId?: string }
+  | {
+      id: string; ts: number; kind: 'handoff'; toAgentId: string; fromAgentId: string; text: string; threadId?: string;
+      /** pedido durável por trás (ver AgentRequest) e o seu estado */
+      requestId?: string; status?: 'working' | 'done' | 'failed';
+    }
   | { id: string; ts: number; kind: 'notice'; text: string; tone: 'info' | 'error' | 'auth' }
-  | { id: string; ts: number; kind: 'turn'; durationMs: number; costUsd?: number; tokens?: number; stop?: string };
+  /** ficheiros que o turno mudou na pasta do agente, com o ponto de restauro de antes */
+  | { id: string; ts: number; kind: 'checkpoint'; commit: string; files: string[]; count: number; undone?: boolean; redo?: string | null }
+  | {
+      id: string; ts: number; kind: 'turn'; durationMs: number; costUsd?: number; tokens?: number; stop?: string;
+      /** o custo é uma estimativa pelos preços da API (conta por subscrição devolve 0) */
+      estimated?: boolean;
+      /** tokens e custo por modelo neste turno (inclui subagentes) */
+      models?: ModelUsage[];
+    };
+
+/** Uso de um modelo num turno. */
+export interface ModelUsage { model: string; input: number; output: number; cacheRead: number; cacheWrite: number; costUsd: number }
+
+export interface UsageTally { turns: number; tokens: number; costUsd: number }
+/** GET /api/usage. `tokens` = input + output + escrita de cache (as leituras de cache não contam). */
+export interface UsageReport {
+  /** início da janela das contas por agente e por modelo (últimos 7 dias) */
+  since: number;
+  agents: Record<string, UsageTally & { estimated: boolean }>;
+  /** por família de modelo: opus, sonnet, haiku… */
+  models: Record<string, UsageTally & { input: number; output: number; cacheRead: number; cacheWrite: number }>;
+  /** semana de uso atual: começa às 00:00 UTC do dia da 1.ª mensagem e dura 7 dias (null = ainda não começou) */
+  week: { start: number | null; resetsAt: number | null; tokens: number; costUsd: number; limit: number; pct: number };
+  /** semanas anteriores, mais recente primeiro */
+  weeks: { start: number; end: number; tokens: number; costUsd: number }[];
+  totals: UsageTally;
+  /** o que o Claude Code diz das janelas do plano (5 h, semanal); vazio até ao primeiro turno */
+  plan: { type: string; status: string; resetsAt: number | null; updatedAt: number }[];
+}
 
 export type ToolCategory = 'read' | 'edit' | 'run' | 'search' | 'web' | 'agent' | 'show' | 'other';
 
@@ -223,6 +257,14 @@ export interface Settings {
   sounds: boolean;
   notifications: boolean;
   reduceMotion: boolean;
+  // uso
+  /**
+   * Limite semanal de tokens para a barra "usado vs limite" (input + output + escrita de cache).
+   * O plano Claude não publica o valor: é uma estimativa a afinar.
+   */
+  weeklyTokenLimit: number;
+  /** quando o trabalho de um agente falha, o Clipy é avisado e decide (repetir ou dizer-te o que falta) */
+  incidentsToClipy: boolean;
   // ligações: que chaves existem (o valor nunca sai do servidor)
   keys: Record<string, boolean>;
 }
@@ -236,6 +278,33 @@ export interface Channel {
   leadId: string | null;
   threadId: string;
   createdAt: number;
+}
+
+/**
+ * Um pedido de trabalho de um agente a outro (clipy_ask_agent). Fica gravado: sobrevive
+ * a fechar o Clipy, e a resposta volta sozinha à conversa de quem pediu.
+ */
+export interface AgentRequest {
+  id: string;
+  fromAgentId: string;
+  fromThreadId: string;
+  toAgentId: string;
+  toThreadId: string;
+  /** o pedido que deu origem a este (cadeia A → B → C), e o primeiro da cadeia */
+  parentId: string | null;
+  rootId: string;
+  depth: number;
+  brief: string;
+  status: 'running' | 'done' | 'failed';
+  result?: string;
+  /** o que o servidor viu o agente fazer (não o que ele diz) */
+  evidence?: { tools: number; commands: string[]; files: string[] };
+  /** a resposta já chegou a quem pediu */
+  reported: boolean;
+  /** já foi repetido depois de um reinício do Clipy */
+  rerun?: boolean;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export interface ActivityEntry { id: string; ts: number; kind: string; text: string; agentId?: string; prev?: Record<string, unknown>; next?: Record<string, unknown> }
@@ -275,4 +344,5 @@ export type ServerEvent =
   | { type: 'channel:removed'; id: string }
   | { type: 'handoff'; from: string; to: string; text?: string }
   | { type: 'engines'; engines: EngineInfo[] }
-  | { type: 'phone' };
+  | { type: 'phone' }
+  | { type: 'plan'; limits: { type: string; status: string; resetsAt: number | null; updatedAt: number }[] };

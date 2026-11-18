@@ -4,10 +4,31 @@ import type { ChildProcess } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
+import type { ModelUsage } from '../../../shared/types.ts';
+import { estimateCostUsd } from '../pricing.ts';
 import { id, onLines, spawnCli, writeAtomic } from '../util.ts';
 import { categorize, toolTitle, type EngineOptions, type EngineSession } from './types.ts';
 
 const IMAGE = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp']);
+
+/**
+ * Uso por modelo de um `result`. O `modelUsage` traz o id real de cada modelo
+ * (o agente pode estar em "default", e os subagentes usam outros); sem ele,
+ * usa-se o `usage` do turno com o modelo do agente.
+ */
+function modelsOf(m: Record<string, any>, agentModel: string): ModelUsage[] {
+  const out: ModelUsage[] = [];
+  for (const [model, u] of Object.entries((m.modelUsage || {}) as Record<string, Record<string, number>>)) {
+    const t = { input: u.inputTokens || 0, output: u.outputTokens || 0, cacheRead: u.cacheReadInputTokens || 0, cacheWrite: u.cacheCreationInputTokens || 0 };
+    out.push({ model, ...t, costUsd: u.costUSD || estimateCostUsd(model, t) });
+  }
+  if (!out.length && m.usage) {
+    const u = m.usage;
+    const t = { input: u.input_tokens || 0, output: u.output_tokens || 0, cacheRead: u.cache_read_input_tokens || 0, cacheWrite: u.cache_creation_input_tokens || 0 };
+    out.push({ model: agentModel, ...t, costUsd: estimateCostUsd(agentModel, t) });
+  }
+  return out;
+}
 
 function stringifyResult(c: unknown): string {
   if (typeof c === 'string') return c;
@@ -35,11 +56,14 @@ export function startClaude(o: EngineOptions): EngineSession {
   if (o.approvals === 'auto') args.push('--dangerously-skip-permissions');
   else args.push('--permission-prompt-tool', 'stdio', '--permission-mode', o.approvals === 'edits' ? 'acceptEdits' : 'default');
   if (!o.web) args.push('--disallowedTools', 'WebFetch', 'WebSearch');
-  if (o.resume) args.push('--resume', o.resume);
+  // só UUIDs do Claude Code: uma sessão de outra engine (ex.: `ses_…` do OpenCode,
+  // de quando o agente mudou de engine) faz o `--resume` falhar em todas as mensagens
+  const resume = o.resume && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(o.resume) ? o.resume : null;
+  if (resume) args.push('--resume', resume);
 
   let proc: ChildProcess | null = null;
   let alive = false;
-  let sessionId: string | null = o.resume;
+  let sessionId: string | null = resume;
   let turnOpen = false;
   let stderr = '';
   const streamed = new Set<string>(); // ids de mensagens com texto em streaming
@@ -52,7 +76,7 @@ export function startClaude(o: EngineOptions): EngineSession {
   const write = (obj: unknown) => { proc?.stdin?.write(JSON.stringify(obj) + '\n'); };
 
   function boot() {
-    proc = spawnCli('claude', args, { cwd: o.cwd, stdio: ['pipe', 'pipe', 'pipe'], env: { ...o.env, CLAUDE_CODE_ENTRYPOINT: 'clipy' } });
+    proc = spawnCli('claude', args, { cwd: o.cwd, stdio: ['pipe', 'pipe', 'pipe'], env: { ...o.env, CLAUDE_CODE_ENTRYPOINT: 'clipy', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' } });
     alive = true;
     proc.on('error', (e) => {
       alive = false;
@@ -141,14 +165,25 @@ export function startClaude(o: EngineOptions): EngineSession {
         }
         break;
       }
+      case 'rate_limit_event': {
+        const r = m.rate_limit_info || {};
+        if (r.rateLimitType && r.status) o.emit({ t: 'rate_limit', type: String(r.rateLimitType), status: String(r.status), resetsAt: Number(r.resetsAt) || undefined });
+        break;
+      }
       case 'result': {
         turnOpen = false;
         const u = m.usage || {};
         const used = (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.output_tokens || 0);
-        if (used) o.emit({ t: 'usage', used, size: /\[1m\]/.test(o.model) ? 1_000_000 : 200_000, costUsd: m.total_cost_usd });
-        const err = m.is_error ? String(m.result || 'erro') : undefined;
+        // numa subscrição (Pro/Max) total_cost_usd pode vir 0: estima-se pelos preços de cada modelo
+        const models = modelsOf(m, o.model);
+        const estimated = !m.total_cost_usd;
+        const costUsd = m.total_cost_usd || models.reduce((s, x) => s + x.costUsd, 0);
+        const window = Object.values((m.modelUsage || {}) as Record<string, { contextWindow?: number }>)[0]?.contextWindow;
+        if (used) o.emit({ t: 'usage', used, size: window || (/\[1m\]/.test(o.model) ? 1_000_000 : 200_000), costUsd });
+        const errors = Array.isArray(m.errors) ? m.errors.map(String).join(' ') : '';
+        const err = m.is_error ? String(m.result || errors || `Claude Code stopped (${m.subtype || 'error'})`) : undefined;
         if (err && /log ?in|logged in|authenticat/i.test(err)) o.emit({ t: 'error', message: err, auth: true });
-        o.emit({ t: 'turn_end', stop: m.subtype || 'end', costUsd: m.total_cost_usd, error: err });
+        o.emit({ t: 'turn_end', stop: m.subtype || 'end', costUsd, estimated, models, error: err });
         break;
       }
     }

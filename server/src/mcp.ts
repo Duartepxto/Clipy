@@ -6,13 +6,17 @@ import { isAbsolute, resolve } from 'node:path';
 import type { Artifact, Proposal, ProposedAgent, Shape } from '../../shared/types.ts';
 import { bus } from './bus.ts';
 import { mimeOf } from './files.ts';
-import { addItem, askQuestion, askUser, createThread, resolveToken, send, setLabel, waitTurn } from './runtime.ts';
+import { addItem, allLive, askQuestion, askUser, resolveToken, setLabel } from './runtime.ts';
+import { requestPermission } from './babyseat.ts';
+import { createRequest, retryThread, whenDone } from './requests.ts';
+import { manageTools } from './manage.ts';
+import { memoryTools } from './memory.ts';
 import { db, findAgent, save } from './store.ts';
 import { id, now } from './util.ts';
 
 const SHAPES: Shape[] = ['clip', 'laptop', 'braces', 'lens', 'globe', 'book', 'doc', 'mail'];
 
-interface Tool {
+export interface Tool {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
@@ -93,26 +97,69 @@ const tools: Tool[] = [
   },
   {
     name: 'clipy_ask_agent',
-    description: 'Ask another agent for work by name. By default it waits for their answer and returns it (wait: false to not wait).',
+    description: [
+      'Ask another agent (by name) for work or advice. It does NOT block: end your turn after asking — their answer comes back to you automatically, here,',
+      'as a new message with what Clipy saw them do. Ask several agents in a row, then end your turn once. Don’t poll, don’t wait, don’t thank them when they finish.',
+      'The message is all they see: make it self-contained (goal, files, what “done” means). Use rework: true only to send the same agent more work on something it already finished.',
+      'wait: true blocks until they answer (up to 20 min) — only for a quick fact you need to continue.',
+    ].join(' '),
     inputSchema: {
       type: 'object',
-      properties: { agent: { type: 'string' }, message: { type: 'string' }, wait: { type: 'boolean' } },
+      properties: {
+        agent: { type: 'string', description: 'Agent name' },
+        message: { type: 'string', description: 'Self-contained brief' },
+        rework: { type: 'boolean', description: 'More work on something this agent already finished for this request' },
+        wait: { type: 'boolean', description: 'Block until the answer (only for quick facts)' },
+      },
       required: ['agent', 'message'],
     },
     async run(a, ctx) {
       const target = db.agents.find((x) => x.name.toLowerCase() === String(a.agent).trim().toLowerCase());
       if (!target) throw new Error(`There is no agent called ${a.agent}. Use clipy_list_agents.`);
-      if (target.id === ctx.agentId) throw new Error('You can’t ask yourself for work.');
       const from = findAgent(ctx.agentId)!;
-      if (from.askPeers && !(await askUser(ctx.threadId, `Talk to ${target.name}`, String(a.message)))) return `${db.profile.name || 'The user'} declined letting you contact ${target.name}.`;
-      const thread = createThread(target.id, String(a.message), { kind: 'agent', agentId: from.id });
-      addItem(ctx.threadId, { kind: 'handoff', fromAgentId: from.id, toAgentId: target.id, text: String(a.message), threadId: thread.id });
-      bus.emit({ type: 'handoff', from: from.id, to: target.id, text: String(a.message).slice(0, 80) });
-      send(target.id, String(a.message), { threadId: thread.id, from: from.name });
-      if (a.wait === false) return `Asked ${target.name}. The answer will show up in their conversation.`;
-      const reply = await waitTurn(thread.id);
-      bus.emit({ type: 'handoff', from: target.id, to: from.id, text: reply.replace(/\s+/g, ' ').slice(0, 80) });
-      return `${target.name} replied:\n\n${reply || '(no text)'}`;
+      const brief = String(a.message || '').trim();
+      if (!brief) throw new Error('The message is empty.');
+      if (from.askPeers && !(await askUser(ctx.threadId, `Talk to ${target.name}`, brief))) return `${db.profile.name || 'The user'} declined letting you contact ${target.name}.`;
+      const { request } = createRequest(from, ctx.threadId, target, brief, { rework: a.rework === true });
+      if (a.wait === true) {
+        const done = await Promise.race([whenDone(request.id), new Promise<null>((ok) => setTimeout(() => ok(null), 20 * 60_000))]);
+        if (!done) return `${target.name} is still working (${request.id}). Their answer will come back to you here automatically — end your turn.`;
+        return `${target.name} ${done.status === 'done' ? 'replied' : 'couldn’t finish'}:
+
+${done.result || '(no text)'}`;
+      }
+      return `Asked ${target.name} (${request.id}). Their answer comes back to you here automatically. If you have nothing else to do now, end your turn.`;
+    },
+  },
+  {
+    name: 'clipy_request_permission',
+    description: [
+      'Ask permission for a sensitive action BEFORE doing it (deleting, overwriting work, sending or publishing, installing, touching credentials, files outside your folder, anything costly or hard to undo).',
+      'Clipy decides by its rules: reversible + local + within your job is allowed at once; anything else goes to the user as an approval card.',
+      'Don’t ask in chat and don’t message Clipy for this — call this tool and wait for the decision. Be honest in the flags: they decide whether the user is asked.',
+    ].join(' '),
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', description: 'What you want to do, in one line (e.g. "Delete the build/ folder")' },
+        why: { type: 'string', description: 'Why it is needed for the task' },
+        impact: { type: 'string', description: 'What changes and what could go wrong' },
+        reversible: { type: 'boolean', description: 'true only if it can be fully undone' },
+        local: { type: 'boolean', description: 'true only if it stays on this computer (nothing is sent, published, paid or changed in an account)' },
+        in_scope: { type: 'boolean', description: 'true only if it is part of the job you were given, inside your folder' },
+        paths: { type: 'array', items: { type: 'string' }, description: 'Files or folders it touches' },
+        command: { type: 'string', description: 'The exact command, if it is one' },
+      },
+      required: ['action', 'why', 'impact', 'reversible', 'local', 'in_scope'],
+    },
+    async run(a, ctx) {
+      const d = await requestPermission(ctx, {
+        action: String(a.action || '').slice(0, 300), why: String(a.why || '').slice(0, 600), impact: String(a.impact || '').slice(0, 600),
+        reversible: a.reversible === true, local: a.local === true, inScope: a.in_scope === true,
+        paths: Array.isArray(a.paths) ? a.paths.map(String).slice(0, 20) : undefined, command: a.command ? String(a.command).slice(0, 1000) : undefined,
+      });
+      if (d.approved) return `APPROVED (${d.by === 'clipy' ? `by Clipy’s rules: ${d.reason}` : 'by the user'}). Go ahead, and only do what you described.`;
+      return `NOT APPROVED (${d.reason}). Don’t do it. Continue without it, or tell the user what you need and why.`;
     },
   },
   {
@@ -159,6 +206,29 @@ const tools: Tool[] = [
       return 'Proposal shown to the user. They will approve or decline it on the card.';
     },
   },
+  {
+    name: 'clipy_open_work',
+    centralOnly: true,
+    description: 'See the work going on right now: requests between agents still open (who asked whom, what, for how long) and conversations with an agent working. Use it before handing out new work or when the user asks what is going on.',
+    inputSchema: { type: 'object', properties: {} },
+    run() {
+      const name = (id: string) => findAgent(id)?.name || '?';
+      const age = (ts: number) => { const m = Math.round((Date.now() - ts) / 60_000); return m < 60 ? `${m} min` : `${Math.round(m / 60)} h`; };
+      const reqs = db.requests.filter((r) => r.status === 'running').map((r) => `- ${name(r.fromAgentId)} → ${name(r.toAgentId)} (${r.id}, ${age(r.createdAt)}): ${r.brief.replace(/\s+/g, ' ').slice(0, 140)}`);
+      const live = allLive();
+      const busy = db.agents.filter((a) => live[a.id]?.runningThreads.length).map((a) => `- ${a.name}: ${live[a.id].runningThreads.map((t) => `“${db.threads.find((x) => x.id === t)?.title || t}” (${t})`).join(', ')}${live[a.id].state === 'ask' ? ' — waiting for the user' : ''}`);
+      return [`Open requests between agents (${reqs.length}):`, ...(reqs.length ? reqs : ['- none']), '', `Agents working now (${busy.length}):`, ...(busy.length ? busy : ['- none'])].join('\n');
+    },
+  },
+  {
+    name: 'clipy_retry_thread',
+    centralOnly: true,
+    description: 'Retry an agent’s conversation that stopped with an error (from an incident report). The agent continues the same conversation with your note. At most 2 retries per conversation.',
+    inputSchema: { type: 'object', properties: { thread: { type: 'string', description: 'Conversation id (t_…)' }, note: { type: 'string', description: 'One line: what to do differently, if anything' } }, required: ['thread'] },
+    run(a) { return retryThread(String(a.thread || ''), String(a.note || '').slice(0, 400), 'Clipy'); },
+  },
+  ...manageTools,
+  ...memoryTools,
 ];
 
 function readBody(req: IncomingMessage): Promise<string> {
@@ -185,7 +255,7 @@ export async function handleMcp(req: IncomingMessage, res: ServerResponse) {
     const reply = (result: unknown) => ({ jsonrpc: '2.0', id: m.id, result });
     switch (m.method) {
       case 'initialize':
-        return reply({ protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'clipy', version: '0.6.0' } });
+        return reply({ protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'clipy', version: '0.7.0' } });
       case 'ping':
         return reply({});
       case 'tools/list':

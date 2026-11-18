@@ -94,12 +94,30 @@ export function Thinking({ text, streaming }: { text: string; streaming?: boolea
   );
 }
 
-export function UserMsg({ text, from, files, onRetry }: { text: string; from?: string; files?: string[]; onRetry?: () => void }) {
+export function UserMsg({ text, from, files, onRetry, queue }: {
+  text: string; from?: string; files?: string[]; onRetry?: () => void;
+  /** mensagem enviada com o agente a trabalhar: fica na fila até o turno acabar */
+  queue?: { threadId: string; itemId: string; state: 'queued' | 'cancelled' };
+}) {
+  const [busy, setBusy] = useState(false);
+  const act = (method: 'POST' | 'DELETE') => {
+    if (!queue || busy) return;
+    setBusy(true);
+    void api(method, `/api/threads/${queue.threadId}/queue/${queue.itemId}${method === 'POST' ? '/now' : ''}`).catch(() => {}).finally(() => setBusy(false));
+  };
   return (
-    <div className="user-msg">
+    <div className={`user-msg ${queue ? queue.state : ''}`}>
       {from && <div className="from">from {from}</div>}
       <div className="bubble">{text}</div>
       {files?.length ? <div className="files">{files.map((f) => <span key={f} className="chip"><Icon name="file" size={12} />{f.split(/[\\/]/).pop()}</span>)}</div> : null}
+      {queue?.state === 'queued' && (
+        <div className="queue-ctl" role="group" aria-label="Queued message">
+          <span className="queue-k"><Icon name="clock" size={12} />Queued · goes in when this turn ends</span>
+          <button onClick={() => act('POST')} disabled={busy} title="Stop the current turn and send this now">Interrupt &amp; send now</button>
+          <button onClick={() => act('DELETE')} disabled={busy} title="Take it out of the queue">Remove</button>
+        </div>
+      )}
+      {queue?.state === 'cancelled' && <div className="queue-ctl"><span className="queue-k">Removed from the queue · not sent</span></div>}
       {onRetry && <div className="msg-actions"><button onClick={onRetry} title="Send again"><Icon name="retry" size={13} /></button><button onClick={() => navigator.clipboard.writeText(text)} title="Copy"><Icon name="copy" size={13} /></button></div>}
     </div>
   );
@@ -153,7 +171,7 @@ export function Approval({ item, threadId, agent }: { item: Extract<Item, { kind
       {pending ? (
         <div className="card-actions">
           <button className="btn primary" onClick={() => decide('allow')}>Allow</button>
-          <button className="btn" onClick={() => decide('always')}>Always allow</button>
+          {!item.tool.startsWith('clipy_') && <button className="btn" onClick={() => decide('always')}>Always allow</button>}
           <button className="btn ghost" onClick={() => decide('deny')}>Deny</button>
         </div>
       ) : (
@@ -235,8 +253,36 @@ export function Handoff({ item }: { item: Extract<Item, { kind: 'handoff' }> }) 
     <button className="handoff-row" onClick={() => { openAgent(to.id); if (item.threadId) setThread(to.id, item.threadId); }}>
       <Face shape={to.shape} color={to.color} size={24} />
       <span>Asked <b style={{ color: to.color }}>{to.name}</b>: {item.text}</span>
+      {item.status && <em className={`handoff-st ${item.status}`}>{item.status === 'working' ? 'working…' : item.status === 'done' ? 'replied' : 'couldn’t finish'}</em>}
       <Icon name="chevron" size={13} />
     </button>
+  );
+}
+
+/** Ficheiros que o turno mudou na pasta do agente, com Desfazer/Refazer (ponto de restauro de antes do turno). */
+export function CheckpointRow({ item, threadId, agent }: { item: Extract<Item, { kind: 'checkpoint' }>; threadId: string; agent: Agent }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const act = (action: 'undo' | 'redo') => {
+    if (busy) return;
+    if (action === 'undo' && !confirm(`Put ${item.count} file${item.count === 1 ? '' : 's'} in ${agent.name}’s folder back to how they were before this turn? Files it created are removed. You can redo it.`)) return;
+    setBusy(true); setErr(null);
+    void api('POST', `/api/threads/${threadId}/checkpoint/${item.id}/${action}`).catch((e) => setErr((e as Error).message)).finally(() => setBusy(false));
+  };
+  const names = item.files.map((f) => f.split('/').pop()).slice(0, 3).join(', ');
+  return (
+    <div className={`checkpoint-row ${item.undone ? 'undone' : ''}`}>
+      <button className="cp-files" onClick={() => setOpen((v) => !v)} title="Show the files">
+        <Icon name="edit" size={13} />
+        <span>{item.undone ? 'Undone: ' : 'Changed '}{item.count} file{item.count === 1 ? '' : 's'}{names ? ` · ${names}${item.count > 3 ? '…' : ''}` : ''}</span>
+      </button>
+      {item.undone
+        ? <button className="cp-act" disabled={busy || !item.redo} onClick={() => act('redo')}>{busy ? '…' : 'Redo'}</button>
+        : <button className="cp-act" disabled={busy} onClick={() => act('undo')}>{busy ? '…' : 'Undo'}</button>}
+      {err && <div className="cp-err">{err}</div>}
+      {open && <ul className="cp-list">{item.files.map((f) => <li key={f}>{f}</li>)}{item.count > item.files.length && <li>…and {item.count - item.files.length} more</li>}</ul>}
+    </div>
   );
 }
 

@@ -4,8 +4,25 @@
     {
       "name": "site",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@clipy/site", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "@clipy/site",
+        "dev"
+      ],
       "port": 5280
+    },
+    {
+      "name": "app-test",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@clipy/app",
+        "dev"
+      ],
+      "env": {
+        "CLIPY_PORT": "8899"
+      },
+      "port": 5277
     }
   ]
 }

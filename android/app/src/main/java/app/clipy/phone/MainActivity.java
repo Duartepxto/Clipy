@@ -70,6 +70,9 @@ public class MainActivity extends Activity {
 
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageFinished(WebView view, String url) { pushInsets(); }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
                 String server = prefs.getString("server", null);
@@ -196,16 +199,33 @@ public class MainActivity extends Activity {
 
     private android.widget.FrameLayout root;
 
+    /** altura da barra de estado em px de CSS (dp), para a página a usar no topo */
+    private volatile float insetTopDp = 0;
+
     private void applyInsets() {
-        // o conteúdo não fica por baixo da barra de estado nem da de navegação
-        // (o espaço vai no contentor: a WebView ignora o próprio padding)
+        // A app ocupa o ecrã todo, também por baixo da barra de estado (transparente):
+        // o topo fica para a página, que recebe a altura da barra em --sat e afasta
+        // só o que tem de ficar visível. Em baixo (navegação e teclado) o espaço vai
+        // no contentor, porque a WebView ignora o próprio padding.
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            getWindow().setStatusBarColor(Color.TRANSPARENT);
+        }
         root.setOnApplyWindowInsetsListener((View v, WindowInsets in) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets b = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
-                v.setPadding(b.left, b.top, b.right, b.bottom);
+                android.graphics.Insets cut = in.getInsets(WindowInsets.Type.displayCutout());
+                v.setPadding(b.left, 0, b.right, b.bottom);
+                insetTopDp = Math.max(b.top, cut.top) / getResources().getDisplayMetrics().density;
+                pushInsets();
             }
             return in;
         });
+    }
+
+    private void pushInsets() {
+        if (web == null) return;
+        web.evaluateJavascript("document.documentElement.style.setProperty('--sat','" + insetTopDp + "px')", null);
     }
 
     @Override
@@ -262,6 +282,8 @@ public class MainActivity extends Activity {
     private class Bridge {
         @JavascriptInterface public void connect(String url, String code) { runOnUiThread(() -> MainActivity.this.connect(url, code)); }
         @JavascriptInterface public String server() { return prefs.getString("server", ""); }
+        /** altura da barra de estado (px de CSS): a página desenha por baixo dela */
+        @JavascriptInterface public float insetTop() { return insetTopDp; }
         @JavascriptInterface public void retry() { runOnUiThread(() -> open(null)); }
         @JavascriptInterface public void forget() {
             runOnUiThread(() -> { prefs.edit().remove("server").apply(); web.clearHistory(); web.loadUrl(SETUP); });
