@@ -25,7 +25,7 @@ import { AGENT_KEYS, applyAgentPatch, createRoutine, createTeam, deleteAgent, de
 import QRCode from 'qrcode';
 import { ANDROID_PAGE } from '../../shared/links.ts';
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';
 
 export { publicSettings };
 

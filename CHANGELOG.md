@@ -1,5 +1,34 @@
 # Changelog
 
+## v0.7.0 — agents that hand work on, remember and undo · 2026-11-18
+
+### Added
+- **Asking a teammate doesn’t block any more.** An agent asks, ends its turn, and the answer comes back to its conversation on its own (“[Reply from Nova]”), with what Clipy saw the teammate do — commands run, files changed — next to what it says. Requests are saved, so nothing is lost when Clipy closes. Loops (A → B → A), chains deeper than four agents, repeated requests and “thank you” turns are refused.
+- **Clipy handles failures.** When an agent’s work stops with an error, Clipy hears about it in its *Incidents* conversation and retries it (twice at most), fixes a setting it can change (like a model that doesn’t exist), or tells you in a sentence what only you can fix. On by default (Settings → Agents).
+- **Clipy runs the app for you.** Ask it to change a setting, an agent, a team or a routine and it does it with its own tools; anything that raises an agent’s powers, deletes or runs on its own asks you on a card first.
+- **Structured permissions (“baby-seat”).** Before anything sensitive an agent asks with `clipy_request_permission`: reversible, local and in-scope work is allowed by Clipy’s rules; the rest comes to you as an approval card — never as chat. See [docs/BABY-SEAT.md](docs/BABY-SEAT.md).
+- **Undo what an agent changed.** Before each turn Clipy takes a snapshot of the agent’s folder (in a separate git store; the folder gets no `.git`). If files changed, the conversation shows “Changed N files · Undo” — and Redo.
+- **Memory for every agent.** `MEMORY.md` with dated facts that can expire, a 200-line / 24 KB limit with an archive, topic notes, and a `memory_update` tool; secrets are never written. Before each of your messages the agent recalls the notes and past conversations that answer it; facts worth keeping are noticed in the background; long conversations get summaries. Clipy can search and read every past conversation.
+- **Team folders.** Each team has a shared folder and `TEAM.md` notes every member sees.
+- **Queue and interrupt.** A message sent while an agent works waits in the queue with *Interrupt & send now* and *Remove* under it. The queue survives closing Clipy; stale approvals expire; work cut by a restart picks up again.
+- **Usage that means something.** Cost per model (estimated from API prices on a subscription), a weekly bar against a limit you set, and the real 5-hour and weekly windows as Claude Code reports them. `scripts/uso.ps1` shows it in a terminal.
+- **Search inside messages** from ⌘K.
+- **Dragging a team’s Chief moves the whole team**; members still move on their own.
+
+### Changed
+- **When Claude’s plan limit is reached**, the conversation pauses and picks up by itself when the window resets, instead of failing turn after turn. Retries depend on the error: a busy service waits 30 s, a network error retries at once, a missing model or sign-in doesn’t retry.
+- A turn with no activity for 10 minutes gets a note; at 45 minutes Clipy stops it and treats it as a failure.
+- Lines between agents are straight again.
+- On Android the app now draws under the status bar instead of leaving an empty strip at the top.
+- The website’s demos are rebuilt from the app itself (map, chat, revolver) and the phone shows a real recording.
+- Claude Code’s own hidden memory is turned off for agents, so everything an agent remembers is in its notes.
+
+### Fixed
+- **Messages only said “erro”.** Conversations started on OpenCode tried to resume a session Claude Code can’t open; Clipy now only resumes sessions of the right engine, and errors show the real message.
+- **Text in the map’s pills was drawn twice** (a shadow offset copied it 6 px below); the reply pill now carries the actual reply instead of repeating “resposta”.
+- **Repeated text under a reply in the chat** — the “working…” line no longer echoes the answer’s first sentence.
+- Stopping or interrupting a turn no longer shows a false error, and text cut mid-stream is saved.
+
 ## v0.6.0 — in English, and a new website · 2026-11-16
 
 ### Changed
