@@ -35,7 +35,9 @@ test('baby-seat: dependências do projeto e pastas do utilizador passam; sistema
   assert.equal(needsUser(max, { ...safe, action: 'Install requests in the venv', command: 'pip install requests' }), null);
   assert.equal(needsUser(max, { ...safe, paths: [join(homedir(), 'Documents', 'report.md')] }), null);
   assert.match(needsUser(max, { ...safe, paths: [join(homedir(), '.ssh', 'config')] })!, /outside/);
-  assert.match(needsUser(max, { ...safe, paths: ['C:\\Windows\\System32\\drivers\\etc\\hosts'] })!, /outside/);
+  // um ficheiro do sistema, fora da pasta do utilizador (o CI corre em Linux)
+  const system = process.platform === 'win32' ? 'C:\\Windows\\System32\\drivers\\etc\\hosts' : '/etc/hosts';
+  assert.match(needsUser(max, { ...safe, paths: [system] })!, /outside/);
   assert.match(needsUser(max, { ...safe, command: 'npm install -g typescript' })!, /installs software/);
   assert.match(needsUser(max, { ...safe, action: 'Update the GPU driver' })!, /drivers/);
 });
