@@ -147,7 +147,7 @@ function systemPrompt(agent: Agent, threadId = ''): string {
     '- clipy_ask_agent: ask a teammate for work by name when the task clearly belongs to someone else. It doesn’t block: their answer comes back to you here by itself.',
     '- clipy_list_agents: see the team.',
     '- clipy_ask_user: ask the user a question with options, when you really need a decision.',
-    '- clipy_request_permission: BEFORE anything sensitive (deleting, overwriting work, sending or publishing, installing, credentials, files outside your folder, anything hard to undo) ask with this tool and wait. Never ask for permission in chat or by messaging Clipy.',
+    '- clipy_request_permission: Before sensitive actions (deleting, overwriting work, sending or publishing, installing, credentials, files outside your folder, anything hard to undo), call this tool and wait. Clipy uses the recorded task to check scope, including assigned repositories. Give exact paths and commands. Never ask for permission in chat or by messaging Clipy.',
     ...(agent.central ? [
       '',
       'You are Clipy, the central agent. You run the team and the app itself:',
@@ -306,7 +306,9 @@ function onEngine(run: Run, e: EngineEvent) {
       // parado de propósito (Parar ou "enviar já"): a engine reporta-o como erro, mas não é
       if (run.interrupted || run.stopping) e = { ...e, stop: 'interrupted', error: undefined };
       run.stopping = false;
-      for (const [, itemId] of run.approvals) {
+      for (const [reqId, itemId] of run.approvals) {
+        const settle = customAsk.get(reqId);
+        if (settle) { settle(null); continue; }
         const it = getItem(tid, itemId);
         if (it?.kind === 'approval' && it.status === 'pending') emitItem(tid, { ...it, status: 'expired' });
         else if (it?.kind === 'question' && it.status === 'pending') emitItem(tid, { ...it, status: 'expired' });
@@ -594,15 +596,32 @@ export function cancelQueued(threadId: string, itemId: string): boolean {
   return true;
 }
 
-const customAsk = new Map<string, (ok: boolean) => void>();
+const customAsk = new Map<string, (ok: boolean | null) => void>();
 
 /** Pede-te uma aprovação por iniciativa do Clipy (não da engine); resolve com a tua decisão. */
-export function askUser(threadId: string, title: string, detail: string, tool = 'clipy_ask_agent'): Promise<boolean> {
+export async function askUser(threadId: string, title: string, detail: string, tool = 'clipy_ask_agent', timeoutMs?: number): Promise<boolean> {
+  return (await askUserDecision(threadId, title, detail, tool, timeoutMs)) === true;
+}
+
+export function askUserDecision(threadId: string, title: string, detail: string, tool: string, timeoutMs?: number): Promise<boolean | null> {
   const run = runs.get(threadId);
   const reqId = id('ask_');
   const item = addItem(threadId, { kind: 'approval', reqId, tool, title, detail, status: 'pending' });
   if (run) { run.approvals.set(reqId, item.id); refreshLive(run.agentId); }
-  return new Promise((ok) => customAsk.set(reqId, ok));
+  return new Promise((resolve) => {
+    const settle = (decision: boolean | null) => {
+      customAsk.delete(reqId);
+      if (timer) clearTimeout(timer);
+      if (decision === null) {
+        const current = getItem(threadId, item.id);
+        if (current?.kind === 'approval' && current.status === 'pending') emitItem(threadId, { ...current, status: 'expired' });
+      }
+      if (run) { run.approvals.delete(reqId); refreshLive(run.agentId); }
+      resolve(decision);
+    };
+    const timer = timeoutMs === undefined ? undefined : setTimeout(() => settle(null), timeoutMs);
+    customAsk.set(reqId, settle);
+  });
 }
 
 const customQuestion = new Map<string, (a: string) => void>();
@@ -643,17 +662,16 @@ export function answer(threadId: string, itemId: string, decision: 'allow' | 'de
   const run = runs.get(threadId);
   const item = getItem(threadId, itemId);
   if (!item || item.kind !== 'approval' || item.status !== 'pending') return;
-  emitItem(threadId, { ...item, status: decision === 'deny' ? 'denied' : 'allowed', always: decision === 'always' });
+  const always = decision === 'always' && !item.tool.startsWith('clipy_');
+  emitItem(threadId, { ...item, status: decision === 'deny' ? 'denied' : 'allowed', always });
   // "sempre": guarda a ferramenta na lista do agente (revogável na ficha de aprovações).
   // Os pedidos do próprio Clipy (permissões, gestão da app) decidem-se um a um.
-  if (decision === 'always' && run && !item.tool.startsWith('clipy_')) {
+  if (always && run) {
     const a = findAgent(run.agentId);
     if (a && !(a.alwaysAllow || []).includes(item.tool)) { a.alwaysAllow = [...(a.alwaysAllow || []), item.tool]; save(); bus.emit({ type: 'agent', agent: a }); }
   }
   const custom = customAsk.get(item.reqId);
   if (custom) {
-    customAsk.delete(item.reqId);
-    if (run) { run.approvals.delete(item.reqId); refreshLive(run.agentId); }
     custom(decision !== 'deny');
     return;
   }
@@ -672,6 +690,7 @@ export function resetAgent(agentId: string) {
 }
 
 export function shutdown() {
+  for (const settle of customAsk.values()) settle(null);
   for (const run of runs.values()) run.engine.close();
   runs.clear();
 }

@@ -527,7 +527,7 @@ on('POST', '/api/proposals/:id', async (req, res, [pid]) => {
   p.status = b.accept ? 'accepted' : 'declined';
   save();
   bus.emit({ type: 'proposal', proposal: p });
-  if (b.accept) send(p.agentId, 'I approved your proposal: the team is on the map now.', { threadId: p.threadId });
+  if (b.accept) send(p.agentId, 'I approved your proposal: the team is on the map now.', { threadId: p.threadId, from: 'Clipy' });
   json(res, p);
 });
 

@@ -18,35 +18,27 @@ Todos os agentes têm a ferramenta `clipy_request_permission`:
 | `impact` | o que muda e o que pode correr mal |
 | `reversible` | dá para desfazer por completo |
 | `local` | fica neste computador (nada é enviado, publicado, pago, nem mexe em contas) |
-| `in_scope` | faz parte do trabalho que lhe deram, dentro da pasta dele |
-| `paths` | (opcional) ficheiros e pastas que toca |
-| `command` | (opcional) o comando exato |
+| `in_scope` | avaliação do agente sobre a relação com a tarefa. O servidor verifica o âmbito pelos caminhos e pela tarefa registada |
+| `paths` | todos os ficheiros e pastas a que vai aceder, quando aplicável |
+| `command` | o comando completo, quando aplicável |
 
 O agente fica à espera da resposta: `APPROVED …` ou `NOT APPROVED …`.
 
 ## As regras do Clipy
 
-Vêm do desenho original em `~/Clipy/Clipy/BABY-SEAT.md` (agora feito em código, sem chat).
-Aprova **sozinho** só quando tudo isto é verdade:
+O runtime central aprova pedidos locais, reversíveis e compatíveis com o âmbito que a app consegue verificar.
+A pasta configurada para o agente serve de referência para o trabalho local marcado como parte da tarefa.
+Para leituras fora dessa pasta, o runtime verifica se o caminho foi indicado pelo utilizador ou
+pela Clipy numa delegação registada que parte de uma tarefa do utilizador. Uma delegação posterior só
+pode manter ou restringir os caminhos recebidos. Isto cobre a leitura de um repositório atribuído mesmo
+quando o pedido indica `in_scope: false`. A verificação resolve ligações e exclui caminhos privados.
 
-1. `reversible`, `local` e `in_scope` são `true` (omitido conta como `false`);
-2. todos os `paths` ficam na pasta do agente ou noutra pasta tua — mas não nas privadas
-   (`.ssh`, `.aws`, `.config`, `AppData`, `.claude`, `.clipy`…) nem fora da tua pasta de utilizador;
-3. a ação, o impacto e o comando não batem em nada de alto risco:
-   apagar em massa (`rm -rf`, `format`…), apagar, publicar/push/deploy/upload, enviar mensagens,
-   dinheiro, contas/credenciais/chaves, definições de sistema/segurança/registo,
-   drivers/BIOS/partições/reinstalar, instalar software no sistema (`winget`, `npm -g`…;
-   dependências do projeto como `npm install x` ou `pip install x` podem),
-   produção ou outras pessoas.
+Um pedido sensível ou de âmbito por confirmar abre um cartão na conversa do agente, no telemóvel
+e na caixa de entrada. Exemplos incluem publicação, mudanças de conta ou credenciais, pagamentos,
+ações destrutivas e acesso a pastas privadas. O cartão mostra o motivo e responde ao pedido da
+ferramenta. O pedido expira ao fim de 30 minutos ou quando o turno termina.
 
-Uma resposta tua vale para o mesmo pedido até ao fim dessa conversa: o agente não te volta
-a perguntar o mesmo.
-
-Tudo o resto **escala para ti**: aparece um cartão na conversa do agente (e no telemóvel
-e na caixa de entrada) com o porquê, o impacto, as flags e a razão da escalada.
-Sem resposta em 30 minutos, conta como **não**.
-
-- O cartão não tem "Permitir sempre": cada pedido decide-se sozinho.
+- Cada decisão do cartão vale para o respetivo pedido.
 - No mapa vê-se o pedido a viajar do agente até ao Clipy e a resposta a voltar.
 - Tudo fica no registo (Definições → Dados → Registo), com a decisão e quem decidiu.
 

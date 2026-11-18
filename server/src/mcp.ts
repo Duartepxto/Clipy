@@ -135,8 +135,8 @@ ${done.result || '(no text)'}`;
     name: 'clipy_request_permission',
     description: [
       'Ask permission for a sensitive action BEFORE doing it (deleting, overwriting work, sending or publishing, installing, touching credentials, files outside your folder, anything costly or hard to undo).',
-      'Clipy decides by its rules: reversible + local + within your job is allowed at once; anything else goes to the user as an approval card.',
-      'Don’t ask in chat and don’t message Clipy for this — call this tool and wait for the decision. Be honest in the flags: they decide whether the user is asked.',
+      'The central Clipy runtime checks risk and the recorded task. Local reads of an assigned repository can be approved even outside your folder. Sensitive requests need the user’s decision on a card.',
+      'Use this tool and wait for the decision. Include every path and the complete command so Clipy can check scope.',
     ].join(' '),
     inputSchema: {
       type: 'object',
@@ -146,17 +146,22 @@ ${done.result || '(no text)'}`;
         impact: { type: 'string', description: 'What changes and what could go wrong' },
         reversible: { type: 'boolean', description: 'true only if it can be fully undone' },
         local: { type: 'boolean', description: 'true only if it stays on this computer (nothing is sent, published, paid or changed in an account)' },
-        in_scope: { type: 'boolean', description: 'true only if it is part of the job you were given, inside your folder' },
+        in_scope: { type: 'boolean', description: 'Whether it is part of your assigned task. Clipy checks the task and paths independently.' },
         paths: { type: 'array', items: { type: 'string' }, description: 'Files or folders it touches' },
         command: { type: 'string', description: 'The exact command, if it is one' },
       },
       required: ['action', 'why', 'impact', 'reversible', 'local', 'in_scope'],
     },
     async run(a, ctx) {
+      if (typeof a.action !== 'string' || !a.action.trim() || typeof a.why !== 'string' || typeof a.impact !== 'string' ||
+          (a.command !== undefined && typeof a.command !== 'string') ||
+          (a.paths !== undefined && (!Array.isArray(a.paths) || a.paths.some((path: unknown) => typeof path !== 'string')))) {
+        throw new Error('Give an action, reason and impact, plus exact paths and command when applicable.');
+      }
       const d = await requestPermission(ctx, {
-        action: String(a.action || '').slice(0, 300), why: String(a.why || '').slice(0, 600), impact: String(a.impact || '').slice(0, 600),
+        action: a.action, why: a.why, impact: a.impact,
         reversible: a.reversible === true, local: a.local === true, inScope: a.in_scope === true,
-        paths: Array.isArray(a.paths) ? a.paths.map(String).slice(0, 20) : undefined, command: a.command ? String(a.command).slice(0, 1000) : undefined,
+        paths: a.paths, command: a.command,
       });
       if (d.approved) return `APPROVED (${d.by === 'clipy' ? `by Clipy’s rules: ${d.reason}` : 'by the user'}). Go ahead, and only do what you described.`;
       return `NOT APPROVED (${d.reason}). Don’t do it. Continue without it, or tell the user what you need and why.`;
