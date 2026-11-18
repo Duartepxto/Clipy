@@ -100,13 +100,18 @@ export function MapView({ rightInset }: { rightInset: number }) {
   }, [focus?.id, rightInset, size.w, size.h, agents.length, teams.length, fl.x, fl.compact]);
 
   // ── pan, zoom e arrastar agentes ──
-  const gesture = useRef<{ kind: 'pan' | 'node'; id?: string; sx: number; sy: number; cx: number; cy: number; moved: boolean } | null>(null);
+  // arrastar o Chief leva a equipa inteira com o mesmo movimento; um membro mexe-se sozinho
+  const gesture = useRef<{ kind: 'pan' | 'node'; id?: string; sx: number; sy: number; cx: number; cy: number; moved: boolean; group?: { id: string; x: number; y: number }[] } | null>(null);
   const onDown = (e: React.PointerEvent, nodeId?: string) => {
     if (e.button !== 0) return;
     e.stopPropagation();
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     const p = nodeId ? pos(nodeId) : { x: cam.x, y: cam.y };
-    gesture.current = { kind: nodeId ? 'node' : 'pan', id: nodeId, sx: e.clientX, sy: e.clientY, cx: p.x, cy: p.y, moved: false };
+    const nd = nodeId ? nodes.get(nodeId) : undefined;
+    const team = nd?.teamId ? teams.find((t) => t.id === nd.teamId) : undefined;
+    const leads = !!nodeId && !!team && spots.some((s) => s.id === team.id && s.chiefId === nodeId);
+    const group = leads ? agents.filter((a) => a.teamId === team!.id).map((a) => ({ id: a.id, ...pos(a.id) })) : undefined;
+    gesture.current = { kind: nodeId ? 'node' : 'pan', id: nodeId, sx: e.clientX, sy: e.clientY, cx: p.x, cy: p.y, moved: false, group };
   };
   const onMove = (e: React.PointerEvent) => {
     const g = gesture.current;
@@ -116,6 +121,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
     g.moved = true;
     setAnimate(false);
     if (g.kind === 'pan') setCam((c) => ({ ...c, x: g.cx + dx, y: g.cy + dy }));
+    else if (g.group) setDrag((d) => ({ ...d, ...Object.fromEntries(g.group!.map((m) => [m.id, { x: m.x + dx / cam.k, y: m.y + dy / cam.k }])) }));
     else if (g.id) setDrag((d) => ({ ...d, [g.id!]: { x: g.cx + dx / cam.k, y: g.cy + dy / cam.k } }));
   };
   const onUp = () => {
@@ -124,8 +130,11 @@ export function MapView({ rightInset }: { rightInset: number }) {
     if (!g) return;
     if (g.kind === 'node' && g.id) {
       if (g.moved) {
-        const p = drag[g.id];
-        if (p) void api('PATCH', `/api/agents/${g.id}`, { pos: { x: Math.round(p.x), y: Math.round(p.y) } }).then(() => setDrag((d) => { const n = { ...d }; delete n[g.id!]; return n; }));
+        // grava a posição de cada um que se mexeu (o Chief e, se for o caso, a equipa)
+        for (const id of g.group ? g.group.map((m) => m.id) : [g.id]) {
+          const p = drag[id];
+          if (p) void api('PATCH', `/api/agents/${id}`, { pos: { x: Math.round(p.x), y: Math.round(p.y) } }).then(() => setDrag((d) => { const n = { ...d }; delete n[id]; return n; }));
+        }
       } else openAgent(g.id);
     } else if (!g.moved && ui.focus) closeFocus();
   };
@@ -246,8 +255,9 @@ export function MapView({ rightInset }: { rightInset: number }) {
           const chief = agents.find((a) => a.id === t.chiefId);
           const dim = focus && focus.teamId !== t.id;
           const right = s.labelSide === 'right';
+          const at = pos(s.chiefId); // segue o Chief, também enquanto o arrastas
           return (
-            <div key={s.id} className="team-label" data-tour={si === 0 ? 'team' : undefined} style={{ left: s.x + (right ? 72 : -72), top: s.y - 34, transform: right ? 'none' : 'translateX(-100%)', textAlign: right ? 'left' : 'right', opacity: focus ? 0 : dim ? 0.15 : 1, pointerEvents: focus ? 'none' : undefined }}>
+            <div key={s.id} className="team-label" data-tour={si === 0 ? 'team' : undefined} style={{ left: at.x + (right ? 72 : -72), top: at.y - 34, transform: right ? 'none' : 'translateX(-100%)', textAlign: right ? 'left' : 'right', opacity: focus ? 0 : dim ? 0.15 : 1, pointerEvents: focus ? 'none' : undefined }}>
               <div className="team-name" style={{ color: t.color }}>{t.name.toUpperCase()}</div>
               <div className="team-sub">{chief ? `Chief · ${chief.name}` : 'sem Chief'} · {count}</div>
               <button className="team-add" title={`New agent in ${t.name}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => setUi({ newAgent: { teamId: t.id } })}><Icon name="plus" size={11} stroke={2} /></button>
