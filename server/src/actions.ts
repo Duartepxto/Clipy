@@ -26,6 +26,9 @@ export const pick = <T extends object>(src: any, keys: (keyof T)[]): Partial<T> 
 
 /** Aplica alterações a um agente e regista-as no histórico (com os valores antigos, para desfazer). */
 export function applyAgentPatch(a: Agent, patch: Partial<Agent>, verb: string, by?: string) {
+  if (patch.engine && patch.engine !== 'codex' && !['low', 'medium', 'high', 'max'].includes(patch.effort || a.effort)) {
+    patch.effort = 'medium';
+  }
   if (patch.cwd) {
     if (!isAbsolute(patch.cwd)) throw new HttpError(400, 'the folder must be an absolute path');
     mkdirSync(patch.cwd, { recursive: true });

@@ -346,7 +346,7 @@ function Agentes() {
 }
 
 // ── Uso ──
-const fmtTok = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : `${Math.round(n / 1000)}k`);
+const fmtTok = (n: number) => (n < 1000 ? String(n) : n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : `${Math.round(n / 1000)}k`);
 const fmtUsd = (n: number) => `$${n < 10 ? n.toFixed(2) : Math.round(n)}`;
 const fmtDay = (ts: number) => new Date(ts).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const LIMIT_PRESETS = [2_000_000, 5_000_000, 10_000_000, 20_000_000];
@@ -364,16 +364,16 @@ function Uso() {
   const tone = pct >= 90 ? 'var(--c-red, #ff8a94)' : pct >= 70 ? 'var(--c-amber)' : 'var(--c-mint)';
   const estimated = rows.some((r) => r.estimated);
   return (
-    <P icon="gauge" kicker="Usage" title={w?.start ? `${pct}% of this week` : 'No usage this week'}
+    <P icon="gauge" kicker="Usage" title={w?.start ? `${pct}% of your local target` : 'No usage this week'}
       desc={`Read from the conversations. ${estimated ? 'Costs are estimated from API prices (a subscription doesn’t bill per token).' : ''}`}>
-      <Sec label="This week" aside={w?.resetsAt ? <span className="kp-mono">resets {fmtDay(w.resetsAt)}</span> : undefined}>
+      <Sec label="Local token target" aside={w?.resetsAt ? <span className="kp-mono">resets {fmtDay(w.resetsAt)}</span> : undefined}>
         <div className="kp-week">
           <div className="kp-week-bar" role="meter" aria-valuemin={0} aria-valuemax={w?.limit || 1} aria-valuenow={w?.tokens || 0} aria-label="Tokens used this week">
             <i style={{ width: `${Math.max(pct ? 1.5 : 0, pct)}%`, background: tone }} />
           </div>
           <div className="kp-week-legend"><b>{fmtTok(w?.tokens || 0)}</b><span> of {fmtTok(w?.limit || s.weeklyTokenLimit)} tokens</span><em>{w?.costUsd ? `≈ ${fmtUsd(w.costUsd)}` : ''}</em></div>
         </div>
-        <Row label="Weekly limit" hint="Claude doesn’t publish the plan limit in tokens. Pick a number and adjust it when you hit the real limit.">
+        <Row label="Weekly target" hint="Your tracking target counts input, output and cache writes across engines. Cached reads are excluded.">
           <Pills value={String(s.weeklyTokenLimit)} options={[...new Set([...LIMIT_PRESETS, s.weeklyTokenLimit])].sort((a, b) => a - b).map((n) => ({ id: String(n), label: fmtTok(n) }))} onChange={(v) => void patch({ weeklyTokenLimit: Number(v) })} />
         </Row>
         {!!u?.weeks.length && (
@@ -387,6 +387,19 @@ function Uso() {
       </Sec>
       {!!u?.plan.length && (
         <Sec label="Claude plan · as Claude Code reports it">
+      <Sec label={`Codex plan ${u?.codexPlan?.plan || ''}`.trim()}>
+        {u?.codexPlan?.windows.length ? u.codexPlan.windows.map((w, i) => (
+          <Row key={i} label={w.minutes === 300 ? '5-hour window' : w.minutes === 10080 ? 'Weekly window' : w.minutes ? `${w.minutes}-minute window` : 'Window duration unavailable'}
+            hint={w.resetsAt ? `Resets ${fmtDay(w.resetsAt)}` : 'Reset time unavailable'}>
+            {w.usedPercent == null ? 'Usage unavailable' : `${w.usedPercent}% used`}
+          </Row>
+        )) : <p>Plan usage unavailable.</p>}
+      </Sec>
+      <Sec label="Codex usage in Clipy / 7 days">
+        <Row label="Recorded tokens" hint="Includes cached input and output.">{u?.codex.measuredTurns ? u.codex.tokens.toLocaleString() : 'Unavailable'}</Row>
+        <Row label="Estimated credits at Standard speed" hint="Based on recorded input, cached input and output.">{u?.codex.measuredTurns && u.codex.credits != null ? u.codex.credits.toLocaleString(undefined, { maximumSignificantDigits: 4 }) : 'Unavailable'}</Row>
+        {!!u?.codex.missingTurns && <p>Usage unavailable for {u.codex.missingTurns} additional replies.</p>}
+      </Sec>
           <Rows>{u.plan.map((l) => (
             <Row key={l.type} label={/five|5/.test(l.type) ? '5-hour window' : /seven|week/.test(l.type) ? 'Weekly window' : l.type.replace(/_/g, ' ')}
               hint={l.resetsAt ? `resets ${fmtDay(l.resetsAt)}` : undefined}>
@@ -397,7 +410,7 @@ function Uso() {
       )}
       <div className="kp-stats">
         <div><b>{u?.totals.turns ?? 0}</b><span>replies · 7 d</span></div>
-        <div><b>{fmtTok(u?.totals.tokens || 0)}</b><span>tokens</span></div>
+        <div><b>{fmtTok(u?.totals.tokens || 0)}</b><span>tokens excluding cache reads</span></div>
         <div><b>{u?.totals.costUsd ? fmtUsd(u.totals.costUsd) : '—'}</b><span>{estimated ? 'est. cost' : 'cost'}</span></div>
       </div>
       {!!models.length && (
@@ -406,7 +419,7 @@ function Uso() {
             <div key={m} className="kp-use kp-model">
               <b>{m}</b>
               <em className="kp-mono">{fmtTok(x.input)} in · {fmtTok(x.output)} out · {fmtTok(x.cacheRead)} cache</em>
-              <b className="kp-mono">{fmtUsd(x.costUsd)}</b>
+              <b className="kp-mono">{x.costUsd ? fmtUsd(x.costUsd) : 'Unavailable'}</b>
             </div>
           ))}</div>
         </Sec>
@@ -418,7 +431,7 @@ function Uso() {
             <Face shape={a.shape} color={a.color} size={28} paused />
             <b>{a.name}</b>
             <span className="kp-bar"><i style={{ width: `${(tokens / max) * 100}%`, background: a.color }} /></span>
-            <em className="kp-mono">{turns} · {fmtTok(tokens)} · {fmtUsd(costUsd)}</em>
+            <em className="kp-mono">{turns} · {fmtTok(tokens)} · {costUsd ? fmtUsd(costUsd) : 'cost unavailable'}</em>
           </div>
         ))}</div>
       </Sec>

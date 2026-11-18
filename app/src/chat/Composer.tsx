@@ -1,6 +1,7 @@
 // A caixa de escrever: anexar (+), ditar, modo de aprovação, modelo, esforço e o
 // anel de contexto e uso. Cada botão abre um pequeno menu animado.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { catalogModel, selectedEffort } from '../../../shared/codex.ts';
 import type { Agent, ApprovalLevel, Effort } from '../../../shared/types.ts';
 import { pickFiles, pickFolder } from '../bridge.ts';
 import { useFacts } from '../agent/Revolver.tsx';
@@ -66,7 +67,10 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
   const modelName = eng?.models.find((m) => m.id === agent.model)?.name.replace(/\s*\(.*\)/, '') || agent.model.split('/').pop() || agent.model;
   const model = /^(predefinido|default)/i.test(modelName) ? 'Default' : modelName;
   const mode = MODES.find((m) => m.id === agent.approvals) || MODES[0];
-  const effort = EFFORTS.find((e) => e.id === agent.effort) || EFFORTS[1];
+  const selected = catalogModel(eng, agent.model);
+  const efforts = agent.engine === 'codex' ? (selected?.efforts || []).map(id => ({ id, name: id })) : EFFORTS;
+  const effective = agent.engine === 'codex' ? selectedEffort(agent.effort, selected) : agent.effort;
+  const effort = efforts.find(e => e.id === effective) || { id: effective, name: effective || 'Unavailable' };
   const close = () => setMenu(null);
   const toggle = (m: NonNullable<typeof menu>) => setMenu((c) => (c === m ? null : m));
   const patch = (p: Partial<Agent>) => api('PATCH', `/api/agents/${agent.id}`, p).catch((e) => setErr((e as Error).message));
@@ -164,7 +168,9 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
     return () => window.removeEventListener('keydown', k);
   });
 
-  const ctx = live?.context;
+  const recorded = useStore(s => s.threads.find(t => t.id === threadId)?.codexContext);
+  const latest = live?.context?.threadId === threadId ? live.context : undefined;
+  const ctx = agent.engine === 'codex' ? recorded : latest;
   const frac = ctx && ctx.size ? Math.min(1, ctx.used / ctx.size) : 0;
   const ring = 2 * Math.PI * 8;
   const Item = ({ icon, label, kbd, onClick, sub }: { icon: IconName; label: string; kbd?: string; onClick: () => void; sub?: boolean }) => (
@@ -261,11 +267,11 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
             <Pop open={menu === 'effort'} onClose={close} align="right" className="effort">
               <div className="eff-head"><span>Effort</span><b>{effort.name}</b></div>
               <div className="eff-track">
-                <input type="range" min={0} max={EFFORTS.length - 1} step={1} value={EFFORTS.findIndex((e) => e.id === effort.id)} onChange={(e) => void patch({ effort: EFFORTS[Number(e.target.value)].id })} aria-label="Effort" />
-                <div className="eff-dots">{EFFORTS.map((e, i) => <i key={e.id} className={i <= EFFORTS.findIndex((x) => x.id === effort.id) ? 'on' : ''} />)}</div>
+                <input type="range" min={0} disabled={!efforts.length} max={Math.max(0, efforts.length - 1)} step={1} value={Math.max(0, efforts.findIndex((e) => e.id === effort.id))} onChange={(e) => void patch({ effort: efforts[Number(e.target.value)].id })} aria-label="Effort" />
+                <div className="eff-dots">{efforts.map((e, i) => <i key={e.id} className={i <= efforts.findIndex((x) => x.id === effort.id) ? 'on' : ''} />)}</div>
               </div>
               <div className="eff-ends"><span>Faster</span><span>Smarter</span></div>
-              {effort.id === 'medium' && <div className="eff-rec">Recommended</div>}
+              {effort.id && effort.id === (agent.engine === 'codex' ? selected?.defaultEffort : 'medium') && <div className="eff-rec">Recommended</div>}
             </Pop>
           </div>
 
@@ -277,14 +283,14 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
               </svg>
             </button>
             <Pop open={menu === 'ctx'} onClose={close} align="right" className="ctx-pop">
-              <div className="ctx-row"><span>Context window</span><b>{ctx ? `${fmt(ctx.used)} / ${fmt(ctx.size)} (${Math.round(frac * 100)}%)` : 'no conversation yet'}</b></div>
+              <div className="ctx-row"><span>Context window</span><b>{ctx?.size ? `${fmt(ctx.used)} / ${fmt(ctx.size)} (${Math.round(frac * 100)}%)` : 'Unavailable'}</b></div>
               <div className="ctx-bar"><i style={{ width: `${Math.max(frac * 100, ctx ? 1.5 : 0)}%` }} /></div>
               <div className="pop-sep" />
               <div className="ctx-title">{agent.name}’s usage · this week</div>
               <div className="ctx-row"><span>Replies</span><b>{facts.weekTurns ?? '—'}</b></div>
               <div className="ctx-row"><span>Tokens</span><b>{facts.weekTokens !== undefined ? fmt(facts.weekTokens) : '—'}</b></div>
               {!!facts.weekCost && <div className="ctx-row"><span>Estimated cost</span><b>${facts.weekCost.toFixed(2)}</b></div>}
-              {ctx?.costUsd ? <div className="ctx-row"><span>This conversation</span><b>${ctx.costUsd.toFixed(3)}</b></div> : null}
+              {latest?.costUsd ? <div className="ctx-row"><span>This conversation</span><b>${latest.costUsd.toFixed(3)}</b></div> : null}
               <div className="pop-sep" />
               <button className="btn sm" onClick={() => { close(); setUi({ panel: 'activity', stage: null }); }}>See details</button>
             </Pop>

@@ -43,7 +43,7 @@ export function agentSystems(a: Agent, s: State, f: Facts): AgentSystem[] {
   const apps = (a.mcpServers?.length || 0) + 1;
   return [
     { key: 'profile', icon: 'users', label: 'Profile', value: a.central ? 'Central agent' : team ? `${team.chiefId === a.id ? 'Chief' : short(a.role, 14)} · ${team.name}` : short(a.role), status: short(a.tagline || 'details, voice and history', 26) },
-    { key: 'engine', icon: 'cpu', label: 'Engine', value: `${eng?.name || a.engine} · ${short(model, 14)}`, status: !eng?.installed ? 'not installed' : busy ? 'thinking' : l?.context ? `${k(l.context.used)} of ${k(l.context.size)}` : 'ready', tone: !eng?.installed ? 'bad' : undefined },
+    { key: 'engine', icon: 'cpu', label: 'Engine', value: `${eng?.name || a.engine} · ${short(model, 14)}`, status: !eng?.installed ? 'not installed' : busy ? 'thinking' : l?.context?.size ? `${k(l.context.used)} of ${k(l.context.size)}` : 'ready', tone: !eng?.installed ? 'bad' : undefined },
     { key: 'computer', icon: 'screen', label: 'Computer', value: a.web === false ? 'This PC · no web' : 'This PC · with web', status: short(a.cwd.split(/[\\/]/).slice(-2).join('/'), 24) },
     { key: 'apps', icon: 'sliders', label: 'Apps', value: `${apps} ${apps === 1 ? 'app' : 'apps'}${f.skills ? ` · ${f.skills} skills` : ''}`, status: 'MCP and skills' },
     { key: 'approvals', icon: 'shield', label: 'Approvals', value: level, status: l?.pending ? `${l.pending} waiting for you` : 'nothing pending', tone: l?.pending ? 'warn' : a.approvals === 'auto' ? 'bad' : undefined },

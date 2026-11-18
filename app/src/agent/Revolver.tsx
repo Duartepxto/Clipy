@@ -38,11 +38,11 @@ export function useFacts(agent: Agent): Facts {
     void Promise.all([
       api<unknown[]>('GET', `/api/agents/${agent.id}/skills`).catch(() => null),
       api<{ text: string }>('GET', `/api/agents/${agent.id}/memory`).catch(() => null),
-      api<{ days: { turns: number; tokens: number; costUsd: number }[] }>('GET', `/api/agents/${agent.id}/usage`).catch(() => null),
+      api<{ missingTokens?: boolean; days: { turns: number; tokens: number; costUsd: number }[] }>('GET', `/api/agents/${agent.id}/usage`).catch(() => null),
     ]).then(([sk, mem, us]) => {
       if (off) return;
       const w = us?.days.reduce((a, d) => ({ t: a.t + d.turns, k: a.k + d.tokens, c: a.c + d.costUsd }), { t: 0, k: 0, c: 0 });
-      setF({ skills: sk?.length, memoryLines: mem ? mem.text.split('\n').filter((l) => l.trim()).length : undefined, weekTurns: w?.t, weekTokens: w?.k, weekCost: w?.c });
+      setF({ skills: sk?.length, memoryLines: mem ? mem.text.split('\n').filter((l) => l.trim()).length : undefined, weekTurns: w?.t, weekTokens: us?.missingTokens ? undefined : w?.k, weekCost: w?.c });
     });
     return () => { off = true; };
   }, [agent.id, agent.engine, turns]);

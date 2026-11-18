@@ -4,9 +4,12 @@ import type { ChildProcess } from 'node:child_process';
 import { onLines, spawnCli, truncate } from '../util.ts';
 import { categorize, toolTitle, type EngineOptions, type EngineSession } from './types.ts';
 
+import { selectedEffort } from '../../../shared/codex.ts';
+import type { Effort, ModelUsage, UsageReport } from '../../../shared/types.ts';
+
 type RpcId = number | string;
 type Payload = Record<string, any>;
-type CatalogModel = { model: string; displayName: string; hidden: boolean; isDefault: boolean };
+type CatalogModel = { model: string; displayName: string; hidden: boolean; isDefault: boolean; supportedReasoningEfforts?: { reasoningEffort: Effort }[]; defaultReasoningEffort?: Effort };
 
 function connect(cwd?: string, env?: Record<string, string>, notify?: (method: string, params: Payload, id?: RpcId) => void, exited?: (error: Error) => void) {
   const proc: ChildProcess = spawnCli('codex', ['app-server', '--listen', 'stdio://'], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
@@ -82,17 +85,45 @@ async function listModels(rpc: ReturnType<typeof connect>): Promise<CatalogModel
   return models;
 }
 
-export async function codexModels(): Promise<{ id: string; name: string }[]> {
+function modelInfo(m: CatalogModel) {
+  return { id: m.model, name: m.displayName, efforts: m.supportedReasoningEfforts?.map(e => e.reasoningEffort),
+    defaultEffort: m.defaultReasoningEffort, isDefault: m.isDefault };
+}
+
+export async function codexModels() {
   const rpc = connect();
   const timeout = setTimeout(() => rpc.close(), 8000);
   try {
     await rpc.initialize();
-    return (await listModels(rpc)).filter((m) => !m.hidden).map((m) => ({ id: m.model, name: m.displayName }));
+    return (await listModels(rpc)).filter(m => !m.hidden).map(modelInfo);
   } catch { return []; }
   finally { clearTimeout(timeout); rpc.close(); }
 }
 
+export async function codexPlan(): Promise<UsageReport['codexPlan']> {
+  const rpc = connect();
+  const timeout = setTimeout(() => rpc.close(), 8000);
+  try {
+    await rpc.initialize();
+    const { rateLimits } = await rpc.call('account/rateLimits/read', {});
+    if (!rateLimits) return null;
+    return { plan: rateLimits.planType ?? null, windows: [rateLimits.primary, rateLimits.secondary].filter(Boolean).map(w => ({
+      minutes: w.windowDurationMins ?? null, usedPercent: w.usedPercent ?? null,
+      resetsAt: Number.isFinite(w.resetsAt) ? w.resetsAt * 1000 : null,
+    })) };
+  } catch { return null; }
+  finally { clearTimeout(timeout); rpc.close(); }
+}
+
 const IMAGE = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp']);
+type Counts = { inputTokens: number; cachedInputTokens: number; outputTokens: number };
+export function codexDelta(total: Counts, last: Counts, previous?: Counts) {
+  const counts = (['inputTokens', 'cachedInputTokens', 'outputTokens'] as const).map(k =>
+    previous ? total?.[k] - previous[k] : last?.[k]);
+  const [input, cached, output] = counts;
+  if (counts.some(n => !Number.isSafeInteger(n) || n < 0) || cached > input) return null;
+  return { input: input - cached, cacheRead: cached, output };
+}
 const SESSION_PREFIX = 'codex:';
 
 export function startCodex(o: EngineOptions): EngineSession {
@@ -103,8 +134,11 @@ export function startCodex(o: EngineOptions): EngineSession {
   let cancelled = false;
   let closed = false;
   let bootTimeout: ReturnType<typeof setTimeout> | undefined;
-  let contextSize = 0;
-  let contextUsed = 0;
+  let resolvedModel = 'unknown';
+  let effort: Effort | undefined;
+  let previous: Counts | undefined;
+  let turnModel = 'unknown';
+  const byModel = new Map<string, ModelUsage>();
   const streamed = new Map<string, string>();
   const tools = new Map<string, Payload>();
   const approvals = new Map<string, { id: RpcId; method: string; permissions?: object }>();
@@ -120,7 +154,9 @@ export function startCodex(o: EngineOptions): EngineSession {
       if (error && /authenticat|unauthori[sz]ed|login|not logged in|invalid api key|\b401\b/i.test(error)) {
         o.emit({ t: 'error', message: error, auth: true });
       }
-      o.emit({ t: 'turn_end', stop, error });
+      const models = [...byModel.values()];
+      const countedTokens = models.length ? models.reduce((sum, m) => sum + m.input + m.cacheRead + m.output, 0) : null;
+      o.emit({ t: 'turn_end', stop, error, countedTokens, models });
     }
   }
 
@@ -185,6 +221,7 @@ export function startCodex(o: EngineOptions): EngineSession {
     switch (method) {
       case 'turn/started':
         turnId = p.turn.id;
+        turnModel = resolvedModel;
         if (cancelled) interruptTurn();
         break;
       case 'item/agentMessage/delta':
@@ -213,11 +250,24 @@ export function startCodex(o: EngineOptions): EngineSession {
         }
         break;
       }
-      case 'thread/tokenUsage/updated':
-        contextSize = p.tokenUsage.modelContextWindow || contextSize;
-        contextUsed = p.tokenUsage.last.totalTokens;
-        if (contextSize) o.emit({ t: 'usage', used: contextUsed, size: contextSize });
+      case 'model/rerouted':
+        if (turnId === p.turnId && p.toModel) turnModel = p.toModel;
         break;
+      case 'thread/tokenUsage/updated': {
+        if (!turnId || p.turnId !== turnId) break;
+        const { total, last, modelContextWindow } = p.tokenUsage || {};
+        if (Number.isFinite(last?.totalTokens)) o.emit({ t: 'usage', model: turnModel, used: last.totalTokens, size: modelContextWindow || 0 });
+        const delta = codexDelta(total, last, previous);
+        if (delta && total) {
+          const measured = byModel.get(turnModel) ?? { model: turnModel, input: 0, cacheRead: 0, output: 0, cacheWrite: 0, costUsd: 0, codex: true };
+          measured.input += delta.input;
+          measured.cacheRead += delta.cacheRead;
+          measured.output += delta.output;
+          byModel.set(turnModel, measured);
+          previous = total;
+        }
+        break;
+      }
       case 'turn/completed':
         finish(cancelled ? 'interrupted' : p.turn.status, p.turn.error?.message);
         break;
@@ -243,7 +293,10 @@ export function startCodex(o: EngineOptions): EngineSession {
     bootTimeout = setTimeout(() => connection.close(), 30000);
     try {
       await connection.initialize();
-      const model = o.model && o.model !== 'default' ? o.model : (await listModels(connection)).find((m) => m.isDefault && !m.hidden)?.model;
+      const catalog = await listModels(connection).catch(() => []);
+      const selected = catalog.find(m => !m.hidden && (o.model === 'default' ? m.isDefault : m.model === o.model));
+      const model = selected?.model ?? (o.model === 'default' ? undefined : o.model);
+      effort = selectedEffort(o.effort, selected && modelInfo(selected));
       const options = {
         cwd: o.cwd, model,
         modelProvider: 'openai',
@@ -262,6 +315,8 @@ export function startCodex(o: EngineOptions): EngineSession {
         }
       }
       response ??= await connection.call('thread/start', options);
+      resolvedModel = response.model || model || 'unknown';
+      previous = undefined;
       threadId = response.thread.id;
       if (threadId !== resume) o.emit({ t: 'session', sessionId: SESSION_PREFIX + threadId });
     } finally { clearTimeout(bootTimeout); }
@@ -282,7 +337,7 @@ export function startCodex(o: EngineOptions): EngineSession {
         { type: 'text', text: others.length ? text + '\n\nAttached files:\n' + others.join('\n') : text, text_elements: [] },
         ...images.map((path) => ({ type: 'localImage', path })),
       ];
-      await rpc!.call('turn/start', { threadId, input, effort: o.effort === 'max' ? 'xhigh' : o.effort });
+      await rpc!.call('turn/start', { threadId, input, effort });
     } catch (error) {
       finish(cancelled ? 'interrupted' : 'error', cancelled ? undefined : (error as Error).message);
       if (!threadId) rpc?.close();
@@ -293,6 +348,7 @@ export function startCodex(o: EngineOptions): EngineSession {
     get alive() { return !closed && (open || rpc?.alive === true); },
     send(text, files = []) {
       if (closed || open) return;
+      byModel.clear();
       open = true;
       cancelled = false;
       void prompt(text, files);

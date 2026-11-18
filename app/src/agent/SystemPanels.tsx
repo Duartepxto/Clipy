@@ -1,6 +1,7 @@
 // Painéis dos sistemas do agente, todos com o mesmo kit (ui/kit.tsx): Perfil, Engine,
 // Computador, Browser, Apps, Aprovações, Rotinas, Memória e Atividade.
 import { useEffect, useMemo, useState } from 'react';
+import { creditRates, catalogModel, selectedEffort } from '../../../shared/codex.ts';
 import type { Agent, ApprovalLevel, Effort, Item as ChatItem, McpServer, Routine, Shape } from '../../../shared/types.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
@@ -104,6 +105,11 @@ export function EnginePanel({ agent }: { agent: Agent }) {
   const eng = engines.find((e) => e.id === agent.engine);
   const [q, setQ] = useState('');
   const models = (eng?.models || []).filter((m) => (m.id + m.name).toLowerCase().includes(q.toLowerCase())).slice(0, 80);
+  const selected = catalogModel(eng, agent.model);
+  const sessionWindow = useStore(s => s.threads.filter(t => t.agentId === agent.id && t.codexContext?.model === selected?.id && t.codexContext)
+    .sort((a, b) => b.updatedAt - a.updatedAt)[0]?.codexContext?.size);
+  const rates = creditRates(selected?.id || '');
+  const efforts = agent.engine === 'codex' ? (selected?.efforts || []).map(id => ({ id, label: id })) : EFFORT;
   const model = eng?.models.find((m) => m.id === agent.model)?.name || agent.model;
   return (
     <Panel icon="cpu" kicker="Engine" title={`${eng?.name || agent.engine} · ${model}`} desc="New conversations use this; a reply already under way finishes with the model it started with.">
@@ -119,8 +125,15 @@ export function EnginePanel({ agent }: { agent: Agent }) {
           {!models.length && <Empty icon="search">No model with that name.</Empty>}
         </div>
       </Sec>
+      {agent.engine === 'codex' && <Sec label="Context">
+        <p>Last measured Codex session window: {sessionWindow ? sessionWindow.toLocaleString() + ' tokens' : 'Unavailable'}</p>
+        <p>API specifications: {['gpt-6.2-sol', 'gpt-6.2-astra'].includes(selected?.id || '') ? '1,050,000 context / 922,000 input / 128,000 output' : 'Unavailable'}</p>
+        <p>Standard credits per million tokens (input / cached / output): {rates?.join(' / ') || 'Unavailable'}</p>
+        {eng?.models.length === 1 && <p>Model catalog unavailable.</p>}
+      </Sec>}
       <Sec label="Effort">
-        <Pills value={agent.effort} options={EFFORT} onChange={(v) => void patch(agent, { effort: v })} />
+        <Pills value={(agent.engine === 'codex' ? selectedEffort(agent.effort, selected) : agent.effort) || agent.effort} options={efforts} onChange={(v) => void patch(agent, { effort: v })} />
+        {!efforts.length && <p>Effort information unavailable.</p>}
         <p>More effort thinks longer before answering and uses more of your plan.</p>
       </Sec>
     </Panel>
@@ -486,24 +499,24 @@ function ShownList({ agent }: { agent: Agent }) {
   );
 }
 function UsageView({ agent }: { agent: Agent }) {
-  const [u, setU] = useState<{ days: { day: number; turns: number; tokens: number; costUsd: number; ms: number }[]; tools: number } | null>(null);
+  const [u, setU] = useState<{ missingTokens: boolean; days: { missingTokens: boolean; day: number; turns: number; tokens: number; costUsd: number; ms: number }[]; tools: number } | null>(null);
   useEffect(() => { void api<typeof u>('GET', `/api/agents/${agent.id}/usage`).then(setU); }, [agent.id]);
-  const max = Math.max(1, ...(u?.days.map((d) => d.tokens || d.turns * 1000) || [1]));
+  const max = Math.max(1, ...(u?.days.map((d) => d.tokens) || [1]));
   const tot = u?.days.reduce((a, d) => ({ t: a.t + d.turns, k: a.k + d.tokens, c: a.c + d.costUsd }), { t: 0, k: 0, c: 0 });
   const WD = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
   return (
     <Panel icon="gauge" kicker="" title="">
       <div className="kp-stats">
         <div><b>{tot?.t ?? '—'}</b><span>replies</span></div>
-        <div><b>{tot ? `${Math.round(tot.k / 1000)}k` : '—'}</b><span>tokens</span></div>
+        <div><b>{u?.missingTokens ? 'Unavailable' : tot ? tot.k.toLocaleString() : '—'}</b><span>tokens</span></div>
         <div><b>{tot?.c ? `$${tot.c.toFixed(2)}` : '—'}</b><span>reported cost</span></div>
         <div><b>{u?.tools ?? '—'}</b><span>tools</span></div>
       </div>
       <div className="bars">
         {u?.days.map((d) => {
-          const v = d.tokens || d.turns * 1000;
+          const v = d.tokens;
           return (
-            <div key={d.day} className="bar-col" title={`${d.turns} replies · ${Math.round(d.tokens / 1000)}k tokens`}>
+            <div key={d.day} className="bar-col" title={`${d.turns} replies · ${d.missingTokens ? 'tokens unavailable' : d.tokens.toLocaleString() + ' tokens'}`}>
               <i style={{ height: `${Math.max(2, (v / max) * 100)}%`, background: agent.color }} />
               <span>{WD[new Date(d.day).getDay()]}</span>
             </div>

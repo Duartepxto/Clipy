@@ -19,6 +19,7 @@ import { ensureCentral, newAgent, newTeam, seedStarter } from './seed.ts';
 import { db, DEFAULT_SETTINGS, findAgent, findTeam, findThread, HOME, logActivity, readActivity, readItems, readKeys, save, writeKeys } from './store.ts';
 import { HttpError, id, now, writeAtomic } from './util.ts';
 import { transcribe } from './voice.ts';
+import { codexPlan } from './engines/codex.ts';
 import { usageReport } from './usage.ts';
 import { ensureMemory, memoryIndex } from './memory.ts';
 import { AGENT_KEYS, applyAgentPatch, createRoutine, createTeam, deleteAgent, deleteRoutine, deleteTeam, KEY_NAMES, patchSettings, pick, publicSettings, updateRoutine, updateTeam } from './actions.ts';
@@ -105,7 +106,7 @@ on('PUT', '/api/settings/keys', async (req, res) => {
 });
 on('GET', '/api/activity', (_q, res) => json(res, readActivity()));
 // uso por agente e por modelo (7 dias), semana atual vs limite e semanas anteriores
-on('GET', '/api/usage', (_q, res) => json(res, usageReport()));
+on('GET', '/api/usage', async (_q, res) => json(res, { ...usageReport(), codexPlan: await codexPlan() }));
 on('POST', '/api/backup', (_q, res) => {
   const dir = join(homedir(), 'Downloads');
   mkdirSync(dir, { recursive: true });
@@ -326,14 +327,24 @@ on('GET', '/api/agents/:id/usage', (_q, res, [aid]) => {
   const DAY = 86_400_000;
   const start = new Date(); start.setHours(0, 0, 0, 0);
   const from = start.getTime() - 6 * DAY;
-  const days = Array.from({ length: 7 }, (_, i) => ({ day: from + i * DAY, turns: 0, tokens: 0, costUsd: 0, ms: 0 }));
+  const days = Array.from({ length: 7 }, (_, i) => ({ day: from + i * DAY, turns: 0, tokens: 0, costUsd: 0, ms: 0, missingTokens: false }));
   let tools = 0;
-  for (const { item } of agentItems(aid, from)) {
+  let missingTokens = false;
+  const codexThreads = new Set(db.threads.filter(t => t.agentId === aid && t.engineSessionId?.startsWith('codex:')).map(t => t.id));
+  for (const { item, threadId } of agentItems(aid, from)) {
     const d = days[Math.min(6, Math.floor((item.ts - from) / DAY))];
-    if (item.kind === 'turn') { d.turns++; d.tokens += item.tokens || 0; d.costUsd += item.costUsd || 0; d.ms += item.durationMs; }
+    if (item.kind === 'turn') {
+      d.turns++;
+      if (codexThreads.has(threadId) && !item.models?.length) {
+        d.missingTokens = true;
+        missingTokens = true;
+      } else d.tokens += item.tokens || 0;
+      d.costUsd += item.costUsd || 0;
+      d.ms += item.durationMs;
+    }
     if (item.kind === 'tool') tools++;
   }
-  json(res, { days, tools });
+  json(res, { days, tools, missingTokens });
 });
 on('GET', '/api/agents/:id/activity', (_q, res, [aid]) => {
   needAgent(aid);

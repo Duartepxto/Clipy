@@ -222,7 +222,7 @@ function onEngine(run: Run, e: EngineEvent) {
   switch (e.t) {
     case 'session': {
       const t = findThread(tid);
-      if (t) { t.engineSessionId = e.sessionId; save(); bus.emit({ type: 'thread', thread: t }); }
+      if (t) { if (t.engineSessionId !== e.sessionId) delete t.codexContext; t.engineSessionId = e.sessionId; save(); bus.emit({ type: 'thread', thread: t }); }
       break;
     }
     case 'text':
@@ -284,7 +284,13 @@ function onEngine(run: Run, e: EngineEvent) {
       break;
     }
     case 'usage': {
-      getLive(run.agentId).context = { used: e.used, size: e.size, costUsd: e.costUsd };
+      const thread = findThread(tid);
+      if (e.model && thread) {
+        thread.codexContext = { model: e.model, used: e.used, size: e.size };
+        save();
+        bus.emit({ type: 'thread', thread });
+      }
+      getLive(run.agentId).context = { threadId: tid, used: e.used, size: e.size, costUsd: e.costUsd };
       run.tokens = e.used;
       refreshLive(run.agentId);
       break;
@@ -321,7 +327,7 @@ function onEngine(run: Run, e: EngineEvent) {
         if (!known) addItem(tid, { kind: 'notice', tone: 'error', text: truncate(e.error, 600) });
       }
       noteChanges(run);
-      addItem(tid, { kind: 'turn', durationMs: now() - run.turnStart, costUsd: e.costUsd, tokens: run.tokens || undefined, stop: e.stop, estimated: e.estimated || undefined, models: e.models?.length ? e.models : undefined });
+      addItem(tid, { kind: 'turn', durationMs: now() - run.turnStart, costUsd: e.costUsd, tokens: e.countedTokens === undefined ? run.tokens || undefined : e.countedTokens ?? undefined, stop: e.stop, estimated: e.estimated || undefined, models: e.models?.length ? e.models : undefined });
       run.tokens = 0;
       run.running = false;
       const ok = !e.error || /interrupt|cancel/i.test(e.stop);

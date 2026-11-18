@@ -6,7 +6,7 @@ export type Shape = 'clip' | 'laptop' | 'braces' | 'lens' | 'globe' | 'book' | '
 export type FaceState = 'idle' | 'work' | 'talk' | 'ask' | 'sleep' | 'happy' | 'stalled';
 /** ask: pede antes de qualquer ação · edits: edita ficheiros sozinho · auto: faz tudo sozinho */
 export type ApprovalLevel = 'ask' | 'edits' | 'auto';
-export type Effort = 'low' | 'medium' | 'high' | 'max';
+export type Effort = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra';
 
 /** Sistemas à volta de um agente (cada um abre o seu painel). */
 export type SystemKey =
@@ -68,6 +68,7 @@ export interface Thread {
   agentId: string;
   title: string;
   engineSessionId: string | null;
+  codexContext?: { model: string; used: number; size: number };
   createdAt: number;
   updatedAt: number;
   /** origem: o utilizador, uma rotina ou outro agente */
@@ -113,11 +114,14 @@ export type Item =
     };
 
 /** Uso de um modelo num turno. */
-export interface ModelUsage { model: string; input: number; output: number; cacheRead: number; cacheWrite: number; costUsd: number }
+export interface ModelUsage { model: string; input: number; output: number; cacheRead: number; cacheWrite: number; costUsd: number; codex?: boolean }
 
 export interface UsageTally { turns: number; tokens: number; costUsd: number }
 /** GET /api/usage. `tokens` = input + output + escrita de cache (as leituras de cache não contam). */
+export interface CodexWindow { minutes: number | null; usedPercent: number | null; resetsAt: number | null }
 export interface UsageReport {
+  codexPlan?: { plan: string | null; windows: CodexWindow[] } | null;
+  codex: { measuredTurns: number; missingTurns: number; tokens: number; credits: number | null };
   /** início da janela das contas por agente e por modelo (últimos 7 dias) */
   since: number;
   agents: Record<string, UsageTally & { estimated: boolean }>;
@@ -193,7 +197,7 @@ export interface Live {
   bubble: string | null;
   runningThreads: string[];
   pending: number;
-  context?: { used: number; size: number; costUsd?: number };
+  context?: { threadId?: string; used: number; size: number; costUsd?: number };
   /** sistema que está a ser usado agora (anima a linha até ao agente) */
   system: SystemKey | null;
 }
@@ -203,7 +207,7 @@ export interface EngineInfo {
   name: string;
   installed: boolean;
   version: string | null;
-  models: { id: string; name: string }[];
+  models: { id: string; name: string; efforts?: Effort[]; defaultEffort?: Effort; isDefault?: boolean }[];
   defaultModel: string;
   signInHint: string;
   /** a CLI tem sessão iniciada (null = não dá para saber) */

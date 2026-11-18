@@ -28,7 +28,7 @@ const teamName = (id: string | null) => (id ? db.teams.find((t) => t.id === id)?
 const describe = (o: Record<string, unknown>) => Object.entries(o).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`).join('\n');
 
 /** Valida e normaliza alterações a um agente vindas do modelo. */
-function cleanAgentChanges(raw: Record<string, unknown>): Partial<Agent> {
+function cleanAgentChanges(raw: Record<string, unknown>, engine: Agent['engine']): Partial<Agent> {
   const p = pick<Agent>(raw, AGENT_KEYS.filter((k) => k !== 'pos' && k !== 'teamId'));
   if (raw.team !== undefined) {
     const t = raw.team === null || raw.team === '' ? null : db.teams.find((x) => x.name.toLowerCase() === String(raw.team).toLowerCase());
@@ -38,7 +38,8 @@ function cleanAgentChanges(raw: Record<string, unknown>): Partial<Agent> {
   if (p.shape && !SHAPES.includes(p.shape)) throw new Error(`Shape must be one of ${SHAPES.join(', ')}.`);
   if (p.color && !/^#[0-9a-f]{6}$/i.test(p.color)) throw new Error('Colour must be #rrggbb.');
   if (p.approvals && !['ask', 'edits', 'auto'].includes(p.approvals)) throw new Error('approvals must be ask, edits or auto.');
-  if (p.effort && !['low', 'medium', 'high', 'max'].includes(p.effort)) throw new Error('effort must be low, medium, high or max.');
+  const efforts = (p.engine || engine) === 'codex' ? ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'] : ['low', 'medium', 'high', 'max'];
+  if (p.effort && !efforts.includes(p.effort)) throw new Error('Supported effort values: ' + efforts.join(', '));
   if (p.engine && !['claude', 'opencode', 'codex'].includes(p.engine)) throw new Error('engine must be claude, opencode or codex.');
   for (const k of ['name', 'role', 'tagline', 'instructions', 'model'] as const) if (p[k] !== undefined) (p as Record<string, unknown>)[k] = String(p[k]).slice(0, k === 'instructions' ? 8000 : 80);
   return p;
@@ -67,7 +68,7 @@ export const manageTools: Tool[] = [
     centralOnly: true,
     description: [
       'Change an agent’s settings. changes can have: name, role, tagline, shape (clip laptop braces lens globe book doc mail), color (#rrggbb), team (team name, or "" for none),',
-      'engine (claude|opencode|codex), model, effort (low|medium|high|max), instructions, approvals (ask|edits|auto), web, memory, askPeers, speak, voice, cwd, mcpServers, alwaysAllow.',
+      'engine (claude|opencode|codex), model, effort (Codex uses the model catalog; other engines use low|medium|high|max), instructions, approvals (ask|edits|auto), web, memory, askPeers, speak, voice, cwd, mcpServers, alwaysAllow.',
       'Approvals, alwaysAllow, folder, apps, web, askPeers and engine ask the user on a card first; the rest applies at once and can be undone in the agent’s history.',
     ].join(' '),
     inputSchema: {
@@ -77,7 +78,7 @@ export const manageTools: Tool[] = [
     },
     async run(a, ctx) {
       const agent = agentByName(a.agent);
-      const changes = cleanAgentChanges(a.changes || {});
+      const changes = cleanAgentChanges(a.changes || {}, agent.engine);
       if (!Object.keys(changes).length) throw new Error('No valid changes.');
       const sensitive = Object.keys(changes).filter((k) => SENSITIVE_AGENT.has(k as keyof Agent));
       if (sensitive.length && !(await confirmAppChange(ctx, `Clipy wants to change ${agent.name}: ${sensitive.join(', ')}`, `${a.reason ? `Why: ${a.reason}\n` : ''}${describe(changes as Record<string, unknown>)}`))) {

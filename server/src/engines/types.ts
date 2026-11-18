@@ -8,8 +8,8 @@ export type EngineEvent =
   | { t: 'tool'; toolId: string; name: string; title: string; input?: string; category: ToolCategory; paths?: string[] }
   | { t: 'tool_done'; toolId: string; ok: boolean; output?: string }
   | { t: 'permission'; reqId: string; tool: string; title: string; detail: string }
-  | { t: 'usage'; used: number; size: number; costUsd?: number }
-  | { t: 'turn_end'; stop: string; costUsd?: number; estimated?: boolean; models?: ModelUsage[]; error?: string }
+  | { t: 'usage'; model?: string; used: number; size: number; costUsd?: number }
+  | { t: 'turn_end'; stop: string; countedTokens?: number | null; costUsd?: number; estimated?: boolean; models?: ModelUsage[]; error?: string }
   | { t: 'error'; message: string; auth?: boolean }
   /** estado do limite do plano (Claude: janela de 5 h, semanal…) */
   | { t: 'rate_limit'; type: string; status: string; resetsAt?: number }
