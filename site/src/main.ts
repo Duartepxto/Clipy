@@ -120,10 +120,10 @@ function layout(portrait: boolean) {
   });
   return { pos, spots, links };
 }
+// ligações retas, como na app: os pontos de controlo ficam na própria reta (as partículas seguem-na)
 function ctrl(a: Pt, b: Pt) {
-  const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, bend = len * 0.12;
-  const nx = (-dy / len) * bend, ny = (dx / len) * bend;
-  return [a, { x: a.x + dx * 0.33 + nx, y: a.y + dy * 0.33 + ny }, { x: a.x + dx * 0.67 + nx, y: a.y + dy * 0.67 + ny }, b];
+  const dx = b.x - a.x, dy = b.y - a.y;
+  return [a, { x: a.x + dx / 3, y: a.y + dy / 3 }, { x: a.x + (dx * 2) / 3, y: a.y + (dy * 2) / 3 }, b];
 }
 const curve = (a: Pt, b: Pt) => { const [p0, c1, c2, p3] = ctrl(a, b); return `M${p0.x.toFixed(1)} ${p0.y.toFixed(1)} C${c1.x.toFixed(1)} ${c1.y.toFixed(1)} ${c2.x.toFixed(1)} ${c2.y.toFixed(1)} ${p3.x.toFixed(1)} ${p3.y.toFixed(1)}`; };
 const bez = (p: Pt[], t: number): Pt => { const u = 1 - t; return { x: u * u * u * p[0].x + 3 * u * u * t * p[1].x + 3 * u * t * t * p[2].x + t * t * t * p[3].x, y: u * u * u * p[0].y + 3 * u * u * t * p[1].y + 3 * u * t * t * p[2].y + t * t * t * p[3].y }; };

@@ -171,6 +171,12 @@ export function MapView({ rightInset }: { rightInset: number }) {
   const worldTf = `translate(${size.w / 2 + cam.x}px, ${size.h / 2 + cam.y}px) scale(${cam.k})`;
   const running = (id: string) => (live[id]?.runningThreads.length || 0) > 0;
   const hotLinks = links.filter((l) => running(l.to) || running(l.from)).map((l) => (running(l.to) ? { from: l.from, to: l.to } : { from: l.to, to: l.from }));
+  const linkGroups = new Map<string, typeof links>();
+  for (const l of links) {
+    const key = nodes.get(l.to)?.teamId ?? nodes.get(l.from)?.teamId ?? 'loose';
+    linkGroups.set(key, [...(linkGroups.get(key) ?? []), l]);
+  }
+  const linkRelevant = (l: (typeof links)[number]) => l.kind === 'team' || running(l.from) || running(l.to) || (!!focus && (l.from === focus.id || l.to === focus.id));
   // o que um agente te quer mostrar e ainda não viste (só do último dia; o ecrã que tu abres não conta)
   const latestUnseen = (a: Agent) => artifacts.filter((x) => x.agentId === a.id && x.kind !== 'screen' && !ui.seen[x.id] && Date.now() - x.createdAt < 86_400_000).sort((x, y) => y.createdAt - x.createdAt)[0];
 
@@ -200,17 +206,21 @@ export function MapView({ rightInset }: { rightInset: number }) {
               );
             })}
           </defs>
-          {links.map((l) => {
-            const d = line(pos(l.from), pos(l.to));
-            const hot = running(l.to) || running(l.from);
-            return (
-              <g key={l.from + l.to} opacity={focus ? 0.06 : 1} style={{ transition: 'opacity .5s' }}>
-                <path d={d} fill="none" stroke={`url(#g-${l.from}-${l.to})`} strokeWidth={hot ? 1.6 : 1} />
-              </g>
-            );
-          })}
+          {[...linkGroups].map(([team, group]) => (
+            <g key={team} className="link-group" data-team={team}>
+              {group.map((l) => {
+                const hot = running(l.to) || running(l.from);
+                const rel = linkRelevant(l);
+                return (
+                  <g key={l.from + l.to} opacity={focus ? (rel ? 0.5 : 0.04) : rel ? 0.9 : 0.3} style={{ transition: 'opacity .5s' }}>
+                    <path d={line(pos(l.from), pos(l.to))} fill="none" stroke={`url(#g-${l.from}-${l.to})`} strokeWidth={hot ? 1.2 : 0.8} />
+                  </g>
+                );
+              })}
+            </g>
+          ))}
           {channels.map((c) => chPos[c.id] && c.memberIds.map((m) => (
-            <path key={c.id + m} d={line(chPos[c.id], pos(m))} fill="none" stroke={agents.find((a) => a.id === m)?.color || '#888'} strokeOpacity={focus ? 0.04 : 0.45} strokeWidth="1" strokeDasharray="2 6" strokeLinecap="round" />
+            <path key={c.id + m} d={line(chPos[c.id], pos(m))} fill="none" stroke={agents.find((a) => a.id === m)?.color || '#888'} strokeOpacity={focus ? 0.04 : 0.22} strokeWidth="0.8" strokeDasharray="2 6" strokeLinecap="round" />
           )))}
         </svg>
 
