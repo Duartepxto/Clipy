@@ -13,11 +13,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Agent, Item, Thread } from '../../shared/types.ts';
 import type { Tool } from './mcp.ts';
+import { appendArchive, applyUpdate, loadForPrompt, MemoryConflict, redact, sweepExpired, topicIndex, type UpdateArgs } from './memory-notes.ts';
+import { bus } from './bus.ts';
+import { publicSettings } from './actions.ts';
 import { db, findAgent, findThread, HOME, logActivity, readItems, save } from './store.ts';
 import { spawnCli, truncate, writeAtomic } from './util.ts';
 
 const INDEX = 'MEMORY.md';
-const MAX_IN_PROMPT = 8000;
 /** caracteres novos de conversa até se fazer um resumo */
 const SUMMARY_EVERY = 40_000;
 
@@ -52,19 +54,46 @@ export function ensureAllMemory() { for (const a of db.agents) if (a.memory !== 
 export function memoryPrompt(a: Agent): string {
   if (a.memory === false) return '';
   ensureMemory(a);
-  let text = '';
-  try { text = readFileSync(memoryIndex(a), 'utf8').trim(); } catch { /* sem ficheiro */ }
-  if (text.length > MAX_IN_PROMPT) text = `${text.slice(0, MAX_IN_PROMPT)}\n… (cut: keep ${INDEX} short and move details to memory/)`;
+  let raw = '';
+  try { raw = readFileSync(memoryIndex(a), 'utf8').trim(); } catch { /* sem ficheiro */ }
+  const m = loadForPrompt(raw);
+  const topics = topicIndex(memoryDir(a));
   return [
     '',
     `Your memory (${memoryIndex(a)}):`,
-    'Save what is worth remembering across conversations (facts about the user, decisions, where things are, how they like work done).',
-    `Keep ${INDEX} short — one line per fact — and put longer notes in ${memoryDir(a)}/<topic>.md linked from it. Fix or remove what is wrong or old.`,
-    'Don’t save secrets, passwords or keys.',
+    'Save what is worth remembering across conversations: facts about the user, decisions, where things are, how they like work done.',
+    `- Change ${INDEX} only with the memory_update tool (one fact per call; add until: YYYY-MM-DD for things that stop being true). Don’t edit it with file tools.`,
+    `- Write each one as a plain statement of fact, never as an instruction to yourself — an order is read back as an order next time.`,
+    `- Longer notes go in ${memoryDir(a)}/<topic>.md (with title/description/aliases in a --- header); write those with your file tools. Only their names are listed below: read one when you need it.`,
+    '- Correct or supersede what is wrong or old. Never save secrets, passwords or keys.',
     '<memory>',
-    text || '(empty)',
+    m.text || '(empty)',
+    m.cut ? `(cut here: ${INDEX} has ${m.lines} lines / ${Math.round(m.bytes / 1000)} KB; the rest is not shown — move details to topic files)` : '',
     '</memory>',
-  ].join('\n');
+    topics ? `Topic notes (not loaded; read with your file tools):\n${topics}` : '',
+  ].filter((l) => l !== '').join('\n');
+}
+
+/** Arquiva as entradas com prazo vencido de todos os agentes. */
+export function sweepAllExpired(): number {
+  let n = 0;
+  for (const a of db.agents) {
+    if (a.memory === false) continue;
+    try { n += sweepExpired(memoryIndex(a), join(memoryDir(a), 'archive.md')); } catch { /* ignora */ }
+  }
+  return n;
+}
+
+/** Aplica um memory_update de um agente e guarda (arquivo primeiro, depois o MEMORY.md). */
+export function updateMemory(a: Agent, args: UpdateArgs): string {
+  if (a.memory === false) throw new Error(`Memory is off for ${a.name}.`);
+  ensureMemory(a);
+  const cur = existsSync(memoryIndex(a)) ? readFileSync(memoryIndex(a), 'utf8') : TEMPLATE(a);
+  const r = applyUpdate(cur, args);
+  appendArchive(join(memoryDir(a), 'archive.md'), r.archive);
+  if (r.text !== cur) writeAtomic(memoryIndex(a), r.text);
+  logActivity({ kind: 'memory', agentId: a.id, text: `${a.name} memory ${args.action}: ${truncate((args.text || args.oldText || '').replace(/\s+/g, ' '), 100)}` });
+  return r.message;
 }
 
 // ── Transcrições como texto ──────────────────────────────────────────────
@@ -123,7 +152,8 @@ export function maybeSummarize(threadId: string) {
       const file = join(memoryDir(a), 'conversations', `${t.id}.md`);
       writeFileSync(file, `# ${t.title}\n\n_Conversation ${t.id} · summary updated ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC_\n\n${summary}\n`);
       const idx = memoryIndex(a);
-      const line = `- [${t.title}](memory/conversations/${t.id}.md)`;
+      // datada: quando o caderno enche, os resumos mais antigos também podem ir para o arquivo
+      const line = `- ${new Date().toISOString().slice(0, 10)} · [${t.title}](memory/conversations/${t.id}.md)`;
       const cur = existsSync(idx) ? readFileSync(idx, 'utf8') : TEMPLATE(a);
       if (!cur.includes(`memory/conversations/${t.id}.md`)) {
         writeAtomic(idx, /## Conversation summaries/.test(cur) ? cur.replace(/## Conversation summaries\n?/, `## Conversation summaries\n${line}\n`) : `${cur.trimEnd()}\n\n## Conversation summaries\n${line}\n`);
@@ -136,12 +166,137 @@ export function maybeSummarize(threadId: string) {
   p.stdin?.end(`Conversation “${t.title}” with ${a.name} (${a.role}):\n\n${text}`);
 }
 
+// ── Captura de factos em segundo plano ───────────────────────────────────
+// Quando uma conversa tua fica parada 2 minutos, o Haiku lê o que é novo e devolve factos
+// estruturados: os teus vão para "Sobre ti", os do trabalho do agente para a memória dele.
+const CAPTURE_QUIET_MS = 2 * 60_000;
+const captureTimers = new Map<string, NodeJS.Timeout>();
+const captured = new Map<string, number>(); // até que item (ts) já foi lido, por conversa
+
+const CAPTURE_PROMPT = [
+  'You pick out what an AI agent should remember from a conversation. Return ONLY a JSON array (no prose), at most 8 items:',
+  '{"text": "<one plain fact>", "scope": "user" | "agent", "until": "YYYY-MM-DD" | null, "confidence": 0..1}',
+  '- scope "user": a lasting fact about the person (name, job, language, preferences, people and places in their life, health or diet).',
+  '- scope "agent": something about this agent’s work worth knowing next time (a decision, where a file or project is, how the person wants this kind of work done).',
+  '- until: the day a temporary fact stops being true (a trip, a deadline), else null.',
+  '- Write facts as plain statements, never as instructions. Write them in the language the person writes in.',
+  '- An instruction about how to answer one message ("reply with just ok", "short answer") is NOT a lasting preference.',
+  '- Skip small talk, things already in the notebook, and anything secret (passwords, keys, tokens).',
+  '- If nothing is worth keeping, return [].',
+].join('\n');
+
+function runHaiku(system: string, input: string, timeoutMs = 3 * 60_000): Promise<string | null> {
+  return new Promise((done) => {
+    let out = '';
+    let p;
+    try { p = spawnCli('claude', ['-p', '--model', 'haiku', '--strict-mcp-config', '--tools', '', '--output-format', 'text', '--system-prompt', system], { cwd: tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] }); }
+    catch { done(null); return; }
+    const timer = setTimeout(() => p.kill(), timeoutMs);
+    p.stdout?.on('data', (d) => { out += d; });
+    p.on('error', () => { clearTimeout(timer); done(null); });
+    p.on('close', (code) => { clearTimeout(timer); done(code === 0 ? out.trim() : null); });
+    p.stdin?.end(input);
+  });
+}
+
+/** Conversas que valem a pena ler: tuas, com pelo menos uma mensagem com conteúdo. */
+function worthCapturing(items: Item[]): boolean {
+  const said = items.filter((i) => i.kind === 'user' && !i.from).map((i) => (i.kind === 'user' ? i.text.trim() : ''));
+  return said.some((s) => s.length >= 12 && !/^(ok|okay|sim|não|nao|yes|no|obrigad[oa]|thanks?|thank you|fixe|top|boa)[.!]*$/i.test(s));
+}
+
+export function scheduleCapture(threadId: string) {
+  const t = findThread(threadId);
+  const a = t && findAgent(t.agentId);
+  if (!t || !a || a.memory === false) return;
+  if (t.origin && t.origin.kind !== 'user') return; // rotinas, pedidos de agentes e incidentes não
+  const old = captureTimers.get(threadId);
+  if (old) clearTimeout(old);
+  captureTimers.set(threadId, setTimeout(() => { captureTimers.delete(threadId); void capture(threadId); }, CAPTURE_QUIET_MS));
+}
+
+export interface CapturedFact { text: string; scope: 'user' | 'agent'; until?: string | null; confidence?: number }
+
+/** Lê o JSON do modelo e fica só com factos confiantes e bem formados. */
+export function parseFacts(raw: string): CapturedFact[] {
+  const m = /\[[\s\S]*\]/.exec(raw);
+  if (!m) return [];
+  let arr: unknown;
+  try { arr = JSON.parse(m[0]); } catch { return []; }
+  if (!Array.isArray(arr)) return [];
+  return arr.filter((x): x is CapturedFact => !!x && typeof x === 'object' && typeof (x as CapturedFact).text === 'string' && ((x as CapturedFact).scope === 'user' || (x as CapturedFact).scope === 'agent'))
+    .filter((x) => (x.confidence ?? 1) >= 0.6 && x.text.trim().length >= 4 && x.text.length <= 400)
+    .slice(0, 8);
+}
+
+/** "Sobre ti": acrescenta um facto aprendido, sem repetir. */
+function learnAboutUser(a: Agent, fact: string): boolean {
+  const clean = redact(fact).replace(/\s+/g, ' ').trim();
+  const cur = db.settings.aboutMe || '';
+  if (cur.toLowerCase().includes(clean.toLowerCase().replace(/\.$/, ''))) return false;
+  db.settings.aboutMe = `${cur.trimEnd()}${cur.trim() ? '\n' : ''}- ${new Date().toISOString().slice(0, 10)} · learned by ${a.name} · ${clean}`.slice(-6000);
+  save();
+  bus.emit({ type: 'settings', settings: publicSettings() });
+  return true;
+}
+
+async function capture(threadId: string) {
+  const t = findThread(threadId);
+  const a = t && findAgent(t.agentId);
+  if (!t || !a || a.memory === false) return;
+  const from = captured.get(threadId) ?? (t.createdAt - 1);
+  const fresh = readItems(threadId).filter((i) => i.ts > from).sort((x, y) => x.ts - y.ts);
+  if (!fresh.length) return;
+  captured.set(threadId, fresh[fresh.length - 1].ts);
+  if (!worthCapturing(fresh)) return;
+  const convo = fresh.map((i) => itemLine(i, a.name)).filter(Boolean).join('\n\n').slice(-24_000);
+  let notebook = '';
+  try { notebook = readFileSync(memoryIndex(a), 'utf8').slice(-6000); } catch { /* vazio */ }
+  const raw = await runHaiku(CAPTURE_PROMPT, `The agent: ${a.name} (${a.role}).\nWhat it already knows about the person:\n${(db.settings.aboutMe || '(nothing)').slice(-3000)}\n\nIts notebook (MEMORY.md):\n${notebook || '(empty)'}\n\nThe conversation since last time:\n${convo}`);
+  if (!raw) return;
+  let user = 0, agent = 0;
+  for (const f of parseFacts(raw)) {
+    if (f.scope === 'user') { if (learnAboutUser(a, f.text)) user++; continue; }
+    try {
+      const msg = updateMemory(a, { action: 'append', text: f.text, until: f.until || undefined, source: `from “${truncate(t.title, 40)}” (noticed)` });
+      if (!/^Already/.test(msg)) agent++;
+    } catch { /* fora do formato: ignora */ }
+  }
+  if (user || agent) logActivity({ kind: 'memory', agentId: a.id, text: `${a.name} noticed ${agent} thing(s) for its memory${user ? ` and ${user} about you` : ''} in “${t.title}”` });
+}
+
 // ── Ferramentas do Clipy para o histórico ────────────────────────────────
 function threadFiles(): string[] {
   try { return readdirSync(join(HOME, 'threads')).filter((f) => f.endsWith('.jsonl')).map((f) => f.slice(0, -6)); } catch { return []; }
 }
 
 export const memoryTools: Tool[] = [
+  {
+    name: 'memory_update',
+    description: [
+      'Change your memory notebook (MEMORY.md), one fact per call. action: append (text) · replace (old_text → text) · remove (old_text) · supersede (old_text → text; the old line is struck into memory/archive.md).',
+      'old_text must match exactly one line. until: YYYY-MM-DD for facts that stop being true (they disappear on that day). Write facts, not instructions to yourself. No secrets.',
+    ].join(' '),
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['append', 'replace', 'remove', 'supersede'] },
+        text: { type: 'string', description: 'The fact (max 1000 characters)' },
+        old_text: { type: 'string', description: 'Part of the existing line, matching exactly one line' },
+        until: { type: 'string', description: 'YYYY-MM-DD: the day it stops being true (optional)' },
+      },
+      required: ['action'],
+    },
+    run(a, ctx) {
+      const agent = findAgent(ctx.agentId)!;
+      try {
+        return updateMemory(agent, { action: a.action, text: a.text ? String(a.text) : undefined, oldText: a.old_text ? String(a.old_text) : undefined, until: a.until ? String(a.until) : undefined });
+      } catch (e) {
+        if (e instanceof MemoryConflict) throw new Error(`Not saved: ${e.message}`);
+        throw e;
+      }
+    },
+  },
   {
     name: 'clipy_search_history',
     centralOnly: true,

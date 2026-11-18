@@ -5,7 +5,8 @@ import { bus } from './bus.ts';
 import { engineName, startEngine, type EngineEvent, type EngineSession } from './engines/index.ts';
 import { db, dropItems, findAgent, findThread, getItem, putItem, readItems, readKeys, save } from './store.ts';
 import { firstSentence, id, now, truncate } from './util.ts';
-import { maybeSummarize, memoryPrompt } from './memory.ts';
+import { maybeSummarize, memoryPrompt, scheduleCapture } from './memory.ts';
+import { recallBlock, recentWork } from './recall.ts';
 
 interface Run {
   threadId: string;
@@ -114,7 +115,7 @@ export function addItem(threadId: string, item: DistOmit<Item>): Item {
 }
 
 // ── Prompt de sistema ────────────────────────────────────────────────────
-function systemPrompt(agent: Agent): string {
+function systemPrompt(agent: Agent, threadId = ''): string {
   const team = agent.teamId ? db.teams.find((t) => t.id === agent.teamId) : null;
   const mates = db.agents.filter((a) => a.id !== agent.id).map((a) => {
     const tm = a.teamId ? db.teams.find((t) => t.id === a.teamId)?.name : null;
@@ -147,6 +148,7 @@ function systemPrompt(agent: Agent): string {
       'Other agents’ permission requests reach you through clipy_request_permission and are decided by rules; you don’t need to answer them in chat.',
     ] : []),
     memoryPrompt(agent),
+    agent.memory === false ? '' : recentWork(agent, threadId),
     '',
     mates ? `The team:\n${mates}` : '',
     mates ? [
@@ -188,7 +190,7 @@ function ensureRun(thread: Thread): Run {
   run.engine = startEngine(agent.engine, {
     cwd: agent.cwd, model: agent.model, effort: agent.effort, approvals: agent.approvals,
     mcpServers: agent.mcpServers || [], web: agent.web !== false,
-    systemPrompt: systemPrompt(agent), resume: thread.engineSessionId,
+    systemPrompt: systemPrompt(agent, thread.id), resume: thread.engineSessionId,
     mcp: { url: `${mcpBase}/mcp`, token },
     env: readKeys(),
     emit: (e) => onEngine(run, e),
@@ -317,6 +319,7 @@ function onEngine(run: Run, e: EngineEvent) {
       }
       run.retried = false;
       maybeSummarize(tid);
+      scheduleCapture(tid);
       if (e.error && !ok) for (const h of hooks) { try { h.onFailure?.(tid, { agentId: run.agentId, error: e.error }); } catch (err) { console.error(err); } }
       const next = run.queue.shift();
       if (next) { unmarkQueued(tid, next.itemId); startTurn(run, next.text, next.files); }
@@ -402,7 +405,10 @@ export function send(agentId: string, text: string, o: SendOpts = {}): Thread {
   const run = ensureRun(thread);
   const busy = run.running;
   const item = addItem(thread.id, { kind: 'user', text, from: o.from, files: o.files?.length ? o.files : undefined, queued: busy || undefined });
-  const prompt = o.voice ? VOICE_HINT + text : text;
+  // lembrança automática: só para mensagens tuas (não de rotinas nem de outros agentes)
+  const mine = !o.from && (!thread.origin || thread.origin.kind === 'user');
+  const recalled = mine ? recallBlock(agent, thread.id, text) : '';
+  const prompt = (o.voice ? VOICE_HINT : '') + recalled + text;
   if (busy) {
     const entry = { text: prompt, files: o.files || [], itemId: item.id };
     if (o.interrupt) {

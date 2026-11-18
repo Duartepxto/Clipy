@@ -12,7 +12,7 @@ import { setPhoneDir, startPhone, stopPhone } from './phone.ts';
 import { startRoutines, stopRoutines } from './routines.ts';
 import { setMcpBase, shutdown, sweepArchive } from './runtime.ts';
 import { ensureCentral } from './seed.ts';
-import { ensureAllMemory } from './memory.ts';
+import { ensureAllMemory, sweepAllExpired } from './memory.ts';
 import { recoverAfterRestart } from './requests.ts';
 import { db, HOME, save } from './store.ts';
 
@@ -29,6 +29,10 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
   if (db.profile.onboarded) ensureCentral();
   // agentes de versões antigas ganham a pasta memory/ e o MEMORY.md
   ensureAllMemory();
+  // factos com prazo vencido saem do caderno para o arquivo (agora e de 6 em 6 horas)
+  sweepAllExpired();
+  const memorySweep = setInterval(sweepAllExpired, 6 * 3_600_000);
+  memorySweep.unref();
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url || '/', `http://${req.headers.host || host}`);
