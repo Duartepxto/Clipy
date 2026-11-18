@@ -11,6 +11,8 @@ export type EngineEvent =
   | { t: 'usage'; used: number; size: number; costUsd?: number }
   | { t: 'turn_end'; stop: string; costUsd?: number; estimated?: boolean; models?: ModelUsage[]; error?: string }
   | { t: 'error'; message: string; auth?: boolean }
+  /** estado do limite do plano (Claude: janela de 5 h, semanal…) */
+  | { t: 'rate_limit'; type: string; status: string; resetsAt?: number }
   | { t: 'exit' };
 
 export interface EngineOptions {

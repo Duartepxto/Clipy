@@ -220,6 +220,9 @@ button.kp-qr:hover { transform: scale(1.03); box-shadow: 0 10px 30px -10px #000a
 .kp-bar { height: 6px; border-radius: 3px; background: var(--c-surface-1); overflow: hidden; }
 .kp-bar i { display: block; height: 100%; border-radius: 3px; transition: width .4s cubic-bezier(.2,.8,.2,1); }
 .kp-use.kp-model { grid-template-columns: 70px 1fr auto; }
+.kp-plan { font: 500 12px var(--f-mono); color: var(--c-mint); }
+.kp-plan.allowed_warning { color: var(--c-amber); }
+.kp-plan.rejected { color: var(--c-red, #ff8a94); }
 /* barra semanal: usado vs limite */
 .kp-week { display: flex; flex-direction: column; gap: 8px; margin-bottom: 6px; }
 .kp-week-bar { height: 12px; border-radius: 6px; background: var(--c-surface-1); overflow: hidden; border: 1px solid var(--c-line); }

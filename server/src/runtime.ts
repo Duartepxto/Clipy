@@ -6,6 +6,7 @@ import { engineName, startEngine, type EngineEvent, type EngineSession } from '.
 import { db, dropItems, findAgent, findThread, getItem, putItem, readItems, readKeys, save } from './store.ts';
 import { firstSentence, id, now, truncate } from './util.ts';
 import { maybeSummarize, memoryPrompt, scheduleCapture } from './memory.ts';
+import { blockedUntil, classifyError, notePlanLimit, planLabel, planLimits } from './plan.ts';
 import { recallBlock, recentWork } from './recall.ts';
 
 interface Run {
@@ -24,6 +25,11 @@ interface Run {
   interrupted: boolean;
   /** parado com o botão Parar */
   stopping?: boolean;
+  /** em pausa até esta hora (limite do plano atingido): o que chegar fica na fila */
+  pausedUntil?: number;
+  /** último sinal de vida da engine (para dar por turnos presos) */
+  lastActivity: number;
+  stallWarned?: boolean;
   lastText: string;
   turnWaiters: ((text: string) => void)[];
   idleTimer: NodeJS.Timeout | null;
@@ -183,7 +189,7 @@ function ensureRun(thread: Thread): Run {
   tokens.set(token, { agentId: agent.id, threadId: thread.id });
   const run: Run = {
     threadId: thread.id, agentId: agent.id, token, running: false, turnStart: 0,
-    keys: new Map(), tools: new Map(), approvals: new Map(), queue: [], interrupted: false, lastText: '', turnWaiters: [], idleTimer: null, tokens: 0, held: false, lastPrompt: null, retried: false, evidence: newEvidence(),
+    keys: new Map(), tools: new Map(), approvals: new Map(), queue: [], interrupted: false, lastText: '', turnWaiters: [], idleTimer: null, tokens: 0, held: false, lastPrompt: null, retried: false, evidence: newEvidence(), lastActivity: 0,
     engine: null as unknown as EngineSession,
   };
   if (existing) { run.queue = existing.queue; run.turnWaiters = existing.turnWaiters; run.evidence = existing.evidence; }
@@ -201,6 +207,11 @@ function ensureRun(thread: Thread): Run {
 
 function onEngine(run: Run, e: EngineEvent) {
   const tid = run.threadId;
+  run.lastActivity = now();
+  if (run.stallWarned && e.t !== 'turn_end') {
+    run.stallWarned = false;
+    if (getLive(run.agentId).label === 'no activity…') getLive(run.agentId).label = null;
+  }
   switch (e.t) {
     case 'session': {
       const t = findThread(tid);
@@ -261,6 +272,10 @@ function onEngine(run: Run, e: EngineEvent) {
       refreshLive(run.agentId);
       break;
     }
+    case 'rate_limit': {
+      notePlanLimit(e.type, e.status, e.resetsAt);
+      break;
+    }
     case 'usage': {
       getLive(run.agentId).context = { used: e.used, size: e.size, costUsd: e.costUsd };
       run.tokens = e.used;
@@ -306,15 +321,29 @@ function onEngine(run: Run, e: EngineEvent) {
       const waiters = run.turnWaiters.splice(0);
       for (const w of waiters) w(e.error && !ok ? `Erro: ${e.error}` : run.lastText);
       refreshLive(run.agentId);
-      const transient = !!e.error && !ok && !/auth|login|credit|quota|permission|not installed|ENOENT/i.test(e.error);
+      const kind = e.error && !ok ? classifyError(e.error) : null;
       const wasInterrupted = run.interrupted;
       run.interrupted = false;
-      if (transient && !wasInterrupted && db.settings.autoRetry && !run.retried && run.lastPrompt) {
+      // limite do plano: a conversa fica em pausa até a janela reiniciar e depois continua sozinha
+      if (kind === 'limit' && !wasInterrupted && run.lastPrompt) {
+        const until = blockedUntil() || now() + 60_000;
+        const again = run.lastPrompt;
+        run.queue.unshift({ text: again.text, files: again.files });
+        pauseUntil(run, until);
+        const which = planLimits().find((l) => l.status === 'rejected')?.type;
+        addItem(tid, { kind: 'notice', tone: 'info', text: `Claude’s ${which ? planLabel(which) : 'usage'} limit is reached. This conversation picks up by itself at ${new Date(until + 30_000).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}; what you send meanwhile waits in the queue.` });
+        refreshLive(run.agentId);
+        drainHeld();
+        break;
+      }
+      // sobrecarga: espera mais; rede: repete logo; erros definitivos (sessão, modelo, chave): não repete
+      if (kind && kind !== 'fatal' && !wasInterrupted && db.settings.autoRetry && !run.retried && run.lastPrompt) {
         run.retried = true;
         const again = run.lastPrompt;
-        addItem(tid, { kind: 'notice', tone: 'info', text: 'Something failed. Trying again…' });
+        const wait = kind === 'overloaded' ? 30_000 : 3000;
+        addItem(tid, { kind: 'notice', tone: 'info', text: kind === 'overloaded' ? 'The service is busy. Trying again in 30 s…' : 'Something failed. Trying again…' });
         run.running = true;
-        setTimeout(() => startTurn(run, again.text, again.files), 3000);
+        setTimeout(() => startTurn(run, again.text, again.files), wait);
         break;
       }
       run.retried = false;
@@ -340,6 +369,17 @@ function onEngine(run: Run, e: EngineEvent) {
   }
 }
 
+/** Põe a conversa em pausa até `until` e retoma a fila sozinha nessa hora (com 30 s de folga). */
+function pauseUntil(run: Run, until: number) {
+  run.pausedUntil = until;
+  setTimeout(() => {
+    if (run.pausedUntil !== until) return;
+    run.pausedUntil = 0;
+    const next = run.queue.shift();
+    if (next && !run.running) { unmarkQueued(run.threadId, next.itemId); startTurn(run, next.text, next.files); }
+  }, Math.max(1000, until - now() + 30_000));
+}
+
 function scheduleIdle(run: Run) {
   if (run.idleTimer) clearTimeout(run.idleTimer);
   // processos parados libertam memória; a sessão retoma-se com --resume / session/load
@@ -354,12 +394,38 @@ function startTurn(run: Run, text: string, files: string[]) {
   run.held = false;
   run.lastPrompt = { text, files };
   run.turnStart = now();
+  run.lastActivity = now();
+  run.stallWarned = false;
   run.lastText = '';
   lastEnd.delete(run.agentId);
   const t = findThread(run.threadId);
   getLive(run.agentId).system = t?.origin?.kind === 'routine' ? 'routines' : 'engine';
   refreshLive(run.agentId);
   run.engine.send(text, files);
+}
+
+// ── Turnos presos ────────────────────────────────────────────────────────
+// Sem nenhum sinal da engine (nem texto, nem ferramenta) durante 10 min — e sem estar à
+// espera de ti — avisa na conversa; aos 45 min pára o turno e conta como falha (o Clipy é avisado).
+export const STALL_WARN_MS = 10 * 60_000, STALL_STOP_MS = 45 * 60_000;
+export function checkStalls(at = now()) {
+  for (const run of runs.values()) {
+    if (!run.running || run.held || run.approvals.size || !run.lastActivity) continue;
+    const quiet = at - run.lastActivity;
+    if (quiet >= STALL_STOP_MS) {
+      addItem(run.threadId, { kind: 'notice', tone: 'error', text: `No activity for ${Math.round(quiet / 60_000)} minutes: Clipy stopped this turn.` });
+      run.lastActivity = at;
+      run.stopping = true; // parado por nós: sem nova tentativa automática
+      run.engine.interrupt();
+      for (const h of hooks) { try { h.onFailure?.(run.threadId, { agentId: run.agentId, error: `The turn showed no activity for ${Math.round(quiet / 60_000)} minutes and was stopped (it may have been stuck on a command).` }); } catch (err) { console.error(err); } }
+    } else if (quiet >= STALL_WARN_MS && !run.stallWarned) {
+      run.stallWarned = true;
+      const a = findAgent(run.agentId);
+      addItem(run.threadId, { kind: 'notice', tone: 'info', text: `${a?.name || 'The agent'} has shown no activity for ${Math.round(quiet / 60_000)} minutes. It may be waiting on a long command — or stuck. You can stop it from the ⋯ menu; Clipy stops it by itself at ${STALL_STOP_MS / 60_000} minutes.` });
+      getLive(run.agentId).label = 'no activity…';
+      refreshLive(run.agentId);
+    }
+  }
 }
 
 const activeRuns = () => [...runs.values()].filter((r) => r.running && !r.held).length;
@@ -403,7 +469,7 @@ export function send(agentId: string, text: string, o: SendOpts = {}): Thread {
   let thread = o.threadId ? findThread(o.threadId) : undefined;
   if (!thread) thread = createThread(agentId, text, o.origin);
   const run = ensureRun(thread);
-  const busy = run.running;
+  const busy = run.running || (run.pausedUntil || 0) > now();
   const item = addItem(thread.id, { kind: 'user', text, from: o.from, files: o.files?.length ? o.files : undefined, queued: busy || undefined });
   // lembrança automática: só para mensagens tuas (não de rotinas nem de outros agentes)
   const mine = !o.from && (!thread.origin || thread.origin.kind === 'user');

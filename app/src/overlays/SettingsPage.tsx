@@ -384,6 +384,16 @@ function Uso() {
           ))}</div>
         )}
       </Sec>
+      {!!u?.plan.length && (
+        <Sec label="Claude plan · as Claude Code reports it">
+          <Rows>{u.plan.map((l) => (
+            <Row key={l.type} label={/five|5/.test(l.type) ? '5-hour window' : /seven|week/.test(l.type) ? 'Weekly window' : l.type.replace(/_/g, ' ')}
+              hint={l.resetsAt ? `resets ${fmtDay(l.resetsAt)}` : undefined}>
+              <span className={`kp-plan ${l.status}`}>{l.status === 'rejected' ? 'Limit reached' : l.status === 'allowed_warning' ? 'Close to the limit' : 'OK'}</span>
+            </Row>
+          ))}</Rows>
+        </Sec>
+      )}
       <div className="kp-stats">
         <div><b>{u?.totals.turns ?? 0}</b><span>replies · 7 d</span></div>
         <div><b>{fmtTok(u?.totals.tokens || 0)}</b><span>tokens</span></div>

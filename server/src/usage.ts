@@ -6,6 +6,7 @@
 import type { Item, ModelUsage, UsageReport } from '../../shared/types.ts';
 import { estimateCostUsd, modelFamily, weeklyTokens } from './pricing.ts';
 import { db, readItems } from './store.ts';
+import { planLimits } from './plan.ts';
 
 const DAY = 86_400_000;
 const WEEK = 7 * DAY;
@@ -64,5 +65,6 @@ export function usageReport(at = Date.now()): UsageReport {
     since, agents, models, totals,
     week: { start: open?.start ?? null, resetsAt: open?.end ?? null, tokens: open?.tokens || 0, costUsd: open?.costUsd || 0, limit, pct: Math.min(1, (open?.tokens || 0) / limit) },
     weeks: weeks.filter((w) => w !== open).reverse().slice(0, 8),
+    plan: planLimits(),
   };
 }

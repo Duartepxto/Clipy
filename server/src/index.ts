@@ -10,7 +10,7 @@ import { sendFile } from './files.ts';
 import { handleMcp } from './mcp.ts';
 import { setPhoneDir, startPhone, stopPhone } from './phone.ts';
 import { startRoutines, stopRoutines } from './routines.ts';
-import { setMcpBase, shutdown, sweepArchive } from './runtime.ts';
+import { checkStalls, setMcpBase, shutdown, sweepArchive } from './runtime.ts';
 import { ensureCentral } from './seed.ts';
 import { ensureAllMemory, sweepAllExpired } from './memory.ts';
 import { recoverAfterRestart } from './requests.ts';
@@ -33,6 +33,8 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
   sweepAllExpired();
   const memorySweep = setInterval(sweepAllExpired, 6 * 3_600_000);
   memorySweep.unref();
+  const stallTimer = setInterval(() => checkStalls(), 60_000);
+  stallTimer.unref();
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url || '/', `http://${req.headers.host || host}`);

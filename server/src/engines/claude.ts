@@ -165,6 +165,11 @@ export function startClaude(o: EngineOptions): EngineSession {
         }
         break;
       }
+      case 'rate_limit_event': {
+        const r = m.rate_limit_info || {};
+        if (r.rateLimitType && r.status) o.emit({ t: 'rate_limit', type: String(r.rateLimitType), status: String(r.status), resetsAt: Number(r.resetsAt) || undefined });
+        break;
+      }
       case 'result': {
         turnOpen = false;
         const u = m.usage || {};

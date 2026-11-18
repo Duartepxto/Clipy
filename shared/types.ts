@@ -126,6 +126,8 @@ export interface UsageReport {
   /** semanas anteriores, mais recente primeiro */
   weeks: { start: number; end: number; tokens: number; costUsd: number }[];
   totals: UsageTally;
+  /** o que o Claude Code diz das janelas do plano (5 h, semanal); vazio até ao primeiro turno */
+  plan: { type: string; status: string; resetsAt: number | null; updatedAt: number }[];
 }
 
 export type ToolCategory = 'read' | 'edit' | 'run' | 'search' | 'web' | 'agent' | 'show' | 'other';
@@ -340,4 +342,5 @@ export type ServerEvent =
   | { type: 'channel:removed'; id: string }
   | { type: 'handoff'; from: string; to: string; text?: string }
   | { type: 'engines'; engines: EngineInfo[] }
-  | { type: 'phone' };
+  | { type: 'phone' }
+  | { type: 'plan'; limits: { type: string; status: string; resetsAt: number | null; updatedAt: number }[] };
