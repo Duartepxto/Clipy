@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Agent } from '../../shared/types.ts';
@@ -28,6 +28,16 @@ test('baby-seat: escala o que não é reversível, local ou no âmbito', () => {
   assert.match(needsUser(max, { ...safe, inScope: false })!, /job/);
   // sem dizer nada conta como "não"
   assert.ok(needsUser(max, { action: 'x', why: 'y', impact: 'z' }));
+});
+
+test('baby-seat: dependências do projeto e pastas do utilizador passam; sistema e pastas privadas não', () => {
+  assert.equal(needsUser(max, { ...safe, action: 'Add zod as a dependency', command: 'npm install zod' }), null);
+  assert.equal(needsUser(max, { ...safe, action: 'Install requests in the venv', command: 'pip install requests' }), null);
+  assert.equal(needsUser(max, { ...safe, paths: [join(homedir(), 'Documents', 'report.md')] }), null);
+  assert.match(needsUser(max, { ...safe, paths: [join(homedir(), '.ssh', 'config')] })!, /outside/);
+  assert.match(needsUser(max, { ...safe, paths: ['C:\\Windows\\System32\\drivers\\etc\\hosts'] })!, /outside/);
+  assert.match(needsUser(max, { ...safe, command: 'npm install -g typescript' })!, /installs software/);
+  assert.match(needsUser(max, { ...safe, action: 'Update the GPU driver' })!, /drivers/);
 });
 
 test('baby-seat: fora da pasta ou de alto risco vai sempre para ti', () => {

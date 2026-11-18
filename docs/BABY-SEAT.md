@@ -26,14 +26,21 @@ O agente fica à espera da resposta: `APPROVED …` ou `NOT APPROVED …`.
 
 ## As regras do Clipy
 
+Vêm do desenho original em `~/Clipy/Clipy/BABY-SEAT.md` (agora feito em código, sem chat).
 Aprova **sozinho** só quando tudo isto é verdade:
 
 1. `reversible`, `local` e `in_scope` são `true` (omitido conta como `false`);
-2. todos os `paths` ficam dentro da pasta do agente;
+2. todos os `paths` ficam na pasta do agente ou noutra pasta tua — mas não nas privadas
+   (`.ssh`, `.aws`, `.config`, `AppData`, `.claude`, `.clipy`…) nem fora da tua pasta de utilizador;
 3. a ação, o impacto e o comando não batem em nada de alto risco:
-   apagar em massa (`rm -rf`, `format`…), apagar, publicar/push/deploy, enviar mensagens,
-   dinheiro, credenciais e chaves, definições de sistema/segurança, instalar software,
+   apagar em massa (`rm -rf`, `format`…), apagar, publicar/push/deploy/upload, enviar mensagens,
+   dinheiro, contas/credenciais/chaves, definições de sistema/segurança/registo,
+   drivers/BIOS/partições/reinstalar, instalar software no sistema (`winget`, `npm -g`…;
+   dependências do projeto como `npm install x` ou `pip install x` podem),
    produção ou outras pessoas.
+
+Uma resposta tua vale para o mesmo pedido até ao fim dessa conversa: o agente não te volta
+a perguntar o mesmo.
 
 Tudo o resto **escala para ti**: aparece um cartão na conversa do agente (e no telemóvel
 e na caixa de entrada) com o porquê, o impacto, as flags e a razão da escalada.
