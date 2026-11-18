@@ -75,12 +75,14 @@ export interface Thread {
   archived?: boolean;
   /** fixada no topo da lista de conversas */
   pinned?: boolean;
+  /** tamanho da conversa (caracteres) no último resumo automático para a memória */
+  summarizedChars?: number;
 }
 
 export type ItemStatus = 'running' | 'ok' | 'error';
 
 export type Item =
-  | { id: string; ts: number; kind: 'user'; text: string; from?: string; files?: string[] }
+  | { id: string; ts: number; kind: 'user'; text: string; from?: string; files?: string[]; /** enviada com o agente a trabalhar; ainda não processada */ queued?: boolean; /** tirada da fila antes de ser enviada */ cancelled?: boolean }
   | { id: string; ts: number; kind: 'text'; text: string; streaming?: boolean; from?: string }
   | { id: string; ts: number; kind: 'thinking'; text: string; streaming?: boolean }
   | {
@@ -96,7 +98,31 @@ export type Item =
   | { id: string; ts: number; kind: 'proposal'; proposalId: string }
   | { id: string; ts: number; kind: 'handoff'; toAgentId: string; fromAgentId: string; text: string; threadId?: string }
   | { id: string; ts: number; kind: 'notice'; text: string; tone: 'info' | 'error' | 'auth' }
-  | { id: string; ts: number; kind: 'turn'; durationMs: number; costUsd?: number; tokens?: number; stop?: string };
+  | {
+      id: string; ts: number; kind: 'turn'; durationMs: number; costUsd?: number; tokens?: number; stop?: string;
+      /** o custo é uma estimativa pelos preços da API (conta por subscrição devolve 0) */
+      estimated?: boolean;
+      /** tokens e custo por modelo neste turno (inclui subagentes) */
+      models?: ModelUsage[];
+    };
+
+/** Uso de um modelo num turno. */
+export interface ModelUsage { model: string; input: number; output: number; cacheRead: number; cacheWrite: number; costUsd: number }
+
+export interface UsageTally { turns: number; tokens: number; costUsd: number }
+/** GET /api/usage. `tokens` = input + output + escrita de cache (as leituras de cache não contam). */
+export interface UsageReport {
+  /** início da janela das contas por agente e por modelo (últimos 7 dias) */
+  since: number;
+  agents: Record<string, UsageTally & { estimated: boolean }>;
+  /** por família de modelo: opus, sonnet, haiku… */
+  models: Record<string, UsageTally & { input: number; output: number; cacheRead: number; cacheWrite: number }>;
+  /** semana de uso atual: começa às 00:00 UTC do dia da 1.ª mensagem e dura 7 dias (null = ainda não começou) */
+  week: { start: number | null; resetsAt: number | null; tokens: number; costUsd: number; limit: number; pct: number };
+  /** semanas anteriores, mais recente primeiro */
+  weeks: { start: number; end: number; tokens: number; costUsd: number }[];
+  totals: UsageTally;
+}
 
 export type ToolCategory = 'read' | 'edit' | 'run' | 'search' | 'web' | 'agent' | 'show' | 'other';
 
@@ -223,6 +249,12 @@ export interface Settings {
   sounds: boolean;
   notifications: boolean;
   reduceMotion: boolean;
+  // uso
+  /**
+   * Limite semanal de tokens para a barra "usado vs limite" (input + output + escrita de cache).
+   * O plano Claude não publica o valor: é uma estimativa a afinar.
+   */
+  weeklyTokenLimit: number;
   // ligações: que chaves existem (o valor nunca sai do servidor)
   keys: Record<string, boolean>;
 }

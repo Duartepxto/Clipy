@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { Agent, EngineId, Team } from '../../shared/types.ts';
 import { bus } from './bus.ts';
+import { ensureMemory } from './memory.ts';
 import { db, save } from './store.ts';
 import { id, now } from './util.ts';
 
@@ -22,6 +23,7 @@ export function newAgent(p: Partial<Agent> & { name: string }, engine: EngineId 
     instructions: p.instructions || '', approvals: p.approvals || 'ask', memory: p.memory ?? true, createdAt: now(), pos: null,
   };
   db.agents.push(a);
+  if (a.memory) ensureMemory(a);
   bus.emit({ type: 'agent', agent: a });
   return a;
 }

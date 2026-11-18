@@ -1,4 +1,4 @@
-import type { ApprovalLevel, Effort, McpServer, ToolCategory } from '../../../shared/types.ts';
+import type { ApprovalLevel, Effort, McpServer, ModelUsage, ToolCategory } from '../../../shared/types.ts';
 
 /** Eventos normalizados que qualquer engine emite durante uma conversa. */
 export type EngineEvent =
@@ -9,7 +9,7 @@ export type EngineEvent =
   | { t: 'tool_done'; toolId: string; ok: boolean; output?: string }
   | { t: 'permission'; reqId: string; tool: string; title: string; detail: string }
   | { t: 'usage'; used: number; size: number; costUsd?: number }
-  | { t: 'turn_end'; stop: string; costUsd?: number; error?: string }
+  | { t: 'turn_end'; stop: string; costUsd?: number; estimated?: boolean; models?: ModelUsage[]; error?: string }
   | { t: 'error'; message: string; auth?: boolean }
   | { t: 'exit' };
 
@@ -74,6 +74,16 @@ export function toolTitle(name: string, input: Record<string, unknown> | undefin
     case 'clipy_ask_agent': return `Asked ${s('agent')}`;
     case 'clipy_propose': return 'Proposed a team';
     case 'clipy_list_agents': return 'Looked at the team';
+    case 'clipy_ask_user': return `Asked you: ${s('question').slice(0, 60)}`;
+    case 'clipy_request_permission': return `Asked permission: ${s('action').slice(0, 60)}`;
+    case 'clipy_app_state': return 'Looked at the app setup';
+    case 'clipy_update_agent': return `Changed ${s('agent')}`;
+    case 'clipy_delete_agent': return `Asked to delete ${s('agent')}`;
+    case 'clipy_update_settings': return 'Changed settings';
+    case 'clipy_manage_team': return `${s('action') || 'Changed'} team ${s('team') || s('name')}`.trim();
+    case 'clipy_manage_routine': return `${s('action') || 'Changed'} routine ${s('title') || s('routine')}`.trim();
+    case 'clipy_search_history': return `Searched past conversations for “${s('query').slice(0, 40)}”`;
+    case 'clipy_read_thread': return 'Read a past conversation';
     default: return n;
   }
 }

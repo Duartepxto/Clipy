@@ -5,6 +5,7 @@ import { bus } from './bus.ts';
 import { engineName, startEngine, type EngineEvent, type EngineSession } from './engines/index.ts';
 import { db, dropItems, findAgent, findThread, getItem, putItem, readItems, readKeys, save } from './store.ts';
 import { firstSentence, id, now, truncate } from './util.ts';
+import { maybeSummarize, memoryPrompt } from './memory.ts';
 
 interface Run {
   threadId: string;
@@ -17,7 +18,11 @@ interface Run {
   keys: Map<string, string>;
   tools: Map<string, string>;
   approvals: Map<string, string>;
-  queue: { text: string; files: string[] }[];
+  queue: { text: string; files: string[]; itemId?: string }[];
+  /** turno parado de propósito por interruptAndSend: não repetir o prompt antigo */
+  interrupted: boolean;
+  /** parado com o botão Parar */
+  stopping?: boolean;
   lastText: string;
   turnWaiters: ((text: string) => void)[];
   idleTimer: NodeJS.Timeout | null;
@@ -110,7 +115,20 @@ function systemPrompt(agent: Agent): string {
     '- clipy_status: update the short label under you on the map (e.g. "testing · 48/118"). Use it on long jobs.',
     '- clipy_ask_agent: ask a teammate for work by name. Use it when the task clearly belongs to someone else.',
     '- clipy_list_agents: see the team.',
-    agent.central ? '- clipy_propose: you are Clipy, the central agent. When asked for a team or new agents, propose them with this tool (the user approves on a card). You also help figure out what went wrong with other agents.' : '',
+    '- clipy_ask_user: ask the user a question with options, when you really need a decision.',
+    '- clipy_request_permission: BEFORE anything sensitive (deleting, overwriting work, sending or publishing, installing, credentials, files outside your folder, anything hard to undo) ask with this tool and wait. Never ask for permission in chat or by messaging Clipy.',
+    ...(agent.central ? [
+      '',
+      'You are Clipy, the central agent. You run the team and the app itself:',
+      '- clipy_propose: when asked for a team or new agents, propose them (the user approves on a card).',
+      '- clipy_app_state: see every agent’s settings, the teams, routines and general settings.',
+      '- clipy_update_agent / clipy_delete_agent: change or delete agents. clipy_update_settings: change app settings (theme, defaults, limits…).',
+      '- clipy_manage_team / clipy_manage_routine: teams and scheduled routines.',
+      '  When the user asks you to change the app, do it with these tools instead of telling them where to click. Risky changes show them a card automatically.',
+      '- clipy_search_history / clipy_read_thread: search and read past conversations of every agent, to recall what was said or find out what went wrong.',
+      'Other agents’ permission requests reach you through clipy_request_permission and are decided by rules; you don’t need to answer them in chat.',
+    ] : []),
+    memoryPrompt(agent),
     '',
     mates ? `The team:\n${mates}` : '',
     agent.instructions ? `\nInstructions from ${user} for you:\n${agent.instructions}` : '',
@@ -136,7 +154,7 @@ function ensureRun(thread: Thread): Run {
   tokens.set(token, { agentId: agent.id, threadId: thread.id });
   const run: Run = {
     threadId: thread.id, agentId: agent.id, token, running: false, turnStart: 0,
-    keys: new Map(), tools: new Map(), approvals: new Map(), queue: [], lastText: '', turnWaiters: [], idleTimer: null, tokens: 0, held: false, lastPrompt: null, retried: false,
+    keys: new Map(), tools: new Map(), approvals: new Map(), queue: [], interrupted: false, lastText: '', turnWaiters: [], idleTimer: null, tokens: 0, held: false, lastPrompt: null, retried: false,
     engine: null as unknown as EngineSession,
   };
   if (existing) { run.queue = existing.queue; run.turnWaiters = existing.turnWaiters; }
@@ -223,6 +241,9 @@ function onEngine(run: Run, e: EngineEvent) {
       break;
     }
     case 'turn_end': {
+      // parado de propósito (Parar ou "enviar já"): a engine reporta-o como erro, mas não é
+      if (run.interrupted || run.stopping) e = { ...e, stop: 'interrupted', error: undefined };
+      run.stopping = false;
       for (const [, itemId] of run.approvals) {
         const it = getItem(tid, itemId);
         if (it?.kind === 'approval' && it.status === 'pending') emitItem(tid, { ...it, status: 'expired' });
@@ -233,12 +254,17 @@ function onEngine(run: Run, e: EngineEvent) {
         const it = getItem(tid, itemId);
         if (it?.kind === 'tool' && it.status === 'running') emitItem(tid, { ...it, status: e.error ? 'error' : 'ok' });
       }
+      // texto a meio (turno interrompido): fecha-o e grava-o como está, sem cursor a piscar
+      for (const [, itemId] of run.keys) {
+        const it = getItem(tid, itemId);
+        if ((it?.kind === 'text' || it?.kind === 'thinking') && it.streaming) emitItem(tid, { ...it, streaming: false });
+      }
       run.keys.clear(); run.tools.clear();
       if (e.error && !/interrupt|cancel/i.test(e.stop)) {
         const known = readItems(tid).some((i) => i.kind === 'notice' && i.ts > run.turnStart);
         if (!known) addItem(tid, { kind: 'notice', tone: 'error', text: truncate(e.error, 600) });
       }
-      addItem(tid, { kind: 'turn', durationMs: now() - run.turnStart, costUsd: e.costUsd, tokens: run.tokens || undefined, stop: e.stop });
+      addItem(tid, { kind: 'turn', durationMs: now() - run.turnStart, costUsd: e.costUsd, tokens: run.tokens || undefined, stop: e.stop, estimated: e.estimated || undefined, models: e.models?.length ? e.models : undefined });
       run.tokens = 0;
       run.running = false;
       const ok = !e.error || /interrupt|cancel/i.test(e.stop);
@@ -247,7 +273,9 @@ function onEngine(run: Run, e: EngineEvent) {
       for (const w of waiters) w(e.error && !ok ? `Erro: ${e.error}` : run.lastText);
       refreshLive(run.agentId);
       const transient = !!e.error && !ok && !/auth|login|credit|quota|permission|not installed|ENOENT/i.test(e.error);
-      if (transient && db.settings.autoRetry && !run.retried && run.lastPrompt) {
+      const wasInterrupted = run.interrupted;
+      run.interrupted = false;
+      if (transient && !wasInterrupted && db.settings.autoRetry && !run.retried && run.lastPrompt) {
         run.retried = true;
         const again = run.lastPrompt;
         addItem(tid, { kind: 'notice', tone: 'info', text: 'Something failed. Trying again…' });
@@ -256,8 +284,9 @@ function onEngine(run: Run, e: EngineEvent) {
         break;
       }
       run.retried = false;
+      maybeSummarize(tid);
       const next = run.queue.shift();
-      if (next) startTurn(run, next.text, next.files);
+      if (next) { unmarkQueued(tid, next.itemId); startTurn(run, next.text, next.files); }
       else scheduleIdle(run);
       drainHeld();
       break;
@@ -312,7 +341,13 @@ export function sweepArchive() {
   if (n) save();
 }
 
-export interface SendOpts { threadId?: string | null; files?: string[]; from?: string; origin?: Thread['origin']; voice?: boolean }
+export interface SendOpts { threadId?: string | null; files?: string[]; from?: string; origin?: Thread['origin']; voice?: boolean; interrupt?: boolean }
+
+function unmarkQueued(threadId: string, itemId?: string) {
+  if (!itemId) return;
+  const it = getItem(threadId, itemId);
+  if (it?.kind === 'user' && it.queued) emitItem(threadId, { ...it, queued: false });
+}
 
 /** Numa chamada de voz o agente responde como quem fala: curto, sem formatação. A transcrição guarda só o que foi dito. */
 const VOICE_HINT = [
@@ -326,11 +361,18 @@ export function send(agentId: string, text: string, o: SendOpts = {}): Thread {
   if (!agent) throw new Error('unknown agent');
   let thread = o.threadId ? findThread(o.threadId) : undefined;
   if (!thread) thread = createThread(agentId, text, o.origin);
-  addItem(thread.id, { kind: 'user', text, from: o.from, files: o.files?.length ? o.files : undefined });
   const run = ensureRun(thread);
+  const busy = run.running;
+  const item = addItem(thread.id, { kind: 'user', text, from: o.from, files: o.files?.length ? o.files : undefined, queued: busy || undefined });
   const prompt = o.voice ? VOICE_HINT + text : text;
-  if (run.running) run.queue.push({ text: prompt, files: o.files || [] });
-  else if (activeRuns() >= db.settings.parallelThreads) {
+  if (busy) {
+    const entry = { text: prompt, files: o.files || [], itemId: item.id };
+    if (o.interrupt) {
+      // à frente da fila; ao parar o turno, o turn_end arranca-a de imediato
+      run.queue.unshift(entry);
+      if (!run.held) { run.interrupted = true; run.engine.interrupt(); }
+    } else run.queue.push(entry);
+  } else if (activeRuns() >= db.settings.parallelThreads) {
     // vaga cheia: espera a sua vez (e o agente já aparece a trabalhar)
     run.running = true;
     run.held = true;
@@ -354,17 +396,51 @@ export function waitTurn(threadId: string, timeoutMs = 20 * 60_000): Promise<str
 export function stop(threadId: string) {
   const run = runs.get(threadId);
   if (!run) return;
+  for (const q of run.queue) unmarkQueued(threadId, q.itemId);
   run.queue = [];
+  if (run.running) run.stopping = true;
   run.engine.interrupt();
+}
+
+/** "Interromper + adicionar": pára o turno atual e arranca já um turno com esta mensagem. Se não houver turno em curso, é um envio normal. */
+export function interruptAndSend(threadId: string, text: string, files: string[] = []): Thread {
+  const thread = findThread(threadId);
+  if (!thread) throw new Error('unknown thread');
+  return send(thread.agentId, text, { threadId, files, interrupt: true });
+}
+
+/**
+ * Uma mensagem que já está na fila passa à frente e o turno atual pára:
+ * o turn_end do turno interrompido arranca-a de imediato.
+ */
+export function sendQueuedNow(threadId: string, itemId: string): boolean {
+  const run = runs.get(threadId);
+  const i = run ? run.queue.findIndex((q) => q.itemId === itemId) : -1;
+  if (!run || i < 0) return false;
+  const [entry] = run.queue.splice(i, 1);
+  run.queue.unshift(entry);
+  if (run.running && !run.held) { run.interrupted = true; run.engine.interrupt(); }
+  return true;
+}
+
+/** Tira uma mensagem da fila (não chega a ser enviada; fica na conversa marcada como cancelada). */
+export function cancelQueued(threadId: string, itemId: string): boolean {
+  const run = runs.get(threadId);
+  const i = run ? run.queue.findIndex((q) => q.itemId === itemId) : -1;
+  if (!run || i < 0) return false;
+  run.queue.splice(i, 1);
+  const it = getItem(threadId, itemId);
+  if (it?.kind === 'user') emitItem(threadId, { ...it, queued: false, cancelled: true });
+  return true;
 }
 
 const customAsk = new Map<string, (ok: boolean) => void>();
 
 /** Pede-te uma aprovação por iniciativa do Clipy (não da engine); resolve com a tua decisão. */
-export function askUser(threadId: string, title: string, detail: string): Promise<boolean> {
+export function askUser(threadId: string, title: string, detail: string, tool = 'clipy_ask_agent'): Promise<boolean> {
   const run = runs.get(threadId);
   const reqId = id('ask_');
-  const item = addItem(threadId, { kind: 'approval', reqId, tool: 'clipy_ask_agent', title, detail, status: 'pending' });
+  const item = addItem(threadId, { kind: 'approval', reqId, tool, title, detail, status: 'pending' });
   if (run) { run.approvals.set(reqId, item.id); refreshLive(run.agentId); }
   return new Promise((ok) => customAsk.set(reqId, ok));
 }
@@ -408,8 +484,9 @@ export function answer(threadId: string, itemId: string, decision: 'allow' | 'de
   const item = getItem(threadId, itemId);
   if (!item || item.kind !== 'approval' || item.status !== 'pending') return;
   emitItem(threadId, { ...item, status: decision === 'deny' ? 'denied' : 'allowed', always: decision === 'always' });
-  // "sempre": guarda a ferramenta na lista do agente (revogável na ficha de aprovações)
-  if (decision === 'always' && run) {
+  // "sempre": guarda a ferramenta na lista do agente (revogável na ficha de aprovações).
+  // Os pedidos do próprio Clipy (permissões, gestão da app) decidem-se um a um.
+  if (decision === 'always' && run && !item.tool.startsWith('clipy_')) {
     const a = findAgent(run.agentId);
     if (a && !(a.alwaysAllow || []).includes(item.tool)) { a.alwaysAllow = [...(a.alwaysAllow || []), item.tool]; save(); bus.emit({ type: 'agent', agent: a }); }
   }

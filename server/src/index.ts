@@ -12,6 +12,7 @@ import { setPhoneDir, startPhone, stopPhone } from './phone.ts';
 import { startRoutines, stopRoutines } from './routines.ts';
 import { setMcpBase, shutdown, sweepArchive } from './runtime.ts';
 import { ensureCentral } from './seed.ts';
+import { ensureAllMemory } from './memory.ts';
 import { db, HOME, save } from './store.ts';
 
 import { setCapturer, type Capturer } from './screen.ts';
@@ -25,6 +26,8 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
   const appDir = o.appDir && existsSync(o.appDir) ? o.appDir : null;
   if (o.captureScreen) setCapturer(o.captureScreen);
   if (db.profile.onboarded) ensureCentral();
+  // agentes de versões antigas ganham a pasta memory/ e o MEMORY.md
+  ensureAllMemory();
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url || '/', `http://${req.headers.host || host}`);

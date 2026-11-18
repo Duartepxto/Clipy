@@ -23,6 +23,8 @@ interface State {
 export const DEFAULT_SETTINGS: Omit<Settings, 'keys'> = {
   aboutMe: '', defaultEngine: 'claude', defaultEffort: 'medium', parallelThreads: 4, autoRetry: true, archiveAfterDays: 0, launchAtLogin: false, phoneAccess: false, phoneScreen: false,
   theme: 'brasa', font: 'geist', fontSize: 14, toolSteps: 'collapsed', sendKey: 'enter', sounds: true, notifications: true, reduceMotion: false,
+  // ponto de partida para o Claude Pro (o limite real não é público): afina nas definições
+  weeklyTokenLimit: 5_000_000,
 };
 
 const STATE_FILE = join(HOME, 'state.json');

@@ -1,5 +1,7 @@
 /* Clipy no telemóvel. Segue o protótipo "Solar Chat v2" com os tokens e temas do Clipy. */
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+/* topo seguro: no iPhone/PWA vem do env(); na app Android o shell põe a altura da barra de estado em --sat */
+:root { --sat: env(safe-area-inset-top, 0px); }
 html, body, #root { height: 100%; }
 body { background: var(--c-night); color: var(--c-text); font: 14.5px/1.45 var(--f-sans); -webkit-font-smoothing: antialiased; overflow: hidden; overscroll-behavior: none; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: left; }
@@ -27,7 +29,7 @@ p { text-wrap: pretty; }
 /* num ecrã grande (testes no computador) mostra uma moldura de telemóvel */
 .stage { position: fixed; left: 0; right: 0; top: 0; height: var(--vvh, 100%); display: flex; align-items: stretch; justify-content: center; background: radial-gradient(ellipse at 50% 0%, var(--c-night-hi, #16140f), #0b0a08 70%); }
 .phone { position: relative; width: 100%; max-width: 480px; height: 100%; background: var(--c-night); overflow: hidden; display: flex; flex-direction: column;
-  padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+  padding-top: var(--sat); padding-bottom: env(safe-area-inset-bottom); }
 @media (min-width: 560px) and (min-height: 760px) { .stage { align-items: center; } .phone { height: min(880px, 96dvh); border-radius: 34px; box-shadow: 0 0 0 1px var(--c-line-strong), 0 50px 90px -20px #000; } }
 
 .banner { flex: none; text-align: center; font: 500 12px var(--f-sans); padding: 6px; background: color-mix(in srgb, var(--c-amber) 14%, transparent); color: var(--c-amber); animation: pop .25s; }
@@ -66,7 +68,7 @@ p { text-wrap: pretty; }
 .empty { padding: 28px 18px; font-size: 14px; color: var(--c-text-4); }
 
 /* ecrãs inteiros */
-.screen { position: absolute; inset: 0; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); display: flex; flex-direction: column; background: var(--c-night); animation: slide .22s; }
+.screen { position: absolute; inset: 0; padding-top: var(--sat); padding-bottom: env(safe-area-inset-bottom); display: flex; flex-direction: column; background: var(--c-night); animation: slide .22s; }
 .bar { flex: none; height: 56px; display: flex; align-items: center; gap: 6px; padding: 0 10px 0 4px; border-bottom: 1px solid var(--c-surface-2); background: var(--c-night); }
 .bar b { font: 600 16px var(--f-sans); }
 .back { width: 40px; height: 40px; display: grid; place-items: center; color: var(--c-sky, #7db4ff); flex: none; border-radius: 12px; }
@@ -148,7 +150,7 @@ p { text-wrap: pretty; }
 .art-ic { width: 40px; height: 40px; border-radius: 11px; background: var(--c-surface-2); display: grid; place-items: center; color: var(--c-amber); flex: none; }
 .art-t { flex: 1; min-width: 0; display: flex; flex-direction: column; } .art-t small { font-size: 11px; color: var(--c-text-3); } .art-t b { font-size: 14px; } .art-t span { font: 400 11px var(--f-mono); color: var(--c-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .art-note { font: 400 11px var(--f-mono); color: var(--c-text-4); }
-.sheet { position: absolute; inset: 0; z-index: 30; background: var(--c-night); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); animation: pop .22s; }
+.sheet { position: absolute; inset: 0; z-index: 30; background: var(--c-night); display: flex; flex-direction: column; padding-top: var(--sat); animation: pop .22s; }
 .sheet.low { background: rgba(0,0,0,.55); justify-content: flex-end; }
 .viewer { flex: 1; min-height: 0; display: grid; } .viewer iframe { width: 100%; height: 100%; border: 0; background: #fff; } .viewer img { max-width: 100%; max-height: 100%; margin: auto; object-fit: contain; }
 .threads { background: var(--c-panel); border-radius: 22px 22px 0 0; padding: 14px 12px calc(18px + env(safe-area-inset-bottom)); max-height: 70%; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--c-line-strong); }
@@ -190,7 +192,7 @@ button:not(:disabled):active, .btn:not(:disabled):active, a.btn:active { filter:
 
 /* ── chamada de voz ── */
 [hidden] { display: none !important; }
-.call-screen { position: absolute; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; padding: calc(env(safe-area-inset-top, 0px) + 14px) 22px calc(env(safe-area-inset-bottom, 0px) + 22px); gap: 6px; background: radial-gradient(120% 60% at 50% 26%, color-mix(in srgb, var(--c) 18%, var(--c-night)), var(--c-night) 70%); animation: callin .35s cubic-bezier(.2,.8,.2,1) both; }
+.call-screen { position: absolute; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; padding: calc(var(--sat) + 14px) 22px calc(env(safe-area-inset-bottom, 0px) + 22px); gap: 6px; background: radial-gradient(120% 60% at 50% 26%, color-mix(in srgb, var(--c) 18%, var(--c-night)), var(--c-night) 70%); animation: callin .35s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes callin { from { opacity: 0; transform: translateY(24px) scale(.98); } }
 .call-top { width: 100%; display: flex; justify-content: space-between; align-items: center; font: 500 13px var(--f-mono); color: var(--c-text-3); font-variant-numeric: tabular-nums; }
 .call-top button { padding: 8px 14px; border-radius: 99px; border: 1px solid var(--c-line-strong); color: var(--c-text-2); font: 500 13px var(--f-sans); }
@@ -214,7 +216,7 @@ button:not(:disabled):active, .btn:not(:disabled):active, a.btn:active { filter:
 .call-btn { width: 88px; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 15px 0 11px; border-radius: 24px; border: 1px solid var(--c-line); background: var(--c-surface-1); font-size: 12.5px; color: var(--c-text-2); }
 .call-btn:disabled { opacity: .35; } .call-btn.on { background: var(--c-surface-3); color: var(--c-text); }
 .call-btn.end { background: #e5484d; border-color: transparent; color: #fff; } .call-btn.end svg { transform: rotate(135deg); }
-.call-pill { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 12px; right: 12px; z-index: 55; display: flex; gap: 6px; padding: 5px 5px 5px 14px; border-radius: 99px; background: color-mix(in srgb, var(--c-mint) 16%, var(--c-surface-2)); border: 1px solid color-mix(in srgb, var(--c-mint) 35%, transparent); box-shadow: 0 10px 30px #0008; animation: callin .3s ease-out both; }
+.call-pill { position: absolute; top: calc(var(--sat) + 8px); left: 12px; right: 12px; z-index: 55; display: flex; gap: 6px; padding: 5px 5px 5px 14px; border-radius: 99px; background: color-mix(in srgb, var(--c-mint) 16%, var(--c-surface-2)); border: 1px solid color-mix(in srgb, var(--c-mint) 35%, transparent); box-shadow: 0 10px 30px #0008; animation: callin .3s ease-out both; }
 .call-pill-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; text-align: left; font-size: 14px; }
 .call-pill-main i { width: 8px; height: 8px; border-radius: 50%; background: var(--c-mint); box-shadow: 0 0 10px var(--c-mint); animation: blink 1.6s ease-in-out infinite; flex: none; }
 .call-pill-main span { font: 400 12px var(--f-mono); color: var(--c-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -278,7 +280,7 @@ button:not(:disabled):active, .btn:not(:disabled):active, a.btn:active { filter:
 /* ── Início ao estilo Revolut: número grande, ações redondas, cartões agrupados, separadores em baixo ── */
 .home { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative;
   background: radial-gradient(120% 60% at 50% -10%, color-mix(in srgb, var(--c-amber) 22%, transparent), transparent 60%), var(--c-night); }
-.home-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: calc(env(safe-area-inset-top) + 10px) 16px 110px; }
+.home-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: calc(var(--sat) + 10px) 16px 110px; }
 .h-top { display: flex; align-items: center; gap: 10px; }
 .h-avatar { width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center; font: 700 16px var(--f-display); color: #1c1203; background: linear-gradient(135deg, #ffd59a, var(--c-amber)); box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--c-amber) 70%, transparent); text-align: center; }
 .h-search { flex: 1; min-width: 0; height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 99px; background: color-mix(in srgb, var(--c-text) 8%, transparent); color: var(--c-text-3); backdrop-filter: blur(10px); }

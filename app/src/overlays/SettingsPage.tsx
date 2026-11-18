@@ -1,7 +1,7 @@
 // As definições (como o "You" do Orbit): à volta do Clipy, cada uma abre na coluna
 // com o mesmo kit dos painéis dos agentes. Nada abre por cima do mapa.
 import { useEffect, useRef, useState } from 'react';
-import type { PhoneAccess, Routine, Settings, ThemeId } from '../../../shared/types.ts';
+import type { PhoneAccess, Routine, Settings, ThemeId, UsageReport } from '../../../shared/types.ts';
 import { desktop, isDesktop, isMac, openExternal, openPath } from '../bridge.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
@@ -344,27 +344,69 @@ function Agentes() {
 }
 
 // ── Uso ──
+const fmtTok = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : `${Math.round(n / 1000)}k`);
+const fmtUsd = (n: number) => `$${n < 10 ? n.toFixed(2) : Math.round(n)}`;
+const fmtDay = (ts: number) => new Date(ts).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const LIMIT_PRESETS = [2_000_000, 5_000_000, 10_000_000, 20_000_000];
+
 function Uso() {
   const agents = useStore((s) => s.agents);
-  const [u, setU] = useState<Record<string, { turns: number; tokens: number; costUsd: number }> | null>(null);
-  useEffect(() => { void api<typeof u>('GET', '/api/usage').then(setU); }, []);
-  const rows = agents.map((a) => ({ a, ...(u?.[a.id] || { turns: 0, tokens: 0, costUsd: 0 }) })).sort((x, y) => y.tokens - x.tokens || y.turns - x.turns);
-  const tot = rows.reduce((t, r) => ({ turns: t.turns + r.turns, tokens: t.tokens + r.tokens, cost: t.cost + r.costUsd }), { turns: 0, tokens: 0, cost: 0 });
-  const max = Math.max(1, ...rows.map((r) => r.tokens || r.turns * 1000));
+  const s = useStore((s) => s.settings);
+  const [u, setU] = useState<UsageReport | null>(null);
+  useEffect(() => { void api<UsageReport>('GET', '/api/usage').then(setU); }, [s.weeklyTokenLimit]);
+  const rows = agents.map((a) => ({ a, ...(u?.agents[a.id] || { turns: 0, tokens: 0, costUsd: 0, estimated: false }) })).filter((r) => r.turns).sort((x, y) => y.tokens - x.tokens);
+  const models = Object.entries(u?.models || {}).sort((x, y) => y[1].costUsd - x[1].costUsd);
+  const max = Math.max(1, ...rows.map((r) => r.tokens));
+  const w = u?.week;
+  const pct = Math.round((w?.pct || 0) * 100);
+  const tone = pct >= 90 ? 'var(--c-red, #ff8a94)' : pct >= 70 ? 'var(--c-amber)' : 'var(--c-mint)';
+  const estimated = rows.some((r) => r.estimated);
   return (
-    <P icon="gauge" kicker="Usage · 7 days" title={tot.cost ? `$${tot.cost.toFixed(2)}` : `${Math.round(tot.tokens / 1000)}k tokens`} desc="As the engines report it. Subscriptions show tokens, not cost.">
+    <P icon="gauge" kicker="Usage" title={w?.start ? `${pct}% of this week` : 'No usage this week'}
+      desc={`Read from the conversations. ${estimated ? 'Costs are estimated from API prices (a subscription doesn’t bill per token).' : ''}`}>
+      <Sec label="This week" aside={w?.resetsAt ? <span className="kp-mono">resets {fmtDay(w.resetsAt)}</span> : undefined}>
+        <div className="kp-week">
+          <div className="kp-week-bar" role="meter" aria-valuemin={0} aria-valuemax={w?.limit || 1} aria-valuenow={w?.tokens || 0} aria-label="Tokens used this week">
+            <i style={{ width: `${Math.max(pct ? 1.5 : 0, pct)}%`, background: tone }} />
+          </div>
+          <div className="kp-week-legend"><b>{fmtTok(w?.tokens || 0)}</b><span> of {fmtTok(w?.limit || s.weeklyTokenLimit)} tokens</span><em>{w?.costUsd ? `≈ ${fmtUsd(w.costUsd)}` : ''}</em></div>
+        </div>
+        <Row label="Weekly limit" hint="Claude doesn’t publish the plan limit in tokens. Pick a number and adjust it when you hit the real limit.">
+          <Pills value={String(s.weeklyTokenLimit)} options={[...new Set([...LIMIT_PRESETS, s.weeklyTokenLimit])].sort((a, b) => a - b).map((n) => ({ id: String(n), label: fmtTok(n) }))} onChange={(v) => void patch({ weeklyTokenLimit: Number(v) })} />
+        </Row>
+        {!!u?.weeks.length && (
+          <div className="kp-weeks" aria-label="Previous weeks">{u.weeks.slice(0, 6).reverse().map((x) => (
+            <div key={x.start} title={`${fmtDay(x.start)} → ${fmtTok(x.tokens)} · ${fmtUsd(x.costUsd)}`}>
+              <span><i style={{ height: `${Math.min(100, (x.tokens / Math.max(1, s.weeklyTokenLimit)) * 100)}%` }} /></span>
+              <em>{new Date(x.start).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</em>
+            </div>
+          ))}</div>
+        )}
+      </Sec>
       <div className="kp-stats">
-        <div><b>{tot.turns}</b><span>replies</span></div>
-        <div><b>{Math.round(tot.tokens / 1000)}k</b><span>tokens</span></div>
-        <div><b>{tot.cost ? `$${tot.cost.toFixed(2)}` : '—'}</b><span>cost</span></div>
+        <div><b>{u?.totals.turns ?? 0}</b><span>replies · 7 d</span></div>
+        <div><b>{fmtTok(u?.totals.tokens || 0)}</b><span>tokens</span></div>
+        <div><b>{u?.totals.costUsd ? fmtUsd(u.totals.costUsd) : '—'}</b><span>{estimated ? 'est. cost' : 'cost'}</span></div>
       </div>
-      <Sec label="By agent">
-        <div className="kp-list">{rows.map(({ a, turns, tokens }) => (
+      {!!models.length && (
+        <Sec label="By model · 7 days">
+          <div className="kp-list">{models.map(([m, x]) => (
+            <div key={m} className="kp-use kp-model">
+              <b>{m}</b>
+              <em className="kp-mono">{fmtTok(x.input)} in · {fmtTok(x.output)} out · {fmtTok(x.cacheRead)} cache</em>
+              <b className="kp-mono">{fmtUsd(x.costUsd)}</b>
+            </div>
+          ))}</div>
+        </Sec>
+      )}
+      <Sec label="By agent · 7 days">
+        {!rows.length && <Empty icon="gauge">No replies in the last 7 days.</Empty>}
+        <div className="kp-list">{rows.map(({ a, turns, tokens, costUsd }) => (
           <div key={a.id} className="kp-use">
             <Face shape={a.shape} color={a.color} size={28} paused />
             <b>{a.name}</b>
-            <span className="kp-bar"><i style={{ width: `${((tokens || turns * 1000) / max) * 100}%`, background: a.color }} /></span>
-            <em className="kp-mono">{turns} · {Math.round(tokens / 1000)}k</em>
+            <span className="kp-bar"><i style={{ width: `${(tokens / max) * 100}%`, background: a.color }} /></span>
+            <em className="kp-mono">{turns} · {fmtTok(tokens)} · {fmtUsd(costUsd)}</em>
           </div>
         ))}</div>
       </Sec>

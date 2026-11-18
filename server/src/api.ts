@@ -12,21 +12,20 @@ import * as android from './android.ts';
 import { createPairing, phoneAccess, phoneDir, startPhone, stopPhone } from './phone.ts';
 import { removeDevice } from './devices.ts';
 import { rescheduled, runRoutine } from './routines.ts';
-import { allLive, answer, answerQuestion, deleteThread, pendingItems, resetAgent, send, stop } from './runtime.ts';
+import { allLive, answer, answerQuestion, cancelQueued, deleteThread, interruptAndSend, pendingItems, resetAgent, send, sendQueuedNow, stop } from './runtime.ts';
 import { ensureCentral, newAgent, newTeam, seedStarter } from './seed.ts';
 import { db, DEFAULT_SETTINGS, findAgent, findTeam, findThread, HOME, logActivity, readActivity, readItems, readKeys, save, writeKeys } from './store.ts';
 import { HttpError, id, now, writeAtomic } from './util.ts';
 import { transcribe } from './voice.ts';
+import { usageReport } from './usage.ts';
+import { ensureMemory, memoryIndex } from './memory.ts';
+import { AGENT_KEYS, applyAgentPatch, createRoutine, createTeam, deleteAgent, deleteRoutine, deleteTeam, KEY_NAMES, patchSettings, pick, publicSettings, updateRoutine, updateTeam } from './actions.ts';
 import QRCode from 'qrcode';
 import { ANDROID_PAGE } from '../../shared/links.ts';
 
 export const VERSION = '0.6.0';
 
-const KEY_NAMES = ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY', 'GEMINI_API_KEY', 'GROQ_API_KEY'];
-export function publicSettings(): Settings {
-  const k = readKeys();
-  return { ...db.settings, keys: Object.fromEntries(KEY_NAMES.map((n) => [n, !!k[n]])) };
-}
+export { publicSettings };
 
 export async function snapshot(): Promise<Snapshot> {
   return {
@@ -50,11 +49,6 @@ function json(res: ServerResponse, data: unknown, status = 200): void {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(data));
 }
 
-const pick = <T extends object>(src: any, keys: (keyof T)[]): Partial<T> =>
-  Object.fromEntries(keys.filter((k) => src[k] !== undefined).map((k) => [k, src[k]])) as Partial<T>;
-
-const AGENT_KEYS: (keyof Agent)[] = ['askPeers', 'alwaysAllow', 'name', 'role', 'tagline', 'shape', 'color', 'teamId', 'engine', 'model', 'effort', 'cwd', 'instructions', 'approvals', 'voice', 'speak', 'web', 'mcpServers', 'memory', 'pos'];
-const RESET_KEYS = new Set(['engine', 'model', 'effort', 'cwd', 'approvals', 'instructions', 'name', 'role', 'tagline', 'teamId', 'web', 'mcpServers']);
 
 function needAgent(idv: string) { const a = findAgent(idv); if (!a) throw new HttpError(404, 'agent not found'); return a; }
 
@@ -94,18 +88,7 @@ on('PATCH', '/api/profile', async (req, res) => {
 
 // ── Definições ──
 on('PATCH', '/api/settings', async (req, res) => {
-  const b = await body(req);
-  const changed: string[] = [];
-  for (const k of Object.keys(DEFAULT_SETTINGS) as (keyof typeof DEFAULT_SETTINGS)[]) {
-    if (k === 'phoneAccess' || b[k] === undefined || typeof b[k] !== typeof DEFAULT_SETTINGS[k]) continue;
-    (db.settings as Record<string, unknown>)[k] = b[k];
-    changed.push(k);
-  }
-  db.settings.parallelThreads = Math.max(1, Math.min(12, Math.round(db.settings.parallelThreads)));
-  db.settings.fontSize = Math.max(12, Math.min(18, Math.round(db.settings.fontSize)));
-  save();
-  if (changed.length) logActivity({ kind: 'settings', text: `Settings changed: ${changed.join(', ')}` });
-  bus.emit({ type: 'settings', settings: publicSettings() });
+  patchSettings(await body(req));
   json(res, publicSettings());
 });
 on('PUT', '/api/settings/keys', async (req, res) => {
@@ -119,18 +102,8 @@ on('PUT', '/api/settings/keys', async (req, res) => {
   json(res, publicSettings());
 });
 on('GET', '/api/activity', (_q, res) => json(res, readActivity()));
-on('GET', '/api/usage', (_q, res) => {
-  const from = Date.now() - 7 * 86_400_000;
-  const per: Record<string, { turns: number; tokens: number; costUsd: number }> = {};
-  for (const t of db.threads.filter((x) => x.updatedAt >= from)) {
-    for (const it of readItems(t.id)) {
-      if (it.kind !== 'turn' || it.ts < from) continue;
-      const p = (per[t.agentId] ||= { turns: 0, tokens: 0, costUsd: 0 });
-      p.turns++; p.tokens += it.tokens || 0; p.costUsd += it.costUsd || 0;
-    }
-  }
-  json(res, per);
-});
+// uso por agente e por modelo (7 dias), semana atual vs limite e semanas anteriores
+on('GET', '/api/usage', (_q, res) => json(res, usageReport()));
 on('POST', '/api/backup', (_q, res) => {
   const dir = join(homedir(), 'Downloads');
   mkdirSync(dir, { recursive: true });
@@ -199,28 +172,9 @@ on('POST', '/api/agents', async (req, res) => {
 on('PATCH', '/api/agents/:id', async (req, res, [aid]) => {
   const a = needAgent(aid);
   const b = await body(req);
-  const patch = pick<Agent>(b, AGENT_KEYS);
-  if (patch.cwd) {
-    if (!isAbsolute(patch.cwd)) throw new HttpError(400, 'the folder must be an absolute path');
-    mkdirSync(patch.cwd, { recursive: true });
-  }
-  applyAgentPatch(a, patch, 'Changed');
+  applyAgentPatch(a, pick<Agent>(b, AGENT_KEYS), 'Changed');
   json(res, a);
 });
-
-/** Aplica alterações a um agente e regista-as no histórico (com os valores antigos, para desfazer). */
-function applyAgentPatch(a: Agent, patch: Partial<Agent>, verb: string) {
-  const prev: Record<string, unknown> = {}, next: Record<string, unknown> = {};
-  for (const k of Object.keys(patch) as (keyof Agent)[]) {
-    if (JSON.stringify(a[k]) !== JSON.stringify(patch[k])) { prev[k] = a[k] ?? null; next[k] = patch[k] ?? null; }
-  }
-  Object.assign(a, patch);
-  if (Object.keys(patch).some((k) => RESET_KEYS.has(k))) resetAgent(a.id);
-  save();
-  bus.emit({ type: 'agent', agent: a });
-  const keys = Object.keys(prev).filter((k) => k !== 'pos');
-  if (keys.length) logActivity({ kind: 'agent-edit', agentId: a.id, text: `${verb}: ${keys.join(', ')}`, prev, next });
-}
 on('GET', '/api/agents/:id/history', (_q, res, [aid]) => {
   needAgent(aid);
   json(res, readActivity(1500).filter((e) => e.kind === 'agent-edit' && e.agentId === aid).slice(0, 80));
@@ -242,16 +196,7 @@ on('POST', '/api/agents/:id/screen', (_q, res, [aid]) => {
   json(res, art);
 });
 on('DELETE', '/api/agents/:id', async (_q, res, [aid]) => {
-  const a = needAgent(aid);
-  if (a.central) throw new HttpError(400, 'Clipy can’t be deleted');
-  resetAgent(a.id);
-  db.agents = db.agents.filter((x) => x.id !== a.id);
-  logActivity({ kind: 'agent', text: `Deleted ${a.name}` });
-  for (const c of db.channels) c.memberIds = c.memberIds.filter((m) => m !== a.id);
-  for (const t of db.teams) if (t.chiefId === a.id) { t.chiefId = null; bus.emit({ type: 'team', team: t }); }
-  db.routines = db.routines.filter((r) => r.agentId !== a.id);
-  save();
-  bus.emit({ type: 'agent:removed', id: a.id });
+  deleteAgent(needAgent(aid));
   json(res, { ok: true });
 });
 on('GET', '/api/agents/:id/files', (_q, res, [aid], url) => {
@@ -329,8 +274,8 @@ on('GET', '/api/agents/:id/raw/*', (_q, res, [aid, rel]) => {
   sendFile(res, f);
 });
 
-// ── Memória: o ficheiro que a engine lê sempre (CLAUDE.md / AGENTS.md) ──
-const memoryFile = (a: Agent) => join(a.cwd, a.engine === 'opencode' ? 'AGENTS.md' : 'CLAUDE.md');
+// ── Memória: o MEMORY.md do agente (entra no prompt de cada conversa; ver memory.ts) ──
+const memoryFile = (a: Agent) => { ensureMemory(a); return memoryIndex(a); };
 on('GET', '/api/agents/:id/memory', (_q, res, [aid]) => {
   const a = needAgent(aid);
   const f = memoryFile(a);
@@ -397,23 +342,16 @@ on('GET', '/api/agents/:id/activity', (_q, res, [aid]) => {
 // ── Equipas ──
 on('POST', '/api/teams', async (req, res) => {
   const b = await body(req);
-  const t = newTeam(String(b.name || 'Equipa').slice(0, 24), b.color || '#7db4ff');
-  save();
-  json(res, t);
+  json(res, createTeam(String(b.name || 'Team'), b.color || '#7db4ff'));
 });
 on('PATCH', '/api/teams/:id', async (req, res, [tid]) => {
   const t = findTeam(tid);
   if (!t) throw new HttpError(404, 'team not found');
-  Object.assign(t, pick<Team>(await body(req), ['name', 'color', 'chiefId']));
-  save();
-  bus.emit({ type: 'team', team: t });
+  updateTeam(t, await body(req));
   json(res, t);
 });
 on('DELETE', '/api/teams/:id', async (_q, res, [tid]) => {
-  db.teams = db.teams.filter((t) => t.id !== tid);
-  for (const a of db.agents) if (a.teamId === tid) { a.teamId = null; bus.emit({ type: 'agent', agent: a }); }
-  save();
-  bus.emit({ type: 'team:removed', id: tid });
+  deleteTeam(tid);
   json(res, { ok: true });
 });
 
@@ -424,8 +362,26 @@ on('POST', '/api/send', async (req, res) => {
   const text = String(b.text || '').trim();
   if (!text) throw new HttpError(400, 'empty message');
   const files = Array.isArray(b.files) ? b.files.filter((f: unknown) => typeof f === 'string' && isAbsolute(f as string) && existsSync(f as string)) : [];
-  const t = send(b.agentId, text, { threadId: b.threadId || null, files, voice: b.voice === true });
+  const t = send(b.agentId, text, { threadId: b.threadId || null, files, voice: b.voice === true, interrupt: b.interrupt === true });
   json(res, { threadId: t.id });
+});
+on('POST', '/api/threads/:id/interrupt-send', async (req, res, [tid]) => {
+  if (!findThread(tid)) throw new HttpError(404, 'conversation not found');
+  const b = await body(req);
+  const text = String(b.text || '').trim();
+  if (!text) throw new HttpError(400, 'empty message');
+  const files = Array.isArray(b.files) ? b.files.filter((f: unknown) => typeof f === 'string' && isAbsolute(f as string) && existsSync(f as string)) : [];
+  interruptAndSend(tid, text, files);
+  json(res, { threadId: tid });
+});
+// mensagem na fila: "enviar já" (interrompe o turno atual) ou tirar da fila
+on('POST', '/api/threads/:id/queue/:item/now', (_q, res, [tid, iid]) => {
+  if (!sendQueuedNow(tid, iid)) throw new HttpError(409, 'That message is no longer in the queue.');
+  json(res, { ok: true });
+});
+on('DELETE', '/api/threads/:id/queue/:item', (_q, res, [tid, iid]) => {
+  if (!cancelQueued(tid, iid)) throw new HttpError(409, 'That message is no longer in the queue.');
+  json(res, { ok: true });
 });
 on('GET', '/api/threads/:id/items', (_q, res, [tid]) => json(res, readItems(tid)));
 on('PATCH', '/api/threads/:id', async (req, res, [tid]) => {
@@ -530,45 +486,19 @@ on('GET', '/api/artifacts/:id/raw/*', (_q, res, [aid, rel]) => {
 });
 
 // ── Rotinas ──
-function cleanSchedule(s: any): Routine['schedule'] {
-  if (s?.kind === 'interval') return { kind: 'interval', minutes: Math.max(5, Math.min(60 * 24 * 30, Number(s.minutes) || 60)) };
-  if (s?.kind === 'once') {
-    const at = Number(s.at);
-    if (!Number.isFinite(at) || at < now() - 60_000) throw new HttpError(400, 'the time must be in the future');
-    return { kind: 'once', at };
-  }
-  const days = Array.isArray(s?.days) ? [...new Set(s.days.map(Number).filter((d: number) => d >= 0 && d <= 6))] as number[] : undefined;
-  return { kind: 'daily', time: /^([01]\d|2[0-3]):[0-5]\d$/.test(s?.time) ? s.time : '09:00', days: days?.length ? days : undefined };
-}
 on('POST', '/api/routines', async (req, res) => {
   const b = await body(req);
   needAgent(b.agentId);
-  const r: Routine = {
-    id: id('r_'), agentId: b.agentId, title: String(b.title || 'Rotina').slice(0, 60), prompt: String(b.prompt || ''),
-    schedule: cleanSchedule(b.schedule),
-    enabled: b.enabled !== false, lastRunAt: null, createdAt: now(),
-  };
-  db.routines.push(r);
-  save();
-  bus.emit({ type: 'routine', routine: r });
-  json(res, r);
+  json(res, createRoutine(b));
 });
 on('PATCH', '/api/routines/:id', async (req, res, [rid]) => {
   const r = db.routines.find((x) => x.id === rid);
   if (!r) throw new HttpError(404, 'routine not found');
-  const b = await body(req);
-  if (b.schedule) b.schedule = cleanSchedule(b.schedule);
-  Object.assign(r, pick<Routine>(b, ['title', 'prompt', 'schedule', 'enabled']));
-  if (r.schedule.kind === 'once' && b.schedule) r.lastRunAt = null;
-  rescheduled(r.id);
-  save();
-  bus.emit({ type: 'routine', routine: r });
+  updateRoutine(r, await body(req));
   json(res, r);
 });
 on('DELETE', '/api/routines/:id', (_q, res, [rid]) => {
-  db.routines = db.routines.filter((r) => r.id !== rid);
-  save();
-  bus.emit({ type: 'routine:removed', id: rid });
+  deleteRoutine(rid);
   json(res, { ok: true });
 });
 on('POST', '/api/routines/:id/run', (_q, res, [rid]) => {

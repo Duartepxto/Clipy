@@ -7,12 +7,15 @@ import type { Artifact, Proposal, ProposedAgent, Shape } from '../../shared/type
 import { bus } from './bus.ts';
 import { mimeOf } from './files.ts';
 import { addItem, askQuestion, askUser, createThread, resolveToken, send, setLabel, waitTurn } from './runtime.ts';
-import { db, findAgent, save } from './store.ts';
+import { requestPermission } from './babyseat.ts';
+import { manageTools } from './manage.ts';
+import { memoryTools } from './memory.ts';
+import { db, findAgent, readItems, save } from './store.ts';
 import { id, now } from './util.ts';
 
 const SHAPES: Shape[] = ['clip', 'laptop', 'braces', 'lens', 'globe', 'book', 'doc', 'mail'];
 
-interface Tool {
+export interface Tool {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
@@ -103,6 +106,10 @@ const tools: Tool[] = [
       const target = db.agents.find((x) => x.name.toLowerCase() === String(a.agent).trim().toLowerCase());
       if (!target) throw new Error(`There is no agent called ${a.agent}. Use clipy_list_agents.`);
       if (target.id === ctx.agentId) throw new Error('You can’t ask yourself for work.');
+      // sem ciclos nem cadeias sem fim: A → B → A, ou mais de 4 pedidos encadeados
+      const chain = askChain(ctx.threadId);
+      if (chain.includes(target.id)) throw new Error(`${target.name} is already waiting on this chain of requests (${chain.map((x) => findAgent(x)?.name).join(' → ')}). Do the work yourself or answer with what you have.`);
+      if (chain.length >= 4) throw new Error('This request is already 4 agents deep. Do the work yourself or answer with what you have.');
       const from = findAgent(ctx.agentId)!;
       if (from.askPeers && !(await askUser(ctx.threadId, `Talk to ${target.name}`, String(a.message)))) return `${db.profile.name || 'The user'} declined letting you contact ${target.name}.`;
       const thread = createThread(target.id, String(a.message), { kind: 'agent', agentId: from.id });
@@ -113,6 +120,37 @@ const tools: Tool[] = [
       const reply = await waitTurn(thread.id);
       bus.emit({ type: 'handoff', from: target.id, to: from.id, text: reply.replace(/\s+/g, ' ').slice(0, 80) });
       return `${target.name} replied:\n\n${reply || '(no text)'}`;
+    },
+  },
+  {
+    name: 'clipy_request_permission',
+    description: [
+      'Ask permission for a sensitive action BEFORE doing it (deleting, overwriting work, sending or publishing, installing, touching credentials, files outside your folder, anything costly or hard to undo).',
+      'Clipy decides by its rules: reversible + local + within your job is allowed at once; anything else goes to the user as an approval card.',
+      'Don’t ask in chat and don’t message Clipy for this — call this tool and wait for the decision. Be honest in the flags: they decide whether the user is asked.',
+    ].join(' '),
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', description: 'What you want to do, in one line (e.g. "Delete the build/ folder")' },
+        why: { type: 'string', description: 'Why it is needed for the task' },
+        impact: { type: 'string', description: 'What changes and what could go wrong' },
+        reversible: { type: 'boolean', description: 'true only if it can be fully undone' },
+        local: { type: 'boolean', description: 'true only if it stays on this computer (nothing is sent, published, paid or changed in an account)' },
+        in_scope: { type: 'boolean', description: 'true only if it is part of the job you were given, inside your folder' },
+        paths: { type: 'array', items: { type: 'string' }, description: 'Files or folders it touches' },
+        command: { type: 'string', description: 'The exact command, if it is one' },
+      },
+      required: ['action', 'why', 'impact', 'reversible', 'local', 'in_scope'],
+    },
+    async run(a, ctx) {
+      const d = await requestPermission(ctx, {
+        action: String(a.action || '').slice(0, 300), why: String(a.why || '').slice(0, 600), impact: String(a.impact || '').slice(0, 600),
+        reversible: a.reversible === true, local: a.local === true, inScope: a.in_scope === true,
+        paths: Array.isArray(a.paths) ? a.paths.map(String).slice(0, 20) : undefined, command: a.command ? String(a.command).slice(0, 1000) : undefined,
+      });
+      if (d.approved) return `APPROVED (${d.by === 'clipy' ? `by Clipy’s rules: ${d.reason}` : 'by the user'}). Go ahead, and only do what you described.`;
+      return `NOT APPROVED (${d.reason}). Don’t do it. Continue without it, or tell the user what you need and why.`;
     },
   },
   {
@@ -159,7 +197,26 @@ const tools: Tool[] = [
       return 'Proposal shown to the user. They will approve or decline it on the card.';
     },
   },
+  ...manageTools,
+  ...memoryTools,
 ];
+
+/** Agentes na cadeia de pedidos que levou a esta conversa (do pedido original até este agente). */
+function askChain(threadId: string): string[] {
+  const out: string[] = [];
+  let t = db.threads.find((x) => x.id === threadId);
+  for (let i = 0; t && i < 10; i++) {
+    out.unshift(t.agentId);
+    if (t.origin?.kind !== 'agent') break;
+    const asker = t.origin.agentId;
+    // a conversa de quem pediu: a mais recente desse agente com um handoff para esta
+    const tid = t.id;
+    t = db.threads.filter((x) => x.agentId === asker).sort((a, b) => b.updatedAt - a.updatedAt)
+      .find((x) => readItems(x.id).some((it) => it.kind === 'handoff' && it.threadId === tid));
+    if (!t) out.unshift(asker);
+  }
+  return out;
+}
 
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((ok, fail) => {

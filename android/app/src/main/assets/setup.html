@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#0f0e0c">
 <title>Clipy</title>
 <style>
+  :root { --sat: env(safe-area-inset-top, 0px); }
   /* Tudo aqui dentro: a página não pode depender de mais nenhum ficheiro para se ver bem. */
   :root { --night: #0a0908; --panel: #151411; --panel2: #1e1c18; --line: #2c2820; --line2: #3a352b; --text: #f2ede3; --text2: #b9b1a1; --text3: #8a8476; --amber: #f2a640; --red: #ff8a8a; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -15,7 +16,7 @@
   @keyframes breathe { 50% { opacity: .55; } }
   button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
 
-  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top) + 22px) 24px calc(env(safe-area-inset-bottom) + 22px); z-index: 1; }
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; padding: calc(var(--sat) + 22px) 24px calc(env(safe-area-inset-bottom) + 22px); z-index: 1; }
   .screen[hidden] { display: none; }
   .screen.in > * { animation: rise .55s cubic-bezier(.2,.8,.2,1) both; }
   .screen.in > *:nth-child(2) { animation-delay: .06s; } .screen.in > *:nth-child(3) { animation-delay: .12s; } .screen.in > *:nth-child(4) { animation-delay: .18s; } .screen.in > *:nth-child(5) { animation-delay: .24s; }
@@ -25,7 +26,7 @@
   .back { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--text2); margin-left: -8px; }
   .back:active { background: var(--panel); }
   .dots { display: flex; gap: 6px; margin-left: auto; }
-  .dots.g { position: fixed; top: calc(env(safe-area-inset-top) + 36px); right: 24px; z-index: 6; animation: rise .6s 3.2s cubic-bezier(.2,.8,.2,1) both; }
+  .dots.g { position: fixed; top: calc(var(--sat) + 36px); right: 24px; z-index: 6; animation: rise .6s 3.2s cubic-bezier(.2,.8,.2,1) both; }
   .dots.g i { transition: width .45s cubic-bezier(.3,1.3,.5,1), background .3s; }
   .screen.enter-fwd { animation: in-fwd .5s cubic-bezier(.2,.8,.2,1) both; }
   .screen.enter-back { animation: in-back .5s cubic-bezier(.2,.8,.2,1) both; }
@@ -103,7 +104,7 @@
   .cam .frame i:nth-child(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; border-radius: 0 0 0 28px; }
   .cam .frame i:nth-child(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; border-radius: 0 0 28px 0; }
   .cam.ok .frame i { border-color: var(--amber); }
-  .cam .bar { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 14px) 16px 0; }
+  .cam .bar { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: space-between; padding: calc(var(--sat) + 14px) 16px 0; }
   .cam .round { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.45); color: #fff; backdrop-filter: blur(8px); }
   .cam .title { color: #fff; font-weight: 650; font-size: 16px; }
   .cam .hint { position: absolute; left: 24px; right: 24px; top: calc(44% + min(36vw, 150px) + 26px); text-align: center; color: #fff; font-size: 15px; text-wrap: balance; }

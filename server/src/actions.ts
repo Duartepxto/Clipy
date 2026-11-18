@@ -1,0 +1,125 @@
+// Ações sobre a app (agentes, equipas, definições, rotinas) partilhadas pela
+// API (botões da app) e pelas ferramentas do Clipy (agente central), para que
+// as duas façam exatamente o mesmo e fiquem no mesmo registo.
+import { mkdirSync } from 'node:fs';
+import { isAbsolute } from 'node:path';
+import type { Agent, Routine, Settings, Team } from '../../shared/types.ts';
+import { bus } from './bus.ts';
+import { rescheduled } from './routines.ts';
+import { resetAgent } from './runtime.ts';
+import { newTeam } from './seed.ts';
+import { db, DEFAULT_SETTINGS, logActivity, readKeys, save } from './store.ts';
+import { HttpError, id, now } from './util.ts';
+
+export const KEY_NAMES = ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY', 'GEMINI_API_KEY', 'GROQ_API_KEY'];
+export function publicSettings(): Settings {
+  const k = readKeys();
+  return { ...db.settings, keys: Object.fromEntries(KEY_NAMES.map((n) => [n, !!k[n]])) };
+}
+
+export const AGENT_KEYS: (keyof Agent)[] = ['askPeers', 'alwaysAllow', 'name', 'role', 'tagline', 'shape', 'color', 'teamId', 'engine', 'model', 'effort', 'cwd', 'instructions', 'approvals', 'voice', 'speak', 'web', 'mcpServers', 'memory', 'pos'];
+const RESET_KEYS = new Set(['engine', 'model', 'effort', 'cwd', 'approvals', 'instructions', 'name', 'role', 'tagline', 'teamId', 'web', 'mcpServers', 'memory']);
+
+export const pick = <T extends object>(src: any, keys: (keyof T)[]): Partial<T> =>
+  Object.fromEntries(keys.filter((k) => src?.[k] !== undefined).map((k) => [k, src[k]])) as Partial<T>;
+
+/** Aplica alterações a um agente e regista-as no histórico (com os valores antigos, para desfazer). */
+export function applyAgentPatch(a: Agent, patch: Partial<Agent>, verb: string, by?: string) {
+  if (patch.cwd) {
+    if (!isAbsolute(patch.cwd)) throw new HttpError(400, 'the folder must be an absolute path');
+    mkdirSync(patch.cwd, { recursive: true });
+  }
+  const prev: Record<string, unknown> = {}, next: Record<string, unknown> = {};
+  for (const k of Object.keys(patch) as (keyof Agent)[]) {
+    if (JSON.stringify(a[k]) !== JSON.stringify(patch[k])) { prev[k] = a[k] ?? null; next[k] = patch[k] ?? null; }
+  }
+  Object.assign(a, patch);
+  if (Object.keys(patch).some((k) => RESET_KEYS.has(k))) resetAgent(a.id);
+  save();
+  bus.emit({ type: 'agent', agent: a });
+  const keys = Object.keys(prev).filter((k) => k !== 'pos');
+  if (keys.length) logActivity({ kind: 'agent-edit', agentId: a.id, text: `${by ? `${by}: ` : ''}${verb}: ${keys.join(', ')}`, prev, next });
+  return keys;
+}
+
+export function deleteAgent(a: Agent, by?: string) {
+  if (a.central) throw new HttpError(400, 'Clipy can’t be deleted');
+  resetAgent(a.id);
+  db.agents = db.agents.filter((x) => x.id !== a.id);
+  logActivity({ kind: 'agent', text: `${by ? `${by} ` : ''}Deleted ${a.name}` });
+  for (const c of db.channels) c.memberIds = c.memberIds.filter((m) => m !== a.id);
+  for (const t of db.teams) if (t.chiefId === a.id) { t.chiefId = null; bus.emit({ type: 'team', team: t }); }
+  db.routines = db.routines.filter((r) => r.agentId !== a.id);
+  save();
+  bus.emit({ type: 'agent:removed', id: a.id });
+}
+
+/** Muda definições gerais (só chaves conhecidas, com o tipo certo). Devolve as que mudaram. */
+export function patchSettings(b: Record<string, unknown>, by?: string): string[] {
+  const changed: string[] = [];
+  for (const k of Object.keys(DEFAULT_SETTINGS) as (keyof typeof DEFAULT_SETTINGS)[]) {
+    if (k === 'phoneAccess' || b[k] === undefined || typeof b[k] !== typeof DEFAULT_SETTINGS[k]) continue;
+    if ((db.settings as Record<string, unknown>)[k] === b[k]) continue;
+    (db.settings as Record<string, unknown>)[k] = b[k];
+    changed.push(k);
+  }
+  db.settings.parallelThreads = Math.max(1, Math.min(12, Math.round(db.settings.parallelThreads)));
+  db.settings.fontSize = Math.max(12, Math.min(18, Math.round(db.settings.fontSize)));
+  db.settings.weeklyTokenLimit = Math.max(100_000, Math.round(db.settings.weeklyTokenLimit));
+  save();
+  if (changed.length) logActivity({ kind: 'settings', text: `${by ? `${by}: ` : ''}Settings changed: ${changed.join(', ')}` });
+  bus.emit({ type: 'settings', settings: publicSettings() });
+  return changed;
+}
+
+export function createTeam(name: string, color: string): Team {
+  const t = newTeam(name.slice(0, 24) || 'Team', /^#[0-9a-f]{6}$/i.test(color) ? color : '#7db4ff');
+  save();
+  return t;
+}
+export function updateTeam(t: Team, patch: Partial<Team>) {
+  Object.assign(t, pick<Team>(patch, ['name', 'color', 'chiefId']));
+  save();
+  bus.emit({ type: 'team', team: t });
+}
+export function deleteTeam(teamId: string) {
+  db.teams = db.teams.filter((t) => t.id !== teamId);
+  for (const a of db.agents) if (a.teamId === teamId) { a.teamId = null; bus.emit({ type: 'agent', agent: a }); }
+  save();
+  bus.emit({ type: 'team:removed', id: teamId });
+}
+
+// ── Rotinas ──
+export function cleanSchedule(s: any): Routine['schedule'] {
+  if (s?.kind === 'interval') return { kind: 'interval', minutes: Math.max(5, Math.min(60 * 24 * 30, Number(s.minutes) || 60)) };
+  if (s?.kind === 'once') {
+    const at = Number(s.at);
+    if (!Number.isFinite(at) || at < now() - 60_000) throw new HttpError(400, 'the time must be in the future');
+    return { kind: 'once', at };
+  }
+  const days = Array.isArray(s?.days) ? [...new Set(s.days.map(Number).filter((d: number) => d >= 0 && d <= 6))] as number[] : undefined;
+  return { kind: 'daily', time: /^([01]\d|2[0-3]):[0-5]\d$/.test(s?.time) ? s.time : '09:00', days: days?.length ? days : undefined };
+}
+export function createRoutine(b: { agentId: string; title?: string; prompt?: string; schedule?: unknown; enabled?: boolean }): Routine {
+  const r: Routine = {
+    id: id('r_'), agentId: b.agentId, title: String(b.title || 'Routine').slice(0, 60), prompt: String(b.prompt || ''),
+    schedule: cleanSchedule(b.schedule), enabled: b.enabled !== false, lastRunAt: null, createdAt: now(),
+  };
+  db.routines.push(r);
+  save();
+  bus.emit({ type: 'routine', routine: r });
+  return r;
+}
+export function updateRoutine(r: Routine, b: any) {
+  if (b.schedule) b.schedule = cleanSchedule(b.schedule);
+  Object.assign(r, pick<Routine>(b, ['title', 'prompt', 'schedule', 'enabled']));
+  if (r.schedule.kind === 'once' && b.schedule) r.lastRunAt = null;
+  rescheduled(r.id);
+  save();
+  bus.emit({ type: 'routine', routine: r });
+}
+export function deleteRoutine(routineId: string) {
+  db.routines = db.routines.filter((r) => r.id !== routineId);
+  save();
+  bus.emit({ type: 'routine:removed', id: routineId });
+}
