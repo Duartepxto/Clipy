@@ -6,6 +6,7 @@ import { engineName, startEngine, type EngineEvent, type EngineSession } from '.
 import { db, dropItems, findAgent, findThread, getItem, putItem, readItems, readKeys, save } from './store.ts';
 import { firstSentence, id, now, truncate } from './util.ts';
 import { maybeSummarize, memoryPrompt, scheduleCapture } from './memory.ts';
+import { changedSince, snapshot } from './checkpoints.ts';
 import { blockedUntil, classifyError, notePlanLimit, planLabel, planLimits } from './plan.ts';
 import { recallBlock, recentWork } from './recall.ts';
 
@@ -27,6 +28,8 @@ interface Run {
   stopping?: boolean;
   /** em pausa até esta hora (limite do plano atingido): o que chegar fica na fila */
   pausedUntil?: number;
+  /** ponto de restauro tirado antes do turno atual */
+  checkpoint?: string | null;
   /** último sinal de vida da engine (para dar por turnos presos) */
   lastActivity: number;
   stallWarned?: boolean;
@@ -112,6 +115,9 @@ function emitItem(threadId: string, item: Item) {
   const t = findThread(threadId);
   if (t) { t.updatedAt = now(); save(); }
 }
+
+/** Atualiza um item que já existe (e avisa a app). */
+export function editItem(threadId: string, item: Item) { emitItem(threadId, item); }
 
 type DistOmit<T> = T extends unknown ? Omit<T, 'id' | 'ts'> & { id?: string } : never;
 export function addItem(threadId: string, item: DistOmit<Item>): Item {
@@ -313,6 +319,7 @@ function onEngine(run: Run, e: EngineEvent) {
         const known = readItems(tid).some((i) => i.kind === 'notice' && i.ts > run.turnStart);
         if (!known) addItem(tid, { kind: 'notice', tone: 'error', text: truncate(e.error, 600) });
       }
+      noteChanges(run);
       addItem(tid, { kind: 'turn', durationMs: now() - run.turnStart, costUsd: e.costUsd, tokens: run.tokens || undefined, stop: e.stop, estimated: e.estimated || undefined, models: e.models?.length ? e.models : undefined });
       run.tokens = 0;
       run.running = false;
@@ -401,7 +408,27 @@ function startTurn(run: Run, text: string, files: string[]) {
   const t = findThread(run.threadId);
   getLive(run.agentId).system = t?.origin?.kind === 'routine' ? 'routines' : 'engine';
   refreshLive(run.agentId);
-  run.engine.send(text, files);
+  // ponto de restauro antes do turno (no máx. 4 s de espera; sem git, segue sem ele)
+  const agent = findAgent(run.agentId);
+  const start = run.turnStart;
+  run.checkpoint = null;
+  if (!agent) { run.engine.send(text, files); return; }
+  void Promise.race([snapshot(agent, `before turn in ${run.threadId}`), new Promise<null>((ok) => setTimeout(() => ok(null), 4000))]).then((c) => {
+    if (run.turnStart !== start) return;
+    run.checkpoint = c;
+    run.engine.send(text, files);
+  });
+}
+
+/** No fim de um turno: se mudaram ficheiros na pasta do agente, a conversa mostra-os com "Desfazer". */
+function noteChanges(run: Run) {
+  const agent = findAgent(run.agentId);
+  const from = run.checkpoint;
+  if (!agent || !from) return;
+  void changedSince(agent, from).then((files) => {
+    if (!files.length) return;
+    addItem(run.threadId, { kind: 'checkpoint', commit: from, files: files.slice(0, 200), count: files.length });
+  }).catch(() => {});
 }
 
 // ── Turnos presos ────────────────────────────────────────────────────────

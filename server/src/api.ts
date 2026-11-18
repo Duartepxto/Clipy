@@ -12,7 +12,8 @@ import * as android from './android.ts';
 import { createPairing, phoneAccess, phoneDir, startPhone, stopPhone } from './phone.ts';
 import { removeDevice } from './devices.ts';
 import { rescheduled, runRoutine } from './routines.ts';
-import { allLive, answer, answerQuestion, cancelQueued, deleteThread, interruptAndSend, pendingItems, resetAgent, send, sendQueuedNow, stop } from './runtime.ts';
+import { allLive, answer, answerQuestion, cancelQueued, deleteThread, editItem, interruptAndSend, isRunning, pendingItems, resetAgent, send, sendQueuedNow, stop } from './runtime.ts';
+import { restore } from './checkpoints.ts';
 import { ensureCentral, newAgent, newTeam, seedStarter } from './seed.ts';
 import { db, DEFAULT_SETTINGS, findAgent, findTeam, findThread, HOME, logActivity, readActivity, readItems, readKeys, save, writeKeys } from './store.ts';
 import { HttpError, id, now, writeAtomic } from './util.ts';
@@ -373,6 +374,30 @@ on('POST', '/api/threads/:id/interrupt-send', async (req, res, [tid]) => {
   const files = Array.isArray(b.files) ? b.files.filter((f: unknown) => typeof f === 'string' && isAbsolute(f as string) && existsSync(f as string)) : [];
   interruptAndSend(tid, text, files);
   json(res, { threadId: tid });
+});
+// desfazer (e refazer) o que um turno mudou na pasta do agente
+on('POST', '/api/threads/:id/checkpoint/:item/:action', async (_q, res, [tid, iid, action]) => {
+  const t = findThread(tid);
+  const it = t ? readItems(tid).find((x) => x.id === iid) : undefined;
+  const a = t ? findAgent(t.agentId) : undefined;
+  if (!t || !a || it?.kind !== 'checkpoint') throw new HttpError(404, 'restore point not found');
+  if (action !== 'undo' && action !== 'redo') throw new HttpError(400, 'unknown action');
+  if (isRunning(tid)) throw new HttpError(409, `Wait for ${a.name} to finish (or stop it) before undoing.`);
+  try {
+    if (action === 'undo') {
+      if (it.undone) throw new HttpError(409, 'Already undone.');
+      const r = await restore(a, it.commit);
+      editItem(tid, { ...it, undone: true, redo: r.redo });
+      logActivity({ kind: 'undo', agentId: a.id, text: `You undid ${r.files.length} file change(s) by ${a.name}` });
+      json(res, { files: r.files });
+    } else {
+      if (!it.undone || !it.redo) throw new HttpError(409, 'Nothing to redo.');
+      const r = await restore(a, it.redo);
+      editItem(tid, { ...it, undone: false, redo: null });
+      logActivity({ kind: 'undo', agentId: a.id, text: `You redid ${r.files.length} file change(s) by ${a.name}` });
+      json(res, { files: r.files });
+    }
+  } catch (e) { if (e instanceof HttpError) throw e; throw new HttpError(500, (e as Error).message); }
 });
 // mensagem na fila: "enviar já" (interrompe o turno atual) ou tirar da fila
 on('POST', '/api/threads/:id/queue/:item/now', (_q, res, [tid, iid]) => {

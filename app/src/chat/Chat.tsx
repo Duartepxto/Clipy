@@ -8,7 +8,7 @@ import { ToolRail } from '../agent/Tools.tsx';
 import { CallBar, CallView } from './Call.tsx';
 import { Composer } from './Composer.tsx';
 import { ChatMenu, OtherActivity, ThreadPicker } from './Threads.tsx';
-import { Approval, ArtifactCard, Question, AssistantText, group, Handoff, Notice, ProposalCard, Thinking, ToolGroup, TurnMeta, UserMsg } from './Items.tsx';
+import { Approval, ArtifactCard, CheckpointRow, Question, AssistantText, group, Handoff, Notice, ProposalCard, Thinking, ToolGroup, TurnMeta, UserMsg } from './Items.tsx';
 
 const EMPTY: Item[] = [];
 const STATE_TEXT: Record<string, string> = { idle: 'free', work: 'working', talk: 'replying', ask: 'needs you', sleep: 'asleep', happy: 'done', stalled: 'stuck' };
@@ -132,6 +132,7 @@ export function ChatColumn({ agent }: { agent: Agent }) {
             case 'proposal': return <ProposalCard key={it.id} id={it.proposalId} />;
             case 'handoff': return <Handoff key={it.id} item={it} />;
             case 'notice': return <Notice key={it.id} item={it} />;
+            case 'checkpoint': return <CheckpointRow key={it.id} item={it} threadId={threadId!} agent={agent} />;
             case 'turn': return <TurnMeta key={it.id} item={it} />;
             default: return null;
           }

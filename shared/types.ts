@@ -102,6 +102,8 @@ export type Item =
       requestId?: string; status?: 'working' | 'done' | 'failed';
     }
   | { id: string; ts: number; kind: 'notice'; text: string; tone: 'info' | 'error' | 'auth' }
+  /** ficheiros que o turno mudou na pasta do agente, com o ponto de restauro de antes */
+  | { id: string; ts: number; kind: 'checkpoint'; commit: string; files: string[]; count: number; undone?: boolean; redo?: string | null }
   | {
       id: string; ts: number; kind: 'turn'; durationMs: number; costUsd?: number; tokens?: number; stop?: string;
       /** o custo é uma estimativa pelos preços da API (conta por subscrição devolve 0) */

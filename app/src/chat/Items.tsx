@@ -259,6 +259,33 @@ export function Handoff({ item }: { item: Extract<Item, { kind: 'handoff' }> }) 
   );
 }
 
+/** Ficheiros que o turno mudou na pasta do agente, com Desfazer/Refazer (ponto de restauro de antes do turno). */
+export function CheckpointRow({ item, threadId, agent }: { item: Extract<Item, { kind: 'checkpoint' }>; threadId: string; agent: Agent }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const act = (action: 'undo' | 'redo') => {
+    if (busy) return;
+    if (action === 'undo' && !confirm(`Put ${item.count} file${item.count === 1 ? '' : 's'} in ${agent.name}’s folder back to how they were before this turn? Files it created are removed. You can redo it.`)) return;
+    setBusy(true); setErr(null);
+    void api('POST', `/api/threads/${threadId}/checkpoint/${item.id}/${action}`).catch((e) => setErr((e as Error).message)).finally(() => setBusy(false));
+  };
+  const names = item.files.map((f) => f.split('/').pop()).slice(0, 3).join(', ');
+  return (
+    <div className={`checkpoint-row ${item.undone ? 'undone' : ''}`}>
+      <button className="cp-files" onClick={() => setOpen((v) => !v)} title="Show the files">
+        <Icon name="edit" size={13} />
+        <span>{item.undone ? 'Undone: ' : 'Changed '}{item.count} file{item.count === 1 ? '' : 's'}{names ? ` · ${names}${item.count > 3 ? '…' : ''}` : ''}</span>
+      </button>
+      {item.undone
+        ? <button className="cp-act" disabled={busy || !item.redo} onClick={() => act('redo')}>{busy ? '…' : 'Redo'}</button>
+        : <button className="cp-act" disabled={busy} onClick={() => act('undo')}>{busy ? '…' : 'Undo'}</button>}
+      {err && <div className="cp-err">{err}</div>}
+      {open && <ul className="cp-list">{item.files.map((f) => <li key={f}>{f}</li>)}{item.count > item.files.length && <li>…and {item.count - item.files.length} more</li>}</ul>}
+    </div>
+  );
+}
+
 export function Notice({ item }: { item: Extract<Item, { kind: 'notice' }> }) {
   return (
     <div className={`notice ${item.tone}`}>
