@@ -65,8 +65,39 @@ function isReadOnly(agent: Agent, r: PermissionRequest, paths: string[]): boolea
   return localPath(agent.cwd, command[1]) === paths[0];
 }
 
+/** In Auto, routine work can use both the agent’s workspace and an assigned project. */
+function routineApproval(agent: Agent, r: PermissionRequest, threadId: string): boolean {
+  if (agent.approvals !== 'auto' || r.reversible === false) return false;
+  const command = r.command?.trim() || '';
+  const projectInstall = /^(?:npm ci|npm install|pnpm install|yarn install|bun install)(?:\s+--(?:frozen-lockfile|immutable|ignore-scripts|no-audit|no-fund|offline|prefer-offline))*$/i.test(command);
+  const clone = /^git clone(?: --local)? (?:'([^'\r\n]+)'|"([^"\r\n]+)") (?:'([^'\r\n]+)'|"([^"\r\n]+)")$/i.exec(command);
+  const clonePaths = clone ? [clone[1] || clone[2], clone[3] || clone[4]] : [];
+  const localClone = clonePaths.length === 2 && clonePaths.every((path) => !path.startsWith('-') && localPath(agent.cwd, path));
+  if (r.local === false && !projectInstall && !localClone) return false;
+  // A directory selector supplied as a path still goes through canonical-path checks.
+  if (/[\r\n;|&<>]|`|\$\(|(?:^|\s)-(?:enc|encodedcommand)\b/i.test(command)) return false;
+  const text = `${r.action}\n${riskText(r.impact)}\n${command}`;
+  if (HIGH_RISK.some(([rule]) => rule.test(text)) || /\b(?:produção|publicação|pagamentos?|compras?|subscrição|palavra.passe|permissões de segurança|alterar permissões|security settings|private data)\b/i.test(text)) return false;
+
+  const cwd = checkedPath(agent.cwd);
+  if (!cwd) return false;
+  const paths = [];
+  for (const path of [...(r.paths || []), ...(localClone ? clonePaths : [])]) {
+    const requested = localPath(agent.cwd, path);
+    const real = requested && checkedPath(requested, true);
+    if (!requested || !real) return false;
+    if (!inside(agent.cwd, requested) || !inside(cwd, real)) paths.push({ requested, real });
+  }
+  // Do not infer external access solely from the agent’s inScope flag.
+  if (!paths.length) return r.inScope === true || projectInstall || localClone;
+  if (/\bgit\b[^\r\n]*\bcommit\b/i.test(command) || /\b(?:commit|commitar)\b/i.test(r.action)) return assignedRead(agent, threadId, paths, 'commit');
+  const reads = localClone || /^(?:read|inspect|list|view|search|ler|inspecionar|listar|consultar|verificar)\b/i.test(r.action);
+  return assignedRead(agent, threadId, paths, reads ? 'read' : 'work');
+}
+
 /** As regras do Clipy: devolve a razão para escalar, ou null se pode aprovar sozinho. */
 export function needsUser(agent: Agent, r: PermissionRequest, threadId?: string): string | null {
+  if (threadId && routineApproval(agent, r, threadId)) return null;
   if (r.reversible !== true) return 'it can’t be undone (or the agent didn’t say it can)';
   if (r.local !== true) return 'it reaches outside this computer';
   const text = `${r.action}\n${riskText(r.impact)}\n${r.command || ''}`;

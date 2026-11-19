@@ -63,7 +63,7 @@ function latestMessage(threadId: string, before: number) {
 }
 
 /** Establish read scope from a user turn and the app's recorded delegation chain. */
-export function assignedRead(agent: Agent, threadId: string, paths: { requested: string; real: string }[], operation: 'read' | 'commit' = 'read'): boolean {
+export function assignedRead(agent: Agent, threadId: string, paths: { requested: string; real: string }[], operation: 'read' | 'commit' | 'work' = 'read'): boolean {
   const matches = (text: string, requireMention = true) => {
     const clauses = text.split(/(?<=[.!?])\s+|\n/);
     return paths.every(({ requested, real }) => {
@@ -94,6 +94,8 @@ export function assignedRead(agent: Agent, threadId: string, paths: { requested:
   // The central agent is allowed to identify a local project for an actual user task.
   // Other agents can only pass on a path already named by the user.
   const centralDelegation = !!(child && findAgent(child.fromAgentId)?.central);
+  if (operation === 'work' && !/\b(?:edit|change|fix|implement|update|build|test|install|editar|alterar|corrigir|implementar|atualizar|testar|testa|instalar|compilar|correr|executar)\b/i.test(source.text)) return false;
+  if (operation !== 'read' && /\b(?:read.only|only read|read only|do not (?:edit|change|modify)|só (?:ler|leitura)|apenas (?:ler|leitura)|não (?:editar|alterar|modificar))\b/i.test(source.text)) return false;
   if (operation === 'commit') {
     if (!/\b(?:commit|commits|commitar)\b/i.test(source.text) ||
         /\b(?:no|never|sem|não|do not|don['’]t)\b[^.!?\n]{0,60}\bcommit\b/i.test(source.text)) return false;

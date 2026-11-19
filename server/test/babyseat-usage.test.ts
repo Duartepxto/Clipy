@@ -89,6 +89,19 @@ function delegated(isCentral: boolean, userTask = 'Identifica como pôr a versã
   return { agentId: max.id, threadId: thread.id };
 }
 
+test('Auto approves routine project tasks and escalates spending', () => {
+  const auto = { ...max, approvals: 'auto' } as Agent;
+  const local = { action: 'Instalar dependências', why: 'Build', impact: 'Project dependencies', command: 'pnpm install --frozen-lockfile', local: false };
+  const readOnly = delegated(true, `Ler o repositório "${repo}".`);
+  const build = delegated(true, `Corrigir e testar o projeto em "${repo}".`);
+  assert.equal(needsUser(auto, local, build.threadId), null);
+  const edit = { action: 'Aplicar alterações', why: 'Fix', impact: 'Project files', paths: [repo], local: true };
+  assert.equal(needsUser(auto, edit, build.threadId), null);
+  assert.ok(needsUser(auto, edit, readOnly.threadId));
+  assert.ok(needsUser(auto, { ...local, action: 'Buy a subscription' }, build.threadId));
+  assert.ok(needsUser(auto, { ...edit, action: 'Remove-Item -Recurse' }, build.threadId));
+});
+
 test('baby-seat: a local commit in an assigned repository requires the user’s commit instruction', () => {
   const request = { ...read, action: 'Commit the update', impact: 'Adds a local git commit', command: `git -C '${repo}' commit -m 'Update site'` };
   assert.equal(needsUser(max, request, delegated(true, `Faz commit no repositório "${repo}".`).threadId), null);

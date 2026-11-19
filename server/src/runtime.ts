@@ -149,7 +149,9 @@ function systemPrompt(agent: Agent, threadId = ''): string {
     '- clipy_list_agents: see the team. Use the available MCP tools when they can finish the task. Pick one tool for each step, verify the result, and continue without asking for routine actions. A local commit within the assigned repository is routine.',
     '- Use clipy_open_work before duplicating a job. For a job that takes time, do independent work while it runs. Read focused output when its state changes. Report the result and any concrete blocker in one update.',
     '- clipy_ask_user: ask the user a question with options, when you really need a decision.',
-    '- clipy_request_permission: Before sensitive actions (deleting, overwriting work, sending or publishing, installing, credentials, files outside your folder, anything hard to undo), call this tool and wait. Clipy uses the recorded task to check scope, including assigned repositories. Give exact paths and commands. For a local commit outside your own folder, use git -C with the assigned repository as the only path, followed by commit -m and a literal message, both single-quoted. Never ask for permission in chat or by messaging Clipy.',
+    agent.approvals === 'auto'
+      ? '- Auto mode: execute routine work directly. Read and edit assigned project files, make an isolated local checkout, install project dependencies, run builds and tests, and commit locally when requested. Do not ask for permission or send a question for these steps. If a command fails, diagnose and retry. For spending, irreversible changes, production changes, security settings, credentials, or sharing private data outside the task, call clipy_request_permission with the exact action. Ask the user only when their decision or participation is essential.'
+      : '- clipy_request_permission: Before sensitive actions, send the exact action, paths and command to Clipy. Clipy checks the request against the assigned task and escalates when it needs the user’s decision.',
     ...(agent.central ? [
       '',
       'You are Clipy, the central agent. You run the team and the app itself:',
