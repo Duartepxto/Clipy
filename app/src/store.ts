@@ -54,7 +54,7 @@ export interface State {
 
 const DEFAULT_CLIENT_SETTINGS: Settings = {
   aboutMe: '', defaultEngine: 'claude', defaultEffort: 'medium', parallelThreads: 4, autoRetry: true, archiveAfterDays: 0, launchAtLogin: false, phoneAccess: false, phoneScreen: false,
-  theme: 'brasa', font: 'geist', fontSize: 14, toolSteps: 'collapsed', sendKey: 'enter', sounds: true, notifications: true, reduceMotion: false, weeklyTokenLimit: 5_000_000, incidentsToClipy: true, keys: {},
+  theme: 'brasa', font: 'geist', fontSize: 14, toolSteps: 'collapsed', sendKey: 'enter', sounds: true, notifications: true, reduceMotion: false, weeklyTokenLimit: 5_000_000, incidentsToClipy: true, sharedMcpServers: [], keys: {},
 };
 
 let state: State = {

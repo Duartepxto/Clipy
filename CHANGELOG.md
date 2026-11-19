@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.3
+
+- The bronze character from the intro now appears on the app, installer, Android launcher and website.
+- Add MCP tools once under Settings → Keys → Shared tools. Agents can still configure their own tools.
+- Agents can check active work before delegating. Clipy recognizes plain local commits in verified assigned repositories, and a manually run routine updates its schedule.
+- Windows discovers the current native agent-browser package directly.
+
 ## v0.7.2 — agent browsers and team conversations · 2026-11-19
 
 - Agents with web access can operate a visible browser with a dedicated profile.

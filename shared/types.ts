@@ -279,6 +279,7 @@ export interface Settings {
   weeklyTokenLimit: number;
   /** quando o trabalho de um agente falha, o Clipy é avisado e decide (repetir ou dizer-te o que falta) */
   incidentsToClipy: boolean;
+  sharedMcpServers: McpServer[];
   // ligações: que chaves existem (o valor nunca sai do servidor)
   keys: Record<string, boolean>;
 }

@@ -170,17 +170,6 @@ npm install -g agent-browser@0.43.0
 agent-browser install
 ```
 
-On Windows, expose the native executable for Clipy 0.7.2 after installing or updating the npm package. Run in PowerShell:
-
-```powershell
-$prefix = (npm prefix -g).Trim()
-$native = Get-ChildItem (Join-Path $prefix 'node_modules/agent-browser') -Recurse -Filter agent-browser.exe | Select-Object -First 1
-if (!$native) {
-  $native = Get-ChildItem (Join-Path $prefix 'node_modules/@agent-browser') -Recurse -Filter agent-browser.exe | Select-Object -First 1
-}
-Copy-Item -LiteralPath $native.FullName -Destination (Join-Path $prefix 'agent-browser.exe') -Force
-```
-
 Enable **Use the web** on the agent. Each agent uses its own browser profile. When prompted, sign in in that window and return to Clipy.
 
 ## Run from source

@@ -17,14 +17,14 @@ const out = join(root, 'icons', 'png');
 mkdirSync(out, { recursive: true });
 
 // o clipe (unidades do desenho original: ~ -43..43 x -43..205)
-const CLIP = 'M -10 130 L -10 0 A 10 10 0 0 1 10 0 L 10 175 A 23 23 0 0 1 -36 175 L -36 0 A 36 36 0 0 1 36 0 L 36 120';
+const CLIP = 'M -27 190 L -27 0 A 27 27 0 0 1 27 0 L 27 250 A 34.5 34.5 0 0 1 -42 250 L -42 0 A 42 42 0 0 1 42 0 L 42 165';
 const AMBER = '#ffb04d';
 
 /** O arame do clipe, amostrado: pontos com a direção (para pôr as linhas de partículas de lado). */
 function wirePoints(step) {
   const P = Math.PI, segs = [
-    ['l', [-10, 130], [-10, 0]], ['a', [0, 0], 10, P, 2 * P], ['l', [10, 0], [10, 175]], ['a', [-13, 175], 23, 0, P],
-    ['l', [-36, 175], [-36, 0]], ['a', [0, 0], 36, P, 2 * P], ['l', [36, 0], [36, 120]],
+    ['l', [-27, 190], [-27, 0]], ['a', [0, 0], 27, P, 2 * P], ['l', [27, 0], [27, 250]], ['a', [-7.5, 250], 34.5, 0, P],
+    ['l', [-42, 250], [-42, 0]], ['a', [0, 0], 42, P, 2 * P], ['l', [42, 0], [42, 165]],
   ];
   const out = [];
   for (const g of segs) {
@@ -36,7 +36,7 @@ function wirePoints(step) {
       else { const a = g[3] + (g[4] - g[3]) * u; out.push([g[1][0] + Math.cos(a) * g[2], g[1][1] + Math.sin(a) * g[2], Math.cos(a), Math.sin(a)]); }
     }
   }
-  out.push([36, 120, -1, 0]);
+  out.push([42, 165, -1, 0]);
   return out;
 }
 const hash = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
@@ -58,10 +58,10 @@ function dots(fill) {
 
 /** O clipe de partículas com olhos, centrado em (0,0), altura ~ h. */
 function clip({ h, eyes = true, color = null, look = 0.35 }) {
-  const s = h / 250;
+  const s = h / 338;
   const body = color ? dots(color) : `<g filter="url(#soft)" opacity=".5" transform="translate(3 6)">${dots('#000')}</g>${dots('url(#gold)')}`;
-  const eye = (x) => `<ellipse cx="${x}" cy="12" rx="6.2" ry="8.6" fill="${color ? color : '#fffaf0'}"/>${color ? '' : `<circle cx="${x + look * 4}" cy="${12 + 1.6}" r="3.6" fill="#16130e"/><circle cx="${x + look * 4 + 1.3}" cy="${12 - 0.6}" r="1.1" fill="#fff"/>`}`;
-  return `<g transform="rotate(-12) scale(${s}) translate(0 -81)">${body}${eyes ? eye(-23) + eye(23) : ''}</g>`;
+  const eye = (x) => `<ellipse cx="${x}" cy="36" rx="7.2" ry="9.8" fill="${color ? color : '#fffaf0'}"/>${color ? '' : `<circle cx="${x + look * 4}" cy="37.6" r="3.6" fill="#16130e"/><circle cx="${x + look * 4 + 1.3}" cy="35.4" r="1.1" fill="#fff"/>`}`;
+  return `<g transform="rotate(-12) scale(${s}) translate(0 -121.25)">${body}${eyes ? eye(-9.6) + eye(9.6) : ''}</g>`;
 }
 
 const DEFS = `<defs>
@@ -71,7 +71,7 @@ const DEFS = `<defs>
   <linearGradient id="gold" x1="-40" y1="-40" x2="40" y2="200" gradientUnits="userSpaceOnUse">
     <stop offset="0" stop-color="#ffe2c2"/><stop offset=".35" stop-color="#e6a56a"/><stop offset=".7" stop-color="#b8743f"/><stop offset="1" stop-color="#7c4a27"/>
   </linearGradient>
-  <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1815"/><stop offset="1" stop-color="#080807"/></linearGradient>
+  <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#171410"/><stop offset="1" stop-color="#0b0a08"/></linearGradient>
   <radialGradient id="glow" cx="50%" cy="56%" r="55%"><stop offset="0" stop-color="${AMBER}" stop-opacity=".22"/><stop offset=".55" stop-color="${AMBER}" stop-opacity=".05"/><stop offset="1" stop-color="${AMBER}" stop-opacity="0"/></radialGradient>
   <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".14"/><stop offset=".3" stop-color="#fff" stop-opacity="0"/></linearGradient>
   <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>
@@ -93,14 +93,14 @@ function appIcon({ size = 1024, inset = 0, radius = 0.225, eyes = true, flat = f
 function smallIcon(size) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${size}" height="${size}">${DEFS}
   <rect width="64" height="64" rx="14" fill="url(#bg)"/><rect width="64" height="64" rx="14" fill="url(#glow)"/>
-  <g transform="translate(32 33.5) rotate(-12) scale(.22) translate(0 -81)"><path d="${CLIP}" fill="none" stroke="#e3a46a" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g transform="translate(32 33.5) rotate(-12) scale(.154) translate(0 -121.25)"><path d="${CLIP}" fill="none" stroke="#e3a46a" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/></g>
 </svg>`;
 }
 
 /** Bandeja / barra: só o clipe, transparente. tint=null → preto (template do macOS). */
 function trayIcon(color) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
-  <g transform="translate(16 16.6) rotate(-12) scale(.112) translate(0 -81)"><path d="${CLIP}" fill="none" stroke="${color}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g transform="translate(16 16.6) rotate(-12) scale(.071) translate(0 -121.25)"><path d="${CLIP}" fill="none" stroke="${color}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/></g>
 </svg>`;
 }
 

@@ -213,15 +213,16 @@ ${done.result || '(no text)'}`;
   },
   {
     name: 'clipy_open_work',
-    centralOnly: true,
     description: 'See the work going on right now: requests between agents still open (who asked whom, what, for how long) and conversations with an agent working. Use it before handing out new work or when the user asks what is going on.',
     inputSchema: { type: 'object', properties: {} },
-    run() {
+    run(_a, ctx) {
+      const viewer = findAgent(ctx.agentId);
+      const visible = (id: string) => !!viewer && (viewer.central || id === viewer.id || (!!viewer.teamId && findAgent(id)?.teamId === viewer.teamId));
       const name = (id: string) => findAgent(id)?.name || '?';
       const age = (ts: number) => { const m = Math.round((Date.now() - ts) / 60_000); return m < 60 ? `${m} min` : `${Math.round(m / 60)} h`; };
-      const reqs = db.requests.filter((r) => r.status === 'running').map((r) => `- ${name(r.fromAgentId)} → ${name(r.toAgentId)} (${r.id}, ${age(r.createdAt)}): ${r.brief.replace(/\s+/g, ' ').slice(0, 140)}`);
+      const reqs = db.requests.filter((r) => r.status === 'running' && visible(r.fromAgentId) && visible(r.toAgentId)).map((r) => `- ${name(r.fromAgentId)} → ${name(r.toAgentId)} (${r.id}, ${age(r.createdAt)}): ${r.brief.replace(/\s+/g, ' ').slice(0, 140)}`);
       const live = allLive();
-      const busy = db.agents.filter((a) => live[a.id]?.runningThreads.length).map((a) => `- ${a.name}: ${live[a.id].runningThreads.map((t) => `“${db.threads.find((x) => x.id === t)?.title || t}” (${t})`).join(', ')}${live[a.id].state === 'ask' ? ' — waiting for the user' : ''}`);
+      const busy = db.agents.filter((a) => visible(a.id) && live[a.id]?.runningThreads.length).map((a) => `- ${a.name}: ${live[a.id].runningThreads.map((t) => `“${db.threads.find((x) => x.id === t)?.title || t}” (${t})`).join(', ')}${live[a.id].state === 'ask' ? ' — waiting for the user' : ''}`);
       return [`Open requests between agents (${reqs.length}):`, ...(reqs.length ? reqs : ['- none']), '', `Agents working now (${busy.length}):`, ...(busy.length ? busy : ['- none'])].join('\n');
     },
   },
@@ -260,7 +261,7 @@ export async function handleMcp(req: IncomingMessage, res: ServerResponse) {
     const reply = (result: unknown) => ({ jsonrpc: '2.0', id: m.id, result });
     switch (m.method) {
       case 'initialize':
-        return reply({ protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'clipy', version: '0.7.2' } });
+        return reply({ protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'clipy', version: '0.7.3' } });
       case 'ping':
         return reply({});
       case 'tools/list':

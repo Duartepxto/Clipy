@@ -6,7 +6,7 @@ import { desktop, isDesktop, isMac, openExternal, openPath } from '../bridge.ts'
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { Empty, Field, Item, Panel, Pills, Row, Rows, Sec, Switch, Tiles, Toggle } from '../ui/kit.tsx';
-import { DAYS, nextRunAt } from '../agent/SystemPanels.tsx';
+import { AppsList, DAYS, nextRunAt } from '../agent/SystemPanels.tsx';
 import { api, closeFocus, openAgent, useStore } from '../store.ts';
 import { startTour } from './Tour.tsx';
 
@@ -158,7 +158,8 @@ function Chaves() {
       <Sec label="Providers">
         <div className="kp-keys">{KEYS.map((k) => <KeyRow key={k.name} k={k} />)}</div>
       </Sec>
-      <p className="kp-note">They apply to new conversations. Apps (MCP) belong to each agent: open the agent → Apps.</p>
+      <AppsList />
+      <p className="kp-note">Shared tools are available to all agents in new conversations. Add agent-specific tools in the agent’s Apps panel.</p>
     </P>
   );
 }

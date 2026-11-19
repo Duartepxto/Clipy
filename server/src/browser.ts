@@ -10,8 +10,16 @@ export function agentBrowser(agentId: string): McpServer | null {
   if (!launcher) return null;
   let command = launcher;
   if (process.platform === 'win32' && /\.(bat|cmd)$/i.test(launcher)) {
-    command = join(dirname(launcher), 'node_modules', 'agent-browser', 'bin', 'agent-browser-win32-' + process.arch + '.exe');
-    if (!existsSync(command)) return null;
+    const modules = join(dirname(launcher), 'node_modules');
+    const native = join('@agent-browser', `cli-win32-${process.arch}-msvc`, 'bin', 'agent-browser.exe');
+    const candidates = [
+      join(modules, native),
+      join(modules, 'agent-browser', 'node_modules', native),
+      join(modules, 'agent-browser', 'bin', `agent-browser-win32-${process.arch}.exe`),
+    ];
+    const installed = candidates.find(existsSync);
+    if (!installed) return null;
+    command = installed;
   }
   const session = 'clipy-' + createHash('sha256').update(agentId).digest('hex').slice(0, 24);
   const env: Record<string, string> = {

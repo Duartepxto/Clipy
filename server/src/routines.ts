@@ -25,6 +25,7 @@ export function nextRun(r: Routine, from = now()): number | null {
 
 export function runRoutine(r: Routine) {
   if (!findAgent(r.agentId)) return;
+  rescheduled(r.id);
   r.lastRunAt = now();
   if (r.schedule.kind === 'once') r.enabled = false;
   save();

@@ -89,6 +89,13 @@ function delegated(isCentral: boolean, userTask = 'Identifica como pôr a versã
   return { agentId: max.id, threadId: thread.id };
 }
 
+test('baby-seat: a local commit in an assigned repository requires the user’s commit instruction', () => {
+  const request = { ...read, action: 'Commit the update', impact: 'Adds a local git commit', command: `git -C '${repo}' commit -m 'Update site'` };
+  assert.equal(needsUser(max, request, delegated(true, `Faz commit no repositório "${repo}".`).threadId), null);
+  assert.ok(needsUser(max, request, delegated(true, `Lê o repositório "${repo}".`).threadId));
+  assert.ok(needsUser(max, request, delegated(true, `Não faças commit no repositório "${repo}".`).threadId));
+});
+
 test('baby-seat: leitura do repositório atribuído pela Clipy aprova o pedido original sem chat nem cartão', async () => {
   const ctx = delegated(true);
   assert.equal(needsUser(max, read, ctx.threadId), null);

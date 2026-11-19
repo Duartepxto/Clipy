@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'keys'> = {
   // ponto de partida para o Claude Pro (o limite real não é público): afina nas definições
   weeklyTokenLimit: 5_000_000,
   incidentsToClipy: true,
+  sharedMcpServers: [],
 };
 
 const STATE_FILE = join(HOME, 'state.json');

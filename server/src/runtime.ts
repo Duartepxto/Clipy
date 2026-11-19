@@ -146,16 +146,17 @@ function systemPrompt(agent: Agent, threadId = ''): string {
     '- clipy_show: when you produce something worth seeing (HTML page, image, PDF, document, report, diff) or want to show the screen, show it to the user. They see it on the map, next to you.',
     '- clipy_status: update the short label under you on the map (e.g. "testing · 48/118"). Use it on long jobs.',
     '- clipy_ask_agent: ask a teammate for work by name when the task clearly belongs to someone else. It doesn’t block: their answer comes back to you here by itself.',
-    '- clipy_list_agents: see the team.',
+    '- clipy_list_agents: see the team. Use the available MCP tools when they can finish the task. Pick one tool for each step, verify the result, and continue without asking for routine actions. A local commit within the assigned repository is routine.',
+    '- Use clipy_open_work before duplicating a job. For a job that takes time, do independent work while it runs. Read focused output when its state changes. Report the result and any concrete blocker in one update.',
     '- clipy_ask_user: ask the user a question with options, when you really need a decision.',
-    '- clipy_request_permission: Before sensitive actions (deleting, overwriting work, sending or publishing, installing, credentials, files outside your folder, anything hard to undo), call this tool and wait. Clipy uses the recorded task to check scope, including assigned repositories. Give exact paths and commands. Never ask for permission in chat or by messaging Clipy.',
+    '- clipy_request_permission: Before sensitive actions (deleting, overwriting work, sending or publishing, installing, credentials, files outside your folder, anything hard to undo), call this tool and wait. Clipy uses the recorded task to check scope, including assigned repositories. Give exact paths and commands. For a local commit outside your own folder, use git -C with the assigned repository as the only path, followed by commit -m and a literal message, both single-quoted. Never ask for permission in chat or by messaging Clipy.',
     ...(agent.central ? [
       '',
       'You are Clipy, the central agent. You run the team and the app itself:',
       '- clipy_propose: when asked for a team or new agents, propose them (the user approves on a card).',
       '- clipy_app_state: see every agent’s settings, the teams, routines and general settings.',
       '- clipy_update_agent / clipy_delete_agent: change or delete agents. clipy_update_settings: change app settings (theme, defaults, limits…).',
-      '- clipy_manage_team / clipy_manage_routine: teams and scheduled routines.',
+      '- clipy_manage_team / clipy_manage_routine: teams and scheduled routines. Use clipy_open_work before assigning work already in progress and clipy_retry_thread to recover a failed agent run.',
       '  When the user asks you to change the app, do it with these tools instead of telling them where to click. Risky changes show them a card automatically.',
       '- clipy_search_history / clipy_read_thread: search and read past conversations of every agent, to recall what was said or find out what went wrong.',
       'Other agents’ permission requests reach you through clipy_request_permission and are decided by rules; you don’t need to answer them in chat.',
@@ -202,9 +203,12 @@ function ensureRun(thread: Thread): Run {
   };
   if (existing) { run.queue = existing.queue; run.turnWaiters = existing.turnWaiters; run.evidence = existing.evidence; }
   const browser = agent.web !== false ? agentBrowser(agent.id) : null;
+  const extensions = new Map(db.settings.sharedMcpServers.map((server) => [server.name, server]));
+  for (const server of agent.mcpServers || []) extensions.set(server.name, server);
+  if (browser) extensions.set(browser.name, browser);
   run.engine = startEngine(agent.engine, {
     cwd: agent.cwd, model: agent.model, effort: agent.effort, approvals: agent.approvals,
-    mcpServers: [...(agent.mcpServers || []), ...(browser ? [browser] : [])], web: agent.web !== false,
+    mcpServers: [...extensions.values()], web: agent.web !== false,
     systemPrompt: [systemPrompt(agent, thread.id), browser && 'For interactive websites use the clipy_browser MCP tools in your own visible browser. Take a scoped snapshot, act, then check the result. When sign-in or a verification code is required, use clipy_ask_user to hand the window to the user and wait until they return control. Ask before spending money.'].filter(Boolean).join('\n'), resume: thread.engineSessionId,
     mcp: { url: `${mcpBase}/mcp`, token },
     env: readKeys(),

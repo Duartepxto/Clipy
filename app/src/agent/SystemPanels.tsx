@@ -201,21 +201,29 @@ export function BrowserPanel({ agent }: { agent: Agent }) {
 }
 
 // ── Apps e skills ──
-function AppsList({ agent }: { agent: Agent }) {
-  const list = agent.mcpServers || [];
+export function AppsList({ agent }: { agent?: Agent }) {
+  const shared = useStore((s) => s.settings.sharedMcpServers) || [];
+  const list = agent ? agent.mcpServers || [] : shared;
+  const [error, setError] = useState('');
   const [form, setForm] = useState<{ name: string; kind: 'stdio' | 'http'; cmd: string; url: string } | null>(null);
-  const save = (next: McpServer[]) => patch(agent, { mcpServers: next });
+  const save = async (next: McpServer[]) => {
+    try {
+      if (agent) await patch(agent, { mcpServers: next });
+      else await api('PATCH', '/api/settings', { sharedMcpServers: next });
+      setError('');
+      return true;
+    } catch (err) { setError((err as Error).message); return false; }
+  };
   const add = async () => {
     if (!form?.name.trim()) return;
     const name = form.name.trim().replace(/[^\w-]/g, '-');
     const s: McpServer = form.kind === 'http'
       ? { name, type: 'http', url: form.url.trim() }
       : { name, type: 'stdio', command: form.cmd.trim().split(/\s+/)[0], args: form.cmd.trim().split(/\s+/).slice(1) };
-    await save([...list.filter((x) => x.name !== name), s]);
-    setForm(null);
+    if (await save([...list.filter((x) => x.name !== name), s])) setForm(null);
   };
   return (
-    <Panel icon="sliders" kicker="" title="" actions={!form && <button className="btn sm" onClick={() => setForm({ name: '', kind: 'stdio', cmd: '', url: '' })}><Icon name="plus" size={13} />Add app</button>}>
+    <Panel icon="sliders" kicker="" title={agent ? "" : "Shared tools"} actions={!form && <button className="btn sm" onClick={() => setForm({ name: '', kind: 'stdio', cmd: '', url: '' })}><Icon name="plus" size={13} />Add app</button>}>
       {form && (
         <Sec label="New app">
           <Field label="Name"><input value={form.name} placeholder="github" onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
@@ -226,8 +234,10 @@ function AppsList({ agent }: { agent: Agent }) {
           <div className="kp-actions"><button className="btn sm ghost" onClick={() => setForm(null)}>Cancel</button><button className="btn sm primary" onClick={() => void add()}>Add</button></div>
         </Sec>
       )}
+      {error && <p role="alert">{error}</p>}
       <div className="kp-list">
-        <Item icon={<Icon name="sparkle" size={14} />} title="Clipy" meta={`show you things, status on the map, ask teammates for help${agent.central ? ', propose teams' : ''}`} right="always" />
+        <Item icon={<Icon name="sparkle" size={14} />} title="Clipy" meta={`show you things, status on the map, ask teammates for help${agent?.central ? ', propose teams' : ''}`} right="always" />
+        {agent && shared.filter((s) => !list.some((local) => local.name === s.name)).map((s) => <Item key={s.name} icon={<Icon name="sliders" size={14} />} title={s.name} meta="Shared tool" />)}
         {list.map((s) => (
           <Item key={s.name} icon={<Icon name={s.type === 'http' ? 'globe' : 'terminal'} size={14} />} title={s.name} meta={<span className="kp-mono">{s.type === 'http' ? s.url : [s.command, ...s.args].join(' ')}</span>}
             right={<button className="icon-btn" title="Remove" onClick={() => void save(list.filter((x) => x.name !== s.name))}><Icon name="trash" size={14} /></button>} />

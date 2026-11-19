@@ -3,7 +3,7 @@
 // as duas façam exatamente o mesmo e fiquem no mesmo registo.
 import { mkdirSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
-import type { Agent, Routine, Settings, Team } from '../../shared/types.ts';
+import type { Agent, McpServer, Routine, Settings, Team } from '../../shared/types.ts';
 import { bus } from './bus.ts';
 import { rescheduled } from './routines.ts';
 import { resetAgent } from './runtime.ts';
@@ -63,10 +63,23 @@ export function deleteAgent(a: Agent, by?: string) {
 export function patchSettings(b: Record<string, unknown>, by?: string): string[] {
   const changed: string[] = [];
   for (const k of Object.keys(DEFAULT_SETTINGS) as (keyof typeof DEFAULT_SETTINGS)[]) {
-    if (k === 'phoneAccess' || b[k] === undefined || typeof b[k] !== typeof DEFAULT_SETTINGS[k]) continue;
+    if (k === 'phoneAccess' || k === 'sharedMcpServers' || b[k] === undefined || typeof b[k] !== typeof DEFAULT_SETTINGS[k]) continue;
     if ((db.settings as Record<string, unknown>)[k] === b[k]) continue;
     (db.settings as Record<string, unknown>)[k] = b[k];
     changed.push(k);
+  }
+  if (!by && Array.isArray(b.sharedMcpServers)) {
+    const shared = new Map<string, McpServer>();
+    for (const entry of b.sharedMcpServers) {
+      if (!entry || typeof entry.name !== 'string' || !/^[\w-]{1,64}$/.test(entry.name) || ['clipy', 'clipy_browser'].includes(entry.name)) throw new HttpError(400, 'Invalid shared app name');
+      if (entry.type === 'http' && typeof entry.url === 'string' && /^https?:\/\//i.test(entry.url)) {
+        shared.set(entry.name, { name: entry.name, type: 'http', url: entry.url });
+      } else if (entry.type === 'stdio' && typeof entry.command === 'string' && entry.command && Array.isArray(entry.args) && entry.args.every((arg: unknown) => typeof arg === 'string')) {
+        shared.set(entry.name, { name: entry.name, type: 'stdio', command: entry.command, args: entry.args });
+      } else throw new HttpError(400, 'Provide an HTTP address or a local command');
+    }
+    db.settings.sharedMcpServers = [...shared.values()];
+    changed.push('sharedMcpServers');
   }
   db.settings.parallelThreads = Math.max(1, Math.min(12, Math.round(db.settings.parallelThreads)));
   db.settings.fontSize = Math.max(12, Math.min(18, Math.round(db.settings.fontSize)));

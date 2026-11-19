@@ -84,6 +84,12 @@ export function needsUser(agent: Agent, r: PermissionRequest, threadId?: string)
   const external = paths.filter(({ requested, real }) => !cwd || !inside(agent.cwd, requested) || !inside(cwd, real));
   if (cwd && !external.length && r.inScope === true) return null;
 
+  // A plain commit changes local history in the assigned repository. Only accept
+  // a literal repository and message here. Other git operations use normal policy.
+  const commit = /^git\s+-C\s+'([^']+)'\s+commit\s+-m\s+'[^']+'$/i.exec(r.command || '');
+  if (threadId && commit && paths.length === 1 && localPath(agent.cwd, commit[1]) === paths[0].requested &&
+      checkedPath(paths[0].requested) === paths[0].real && assignedRead(agent, threadId, paths, 'commit')) return null;
+
   const toVerify = r.inScope === true ? external : paths;
   if (toVerify.length && threadId && isReadOnly(agent, r, paths.map(({ requested }) => requested)) &&
       toVerify.every(({ requested, real }) => checkedPath(requested) === real) && assignedRead(agent, threadId, toVerify)) return null;
