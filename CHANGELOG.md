@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.4
+
+- Prevent a second copy of the same delegation while the first one is running.
+- Deliver the reply in the original conversation when a synchronous wait expires.
+- Point the Android installation QR to the Clipy site on Cloudflare Pages.
+
 ## 0.7.3
 
 - The bronze character from the intro now appears on the app, installer, Android launcher and website.
