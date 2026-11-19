@@ -19,7 +19,7 @@ next and approve what matters. On Windows, Mac, Android and iPhone.
 
 <sub>Everything here is the real app, recorded by a script (<code>scripts/record.mjs</code>) with agents doing real work.</sub>
 
-**[Download](https://duartepxto.github.io/clipy-site/)** · [Website](https://duartepxto.github.io/clipy-site/) · [What’s new](CHANGELOG.md) · [Run from source](#run-from-source)
+**[Download](https://clipy-86f.pages.dev/)** · [Website](https://clipy-86f.pages.dev/) · [What’s new](CHANGELOG.md) · [Run from source](#run-from-source)
 
 </div>
 
@@ -99,7 +99,7 @@ emulator yet? Clipy creates a Pixel with Android 15 when you ask.
 
 ### In your pocket
 
-In **Settings → Phone**, three steps: a QR opens the [Android app page](https://duartepxto.github.io/clipy-site/android/)
+In **Settings → Phone**, three steps: a QR opens the [Android app page](https://clipy-86f.pages.dev/android/)
 to install it, you turn access on, and another QR pairs it with this computer — the app scans it
 with the camera, nothing to type. On iPhone, the same app opens in the browser and lives on your
 Home Screen. Teams, channels, conversations and approvals, with no stores and no accounts: it
@@ -146,7 +146,7 @@ request, which files the agent changed, with before and after.
 |---|---|
 | **Windows** | [`Clipy-Setup.exe`](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-Setup.exe) (or `Clipy-Setup-x.y.z.exe` in the [release](../../releases/latest)) |
 | **Mac** | [Apple Silicon](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-mac-AppleSilicon.dmg) or [Intel](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-mac-Intel.dmg) |
-| **Android** | [App page](https://duartepxto.github.io/clipy-site/android/) with the APK, or via the QR in Settings → Phone |
+| **Android** | [App page](https://clipy-86f.pages.dev/android/) with the APK, or via the QR in Settings → Phone |
 | **iPhone** | Via the “Browser / iPhone” QR: opens in Safari, add it to your Home Screen |
 
 You need at least one engine installed and signed in:
