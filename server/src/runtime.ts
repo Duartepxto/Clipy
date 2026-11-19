@@ -484,7 +484,7 @@ export function sweepArchive() {
   if (n) save();
 }
 
-export interface SendOpts { threadId?: string | null; files?: string[]; from?: string; origin?: Thread['origin']; voice?: boolean; interrupt?: boolean }
+export interface SendOpts { agentReply?: Extract<Item, { kind: 'user' }>['agentReply']; threadId?: string | null; files?: string[]; from?: string; origin?: Thread['origin']; voice?: boolean; interrupt?: boolean }
 
 function unmarkQueued(threadId: string, itemId?: string) {
   if (!itemId) return;
@@ -506,7 +506,7 @@ export function send(agentId: string, text: string, o: SendOpts = {}): Thread {
   if (!thread) thread = createThread(agentId, text, o.origin);
   const run = ensureRun(thread);
   const busy = run.running || (run.pausedUntil || 0) > now();
-  const item = addItem(thread.id, { kind: 'user', text, from: o.from, files: o.files?.length ? o.files : undefined, queued: busy || undefined });
+  const item = addItem(thread.id, { kind: 'user', text, from: o.from, agentReply: o.agentReply, files: o.files?.length ? o.files : undefined, queued: busy || undefined });
   // lembrança automática: só para mensagens tuas (não de rotinas nem de outros agentes)
   const mine = !o.from && (!thread.origin || thread.origin.kind === 'user');
   const recalled = mine ? recallBlock(agent, thread.id, text) : '';

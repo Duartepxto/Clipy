@@ -82,8 +82,17 @@ export interface Thread {
 
 export type ItemStatus = 'running' | 'ok' | 'error';
 
+export interface AgentReply {
+  requestId: string;
+  agentId: string;
+  brief: string;
+  threadId: string;
+  result: string;
+  status: 'done' | 'failed';
+}
+
 export type Item =
-  | { id: string; ts: number; kind: 'user'; text: string; from?: string; files?: string[]; /** enviada com o agente a trabalhar; ainda não processada */ queued?: boolean; /** tirada da fila antes de ser enviada */ cancelled?: boolean }
+  | { id: string; ts: number; kind: 'user'; text: string; from?: string; agentReply?: AgentReply; files?: string[]; /** enviada com o agente a trabalhar; ainda não processada */ queued?: boolean; /** tirada da fila antes de ser enviada */ cancelled?: boolean }
   | { id: string; ts: number; kind: 'text'; text: string; streaming?: boolean; from?: string }
   | { id: string; ts: number; kind: 'thinking'; text: string; streaming?: boolean }
   | {
@@ -100,7 +109,7 @@ export type Item =
   | {
       id: string; ts: number; kind: 'handoff'; toAgentId: string; fromAgentId: string; text: string; threadId?: string;
       /** pedido durável por trás (ver AgentRequest) e o seu estado */
-      requestId?: string; status?: 'working' | 'done' | 'failed';
+      requestId?: string; result?: string; agentName?: string; status?: 'working' | 'done' | 'failed';
     }
   | { id: string; ts: number; kind: 'notice'; text: string; tone: 'info' | 'error' | 'auth' }
   /** ficheiros que o turno mudou na pasta do agente, com o ponto de restauro de antes */

@@ -248,14 +248,20 @@ export function ProposalCard({ id }: { id: string }) {
 
 export function Handoff({ item }: { item: Extract<Item, { kind: 'handoff' }> }) {
   const to = useStore((s) => s.agents.find((a) => a.id === item.toAgentId));
-  if (!to) return null;
+  const [expanded, setExpanded] = useState(false);
+  const name = to?.name || item.agentName || 'teammate';
+  const visit = () => { if (to) { openAgent(to.id); if (item.threadId) setThread(to.id, item.threadId); } };
   return (
-    <button className="handoff-row" onClick={() => { openAgent(to.id); if (item.threadId) setThread(to.id, item.threadId); }}>
-      <Face shape={to.shape} color={to.color} size={24} />
-      <span>Asked <b style={{ color: to.color }}>{to.name}</b>: {item.text}</span>
-      {item.status && <em className={`handoff-st ${item.status}`}>{item.status === 'working' ? 'working…' : item.status === 'done' ? 'replied' : 'couldn’t finish'}</em>}
-      <Icon name="chevron" size={13} />
-    </button>
+    <div className="handoff-card">
+      <button className="handoff-row" aria-expanded={item.result ? expanded : undefined}
+        onClick={item.result ? () => setExpanded(!expanded) : visit}>
+        {to ? <Face shape={to.shape} color={to.color} size={24} /> : <Icon name="users" size={24} />}
+        <span>Asked <b style={{ color: to?.color }}>{name}</b>{item.text && `: ${item.text}`}</span>
+        {item.status && <em className={`handoff-st ${item.status}`}>{item.status === 'working' ? 'working…' : item.status === 'done' ? 'replied' : 'couldn’t finish'}</em>}
+        <Icon name={expanded ? 'chevDown' : 'chevron'} size={13} />
+      </button>
+      {expanded && <div><Markdown text={item.result || ''} />{to && item.threadId && <button onClick={visit}>Open conversation</button>}</div>}
+    </div>
   );
 }
 

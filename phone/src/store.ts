@@ -1,3 +1,4 @@
+import { conversationItems } from '../../shared/conversationItems.ts';
 // Estado da app do telemóvel: chave do aparelho, ligação em tempo real ao computador e
 // as conversas. Mesma forma de pensar da app do computador, mas só o que um telemóvel precisa.
 import { useRef, useSyncExternalStore } from 'react';
@@ -286,10 +287,11 @@ const plain = (t: string) => t.replace(/```[\s\S]*?```/g, ' code ').replace(/!?\
 
 export function lastOf(s: State, key: string): string {
   const t = keyThread(s, key);
-  const list = (t && s.items[t]) || [];
+  const list = conversationItems((t && s.items[t]) || []);
   const profileName = s.profile.name || 'Tu';
   for (let i = list.length - 1; i >= 0; i--) {
     const m = list[i];
+    if (m.kind === 'handoff' && m.result) return plain(m.result);
     const mine = (name: string) => name;
     if (m.kind === 'user') return `${mine(m.from && m.from !== profileName ? m.from : 'Tu')}: ${plain(m.text)}`;
     if (m.kind === 'text') { const who = m.from ? agentOf(s, m.from)?.name : null; return `${who ? who + ': ' : ''}${plain(m.text)}`; }

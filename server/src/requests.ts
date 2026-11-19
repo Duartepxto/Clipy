@@ -98,7 +98,7 @@ export function whenDone(rid: string): Promise<AgentRequest> {
 function setHandoffStatus(req: AgentRequest) {
   const it = readItems(req.fromThreadId).find((x) => x.kind === 'handoff' && x.requestId === req.id);
   if (it?.kind === 'handoff') {
-    const next = { ...it, status: req.status === 'done' ? 'done' as const : req.status === 'failed' ? 'failed' as const : 'working' as const };
+    const next = { ...it, result: req.result || '(no text)', status: req.status === 'done' ? 'done' as const : req.status === 'failed' ? 'failed' as const : 'working' as const };
     putItem(req.fromThreadId, next);
     bus.emit({ type: 'item', threadId: req.fromThreadId, item: next });
   }
@@ -131,7 +131,10 @@ export function deliver(req: AgentRequest) {
     others.length ? `Still working on your other requests: ${others.join(', ')}.` : '',
   ].filter((l) => l !== '').join('\n');
   bus.emit({ type: 'handoff', from: req.toAgentId, to: req.fromAgentId, text: (req.result || '').replace(/\s+/g, ' ').slice(0, 80) });
-  send(from.id, text, { threadId: req.fromThreadId, from: to?.name || 'teammate' });
+  send(from.id, text, { threadId: req.fromThreadId, from: to?.name || 'teammate',
+    agentReply: { requestId: req.id, agentId: req.toAgentId, threadId: req.toThreadId, brief: req.brief,
+      status: req.status, result: req.result || '(no text)' },
+  });
 }
 
 function finish(req: AgentRequest, info: { text: string; ok: boolean; error?: string; evidence: Evidence }) {

@@ -2,6 +2,7 @@ import { useOpenArtifact } from './Shown.tsx';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { conversationItems } from '../../shared/conversationItems.ts';
 import type { Agent, Artifact, Item } from '../../shared/types.ts';
 import { Face } from '../../app/src/ui/Face.tsx';
 import { startCall } from './call.ts';
@@ -172,7 +173,7 @@ export function Chat({ cid }: { cid: string }) {
   const rows = useMemo<Row[]>(() => {
     const out: Row[] = [];
     const owner = dm?.id || '';
-    for (const it of items) {
+    for (const it of conversationItems(items)) {
       const who = it.kind === 'user' ? 'you' : it.kind === 'text' && it.from ? it.from : owner || (ch?.leadId ?? '');
       if (it.kind === 'text') { if (it.text.trim()) out.push({ k: 'text', id: it.id, who, ts: it.ts, text: it.text, streaming: it.streaming }); }
       else if (it.kind === 'user') out.push({ k: 'text', id: it.id, who: 'you', ts: it.ts, text: it.text });
@@ -255,7 +256,7 @@ export function Chat({ cid }: { cid: string }) {
                 {r.k === 'item' && r.item.kind === 'question' && <QuestionCard threadId={tid!} item={r.item} />}
                 {r.k === 'item' && r.item.kind === 'artifact' && (() => { const art = s.artifacts.find((x) => x.id === (r.item as Extract<Item, { kind: 'artifact' }>).artifactId); return art ? <ArtifactCard art={art} agent={a} /> : null; })()}
                 {r.k === 'item' && r.item.kind === 'proposal' && <ProposalCard id={r.item.proposalId} />}
-                {r.k === 'item' && r.item.kind === 'handoff' && <div className="note-row">↗ Asked {name(r.item.toAgentId)}: {r.item.text.slice(0, 90)}</div>}
+                {r.k === 'item' && r.item.kind === 'handoff' && <details className="note-row"><summary>↗ Asked {r.item.agentName || name(r.item.toAgentId)}: {r.item.text.slice(0, 90)} · {r.item.status === 'done' ? 'replied' : r.item.status === 'failed' ? 'couldn’t finish' : 'working…'}</summary>{r.item.result && <Markdown>{r.item.result}</Markdown>}</details>}
                 {r.k === 'item' && r.item.kind === 'notice' && <div className={`notice ${r.item.tone}`}>{r.item.text}</div>}
               </div>
             </div>

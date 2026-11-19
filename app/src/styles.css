@@ -252,6 +252,8 @@ code, .mono { font-family: var(--f-mono); font-size: .92em; }
 .notice .md { font-size: 13px; color: inherit; }
 .notice.error { border-color: #5c2b2e; background: #1f1012; color: #ffb3b9; }
 .notice.auth { border-color: #5a4320; background: #1d160b; color: var(--c-warm); }
+.handoff-card { min-width: 0; }
+.handoff-card > .handoff-row { width: 100%; }
 .handoff-row { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border-radius: 12px; border: 1px dashed var(--c-line-strong); font-size: 12.5px; color: var(--c-text-2); text-align: left; }
 .handoff-row:hover { border-color: var(--c-text-3); color: var(--c-text); }
 .handoff-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

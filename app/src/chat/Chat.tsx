@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { conversationItems } from '../../../shared/conversationItems.ts';
 import type { Agent, Item } from '../../../shared/types.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon } from '../ui/Icon.tsx';
@@ -20,7 +21,8 @@ const STARTERS: Record<string, string[]> = {
 
 export function ChatColumn({ agent }: { agent: Agent }) {
   const threadId = useStore((s) => s.ui.thread[agent.id] ?? null);
-  const items = useStore((s) => (threadId ? s.items[threadId] : undefined)) || EMPTY;
+  const rawItems = useStore((s) => (threadId ? s.items[threadId] : undefined)) || EMPTY;
+  const items = useMemo(() => conversationItems(rawItems), [rawItems]);
   const live = useStore((s) => s.live[agent.id]);
   const threads = useStore((s) => s.threads);
   const mine = useMemo(() => threads.filter((t) => t.agentId === agent.id).sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt - a.updatedAt), [threads, agent.id]);
