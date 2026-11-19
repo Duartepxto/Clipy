@@ -28,9 +28,9 @@ p { text-wrap: pretty; }
 
 /* num ecrã grande (testes no computador) mostra uma moldura de telemóvel */
 .stage { position: fixed; left: 0; right: 0; top: 0; height: var(--vvh, 100%); display: flex; align-items: stretch; justify-content: center; background: radial-gradient(ellipse at 50% 0%, var(--c-night-hi, #16140f), #0b0a08 70%); }
-.phone { position: relative; width: 100%; max-width: 480px; height: 100%; background: var(--c-night); overflow: hidden; display: flex; flex-direction: column;
+.phone { position: relative; width: 100%; height: 100%; background: var(--c-night); overflow: hidden; display: flex; flex-direction: column;
   padding-top: var(--sat); padding-bottom: env(safe-area-inset-bottom); }
-@media (min-width: 560px) and (min-height: 760px) { .stage { align-items: center; } .phone { height: min(880px, 96dvh); border-radius: 34px; box-shadow: 0 0 0 1px var(--c-line-strong), 0 50px 90px -20px #000; } }
+@media (pointer: fine) and (min-width: 560px) and (min-height: 760px) { .stage { align-items: center; } .phone { max-width: 480px; height: min(880px, 96dvh); border-radius: 34px; box-shadow: 0 0 0 1px var(--c-line-strong), 0 50px 90px -20px #000; } }
 
 .banner { flex: none; text-align: center; font: 500 12px var(--f-sans); padding: 6px; background: color-mix(in srgb, var(--c-amber) 14%, transparent); color: var(--c-amber); animation: pop .25s; }
 .badge { display: inline-block; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: var(--c-amber); color: #1a0f00; font: 600 11px/20px var(--f-sans); text-align: center; font-style: normal; flex: none; }

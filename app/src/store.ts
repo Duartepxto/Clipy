@@ -304,7 +304,7 @@ export async function loadThread(threadId: string, force = false) {
 // ── Ações de interface ───────────────────────────────────────────────────
 export function openAgent(agentId: string, panel: Panel | null = null) {
   const threads = state.threads.filter((t) => t.agentId === agentId).sort((a, b) => b.updatedAt - a.updatedAt);
-  const current = state.ui.thread[agentId] !== undefined ? state.ui.thread[agentId] : threads[0]?.id ?? null;
+  const current = state.ui.thread[agentId] !== undefined ? state.ui.thread[agentId] : threads.find((t) => !t.origin || t.origin.kind === 'user')?.id ?? null;
   if (current) void loadThread(current);
   setUi((u) => ({ channel: null, settings: false, focus: agentId, chatOpen: true, panel, stage: null, recipient: agentId, thread: { ...u.thread, [agentId]: current }, palette: false, inbox: false }));
 }

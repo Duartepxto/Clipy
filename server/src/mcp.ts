@@ -260,7 +260,7 @@ export async function handleMcp(req: IncomingMessage, res: ServerResponse) {
     const reply = (result: unknown) => ({ jsonrpc: '2.0', id: m.id, result });
     switch (m.method) {
       case 'initialize':
-        return reply({ protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'clipy', version: '0.7.1' } });
+        return reply({ protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'clipy', version: '0.7.2' } });
       case 'ping':
         return reply({});
       case 'tools/list':

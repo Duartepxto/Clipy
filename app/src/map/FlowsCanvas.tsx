@@ -13,8 +13,6 @@ export interface FlowsProps {
   cam: Cam;
   size: { w: number; h: number };
   pos: (id: string) => { x: number; y: number } | null;
-  colorOf: (id: string) => string;
-  hotLinks: { from: string; to: string }[];
 }
 
 interface P { x: number; y: number; px: number; py: number; vx: number; vy: number; lag: number; off: number; w: number; done: boolean }
@@ -100,7 +98,7 @@ export function FlowsCanvas(props: FlowsProps) {
       raf = requestAnimationFrame(loop);
       const dt = clamp((ms - (prevMs || ms)) / 16.67, 0, 3);
       prevMs = ms;
-      const { flows, cam, size, pos, colorOf, hotLinks } = live.current;
+      const { flows, cam, size, pos } = live.current;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       if (cv.width !== Math.round(size.w * dpr) || cv.height !== Math.round(size.h * dpr)) { cv.width = Math.round(size.w * dpr); cv.height = Math.round(size.h * dpr); }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -109,26 +107,6 @@ export function FlowsCanvas(props: FlowsProps) {
       const now = Date.now();
       const still = reduce();
       const rad = 34 * clamp(cam.k, 0.5, 1.4); // raio do agente no ecrã: as partículas nascem e entram na borda
-
-      // ligações dos agentes a trabalhar: um risco de luz corre até ao agente
-      if (!still) for (const l of hotLinks) {
-        const a = sp(l.from), b = sp(l.to);
-        if (!a || !b) continue;
-        const c = rgb(colorOf(l.to));
-        const len = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
-        const tail = Math.min(46, len * 0.3);
-        for (let k = 0; k < 2; k++) {
-          const u = (ms / 1900 + k / 2) % 1, e = u * u * (3 - 2 * u);
-          const hx = a.x + (b.x - a.x) * e, hy = a.y + (b.y - a.y) * e;
-          const fade = Math.sin(u * Math.PI);
-          const g = ctx.createLinearGradient(hx, hy, hx - ux * tail, hy - uy * tail);
-          g.addColorStop(0, rgba(c, 0.95 * fade)); g.addColorStop(1, rgba(c, 0));
-          ctx.save();
-          ctx.strokeStyle = g; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.shadowColor = rgba(c, 1); ctx.shadowBlur = 8;
-          ctx.beginPath(); ctx.moveTo(hx - ux * tail, hy - uy * tail); ctx.lineTo(hx, hy); ctx.stroke();
-          ctx.restore();
-        }
-      }
 
       const alive = new Set<number>();
       for (const f of flows) {

@@ -163,6 +163,15 @@ For Codex, sign in with ChatGPT when `codex login` opens your browser. In Clipy,
 > The installers aren’t signed yet: on Windows, click *More info → Run anyway*; on Mac,
 > right-click → *Open*.
 
+For agents to operate a visible browser, install the browser tools on the desktop host:
+
+```sh
+npm install -g agent-browser@0.37.0
+agent-browser install
+```
+
+Enable **Use the web** on the agent. Each agent uses its own browser profile. When prompted, sign in in that window and return to Clipy.
+
 ## Run from source
 
 Requirements: Node 24+ and pnpm.

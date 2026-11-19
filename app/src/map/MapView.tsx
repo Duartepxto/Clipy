@@ -179,7 +179,6 @@ export function MapView({ rightInset }: { rightInset: number }) {
   kb.current = { fit, zoomBy, pan: (dx, dy) => { setAnimate(true); setCam((c) => ({ ...c, x: c.x + dx, y: c.y + dy })); } };
   const worldTf = `translate(${size.w / 2 + cam.x}px, ${size.h / 2 + cam.y}px) scale(${cam.k})`;
   const running = (id: string) => (live[id]?.runningThreads.length || 0) > 0;
-  const hotLinks = links.filter((l) => running(l.to) || running(l.from)).map((l) => (running(l.to) ? { from: l.from, to: l.to } : { from: l.to, to: l.from }));
   const linkGroups = new Map<string, typeof links>();
   for (const l of links) {
     const key = nodes.get(l.to)?.teamId ?? nodes.get(l.from)?.teamId ?? 'loose';
@@ -221,7 +220,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
                 const hot = running(l.to) || running(l.from);
                 const rel = linkRelevant(l);
                 return (
-                  <g key={l.from + l.to} opacity={focus ? (rel ? 0.5 : 0.04) : rel ? 0.9 : 0.3} style={{ transition: 'opacity .5s' }}>
+                  <g key={l.from + l.to} opacity={focus ? 0.025 : rel ? 0.9 : 0.3} style={{ transition: 'opacity .5s' }}>
                     <path d={line(pos(l.from), pos(l.to))} fill="none" stroke={`url(#g-${l.from}-${l.to})`} strokeWidth={hot ? 1.2 : 0.8} />
                   </g>
                 );
@@ -277,8 +276,8 @@ export function MapView({ rightInset }: { rightInset: number }) {
           const size = a.central ? 132 : 120;
           const art = latestUnseen(a);
           return (
-            <div key={a.id} className={`node ${isFocus ? 'focused' : ''}`} style={{ left: p.x, top: p.y, opacity: dim ? 0.1 : 1, zIndex: isFocus ? 5 : 2 }}>
-              <div className="node-glow" style={{ background: `radial-gradient(circle at 50% 50%, ${a.color}${st === 'work' || st === 'talk' ? '30' : '18'}, transparent 62%)` }} />
+            <div key={a.id} className={`node ${isFocus ? 'focused' : ''}`} style={{ left: p.x, top: p.y, opacity: dim ? 0.025 : 1, zIndex: isFocus ? 5 : 2 }}>
+              <div className={st === 'work' ? 'node-glow working-glow' : 'node-glow'} style={{ background: `radial-gradient(circle at 50% 50%, ${a.color}${st === 'work' || st === 'talk' ? '30' : '18'}, transparent 62%)` }} />
               <div className="node-hit" data-tour={tourMark} style={{ width: size, height: size }} onPointerDown={(e) => onDown(e, a.id)} role="button" tabIndex={0} aria-label={`Open ${a.name}`} onKeyDown={(e) => e.key === 'Enter' && openAgent(a.id)}>
                 <Face id={a.id} shape={a.shape} state={st} color={a.color} size={size} chief={!!n?.chief} />
               </div>
@@ -304,7 +303,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
         })}
 
       </div>
-      <FlowsCanvas flows={flows} cam={cam} size={size} pos={(id) => (nodes.has(id) || drag[id] || chPos[id] ? pos(id) : null)} colorOf={(id) => agents.find((a) => a.id === id)?.color || '#fff'} hotLinks={hotLinks} />
+      {!focus && flows.length > 0 && <FlowsCanvas flows={flows} cam={cam} size={size} pos={(id) => (nodes.has(id) || drag[id] || chPos[id] ? pos(id) : null)} />}
       {focus && !portrait && arrived && !livePanel && (
         <Revolver
           hub={!!ui.settings}

@@ -1,6 +1,7 @@
 // Runtime: liga cada conversa a uma sessão de engine, transforma os eventos
 // da engine em itens da transcrição e mantém o estado vivo de cada agente.
 import type { Agent, Item, Live, SystemKey, Thread } from '../../shared/types.ts';
+import { agentBrowser } from './browser.ts';
 import { bus } from './bus.ts';
 import { engineName, startEngine, type EngineEvent, type EngineSession } from './engines/index.ts';
 import { db, dropItems, findAgent, findThread, getItem, putItem, readItems, readKeys, save } from './store.ts';
@@ -161,7 +162,7 @@ function systemPrompt(agent: Agent, threadId = ''): string {
     ] : []),
     memoryPrompt(agent),
     teamPrompt(agent),
-    agent.memory === false ? '' : recentWork(agent, threadId),
+    agent.memory === false || findThread(threadId)?.origin?.kind === 'agent' ? '' : recentWork(agent, threadId),
     '',
     mates ? `The team:\n${mates}` : '',
     mates ? [
@@ -200,10 +201,11 @@ function ensureRun(thread: Thread): Run {
     engine: null as unknown as EngineSession,
   };
   if (existing) { run.queue = existing.queue; run.turnWaiters = existing.turnWaiters; run.evidence = existing.evidence; }
+  const browser = agent.web !== false ? agentBrowser(agent.id) : null;
   run.engine = startEngine(agent.engine, {
     cwd: agent.cwd, model: agent.model, effort: agent.effort, approvals: agent.approvals,
-    mcpServers: agent.mcpServers || [], web: agent.web !== false,
-    systemPrompt: systemPrompt(agent, thread.id), resume: thread.engineSessionId,
+    mcpServers: [...(agent.mcpServers || []), ...(browser ? [browser] : [])], web: agent.web !== false,
+    systemPrompt: [systemPrompt(agent, thread.id), browser && 'For interactive websites use the clipy_browser MCP tools in your own visible browser. Take a scoped snapshot, act, then check the result. When sign-in or a verification code is required, use clipy_ask_user to hand the window to the user and wait until they return control. Ask before spending money.'].filter(Boolean).join('\n'), resume: thread.engineSessionId,
     mcp: { url: `${mcpBase}/mcp`, token },
     env: readKeys(),
     emit: (e) => onEngine(run, e),

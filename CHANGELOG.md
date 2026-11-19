@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.7.2 — agent browsers and team conversations · 2026-11-19
+
+- Agents with web access can operate a visible browser with a dedicated profile.
+- Review pending approvals in Working and find delegated conversations in the team section. Replies stay on the original request card.
+- Working agents glow on the map. The focused view dims surrounding connections.
+- Mobile snapshots skip desktop engine discovery. Android keeps native actions on trusted local pages.
+
 ## v0.7.1 — Codex with ChatGPT sign-in · 2026-11-18
 
 - Choose Codex as an agent engine and sign in with your ChatGPT account through `codex login`.

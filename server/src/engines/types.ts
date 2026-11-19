@@ -44,6 +44,7 @@ export interface EngineSession {
 
 export function categorize(name: string): ToolCategory {
   const n = name.toLowerCase();
+  if (n.includes('agent_browser_') || n.includes('clipy_browser')) return 'web';
   if (n.startsWith('mcp__clipy__clipy_show') || n === 'clipy_show') return 'show';
   if (n.includes('clipy_ask_agent') || n === 'task' || n === 'agent') return 'agent';
   if (/^(read|view|notebookread|ls|list)/.test(n) || n === 'read') return 'read';

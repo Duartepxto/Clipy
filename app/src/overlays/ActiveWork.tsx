@@ -1,6 +1,7 @@
 // "A trabalhar" na barra de cima (como as Active Threads do Orbit): todas as conversas a
 // correr, de todos os agentes, com o que estão a fazer, e um clique para abrir ou parar.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Item } from '../../../shared/types.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { api, openAgent, setThread, useStore } from '../store.ts';
@@ -10,6 +11,28 @@ export function ActiveWork() {
   const agents = useStore((s) => s.agents);
   const threads = useStore((s) => s.threads);
   const [open, setOpen] = useState(false);
+  const [requests, setRequests] = useState<{ threadId: string; agentId: string; item: Item }[]>([]);
+  const [error, setError] = useState('');
+  const pendingCount = Object.values(live).reduce((total, entry) => total + entry.pending, 0);
+  useEffect(() => {
+    if (!open || !pendingCount) { setRequests([]); return; }
+    let active = true;
+    const refresh = async () => {
+      try {
+        const data = await api<typeof requests>('GET', '/api/pending');
+        if (active) { setRequests(data); setError(''); }
+      } catch (e) { if (active) setError((e as Error).message); }
+    };
+    void refresh();
+    const timer = setInterval(refresh, 2500);
+    return () => { active = false; clearInterval(timer); };
+  }, [open, pendingCount]);
+  async function decide(threadId: string, itemId: string, decision: 'allow' | 'deny') {
+    try {
+      await api('POST', `/api/threads/${threadId}/approve`, { itemId, decision });
+      setRequests((list) => list.filter((r) => r.item.id !== itemId));
+    } catch (e) { setError((e as Error).message); }
+  }
   const ref = useRef<HTMLDivElement>(null);
   const rows = useMemo(() => agents.flatMap((a) => (live[a.id]?.runningThreads || []).map((tid) => ({ a, tid, t: threads.find((x) => x.id === tid), l: live[a.id] }))), [agents, live, threads]);
   useEffect(() => {
@@ -31,6 +54,18 @@ export function ActiveWork() {
       {open && (
         <div className="aw-pop" role="dialog" aria-label="Working now">
           <span className="aw-h">Working now</span>
+          {error && <p role="alert">{error}</p>}
+          {requests.map(({ threadId, agentId, item }) => item.kind === 'approval' && (
+            <div className="card approval pending" key={item.id}>
+              <div className="card-k">Clipy · {agents.find((a) => a.id === agentId)?.name}</div>
+              <div className="card-t">{item.title}</div>
+              {item.detail && <pre className="card-pre">{item.detail}</pre>}
+              <div className="card-actions">
+                <button className="btn primary" onClick={() => void decide(threadId, item.id, 'allow')}>Approve</button>
+                <button className="btn ghost" onClick={() => void decide(threadId, item.id, 'deny')}>Deny</button>
+              </div>
+            </div>
+          ))}
           {rows.map(({ a, tid, t, l }) => (
             <div key={tid} className="aw-row">
               <button className="aw-main" onClick={() => { openAgent(a.id); setThread(a.id, tid); setOpen(false); }}>

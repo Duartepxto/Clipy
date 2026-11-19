@@ -51,7 +51,8 @@ export function ThreadPicker({ agent, threadId, mine, onClose }: { agent: Agent;
     return mine.filter((t) => !f || t.title.toLowerCase().includes(f));
   }, [mine, q]);
   const pinned = list.filter((t) => t.pinned);
-  const rest = list.filter((t) => !t.pinned);
+  const rest = list.filter((t) => !t.pinned && t.origin?.kind !== 'agent');
+  const teammates = list.filter((t) => !t.pinned && t.origin?.kind === 'agent');
   const pick = (id: string | null) => { setThread(agent.id, id); onClose(); };
   const del = async (t: Thread) => {
     setErr(null);
@@ -108,6 +109,7 @@ export function ThreadPicker({ agent, threadId, mine, onClose }: { agent: Agent;
       <div className="tp-list">
         {!!pinned.length && <><span className="tp-sec">Pinned</span>{pinned.map(row)}</>}
         {!!rest.length && <><span className="tp-sec">{pinned.length ? 'Recent' : 'Conversations'}</span>{rest.map(row)}</>}
+        {!!teammates.length && <><span className="tp-sec">Team conversations</span>{teammates.map(row)}</>}
         {!list.length && <p className="tp-empty">{q ? 'No conversation by that name.' : 'You haven’t talked to this agent yet.'}</p>}
       </div>
     </div>
