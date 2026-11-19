@@ -225,8 +225,9 @@ export interface PairedDevice {
 export interface PhoneAccess {
   enabled: boolean;
   port: number;
-  urls: { url: string; kind: 'lan' | 'tailscale' }[];
+  urls: { url: string; kind: 'lan' | 'tailscale' | 'private' | 'cloudflare' }[];
   devices: PairedDevice[];
+  tunnelError?: string;
 }
 
 export interface Profile {

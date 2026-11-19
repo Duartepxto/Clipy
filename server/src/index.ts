@@ -23,7 +23,8 @@ export interface StartOptions { port?: number; appDir?: string | null; host?: st
 const ALLOWED_ORIGIN = /^(https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?|file:\/\/|null)$/;
 
 export async function startServer(o: StartOptions = {}): Promise<{ url: string; server: Server; close: () => void }> {
-  const host = o.host || '127.0.0.1';
+  const host = '127.0.0.1';
+  if (o.host && o.host !== host && o.host !== 'localhost') throw new Error('Clipy administration requires loopback.');
   const appDir = o.appDir && existsSync(o.appDir) ? o.appDir : null;
   if (o.captureScreen) setCapturer(o.captureScreen);
   if (db.profile.onboarded) ensureCentral();
@@ -36,8 +37,11 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
   const stallTimer = setInterval(() => checkStalls(), 60_000);
   stallTimer.unref();
 
+  const localHost = (authority: string | undefined) => /^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(authority || '');
   const server = createServer(async (req, res) => {
-    const url = new URL(req.url || '/', `http://${req.headers.host || host}`);
+    if (!localHost(req.headers.host)) { res.writeHead(403).end(); return; }
+    const url = URL.parse(req.url || '/', `http://${host}`);
+    if (!url || url.hostname !== host) { res.writeHead(400).end(); return; }
     const origin = req.headers.origin;
     if (origin && !ALLOWED_ORIGIN.test(origin)) { res.writeHead(403).end(); return; }
     try {
@@ -62,7 +66,7 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
   const wss = new WebSocketServer({ noServer: true });
   server.on('upgrade', (req, socket, head) => {
     const origin = req.headers.origin;
-    if (!req.url?.startsWith('/ws') || (origin && !ALLOWED_ORIGIN.test(origin))) { socket.destroy(); return; }
+    if (!localHost(req.headers.host) || req.url !== '/ws' || (origin && !ALLOWED_ORIGIN.test(origin))) { socket.destroy(); return; }
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   });
   wss.on('connection', async (ws) => {
@@ -88,7 +92,7 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
   const sweep = setInterval(sweepArchive, 3_600_000);
   return {
     url, server,
-    close: () => { clearInterval(sweep); stopRoutines(); stopPhone(); shutdown(); save(true); wss.close(); server.close(); },
+    close: () => { clearInterval(sweep); stopRoutines(); void stopPhone(); shutdown(); save(true); wss.close(); server.close(); },
   };
 }
 

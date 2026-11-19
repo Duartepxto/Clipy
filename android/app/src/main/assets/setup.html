@@ -161,7 +161,7 @@
   </div>
   <p class="err" id="err-how" style="margin-top:14px"></p>
   <div class="grow"></div>
-  <p class="fine">At home, the same Wi-Fi as your computer. Away, your Tailscale.</p>
+  <p class="fine">Connect to your computer’s Wi-Fi or private tunnel.</p>
 </section>
 
 <!-- 2b. código à mão -->
@@ -230,10 +230,11 @@
   try { const s = window.ClipyAndroid && ClipyAndroid.server(); if (s) u.value = s.replace(/^https?:\/\//, ''); } catch (e) {}
   c.addEventListener('input', () => { const v = c.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); c.value = v.length > 4 ? v.slice(0, 4) + '-' + v.slice(4) : v; });
 
-  function connect(url, code) {
+  function connect(url, code, team) {
     show('s-wait');
     $('wait-t').textContent = url.replace(/^https?:\/\//, '');
-    if (window.ClipyAndroid) ClipyAndroid.connect(url, code);
+    if (team && window.ClipyAndroid?.connectAccess) ClipyAndroid.connectAccess(url, code, team);
+    else if (window.ClipyAndroid) ClipyAndroid.connect(url, code);
   }
   f.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -248,7 +249,7 @@
   function parse(text) {
     try {
       const t = String(text).trim();
-      if (/^clipy:/i.test(t)) { const q = new URLSearchParams(t.slice(t.indexOf('?') + 1)); const a = q.get('u'), k = q.get('c'); if (a && k) return { url: a, code: k }; }
+      if (/^clipy:/i.test(t)) { const q = new URLSearchParams(t.slice(t.indexOf('?') + 1)); const a = q.get('u'), k = q.get('c'); if (a && k) return { url: a, code: k, team: q.get('a') }; }
       const m = /^(https?:\/\/[^\s#]+?)\/?#pair=([A-Za-z0-9-]+)/.exec(t);
       if (m) return { url: m[1], code: m[2] };
     } catch (e) {}
@@ -281,7 +282,7 @@
       clearInterval(timer);
       $('cam').classList.add('ok'); $('hint').innerHTML = 'Found your computer';
       if (navigator.vibrate) navigator.vibrate(30);
-      setTimeout(() => { stop(); connect(p.url, p.code); }, 450);
+      setTimeout(() => { stop(); connect(p.url, p.code, p.team); }, 450);
     }, 160);
   });
   if (location.hash === '#ligar') show('s-how');

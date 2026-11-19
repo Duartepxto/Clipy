@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Agent, Artifact } from '../../shared/types.ts';
 import { Face } from '../../app/src/ui/Face.tsx';
 import { BackBtn, Icon } from './ui.tsx';
-import { agentOf, call, open, token, useStore } from './store.ts';
+import { agentOf, call, open, phoneHeaders, useStore, withToken } from './store.ts';
 
 const I = {
   screen: 'M3.5 5h17v11h-17z M9 20h6 M12 16v4',
@@ -15,7 +15,7 @@ const I = {
   fit: 'M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5',
 };
 const fileName = (a: Artifact) => a.path?.split(/[\\/]/).pop() || '';
-export const rawSrc = (a: Artifact) => `./api/artifacts/${a.id}/raw/${encodeURIComponent(fileName(a))}?token=${encodeURIComponent(token() || '')}`;
+export const rawSrc = (a: Artifact) => withToken(`./api/artifacts/${a.id}/raw/${encodeURIComponent(fileName(a))}`);
 const isImg = (a: Artifact) => a.kind === 'file' && (/^image\//.test(a.mime || '') || /\.(png|jpe?g|gif|webp|svg)$/i.test(a.path || ''));
 const kindOf = (a: Artifact) => (a.kind === 'screen' ? 'live screen' : a.kind === 'url' ? 'page' : (fileName(a).split('.').pop() || 'file').toUpperCase());
 const when = (t: number) => {
@@ -129,7 +129,7 @@ export function ScreenLive() {
       while (on) {
         if (document.hidden) { await new Promise((r) => setTimeout(r, 800)); continue; }
         try {
-          const r = await fetch('./p/screen', { headers: { Authorization: `Bearer ${token() || ''}` }, cache: 'no-store' });
+          const r = await fetch('./p/screen', { headers: phoneHeaders(), cache: 'no-store' });
           if (!r.ok) { const j = await r.json().catch(() => ({})); setErr(j.error || 'Couldn’t see the screen.'); await new Promise((x) => setTimeout(x, 4000)); continue; }
           const url = URL.createObjectURL(await r.blob());
           if (!on) { URL.revokeObjectURL(url); break; }

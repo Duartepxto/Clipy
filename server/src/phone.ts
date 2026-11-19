@@ -1,18 +1,21 @@
 // O servidor do telemóvel: uma porta separada, só ligada quando o utilizador quer,
 // que serve a app do telemóvel (PWA) e um subconjunto pequeno da API.
 // Tudo o que não seja a app ou o emparelhamento exige a chave do aparelho.
+import type { ChildProcess } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { isIPv4 } from 'node:net';
 import { networkInterfaces } from 'node:os';
-import { join, normalize, resolve } from 'node:path';
+import { join } from 'node:path';
 import QRCode from 'qrcode';
-import { WebSocketServer } from 'ws';
+import { WebSocketServer, type WebSocket } from 'ws';
 import type { PhoneAccess, ServerEvent, Snapshot } from '../../shared/types.ts';
 import { handleApi, snapshot } from './api.ts';
 import { bus } from './bus.ts';
 import { captureScreen } from './screen.ts';
-import { authenticate, claimPairing, createPairingCode, formatCode, listDevices, PairError } from './devices.ts';
-import { sendFile } from './files.ts';
+import { authenticate, claimPairing, createPairingCode, formatCode, listDevices, PairError, clearPairingCodes } from './devices.ts';
+import { safeJoin, sendFile } from './files.ts';
+import { accessVerifier, phoneTunnelConfig, runPhoneTunnel } from './phone-tunnel.ts';
 import { pendingItems, send } from './runtime.ts';
 import { db, findAgent } from './store.ts';
 import { hasTranscriptionKey, transcribe } from './voice.ts';
@@ -35,7 +38,7 @@ export async function phoneSnapshot(): Promise<Omit<Snapshot, 'settings' | 'engi
   return { ...rest, theme: settings.theme, host: { platform: host.platform, home: '', version: host.version } };
 }
 
-const SKIP_EVENTS = new Set<ServerEvent['type']>(['settings', 'engines', 'routine', 'routine:removed', 'phone']);
+const SKIP_EVENTS = new Set<ServerEvent['type']>(['settings', 'engines', 'routine', 'routine:removed']);
 
 /** Placas que não chegam a um telemóvel (máquinas virtuais, contentores, Bluetooth, loopback). */
 const VIRTUAL = /virtual|vbox|vmware|vethernet|hyper-v|docker|wsl|bluetooth|loopback|pseudo|utun|awdl|llw|br-|veth/i;
@@ -55,19 +58,45 @@ export function lanUrls(port = PHONE_PORT): PhoneAccess['urls'] {
   return out.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'lan' ? -1 : 1));
 }
 
+const PHONE_BIND = process.env.CLIPY_PHONE_BIND || '0.0.0.0';
+const privateOrigin = () => URL.parse(process.env.CLIPY_PHONE_PRIVATE_ORIGIN?.trim() || '');
+const requestOrigin = (host: string | undefined) => {
+  const origin = privateOrigin();
+  return origin?.protocol === 'https:' && origin.host === host ? origin.origin : `http://${host}`;
+};
+
+function pairingUrls(): PhoneAccess['urls'] {
+  const urls = phone ? lanUrls().filter((link) => PHONE_BIND === '0.0.0.0' || new URL(link.url).hostname === PHONE_BIND) : [];
+  if (connector?.pid && tunnelConfig) urls.unshift({ url: tunnelConfig.origin.origin, kind: 'cloudflare' });
+  if (!phone) return urls;
+  const configured = process.env.CLIPY_PHONE_PRIVATE_ORIGIN?.trim();
+  if (!configured || !/^https?:\/\/[^/?#\\]+\/?$/i.test(configured)) return urls;
+  const origin = URL.parse(configured);
+  if (!origin || origin.username || origin.password) return urls;
+  if (origin.protocol === 'http:') {
+    const host = origin.hostname;
+    const privateIPv4 = isIPv4(host) && /^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(host);
+    if (!privateIPv4 || Number(origin.port) !== PHONE_PORT) return urls;
+  }
+  const existing = urls.find((link) => link.url === origin.origin);
+  if (existing) existing.kind = 'private';
+  else urls.push({ url: origin.origin, kind: 'private' });
+  return urls;
+}
+
 export function phoneAccess(): PhoneAccess {
-  return { enabled: !!phone, port: PHONE_PORT, urls: phone ? lanUrls() : [], devices: listDevices() };
+  return { enabled: !!phone, port: PHONE_PORT, urls: pairingUrls(), devices: listDevices(), tunnelError };
 }
 
 /** Cria um código e os QR codes (um por endereço) para o telemóvel abrir já emparelhado. */
 export async function createPairing(): Promise<{ code: string; display: string; expiresAt: number; apk: boolean; links: { url: string; kind: string; svg: string; app: string; apk: string }[] }> {
   const { code, expiresAt } = createPairingCode();
   const qr = (s: string) => QRCode.toString(s, { type: 'svg', margin: 1, color: { dark: '#0f0e0c', light: '#f2ede3' } });
-  const links = await Promise.all(lanUrls().map(async (u) => ({
+  const links = await Promise.all(pairingUrls().map(async (u) => ({
     url: u.url, kind: u.kind,
     // no navegador: a app web; na app Android: clipy://pair abre já ligada; e a APK para instalar
-    svg: await qr(`${u.url}/#pair=${code}`),
-    app: await qr(`clipy://pair?u=${encodeURIComponent(u.url)}&c=${code}`),
+    svg: await qr(u.kind === 'cloudflare' ? `${u.url}/` : `${u.url}/#pair=${code}`),
+    app: await qr(`clipy://pair?u=${encodeURIComponent(u.url)}&c=${code}${u.kind === 'cloudflare' ? '&a=' + encodeURIComponent(tunnelConfig!.team) : ''}`),
     apk: await qr(`${u.url}/clipy.apk`),
   })));
   const apk = !!phoneDirectory && existsSync(join(phoneDirectory, 'clipy.apk'));
@@ -75,18 +104,26 @@ export async function createPairing(): Promise<{ code: string; display: string; 
 }
 
 let phone: Server | null = null;
+let remotePhone: Server | null = null;
+let connector: ChildProcess | null = null;
+let tunnelConfig: ReturnType<typeof phoneTunnelConfig> = null;
+let tunnelError: string | undefined;
+let starting: Promise<void> | null = null;
+const closeListeners = new Map<Server, () => void>();
 let phoneDirectory: string | null = null;
 export function setPhoneDir(dir: string | null) { phoneDirectory = dir; }
 export const phoneDir = () => phoneDirectory;
-let stopBus: (() => void) | null = null;
 
 const json = (res: ServerResponse, data: unknown, status = 200) => {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(data));
 };
-const bearer = (req: IncomingMessage, url: URL) => {
+const cookieName = '__Host-clipy_phone';
+
+function bearer(req: IncomingMessage, url: URL, remote: boolean) {
+  if (remote) return /(?:^|;\s*)__Host-clipy_phone=([A-Za-z0-9_-]+)(?:;|$)/.exec(req.headers.cookie || '')?.[1];
   const h = req.headers.authorization;
   return h?.startsWith('Bearer ') ? h.slice(7) : url.searchParams.get('token');
-};
+}
 const readBody = (req: IncomingMessage, limit = 100_000) => new Promise<any>((ok, fail) => {
   let s = '';
   req.setEncoding('utf8');
@@ -95,20 +132,35 @@ const readBody = (req: IncomingMessage, limit = 100_000) => new Promise<any>((ok
   req.on('error', fail);
 });
 
-export async function startPhone(): Promise<void> {
-  if (phone) return;
+function mobileListener(config: ReturnType<typeof phoneTunnelConfig> = null) {
+  const checkAccess = config && accessVerifier(config);
+  const remote = !!config;
   const dir = phoneDirectory && existsSync(phoneDirectory) ? phoneDirectory : null;
-  const server = createServer(async (req, res) => {
-    const url = new URL(req.url || '/', `http://${req.headers.host || 'phone'}`);
+  const server = createServer({ headersTimeout: 10_000, requestTimeout: 30_000 }, async (req, res) => {
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     try {
+      const url = URL.parse(req.url || '/', 'http://phone');
+      if (!url || url.origin !== 'http://phone') return json(res, { error: 'invalid URL' }, 400);
+      const origin = config?.origin.origin || requestOrigin(req.headers.host);
+      if (req.headers.origin && req.headers.origin !== origin) return json(res, { error: 'request refused' }, 403);
+      let identity: Awaited<ReturnType<NonNullable<typeof checkAccess>>> = null;
+      if (checkAccess) {
+        if (req.headers.host !== config?.origin.host) return json(res, { error: 'invalid host' }, 421);
+        identity = await checkAccess(req.headers['cf-access-jwt-assertion']);
+        if (!identity) return json(res, { error: 'Cloudflare Access session required' }, 403);
+        if (req.method === 'POST' && req.headers['x-clipy'] !== '1') return json(res, { error: 'request refused' }, 403);
+      }
       if (url.pathname === '/p/claim' && req.method === 'POST') {
         const b = await readBody(req);
-        const { token, device } = claimPairing(String(b.code || ''), String(b.name || ''), req.socket.remoteAddress || 'x');
+        const { token, device } = claimPairing(String(b.code || ''), String(b.name || ''), identity?.subject || req.socket.remoteAddress || 'local',
+          config ? { audience: config.audience, subject: identity!.subject } : undefined);
         bus.emit({ type: 'phone' });
-        return json(res, { token, device, computer: db.profile.name || 'Clipy' });
+        if (remote) res.setHeader('Set-Cookie', `${cookieName}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000`);
+        return json(res, { ...(remote ? { session: true } : { token }), device, computer: db.profile.name || 'Clipy' });
       }
       if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/p/')) {
-        const device = authenticate(bearer(req, url));
+        const device = authenticate(bearer(req, url, remote), config ? { audience: config.audience, subject: identity!.subject } : undefined);
         if (!device) return json(res, { error: 'no session' }, 401);
         if (url.pathname === '/p/me') return json(res, { device, name: db.profile.name, version: 1, voice: hasTranscriptionKey(), screen: db.settings.phoneScreen });
         // o ecrã do computador: só se o utilizador o deixou ver em Definições → Telemóvel
@@ -132,43 +184,147 @@ export async function startPhone(): Promise<void> {
           return json(res, { threadId: t.id });
         }
         if (!ALLOWED.some(([m, re]) => m === req.method && re.test(url.pathname))) return json(res, { error: 'not allowed' }, 404);
+        if (remote && url.pathname.startsWith('/api/artifacts/')) {
+          const [, id, file] = /^\/api\/artifacts\/([\w-]+)\/raw\/([^/]+)$/.exec(url.pathname) || [];
+          const path = db.artifacts.find((artifact) => artifact.id === id)?.path;
+          if (!path || decodeURIComponent(file) !== path.split(/[\\/]/).pop()) return json(res, { error: 'artifact not found' }, 404);
+          res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'");
+          return sendFile(res, path);
+        }
         if (await handleApi(req, res, url)) return;
         return json(res, { error: 'not found' }, 404);
       }
       if (dir && req.method === 'GET') {
-        const rel = normalize(decodeURIComponent(url.pathname)).replace(/^([\\/])+/, '');
-        let f = resolve(dir, rel);
-        if (!f.startsWith(resolve(dir)) || !existsSync(f) || statSync(f).isDirectory()) f = join(dir, 'index.html');
-        return sendFile(res, f);
+        const rel = decodeURIComponent(url.pathname);
+        if (rel === '/') return sendFile(res, join(dir, 'index.html'));
+        if (/^\/(assets\/[\w.-]+|[\w-]+\.(js|svg|png|webmanifest|ico|apk))$/.test(rel)) {
+          const f = safeJoin(dir, rel.slice(1));
+          if (f && existsSync(f) && statSync(f).isFile()) return sendFile(res, f);
+        }
       }
       res.writeHead(404).end();
     } catch (e) {
       const status = e instanceof PairError ? e.status : 500;
-      if (!res.headersSent) json(res, { error: (e as Error).message }, status);
+      if (!res.headersSent && !res.destroyed) json(res, { error: status === 500 && remote ? 'Phone request failed' : (e as Error).message }, status);
     }
   });
 
-  const wss = new WebSocketServer({ noServer: true });
-  server.on('upgrade', (req, socket, head) => {
-    const url = new URL(req.url || '/', 'http://phone');
-    if (url.pathname !== '/ws' || !authenticate(url.searchParams.get('token'))) { socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n'); socket.destroy(); return; }
-    wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws));
+  server.maxConnections = 64;
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 });
+  const connectedDevices = new Map<WebSocket, string>();
+  server.on('upgrade', async (req, socket, head) => {
+    const reject = () => socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
+    socket.on('error', () => socket.destroy());
+    const url = URL.parse(req.url || '/', 'http://phone');
+    if (url?.origin !== 'http://phone' || url.pathname !== '/ws' ||
+        (req.headers.origin && req.headers.origin !== (config?.origin.origin || requestOrigin(req.headers.host))) ||
+        (config && req.headers.host !== config.origin.host)) return reject();
+    const identity = checkAccess ? await checkAccess(req.headers['cf-access-jwt-assertion']) : null;
+    if (socket.destroyed || !server.listening) return socket.destroy();
+    if (remote && !identity) return reject();
+    const device = authenticate(bearer(req, url, remote), config ? { audience: config.audience, subject: identity!.subject } : undefined);
+    if (!device) return reject();
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      connectedDevices.set(ws, device.id);
+      const expiry = identity && setTimeout(() => ws.terminate(), Math.min(2_147_483_647, Math.max(0, identity.expiresAt - Date.now())));
+      ws.once('close', () => { connectedDevices.delete(ws); if (expiry) clearTimeout(expiry); });
+      ws.on('error', () => ws.terminate());
+      wss.emit('connection', ws);
+    });
   });
-  wss.on('connection', async (ws) => { ws.send(JSON.stringify({ type: 'snapshot', data: await phoneSnapshot() })); });
-  stopBus = bus.on((e) => {
+  wss.on('connection', async (ws) => {
+    try {
+      const data = await phoneSnapshot();
+      if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'snapshot', data }));
+    } catch { ws.terminate(); }
+  });
+  const stopBus = bus.on((e) => {
+    if (e.type === 'phone') {
+      const active = new Set(db.devices.map((device) => device.id));
+      for (const [ws, id] of connectedDevices) if (!active.has(id)) ws.terminate();
+      return;
+    }
     if (SKIP_EVENTS.has(e.type) || e.type === 'snapshot') return;
     const msg = JSON.stringify(e);
-    for (const c of wss.clients) if (c.readyState === 1) c.send(msg);
+    for (const ws of wss.clients) {
+      if (ws.bufferedAmount > 1_000_000) ws.terminate();
+      else if (ws.readyState === 1) ws.send(msg);
+    }
   });
-  server.on('close', () => { wss.close(); });
-
-  await new Promise<void>((ok, fail) => { server.once('error', fail); server.listen(PHONE_PORT, '0.0.0.0', () => ok()); });
-  phone = server;
+  closeListeners.set(server, () => {
+    stopBus();
+    for (const ws of wss.clients) ws.terminate();
+    wss.close();
+    server.close();
+    server.closeAllConnections();
+  });
+  return server;
 }
 
-export function stopPhone() {
-  stopBus?.(); stopBus = null;
-  if (phone) { phone.closeAllConnections?.(); phone.close(); phone = null; }
+function closeListener(server: Server | null) {
+  if (!server) return;
+  closeListeners.get(server)?.();
+  closeListeners.delete(server);
+}
+
+function listen(server: Server, port: number, host: string) {
+  return new Promise<void>((ok, fail) => {
+    server.once('error', fail);
+    server.listen(port, host, () => { server.off('error', fail); ok(); });
+  });
+}
+
+export function startPhone(): Promise<void> {
+  if (starting) return starting;
+  if (phone) return Promise.resolve();
+  starting = (async () => {
+    const local = mobileListener();
+    try {
+      await listen(local, PHONE_PORT, PHONE_BIND);
+      phone = local;
+    } catch (e) {
+      closeListener(local);
+      throw e;
+    }
+    tunnelError = undefined;
+    try {
+      tunnelConfig = phoneTunnelConfig();
+      if (!tunnelConfig) return;
+      remotePhone = mobileListener(tunnelConfig);
+      await listen(remotePhone, tunnelConfig.port, '127.0.0.1');
+      const child = runPhoneTunnel(tunnelConfig);
+      connector = child;
+      const failed = () => {
+        if (connector !== child) return;
+        connector = null;
+        closeListener(remotePhone);
+        remotePhone = null;
+        tunnelError = 'Cloudflare connector stopped. Check the configuration and turn phone access off and on.';
+      };
+      child.once('exit', failed);
+      child.once('error', failed);
+      await new Promise<void>((ok) => { child.once('spawn', ok); child.once('error', ok); });
+    } catch {
+      closeListener(remotePhone);
+      remotePhone = null;
+      tunnelError = 'Could not start the Cloudflare listener or connector. Check the tunnel settings and local port.';
+    }
+  })().finally(() => { starting = null; });
+  return starting;
+}
+
+export async function stopPhone() {
+  if (starting) await starting.catch(() => undefined);
+  clearPairingCodes();
+  const child = connector;
+  connector = null;
+  child?.kill();
+  closeListener(remotePhone);
+  remotePhone = null;
+  closeListener(phone);
+  phone = null;
+  tunnelConfig = null;
+  tunnelError = undefined;
 }
 
 export const phoneRunning = () => !!phone;

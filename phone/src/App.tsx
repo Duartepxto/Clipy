@@ -192,7 +192,7 @@ function Settings() {
 function Banner() {
   const status = useStore((x) => x.status);
   if (status === 'online' || status === 'pairing') return null;
-  return <div className="banner" role="status">{status === 'connecting' ? 'Connecting to your computer…' : 'No connection to your computer. Retrying…'}</div>;
+  return <div className="banner" role="status">{status === 'connecting' ? 'Connecting to your computer…' : 'No connection to your computer. Retrying…'} {status === 'offline' && <button className="link" onClick={() => location.reload()}>Reconnect</button>}</div>;
 }
 
 const TAB_VIEWS = new Set(['nav', 'shown', 'approvals', 'settings']);

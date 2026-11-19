@@ -48,7 +48,7 @@ export function Pair() {
         <button className="btn solid" disabled={busy || code.length < 8}>{busy ? 'Connecting…' : 'Connect'}</button>
       </form>
       {err && <p className="pair-err" role="alert">{err}</p>}
-      <p className="pair-note">Your computer and phone must be on the same network, or connected through Tailscale.</p>
+      <p className="pair-note">Connect to your computer’s home network or private tunnel, or scan the Cloudflare Access QR.</p>
     </div>
   );
 }

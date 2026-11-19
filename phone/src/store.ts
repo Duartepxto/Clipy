@@ -65,23 +65,34 @@ export function useStore<T>(sel: (s: State) => T): T {
   return useSyncExternalStore(subscribe, get, get);
 }
 
+const COOKIE_SESSION = 'cookie';
 export const token = () => read(TOKEN_KEY);
+const legacyToken = () => token() === COOKIE_SESSION ? null : token();
+export function phoneHeaders(): Record<string, string> {
+  const credential = legacyToken();
+  return credential ? { Authorization: `Bearer ${credential}` } : {};
+}
 
 // ── pedidos ──
 export class ApiError extends Error { status: number; constructor(m: string, status: number) { super(m); this.status = status; } }
 export async function call<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
   const r = await fetch(path, {
     method,
-    headers: { Authorization: `Bearer ${token() || ''}`, ...(method === 'GET' ? {} : { 'Content-Type': 'application/json', 'X-Clipy': '1' }) },
+    headers: { ...phoneHeaders(), ...(method === 'GET' ? {} : { 'Content-Type': 'application/json', 'X-Clipy': '1' }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await r.json().catch(() => ({}));
-  if (r.status === 401) { forget(); throw new ApiError('Your session ended. Pair again.', 401); }
+  if (r.status === 401 && (data as { error?: string }).error === 'no session') {
+    forget();
+    throw new ApiError('Your session ended. Pair again.', 401);
+  }
   if (!r.ok) throw new ApiError((data as { error?: string }).error || `Erro ${r.status}`, r.status);
   return data as T;
 }
 /** Endereço para o que o navegador abre sozinho (imagens, iframes) e não pode enviar cabeçalhos. */
-export const withToken = (path: string) => `${path}${path.includes('?') ? '&' : '?'}token=${encodeURIComponent(token() || '')}`;
+export const withToken = (path: string) => legacyToken()
+  ? `${path}${path.includes('?') ? '&' : '?'}token=${encodeURIComponent(legacyToken()!)}`
+  : path;
 
 // ── emparelhar ──
 export function deviceName(): string {
@@ -95,11 +106,11 @@ export function deviceName(): string {
 }
 
 export async function pair(code: string): Promise<void> {
-  const r = await fetch('./p/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, name: deviceName() }) });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error((data as { error?: string }).error || 'Couldn’t pair.');
-  write(TOKEN_KEY, (data as { token: string }).token);
-  set({ status: 'connecting', computer: (data as { computer: string }).computer || '', error: null, view: { kind: 'nav' } });
+  const r = await fetch('./p/claim', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Clipy': '1' }, body: JSON.stringify({ code, name: deviceName() }) });
+  const data = await r.json().catch(() => ({})) as { token?: string; session?: boolean; error?: string; computer?: string };
+  if (!r.ok || (!data.session && !data.token)) throw new Error(data.error || 'Couldn’t pair.');
+  write(TOKEN_KEY, data.session ? COOKIE_SESSION : data.token!);
+  set({ status: 'connecting', computer: data.computer || '', error: null, view: { kind: 'nav' } });
   connect();
 }
 
@@ -118,7 +129,7 @@ let tries = 0;
 export function connect() {
   if (!token() || ws) return;
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const sock = new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(token()!)}`);
+  const sock = new WebSocket(withToken(`${proto}://${location.host}/ws`));
   ws = sock;
   sock.onopen = () => { tries = 0; };
   sock.onmessage = (m) => { try { onEvent(JSON.parse(m.data) as ServerEvent); } catch { /* ignora */ } };

@@ -41,6 +41,9 @@ public class MainActivity extends Activity {
     private static final int FILES = 7, MIC = 8, CAM = 9, WEBPERM = 10;
 
     private WebView web;
+    private WebView accessWeb;
+    private String pendingPair = "";
+    private final Bridge bridge = new Bridge();
     private SharedPreferences prefs;
     private ValueCallback<Uri[]> pendingFiles;
     private PermissionRequest pendingWebPermission;
@@ -66,27 +69,40 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(true);
         s.setUserAgentString(s.getUserAgentString() + " ClipyAndroid/0.4");
-        web.addJavascriptInterface(new Bridge(), "ClipyAndroid");
+        web.addJavascriptInterface(bridge, "ClipyAndroid");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
-            public void onPageFinished(WebView view, String url) { pushInsets(); }
+            public void onPageFinished(WebView view, String url) {
+                pushInsets();
+                if (sameOrigin(Uri.parse(url), prefs.getString("server", "")) && !pendingPair.isEmpty()) {
+                    final String code = pendingPair;
+                    view.evaluateJavascript("Boolean(document.getElementById('root'))", value -> {
+                        if ("true".equals(value) && code.equals(pendingPair)) pendingPair = "";
+                    });
+                }
+            }
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
-                String server = prefs.getString("server", null);
-                // links para fora do computador abrem no browser do telemóvel
-                if (server != null && u.getScheme() != null && u.getScheme().startsWith("http") && !u.toString().startsWith(server)) {
-                    startActivity(new Intent(Intent.ACTION_VIEW, u));
+                String server = prefs.getString("server", "");
+                String team = prefs.getString("accessTeam", "");
+                if (!team.isEmpty() && sameOrigin(u, team)) {
+                    if (req.isForMainFrame()) showAccessLogin(u, server, team);
                     return true;
                 }
-                return false;
+                if ("http".equals(u.getScheme()) || "https".equals(u.getScheme())) {
+                    if (sameOrigin(u, server)) return false;
+                    if (req.isForMainFrame()) startActivity(new Intent(Intent.ACTION_VIEW, u));
+                    return true;
+                }
+                return !SETUP.equals(u.toString().split("#", 2)[0]) && !OFFLINE.equals(u.toString());
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
-                if (req.isForMainFrame() && !req.getUrl().toString().startsWith("file:")) view.loadUrl(OFFLINE);
+                if (req.isForMainFrame() && !req.getUrl().toString().startsWith("file:")) showOffline();
             }
         });
 
@@ -108,7 +124,7 @@ public class MainActivity extends Activity {
                     boolean own = req.getOrigin() != null && "file".equals(req.getOrigin().getScheme());
                     ArrayList<String> grant = new ArrayList<>(), need = new ArrayList<>();
                     for (String r : req.getResources()) {
-                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) { grant.add(r); if (!has(Manifest.permission.RECORD_AUDIO)) need.add(Manifest.permission.RECORD_AUDIO); }
+                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r) && sameOrigin(req.getOrigin(), prefs.getString("server", ""))) { grant.add(r); if (!has(Manifest.permission.RECORD_AUDIO)) need.add(Manifest.permission.RECORD_AUDIO); }
                         else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r) && own) { grant.add(r); if (!has(Manifest.permission.CAMERA)) need.add(Manifest.permission.CAMERA); }
                     }
                     if (grant.isEmpty()) { req.deny(); return; }
@@ -119,7 +135,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        if (state != null) web.restoreState(state);
+        if (state != null && prefs.getString("accessTeam", "").isEmpty()) web.restoreState(state);
         else open(getIntent());
     }
 
@@ -132,20 +148,87 @@ public class MainActivity extends Activity {
         Uri data = intent != null ? intent.getData() : null;
         if (data != null && "clipy".equals(data.getScheme())) {
             String u = data.getQueryParameter("u"), c = data.getQueryParameter("c");
-            if (u != null && c != null) { connect(u, c); return; }
+            if ("pair".equals(data.getHost()) && u != null && c != null) { connect(u, c, data.getQueryParameter("a")); return; }
         }
-        String server = prefs.getString("server", null);
-        web.loadUrl(server != null ? server + "/" : SETUP);
+        loadComputer();
     }
 
-    private void connect(String url, String code) {
+    private static boolean sameOrigin(Uri url, String origin) {
+        Uri expected = Uri.parse(origin);
+        return url != null && expected.getHost() != null && expected.getScheme() != null && expected.getHost().equalsIgnoreCase(url.getHost())
+            && expected.getScheme().equalsIgnoreCase(url.getScheme())
+            && (url.getPort() == expected.getPort()
+                || ("https".equals(url.getScheme()) && url.getPort() == 443 && expected.getPort() == -1))
+            && url.getUserInfo() == null;
+    }
+
+    private void loadComputer() {
+        dismissAccessLogin();
+        String server = prefs.getString("server", null);
+        boolean managed = !prefs.getString("accessTeam", "").isEmpty();
+        // A origem remota e os iframes que ela mostra não recebem a ponte Java.
+        if (managed && server != null) web.removeJavascriptInterface("ClipyAndroid");
+        else web.addJavascriptInterface(bridge, "ClipyAndroid");
+        web.loadUrl(server == null ? SETUP : server + "/" + (pendingPair.isEmpty() ? "" : "#pair=" + pendingPair));
+    }
+
+    private void connect(String url, String code, String team) {
         String u = url.trim();
-        if (!u.startsWith("http")) u = "http://" + u;
+        if (!u.startsWith("http://") && !u.startsWith("https://")) u = "http://" + u;
         if (u.endsWith("/")) u = u.substring(0, u.length() - 1);
-        if (!u.matches("^https?://[^/]+:\\d+$") && !u.matches("^https?://[^/:]+\\.[^/:]+$")) u = u + ":8878";
-        prefs.edit().putString("server", u).apply();
-        String c = code == null ? "" : code.replaceAll("[^A-Za-z0-9]", "").toUpperCase();
-        web.loadUrl(u + "/" + (c.isEmpty() ? "" : "#pair=" + c));
+        if (!u.matches("^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$")) return;
+        Uri origin = Uri.parse(u);
+        if (origin.getPort() > 65535 || origin.getPort() == 0) return;
+        if ("http".equals(origin.getScheme()) && origin.getPort() == -1 && !origin.getHost().contains(".")) u += ":8878";
+        if (team == null || !u.startsWith("https://") || !team.matches("^https://[a-z0-9-]+[.]cloudflareaccess[.]com$")) team = "";
+        prefs.edit().putString("server", u).putString("accessTeam", team).apply();
+        pendingPair = code == null ? "" : code.replaceAll("[^A-Za-z0-9]", "").toUpperCase(java.util.Locale.ROOT);
+        if (pendingPair.length() != 8) pendingPair = "";
+        loadComputer();
+    }
+
+    private void showAccessLogin(Uri url, String server, String team) {
+        if (accessWeb != null) return;
+        accessWeb = new WebView(this);
+        accessWeb.getSettings().setJavaScriptEnabled(true);
+        accessWeb.getSettings().setDomStorageEnabled(true);
+        accessWeb.getSettings().setAllowFileAccess(false);
+        accessWeb.getSettings().setAllowContentAccess(false);
+        accessWeb.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                return !sameOrigin(req.getUrl(), server) && !sameOrigin(req.getUrl(), team);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String completed) {
+                Uri page = Uri.parse(completed);
+                if (accessWeb != view || !sameOrigin(page, server) || !"/".equals(page.getPath())) return;
+                view.evaluateJavascript("Boolean(document.getElementById('root'))", value -> {
+                    if (accessWeb == view && "true".equals(value)) loadComputer();
+                });
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError error) {
+                if (accessWeb == view && req.isForMainFrame()) showOffline();
+            }
+        });
+        root.addView(accessWeb, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        accessWeb.loadUrl(url.buildUpon().fragment(null).build().toString());
+    }
+
+    private void dismissAccessLogin() {
+        if (accessWeb == null) return;
+        root.removeView(accessWeb);
+        accessWeb.destroy();
+        accessWeb = null;
+    }
+
+    private void showOffline() {
+        dismissAccessLogin();
+        web.addJavascriptInterface(bridge, "ClipyAndroid");
+        web.loadUrl(OFFLINE);
     }
 
     // ── reconhecimento de voz (chamadas) ──
@@ -194,6 +277,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        setIntent(intent);
         open(intent);
     }
 
@@ -263,30 +347,33 @@ public class MainActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
-        web.saveState(out);
+        if (prefs.getString("accessTeam", "").isEmpty()) web.saveState(out);
     }
 
     @Override
     protected void onDestroy() {
+        dismissAccessLogin();
         stopListening();
         super.onDestroy();
     }
 
     @Override
     public void onBackPressed() {
+        if (accessWeb != null) { showOffline(); return; }
         if (web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }
 
     /** O que as páginas (ligar, sem ligação e a própria app) podem pedir. */
     private class Bridge {
-        @JavascriptInterface public void connect(String url, String code) { runOnUiThread(() -> MainActivity.this.connect(url, code)); }
+        @JavascriptInterface public void connect(String url, String code) { runOnUiThread(() -> MainActivity.this.connect(url, code, null)); }
+        @JavascriptInterface public void connectAccess(String url, String code, String team) { runOnUiThread(() -> MainActivity.this.connect(url, code, team)); }
         @JavascriptInterface public String server() { return prefs.getString("server", ""); }
         /** altura da barra de estado (px de CSS): a página desenha por baixo dela */
         @JavascriptInterface public float insetTop() { return insetTopDp; }
         @JavascriptInterface public void retry() { runOnUiThread(() -> open(null)); }
         @JavascriptInterface public void forget() {
-            runOnUiThread(() -> { prefs.edit().remove("server").apply(); web.clearHistory(); web.loadUrl(SETUP); });
+            runOnUiThread(() -> { prefs.edit().remove("server").remove("accessTeam").apply(); pendingPair = ""; web.clearHistory(); loadComputer(); });
         }
         /** Começa a ouvir uma frase; o resultado volta por window.__clipyHeard e __clipyListenEnd. */
         @JavascriptInterface public void listen(String lang) { runOnUiThread(() -> startListening(lang)); }

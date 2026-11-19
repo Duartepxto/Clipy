@@ -492,7 +492,7 @@ on('POST', '/api/phone-access', async (req, res) => {
   const enabled = !!b.enabled;
   if (enabled) {
     try { await startPhone(); } catch (e) { throw new HttpError(500, (e as NodeJS.ErrnoException).code === 'EADDRINUSE' ? 'The phone port is taken by another app.' : (e as Error).message); }
-  } else stopPhone();
+  } else await stopPhone();
   db.settings.phoneAccess = enabled;
   save();
   bus.emit({ type: 'settings', settings: publicSettings() });

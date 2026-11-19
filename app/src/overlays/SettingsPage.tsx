@@ -166,7 +166,7 @@ function Chaves() {
 // ── Telemóvel ──
 interface PairInfo { display: string; expiresAt: number; apk?: boolean; links: { url: string; kind: string; svg: string; app?: string; apk?: string }[] }
 type Via = 'app' | 'web';
-const KIND: Record<string, string> = { lan: 'Home network', tailscale: 'Tailscale' };
+const KIND: Record<string, string> = { lan: 'Home network', tailscale: 'Tailscale', private: 'Private tunnel', cloudflare: 'Cloudflare Access' };
 const seenAgo = (t: number | null) => {
   if (!t) return 'never connected';
   const s = (Date.now() - t) / 1000;
@@ -187,7 +187,7 @@ function Telemovel() {
   const load = () => api<PhoneAccess>('GET', '/api/phone-access').then(setAcc).catch(() => undefined);
   useEffect(() => { void load(); const t = setInterval(load, 3000); return () => clearInterval(t); }, []);
   useEffect(() => {
-    if (acc && known.current && acc.devices.length > known.current) setPair(null);
+    if (acc && acc.devices.length > known.current) setPair(null);
     if (acc) known.current = acc.devices.length;
   }, [acc]);
   useEffect(() => {
@@ -214,7 +214,7 @@ function Telemovel() {
   const qr = pair && link ? ((via === 'app' && link.app) || link.svg) : '';
   return (
     <P icon="phone" kicker="Phone" title={n ? `${n} ${n === 1 ? 'phone' : 'phones'}` : 'None yet'}
-      desc="Talk to your agents and approve requests away from the computer. On your network or over Tailscale; nothing goes through Clipy’s servers.">
+      desc="Talk to your agents and approve requests from your home network or a private tunnel.">
       <Sec label="1 · Install the Android app">
         <div className="kp-pair">
           <button className="kp-qr" title="Open the Android app page" onClick={() => inst && openExternal(inst.url)} dangerouslySetInnerHTML={{ __html: inst?.svg || '' }} />
@@ -231,10 +231,10 @@ function Telemovel() {
         <p className="kp-note">On iPhone there’s nothing to install: in step 3 pick <b>Browser / iPhone</b>.</p>
       </Sec>
       <Rows>
-        <Toggle label="2 · Phone access" hint="Opens a port just for your phones, with one key per device. Don’t use it on public Wi-Fi." on={!!acc?.enabled} onChange={(v) => !busy && void toggle(v)} />
+        <Toggle label="2 · Phone access" hint="Opens a port just for your phones, with one key per device. Use Cloudflare Access for an encrypted connection away from home." on={!!acc?.enabled} onChange={(v) => !busy && void toggle(v)} />
         {acc?.enabled && <Toggle label="Show the screen on the phone" hint="Paired phones can watch this screen live (in Shown) to follow what your agents do. View only: they can’t control anything." on={screenOn} onChange={(v) => void patch({ phoneScreen: v })} />}
       </Rows>
-      {err && <p className="kp-note warn">{err}</p>}
+      {(err || acc?.tunnelError) && <p className="kp-note warn">{err || acc?.tunnelError}</p>}
       {acc?.enabled && (
         <>
           {!acc.urls.length && <p className="kp-note warn">No network found. Connect the computer to Wi-Fi and come back.</p>}
@@ -251,7 +251,9 @@ function Telemovel() {
                         <span className="kp-kick">Code</span>
                         <b className="kp-code">{pair.display}</b>
                         <span className="kp-mono" style={{ color: 'var(--c-text-3)' }}>expires in {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
-                        <p>{via === 'app' ? <>In the app, tap <b>Scan the QR</b>: it connects to this computer, with the same agents. Or type <b className="kp-mono">{link.url.replace('http://', '')}</b> and the code in the app.</> : <>Scan the QR, or open <b className="kp-mono">{link.url}</b> in a browser and type the code.</>}</p>
+                        <p>{via === 'app' && link.kind === 'cloudflare' ? <>In the updated Android app, tap <b>Scan the QR</b>, then sign in with the email allowed in Cloudflare Access.</> : via === 'app' ? <>In the app, tap <b>Scan the QR</b>: it connects to this computer, with the same agents. Or type <b className="kp-mono">{link.url.replace('http://', '')}</b> and the code in the app.</> : <>Scan the QR, or open <b className="kp-mono">{link.url}</b> in a browser and type the code.</>}</p>
+                        {link.kind === 'cloudflare' && via === 'web' && <p>Sign in to Cloudflare Access. Type the code shown here after signing in.</p>}
+                        {link.kind === 'private' && <p>Connect your phone to the private network before scanning.</p>}
                       </>
                     )}
                   </div>
@@ -385,8 +387,6 @@ function Uso() {
           ))}</div>
         )}
       </Sec>
-      {!!u?.plan.length && (
-        <Sec label="Claude plan · as Claude Code reports it">
       <Sec label={`Codex plan ${u?.codexPlan?.plan || ''}`.trim()}>
         {u?.codexPlan?.windows.length ? u.codexPlan.windows.map((w, i) => (
           <Row key={i} label={w.minutes === 300 ? '5-hour window' : w.minutes === 10080 ? 'Weekly window' : w.minutes ? `${w.minutes}-minute window` : 'Window duration unavailable'}
@@ -400,6 +400,8 @@ function Uso() {
         <Row label="Estimated credits at Standard speed" hint="Based on recorded input, cached input and output.">{u?.codex.measuredTurns && u.codex.credits != null ? u.codex.credits.toLocaleString(undefined, { maximumSignificantDigits: 4 }) : 'Unavailable'}</Row>
         {!!u?.codex.missingTurns && <p>Usage unavailable for {u.codex.missingTurns} additional replies.</p>}
       </Sec>
+      {!!u?.plan.length && (
+        <Sec label="Claude plan · as Claude Code reports it">
           <Rows>{u.plan.map((l) => (
             <Row key={l.type} label={/five|5/.test(l.type) ? '5-hour window' : /seven|week/.test(l.type) ? 'Weekly window' : l.type.replace(/_/g, ' ')}
               hint={l.resetsAt ? `resets ${fmtDay(l.resetsAt)}` : undefined}>
