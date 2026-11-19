@@ -64,10 +64,10 @@ public final class BridgeIsolationTest extends Instrumentation {
                 assertNoBridge(activity, origin);
             }
 
-            evaluate(activity, origin, "location.reload();");
+            navigate(activity, origin, "location.reload();");
             awaitValue(activity, LOCAL_ORIGIN + "offline.html", BRIDGE_TYPE, "object");
             try (TestPage recovered = new TestPage(port, "recovered")) {
-                evaluate(activity, LOCAL_ORIGIN + "offline.html", "ClipyAndroid.retry();");
+                navigate(activity, LOCAL_ORIGIN + "offline.html", "ClipyAndroid.retry();");
                 awaitValue(activity, origin, "document.body.id", "recovered");
                 assertNoBridge(activity, origin);
             }
@@ -76,7 +76,7 @@ public final class BridgeIsolationTest extends Instrumentation {
             activity = startActivitySync(new Intent(Intent.ACTION_MAIN)
                 .setClass(getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             awaitValue(activity, LOCAL_ORIGIN + "offline.html", BRIDGE_TYPE, "object");
-            evaluate(activity, LOCAL_ORIGIN + "offline.html", "ClipyAndroid.forget();");
+            navigate(activity, LOCAL_ORIGIN + "offline.html", "ClipyAndroid.forget();");
             awaitValue(activity, LOCAL_ORIGIN + "setup.html", BRIDGE_TYPE, "object");
             awaitValue(activity, LOCAL_ORIGIN + "setup.html", "typeof jsQR", "function");
         } finally {
@@ -101,6 +101,17 @@ public final class BridgeIsolationTest extends Instrumentation {
             SystemClock.sleep(150);
         } while (SystemClock.elapsedRealtime() < deadline);
         throw new AssertionError(prefix + " " + expression + " returned " + result + ", expected " + expected);
+    }
+
+    private void navigate(Activity activity, String prefix, String expression) {
+        // A navigation may destroy its originating WebView before a result callback runs.
+        runOnMainSync(() -> {
+            ViewGroup content = activity.findViewById(android.R.id.content);
+            ViewGroup views = (ViewGroup) content.getChildAt(0);
+            WebView view = (WebView) views.getChildAt(views.getChildCount() - 1);
+            if (view.getUrl() == null || !view.getUrl().startsWith(prefix)) throw new AssertionError("Unexpected navigation origin");
+            view.evaluateJavascript(expression, null);
+        });
     }
 
     private String evaluate(Activity activity, String prefix, String expression) throws Exception {
