@@ -52,8 +52,9 @@ export function createRequest(from: Agent, fromThreadId: string, to: Agent, brie
   if (depth > LIMITS.depth) throw new Error(`This request is already ${LIMITS.depth} agents deep (${names(chain)}). Do the work yourself or answer with what you have.`);
   const same = db.requests.filter((r) => (rootId ? r.rootId === rootId : r.fromThreadId === fromThreadId) && r.toAgentId === to.id);
   const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
+  brief = truncate(brief, 12_000);
+  if (same.some((r) => r.status === 'running' && norm(r.brief) === norm(brief))) throw new Error(`You already asked ${to.name} exactly this; the answer will come back to you. End your turn.`);
   if (!o.rework) {
-    if (same.some((r) => r.status === 'running' && norm(r.brief) === norm(brief))) throw new Error(`You already asked ${to.name} exactly this; the answer will come back to you. End your turn.`);
     if (same.some((r) => r.status === 'done' && r.reported && now() - r.updatedAt < 30 * 60_000 && norm(r.brief) === norm(brief))) {
       throw new Error(`${to.name} already finished this request. Don’t thank or acknowledge it (that starts a turn for nothing). If you really need more work, ask with rework: true and say what is different.`);
     }
@@ -64,7 +65,7 @@ export function createRequest(from: Agent, fromThreadId: string, to: Agent, brie
   const thread = createThread(to.id, brief, { kind: 'agent', agentId: from.id, requestId: rid });
   const req: AgentRequest = {
     id: rid, fromAgentId: from.id, fromThreadId, toAgentId: to.id, toThreadId: thread.id, parentId: parent?.id ?? null, rootId: rootId || rid, depth,
-    brief: truncate(brief, 12_000), status: 'running', reported: false, createdAt: now(), updatedAt: now(),
+    brief, status: 'running', reported: false, createdAt: now(), updatedAt: now(),
   };
   db.requests.push(req);
   save();
@@ -89,10 +90,20 @@ function envelope(req: AgentRequest, from: Agent, brief: string): string {
 
 const pending = new Map<string, (r: AgentRequest) => void>();
 /** Para quem quer esperar (wait: true): resolve quando o pedido acabar. */
-export function whenDone(rid: string): Promise<AgentRequest> {
+export function whenDone(rid: string, timeoutMs = 20 * 60_000): Promise<AgentRequest | null> {
   const r = findRequest(rid);
-  if (r && r.status !== 'running') return Promise.resolve(r);
-  return new Promise((ok) => pending.set(rid, ok));
+  if (!r || r.status !== 'running') return Promise.resolve(r ?? null);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      pending.delete(rid);
+      resolve(null);
+    }, timeoutMs);
+    timer.unref();
+    pending.set(rid, (request) => {
+      clearTimeout(timer);
+      resolve(request);
+    });
+  });
 }
 
 function setHandoffStatus(req: AgentRequest) {

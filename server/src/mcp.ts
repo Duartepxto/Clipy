@@ -100,7 +100,7 @@ const tools: Tool[] = [
     description: [
       'Ask another agent (by name) for work or advice. It does NOT block: end your turn after asking — their answer comes back to you automatically, here,',
       'as a new message with what Clipy saw them do. Ask several agents in a row, then end your turn once. Don’t poll, don’t wait, don’t thank them when they finish.',
-      'The message is all they see: make it self-contained (goal, files, what “done” means). Use rework: true only to send the same agent more work on something it already finished.',
+      'The message is all they see: make it self-contained (goal, files, what “done” means). Do the work yourself when you already have the required tools and context. Delegate a clearly bounded piece when a teammate has distinct expertise or can run it in parallel. Use rework only after the previous request finishes and explain what changed.',
       'wait: true blocks until they answer (up to 20 min) — only for a quick fact you need to continue.',
     ].join(' '),
     inputSchema: {
@@ -122,7 +122,7 @@ const tools: Tool[] = [
       if (from.askPeers && !(await askUser(ctx.threadId, `Talk to ${target.name}`, brief))) return `${db.profile.name || 'The user'} declined letting you contact ${target.name}.`;
       const { request } = createRequest(from, ctx.threadId, target, brief, { rework: a.rework === true });
       if (a.wait === true) {
-        const done = await Promise.race([whenDone(request.id), new Promise<null>((ok) => setTimeout(() => ok(null), 20 * 60_000))]);
+        const done = await whenDone(request.id);
         if (!done) return `${target.name} is still working (${request.id}). Their answer will come back to you here automatically — end your turn.`;
         return `${target.name} ${done.status === 'done' ? 'replied' : 'couldn’t finish'}:
 

@@ -49,6 +49,7 @@ test('pedidos: o mesmo pedido duas vezes, ou a quem já acabou, é recusado sem 
   thread('t_x', 'a');
   request({ id: 'r4', fromAgentId: 'a', fromThreadId: 't_x', toAgentId: 'e', toThreadId: 't_e1', brief: 'Write the report' });
   assert.throws(() => createRequest(A, 't_x', E, 'write the  report'), /already asked/);
+  assert.throws(() => createRequest(A, 't_x', E, 'write the  report', { rework: true }), /already asked/);
   const r5 = request({ id: 'r5', fromAgentId: 'a', fromThreadId: 't_x', toAgentId: 'd', toThreadId: 't_d1', brief: 'Check the build', status: 'done', reported: true });
   assert.throws(() => createRequest(A, 't_x', D, 'Check the build'), /already finished/);
   r5.updatedAt = Date.now() - 60 * 60_000; // há uma hora: já não conta como agradecimento
