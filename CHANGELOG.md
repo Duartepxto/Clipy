@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.5
+
+- Auto mode lets agents carry out routine work in assigned projects. Clipy still escalates sensitive actions through Working.
+
 ## 0.7.4
 
 - Prevent a second copy of the same delegation while the first one is running.
