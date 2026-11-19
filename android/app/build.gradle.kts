@@ -12,6 +12,7 @@ android {
         targetSdk = 36
         versionCode = 14
         versionName = "0.7.1"
+        testInstrumentationRunner = "app.clipy.phone.BridgeIsolationTest"
     }
 
     buildTypes {

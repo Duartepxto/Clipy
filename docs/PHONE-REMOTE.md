@@ -22,9 +22,11 @@ O fluxo Android usa o QR da Clipy e abre o login por PIN de email dentro da app.
 4. Em **Settings → Phone**, ligue **Phone access** e confirme que o conector aparece *Healthy* no painel Cloudflare. Abra **Pair → Android app → Cloudflare Access** e digitalize o QR na app Android atualizada. Conclua o PIN de email antes de o QR da Clipy expirar. No navegador, pode introduzir o código da Clipy manualmente depois do login.
 5. Com o Wi-Fi desligado no Android, confirme o login, o emparelhamento e uma atualização em tempo real. Retire o dispositivo em **Settings → Phone → Paired** e confirme a interrupção da ligação. Desligue **Phone access** e confirme que o conector desta instalação e os listeners móveis pararam.
 
-O listener publicado recusa pedidos sem um JWT Access válido para essa equipa e aplicação. Depois do QR, a Clipy usa um cookie HttpOnly, Secure e vinculado à identidade Access. A remoção do aparelho corta HTTP e WebSocket. Use **Reconnect** na app se o login Access expirar. O modo remoto usa a captura de áudio da WebView quando disponível. A ponte Java de voz fica reservada ao fluxo de rede local. [Validação das assertions Access](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)
+O listener publicado recusa pedidos sem um JWT Access válido para essa equipa e aplicação. Depois do QR, a Clipy usa um cookie HttpOnly, Secure e vinculado à identidade Access. A remoção do aparelho corta HTTP e WebSocket. Use **Reconnect** na app se o login Access expirar. A ponte Android só existe nos ecrãs de ligação e de recuperação incluídos na APK. As chamadas usam as capacidades de voz da WebView. A captura de áudio por HTTPS pede aprovação para a origem. Em endereços HTTP onde a WebView bloqueia o microfone, continua disponível a escrita no chat. [Validação das assertions Access](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)
 
-O provisionamento de conta, DNS e Access é manual. O provisionamento ainda não foi realizado nem validado com um Android em dados móveis.
+O dono da conta autentica-se no painel e aprova o hostname e a política Access antes de publicar a rota. O provisionamento e o teste por Cloudflare em dados móveis continuam pendentes.
+
+A regressão Android usa um servidor no próprio emulador. Depois de gerar e instalar as APKs de `assembleDebug` e `assembleDebugAndroidTest` no emulador, execute `adb -s <emulador> shell am instrument -w app.clipy.phone.test/app.clipy.phone.BridgeIsolationTest`. O teste verifica a ponte na página e no iframe antes e depois da recuperação offline, com equipa Access ausente e inválida.
 
 ## Rota privada Cloudflare One
 

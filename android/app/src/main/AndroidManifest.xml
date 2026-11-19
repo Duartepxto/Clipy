@@ -8,11 +8,6 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
-    <!-- para ver se o telemóvel tem reconhecimento de voz (chamadas) -->
-    <queries>
-        <intent><action android:name="android.speech.RecognitionService" /></intent>
-    </queries>
-
     <!-- o computador fala por http na rede de casa ou no Tailscale -->
     <application
         android:label="Clipy"
