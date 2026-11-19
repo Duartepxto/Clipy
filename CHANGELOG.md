@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.5 (unreleased)
+
+- Show the running version in the title bar and replay the introduction from Settings > About.
+- Detect Windows engine launchers in quoted PATH entries.
+- Show the version in Windows Setup and use the public download site in the installer and README.
+
 ## 0.7.4
 
 - Prevent a second copy of the same delegation while the first one is running.

@@ -477,6 +477,8 @@ function Sobre() {
         <div><b>Agents that stick with you.</b><p>Nothing leaves your computer beyond what the engines themselves send to their providers.</p></div>
       </div>
       <Rows>
+        <Row label="Introduction" hint="Meet Clipy again."><button className="btn sm" onClick={() => window.dispatchEvent(new Event('clipy:intro'))}>Replay intro</button></Row>
+        <Row label="What's new" hint="Replay the introduction here and check the running version in the title bar. Windows also recognises quoted engine folders in PATH." />
         <Row label="Clipy tour" hint="Shows you around the app again."><button className="btn sm" onClick={startTour}>Take the tour</button></Row>
       </Rows>
       <Sec label="Shortcuts">

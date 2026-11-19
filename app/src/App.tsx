@@ -43,6 +43,12 @@ export function App() {
   const [tour, setTour] = useState(false);
   // #noopen salta a abertura (gravações e ligações diretas)
   const [opened, setOpened] = useState(() => location.hash.includes('noopen'));
+  const [replayIntro, setReplayIntro] = useState(false);
+  useEffect(() => {
+    const replay = () => setReplayIntro(true);
+    window.addEventListener('clipy:intro', replay);
+    return () => window.removeEventListener('clipy:intro', replay);
+  }, []);
   const firstRun = useRef(false);
   useEffect(() => {
     if (loaded && !onboarded) firstRun.current = true;
@@ -112,6 +118,7 @@ export function App() {
 
   if (!loaded) return <div className="splash"><div className="splash-drag" /></div>;
   if (!onboarded) return <><TitleBar title="Welcome" /><Onboarding /></>;
+  if (replayIntro) return <><TitleBar title="Introduction" /><Onboarding onReplayDone={() => setReplayIntro(false)} /></>;
   if (!opened) return <div className="splash"><div className="splash-drag" /><Opening ready={connected} still={settings.reduceMotion} onDone={() => setOpened(true)} /></div>;
 
   const channel = ui.channel ? channels.find((c) => c.id === ui.channel) || null : null;
@@ -165,12 +172,13 @@ function TitleBar({ title, pending = 0 }: { title: string; pending?: number }) {
   const call = useStore((s) => s.call);
   const callAgent = useStore((s) => s.agents.find((a) => a.id === s.call?.agentId));
   const clock = useCallClock(call?.since);
+  const version = useStore((s) => s.host.version);
   const onboarded = useStore((s) => s.profile.onboarded);
   return (
     <header className={`titlebar ${isDesktop ? 'desktop' : ''} ${isMac ? 'mac' : 'win'}`}>
       <div className="tb-left">{!isMac || !isDesktop ? <span className="tb-brand"><img src="./logo-mark.svg" alt="" height={22} />clipy</span> : null}
 {call && callAgent && <button className="tb-call" onClick={() => openAgent(callAgent.id)} title="Back to the call"><i />Call with {callAgent.name} · {clock}<span role="button" tabIndex={0} aria-label="Hang up" onClick={(e) => { e.stopPropagation(); endCall(); }}>Desligar</span></button>}</div>
-      <div className="tb-crumb">clipy<span>—</span><b>{title}</b></div>
+      <div className="tb-crumb">clipy {version && `v${version}`}<span>—</span><b>{title}</b></div>
       {onboarded && (
         <div className="tb-right">
           <ActiveWork />

@@ -11,7 +11,7 @@
   !ifdef MUI_WELCOMEPAGE_TITLE
     !undef MUI_WELCOMEPAGE_TITLE
   !endif
-  !define MUI_WELCOMEPAGE_TITLE "Hi! Let's install Clipy."
+  !define MUI_WELCOMEPAGE_TITLE "Install Clipy ${VERSION}"
   !ifdef MUI_WELCOMEPAGE_TITLE_3LINES
     !undef MUI_WELCOMEPAGE_TITLE_3LINES
   !endif
@@ -39,7 +39,7 @@
   !ifdef MUI_FINISHPAGE_LINK_LOCATION
     !undef MUI_FINISHPAGE_LINK_LOCATION
   !endif
-  !define MUI_FINISHPAGE_LINK_LOCATION "https://duartepxto.github.io/clipy-site/"
+  !define MUI_FINISHPAGE_LINK_LOCATION "https://clipy-86f.pages.dev/"
   !ifdef MUI_FINISHPAGE_LINK_COLOR
     !undef MUI_FINISHPAGE_LINK_COLOR
   !endif

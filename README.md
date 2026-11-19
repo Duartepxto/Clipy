@@ -11,7 +11,7 @@ Your team of AI agents, on a map around you. Claude Code, OpenCode and Codex,
 working on your computer with your accounts. Talk to them, watch work pass from one to the
 next and approve what matters. On Windows, Mac, Android and iPhone.
 
-[![Release](https://img.shields.io/github/v/release/Duartepxto/Clipy?label=release&color=ffb04d&labelColor=1a1712)](../../releases/latest)
+[![Release](https://img.shields.io/github/v/release/Duartepxto/clipy-site?label=release&color=ffb04d&labelColor=1a1712)](https://github.com/Duartepxto/clipy-site/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/Duartepxto/Clipy/ci.yml?branch=main&label=CI&labelColor=1a1712)](../../actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-f1e7d0?labelColor=1a1712)](LICENSE)
 
@@ -144,10 +144,12 @@ request, which files the agent changed, with before and after.
 
 | | |
 |---|---|
-| **Windows** | [`Clipy-Setup.exe`](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-Setup.exe) (or `Clipy-Setup-x.y.z.exe` in the [release](../../releases/latest)) |
+| **Windows** | [`Clipy-Setup.exe`](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-Setup.exe) (see the [public release](https://github.com/Duartepxto/clipy-site/releases/latest)) |
 | **Mac** | [Apple Silicon](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-mac-AppleSilicon.dmg) or [Intel](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-mac-Intel.dmg) |
 | **Android** | [App page](https://clipy-86f.pages.dev/android/) with the APK, or via the QR in Settings → Phone |
 | **iPhone** | Via the “Browser / iPhone” QR: opens in Safari, add it to your Home Screen |
+
+To update Windows, download a fresh installer, check its **Properties → Details → Product version**, quit Clipy from the tray and run the installer. Open Clipy and check **Settings → About** for the running version, the introduction and release highlights. If a shortcut opens an older copy, check its target against the installation folder.
 
 You need at least one engine installed and signed in:
 

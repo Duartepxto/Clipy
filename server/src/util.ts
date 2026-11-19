@@ -35,8 +35,9 @@ export function which(cmd: string): string | null {
     : ['/opt/homebrew/bin', '/usr/local/bin', join(process.env.HOME || '', '.local', 'bin'), join(process.env.HOME || '', '.npm-global', 'bin'), join(process.env.HOME || '', '.opencode', 'bin')];
   const dirs = [...(process.env.PATH || '').split(delimiter), ...extra].filter(Boolean);
   for (const d of dirs) {
+    const dir = isWin ? d.replace(/^"(.+)"$/, '$1') : d;
     for (const e of exts) {
-      const p = join(d, cmd + e);
+      const p = join(dir, cmd + e);
       if (existsSync(p)) return p;
     }
   }

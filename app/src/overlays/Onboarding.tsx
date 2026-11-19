@@ -8,7 +8,7 @@ import { Opening } from './Opening.tsx';
  * Primeiro arranque: o clipe forma-se em arame e, quando abre os olhos, apresenta-se
  * e pergunta o nome. Depois a abertura leva-te ao mapa.
  */
-export function Onboarding() {
+export function Onboarding({ onReplayDone }: { onReplayDone?: () => void }) {
   const engines = useStore((s) => s.engines);
   const reduce = useStore((s) => s.settings.reduceMotion);
   const [awake, setAwake] = useState(false);
@@ -25,7 +25,7 @@ export function Onboarding() {
     try { await api('POST', '/api/onboard', { name: name.trim(), engine, template: 'starter' }); }
     catch (e) { setError((e as Error).message); setStarted(false); }
   };
-  const go = () => { if (name.trim()) setStarted(true); };
+  const go = () => { if (onReplayDone) onReplayDone(); else if (name.trim()) setStarted(true); };
 
   if (started) return <div className="splash in-onb"><Opening minMs={3200} still={reduce} onDone={() => void finish()} /></div>;
 
@@ -36,11 +36,11 @@ export function Onboarding() {
         <span className="wel-kick">BEM-VINDO</span>
         <h1>Hi. I’m Clipy.</h1>
         <p>I’ll gather a team of agents around you. They work on your computer, with your accounts, and show you what they’re doing.</p>
-        <label className="wel-field">
+        {!onReplayDone && <label className="wel-field">
           <span>Como te chamas?</span>
           <input autoFocus={awake} value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" maxLength={40} />
-        </label>
-        <button className="btn primary wel-go" disabled={!name.trim()}>Start</button>
+        </label>}
+        <button className="btn primary wel-go" disabled={!onReplayDone && !name.trim()}>{onReplayDone ? 'Back to Clipy' : 'Start'}</button>
         <p className="wel-note">
           {found.length ? <>Found {found.join(' and ')} on this computer.</> : <>Couldn’t find Claude Code, OpenCode or Codex. You can install them later; Clipy shows you how.</>}
         </p>
