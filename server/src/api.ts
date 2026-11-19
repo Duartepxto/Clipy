@@ -30,12 +30,16 @@ export const VERSION = '0.7.1';
 
 export { publicSettings };
 
-export async function snapshot(): Promise<Snapshot> {
+export function snapshotData(): Omit<Snapshot, 'settings' | 'engines' | 'routines'> {
   return {
     profile: db.profile, teams: db.teams, agents: db.agents, threads: db.threads.filter((t) => !t.archived),
-    artifacts: db.artifacts, proposals: db.proposals, routines: db.routines, channels: db.channels, settings: publicSettings(), live: allLive(),
-    engines: await detectEngines(), host: { platform: platform(), home: homedir(), version: VERSION },
+    artifacts: db.artifacts, proposals: db.proposals, channels: db.channels, live: allLive(),
+    host: { platform: platform(), home: homedir(), version: VERSION },
   };
+}
+
+export async function snapshot(): Promise<Snapshot> {
+  return { ...snapshotData(), routines: db.routines, settings: publicSettings(), engines: await detectEngines() };
 }
 
 function body(req: IncomingMessage): Promise<any> {

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import QRCode from 'qrcode';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { PhoneAccess, ServerEvent, Snapshot } from '../../shared/types.ts';
-import { handleApi, snapshot } from './api.ts';
+import { handleApi, snapshotData } from './api.ts';
 import { bus } from './bus.ts';
 import { captureScreen } from './screen.ts';
 import { authenticate, claimPairing, createPairingCode, formatCode, listDevices, PairError, clearPairingCodes } from './devices.ts';
@@ -33,9 +33,9 @@ const ALLOWED: [string, RegExp][] = [
 ];
 
 /** O mesmo retrato que a app do computador recebe, sem definições, chaves nem engines. */
-export async function phoneSnapshot(): Promise<Omit<Snapshot, 'settings' | 'engines' | 'routines'> & { theme: string }> {
-  const { settings, engines: _e, routines: _r, host, ...rest } = await snapshot();
-  return { ...rest, theme: settings.theme, host: { platform: host.platform, home: '', version: host.version } };
+export function phoneSnapshot(): Omit<Snapshot, 'settings' | 'engines' | 'routines'> & { theme: string } {
+  const { host, ...rest } = snapshotData();
+  return { ...rest, theme: db.settings.theme, host: { ...host, home: '' } };
 }
 
 const SKIP_EVENTS = new Set<ServerEvent['type']>(['settings', 'engines', 'routine', 'routine:removed']);
@@ -172,7 +172,7 @@ function mobileListener(config: ReturnType<typeof phoneTunnelConfig> = null) {
         }
         // a voz do telemóvel: áudio curto (WAV) transcrito no computador, com a chave dele
         if (url.pathname === '/p/transcribe' && req.method === 'POST') return json(res, await transcribe(await readBody(req, 12_000_000)));
-        if (url.pathname === '/api/snapshot' && req.method === 'GET') return json(res, await phoneSnapshot());
+        if (url.pathname === '/api/snapshot' && req.method === 'GET') return json(res, phoneSnapshot());
         if (url.pathname === '/api/pending' && req.method === 'GET') return json(res, pendingItems());
         if (url.pathname === '/api/send' && req.method === 'POST') {
           // o telemóvel só envia texto: nunca caminhos de ficheiros do computador
@@ -232,9 +232,9 @@ function mobileListener(config: ReturnType<typeof phoneTunnelConfig> = null) {
       wss.emit('connection', ws);
     });
   });
-  wss.on('connection', async (ws) => {
+  wss.on('connection', (ws) => {
     try {
-      const data = await phoneSnapshot();
+      const data = phoneSnapshot();
       if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'snapshot', data }));
     } catch { ws.terminate(); }
   });
