@@ -22,7 +22,9 @@ if (!env.JAVA_HOME) {
 const sdk = env.ANDROID_HOME || env.ANDROID_SDK_ROOT || (win ? join(env.LOCALAPPDATA || '', 'Android', 'Sdk') : join(homedir(), platform() === 'darwin' ? 'Library/Android/sdk' : 'Android/Sdk'));
 if (!existsSync(join(dir, 'local.properties'))) writeFileSync(join(dir, 'local.properties'), `sdk.dir=${sdk.replace(/\\/g, '/')}\n`);
 
-execFileSync(win ? join(dir, 'gradlew.bat') : './gradlew', ['assembleRelease', '--console=plain', '-q'], { cwd: dir, env, stdio: 'inherit', shell: win });
+const gradleArgs = ['assembleRelease', '--console=plain', '-q'];
+execFileSync(win ? 'cmd.exe' : './gradlew', win ? ['/d', '/c', 'gradlew.bat', ...gradleArgs] : gradleArgs,
+  { cwd: dir, env, stdio: 'inherit' });
 const apk = join(dir, 'app/build/outputs/apk/release/app-release.apk');
 copyFileSync(apk, join(root, 'phone/public/clipy.apk'));
 console.log('APK pronta: phone/public/clipy.apk');
