@@ -31,13 +31,20 @@ A regressão Android usa um servidor no próprio emulador. Depois de gerar e ins
 ## Rota privada Cloudflare One
 
 1. No Zero Trust, crie um túnel gerido pela Cloudflare e execute o conector oficial `cloudflared` no PC. Antes de ativar a rota, configure uma política de rede Gateway que permita apenas o utilizador autorizado no dispositivo inscrito para o IP do PC e TCP 8878. Imediatamente abaixo, bloqueie o restante tráfego para esse IP. Use a identidade da sessão do Cloudflare One Client e mantenha a inspeção TLS desativada para este destino.
-2. Adicione apenas o IP privado do PC como rota `/32`. Configure o perfil Android em modo Traffic and DNS com Split Tunnels para captar essa rota. Mantenha o endereço estável, por exemplo com uma reserva DHCP. A configuração usa apenas a rota privada. O site estático continua em Cloudflare Pages.
+2. Adicione apenas o IP privado do PC como rota `/32`. Configure Split Tunnels em modo de inclusão para captar essa rota. Use **Traffic and DNS** para Android ou **Traffic only** para Windows. Mantenha o endereço estável, por exemplo com uma reserva DHCP. A configuração usa apenas a rota privada. O site estático continua em Cloudflare Pages.
 3. Instale o Cloudflare One Client no Android e inscreva o telemóvel na equipa Zero Trust. Ligue o cliente antes de abrir a Clipy. A autenticação da rede acontece no Cloudflare One e a Clipy continua a pedir a sua própria chave de emparelhamento.
 4. Para mostrar a entrada **Private tunnel** em **Settings → Phone → Pair**, arranque o processo Desktop com `CLIPY_PHONE_PRIVATE_ORIGIN=http://192.168.1.20:8878`, usando o endereço real do PC. O QR LAN do mesmo endereço também serve. O QR Android usa `clipy://pair` e o QR do navegador põe o código no fragmento do URL.
 
 Para limitar a ligação do listener móvel a uma interface neste modo, arranque com `CLIPY_PHONE_BIND` igual ao IPv4 do PC usado pela rota. A predefinição continua a servir LAN e Tailscale.
 
 O endereço HTTP/WS usa a rede privada encriptada pelo Cloudflare One e Tunnel. O HTTP continua sem TLS ao nível da aplicação e pode seguir pela LAN se o cliente VPN estiver desligado. Para exigir HTTPS também ao nível da aplicação, use um proxy TLS privado com certificado validado pelo Android, ligado apenas ao servidor móvel, e configure a origem HTTPS acessível pela rota privada. A política deve autorizar a porta desse proxy em vez de 8878. A WebView usa WSS automaticamente com HTTPS.
+
+## Segundo computador Windows
+
+1. No segundo computador, instale o [Cloudflare One Client para Windows](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/download/#windows), escolha **Zero Trust** e entre na equipa que gere o túnel.
+2. Confirme que o cliente mostra **Connected**. O perfil Windows deve incluir exclusivamente o IPv4 privado do PC principal, como rota `/32`.
+3. No PC principal, com a Clipy e o conector ligados, abra **Settings → Phone → Pair → Browser / iPhone**. No segundo PC, abra no navegador o endereço mostrado e introduza o código de uso único.
+4. Abra uma conversa existente e confirme que vê os mesmos agentes. Repita o teste numa rede diferente, confirme que a página abre com Cloudflare One ligado e que a porta administrativa 8877 continua inacessível.
 
 ## Teste em dados móveis
 

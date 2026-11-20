@@ -102,10 +102,13 @@ emulator yet? Clipy creates a Pixel with Android 15 when you ask.
 In **Settings → Phone**, three steps: a QR opens the [Android app page](https://clipy-86f.pages.dev/android/)
 to install it, you turn access on, and another QR pairs it with this computer — the app scans it
 with the camera, nothing to type. On iPhone, the same app opens in the browser and lives on your
-Home Screen. Teams, channels, conversations and approvals, with no stores and no accounts: it
-talks straight to your computer, at home or over Tailscale, with a per-device key you can revoke
+Home Screen. Teams, channels, conversations and approvals work over Wi-Fi, Tailscale, or a private Cloudflare One route, with a per-device key you can revoke
 anytime. In **Shown** you see everything your agents wanted to show you (files, images, pages)
 and, if you allow it, **your computer’s screen live**, to follow what they’re doing.
+
+### The same Clipy on another computer
+
+Pair a browser on your second computer from **Settings → Phone → Pair → Browser / iPhone** on the computer running Clipy. That browser can talk to the same agents, open the same conversations and handle approvals while your main computer is on. On a different network, connect the second computer to the private route before opening the pairing link. [Remote access setup](docs/PHONE-REMOTE.md#segundo-computador-windows)
 
 <p align="center"><a href="docs/media/showcase-phone.mp4">▶ Video: the phone app working, in one take</a></p>
 
