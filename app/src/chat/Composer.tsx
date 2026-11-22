@@ -34,7 +34,7 @@ function Pop({ open, onClose, children, align = 'left', className = '' }: { open
 }
 
 const MODES: { id: ApprovalLevel; name: string; short: string; desc: string }[] = [
-  { id: 'auto', name: 'Auto', short: 'Auto', desc: 'Accepts everything without asking' },
+  { id: 'auto', name: 'Auto', short: 'Auto', desc: 'Works without prompts for routine actions' },
   { id: 'ask', name: 'Manual', short: 'Manual', desc: 'Always asks before touching anything' },
   { id: 'edits', name: 'Accept edits', short: 'Edits', desc: 'Accepts edits, asks about the rest' },
 ];

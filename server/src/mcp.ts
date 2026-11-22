@@ -134,9 +134,9 @@ ${done.result || '(no text)'}`;
   {
     name: 'clipy_request_permission',
     description: [
-      'Ask permission for a sensitive action BEFORE doing it (deleting, overwriting work, sending or publishing, installing, touching credentials, files outside your folder, anything costly or hard to undo).',
+      'Ask permission before spending money, irreversible changes, security changes, production changes or sharing private data. In Auto, perform routine reads, edits, dependency installs, tests, builds and local commits in the assigned project directly.',
       'The central Clipy runtime checks risk and the recorded task. Local reads of an assigned repository can be approved even outside your folder. Sensitive requests need the user’s decision on a card.',
-      'Use this tool and wait for the decision. Include every path and the complete command so Clipy can check scope.',
+      'If this tool is needed, include each path and the complete command so Clipy can check scope. Wait for the decision.',
     ].join(' '),
     inputSchema: {
       type: 'object',
@@ -182,7 +182,7 @@ ${done.result || '(no text)'}`;
             type: 'object',
             properties: {
               name: { type: 'string' }, role: { type: 'string' }, tagline: { type: 'string' }, shape: { type: 'string' }, color: { type: 'string' },
-              team: { type: 'string' }, engine: { type: 'string' }, model: { type: 'string' }, instructions: { type: 'string' }, approvals: { type: 'string' },
+              team: { type: 'string' }, engine: { type: 'string' }, model: { type: 'string' }, instructions: { type: 'string' },
             },
             required: ['name', 'role'],
           },
@@ -197,7 +197,6 @@ ${done.result || '(no text)'}`;
         color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : ['#7cf0c8', '#7db4ff', '#ff8a5c', '#c6e86b', '#ff8a94'][i % 5],
         team: x.team ? String(x.team) : undefined, engine: x.engine === 'codex' || x.engine === 'opencode' || x.engine === 'claude' ? x.engine : undefined,
         model: x.model ? String(x.model) : undefined, instructions: x.instructions ? String(x.instructions) : undefined,
-        approvals: ['ask', 'edits', 'auto'].includes(x.approvals) ? x.approvals : undefined,
       }));
       const p: Proposal = {
         id: id('p_'), agentId: ctx.agentId, threadId: ctx.threadId, summary: String(a.summary || '').slice(0, 300),
@@ -261,7 +260,7 @@ export async function handleMcp(req: IncomingMessage, res: ServerResponse) {
     const reply = (result: unknown) => ({ jsonrpc: '2.0', id: m.id, result });
     switch (m.method) {
       case 'initialize':
-        return reply({ protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'clipy', version: '0.7.6' } });
+        return reply({ protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'clipy', version: '0.7.7' } });
       case 'ping':
         return reply({});
       case 'tools/list':

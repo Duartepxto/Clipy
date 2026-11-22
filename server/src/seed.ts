@@ -20,7 +20,7 @@ export function newAgent(p: Partial<Agent> & { name: string }, engine: EngineId 
     id: id('ag_'), name: p.name, role: p.role || 'Agente', tagline: p.tagline || '', shape: p.shape || 'laptop',
     color: p.color || '#7cf0c8', teamId: p.teamId ?? null, central: p.central, engine: p.engine || engine,
     model: p.model || 'default', effort: p.effort || 'medium', cwd: p.cwd || agentFolder(p.name),
-    instructions: p.instructions || '', approvals: p.approvals || 'ask', memory: p.memory ?? true, createdAt: now(), pos: null,
+    instructions: p.instructions || '', approvals: p.approvals ?? 'auto', memory: p.memory ?? true, createdAt: now(), pos: null,
   };
   db.agents.push(a);
   if (a.memory) ensureMemory(a);
@@ -40,7 +40,7 @@ export function ensureCentral(engine: EngineId = 'claude') {
   if (db.agents.some((a) => a.central)) return;
   newAgent({
     name: 'Clipy', role: 'Your central agent', tagline: 'I organise the team and help when something goes wrong.',
-    shape: 'clip', color: '#e6e8eb', central: true, cwd: agentFolder('Clipy'), approvals: 'ask',
+    shape: 'clip', color: '#e6e8eb', central: true, cwd: agentFolder('Clipy'),
   }, engine);
   save();
 }
@@ -50,7 +50,7 @@ export function seedStarter(engine: EngineId) {
   const eng = newTeam('Engineering', '#ff8a5c');
   const res = newTeam('Research', '#7db4ff');
   const per = newTeam('Personal', '#c6e86b');
-  const max = newAgent({ name: 'Max', role: 'Engineer', tagline: 'Direct. Hates red builds.', shape: 'laptop', color: '#ff8a5c', teamId: eng.id, approvals: 'edits' }, engine);
+  const max = newAgent({ name: 'Max', role: 'Engineer', tagline: 'Direct. Hates red builds.', shape: 'laptop', color: '#ff8a5c', teamId: eng.id }, engine);
   newAgent({ name: 'Iris', role: 'Testing and review', tagline: 'Finds the bug before you do.', shape: 'braces', color: '#ff8a94', teamId: eng.id }, engine);
   const nova = newAgent({ name: 'Nova', role: 'Researcher', tagline: 'Curious, always cites sources.', shape: 'lens', color: '#7db4ff', teamId: res.id }, engine);
   newAgent({ name: 'Memo', role: 'Notes and summaries', tagline: 'Turns chaos into lists.', shape: 'doc', color: '#7cf0c8', teamId: res.id }, engine);

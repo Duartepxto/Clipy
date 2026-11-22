@@ -47,6 +47,7 @@ function load(): State {
   try {
     const s = { ...empty(), ...JSON.parse(readFileSync(STATE_FILE, 'utf8')) };
     s.settings = { ...DEFAULT_SETTINGS, ...s.settings };
+    for (const agent of s.agents) agent.approvals ??= 'auto';
     return s;
   } catch {
     // estado corrompido: guarda uma cópia e começa de novo em vez de rebentar

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.7
+
+- Auto is the default for new agents, onboarding and agent proposals.
+- Queued turns use the selected approval mode after a change.
+
 ## 0.7.6
 
 - Open an agent’s Browser panel to watch and interact with its live browser session. The browser runs in the background.

@@ -15,6 +15,7 @@ interface Run {
   threadId: string;
   agentId: string;
   engine: EngineSession;
+  approvalMode: Agent['approvals'];
   token: string;
   running: boolean;
   turnStart: number;
@@ -194,14 +195,19 @@ export function createThread(agentId: string, title: string, origin: Thread['ori
 
 function ensureRun(thread: Thread): Run {
   const existing = runs.get(thread.id);
-  if (existing && existing.engine.alive) return existing;
   const agent = findAgent(thread.agentId)!;
+  if (existing?.engine.alive && (existing.running || existing.approvalMode === agent.approvals)) return existing;
+  if (existing) {
+    if (existing.idleTimer) clearTimeout(existing.idleTimer);
+    existing.engine.close();
+    tokens.delete(existing.token);
+  }
   const token = id('k_') + id();
   tokens.set(token, { agentId: agent.id, threadId: thread.id });
   const run: Run = {
     threadId: thread.id, agentId: agent.id, token, running: false, turnStart: 0,
     keys: new Map(), tools: new Map(), approvals: new Map(), queue: [], interrupted: false, lastText: '', turnWaiters: [], idleTimer: null, tokens: 0, held: false, lastPrompt: null, retried: false, evidence: newEvidence(), lastActivity: 0,
-    engine: null as unknown as EngineSession,
+    approvalMode: agent.approvals, engine: null as unknown as EngineSession,
   };
   if (existing) { run.queue = existing.queue; run.turnWaiters = existing.turnWaiters; run.evidence = existing.evidence; }
   const browser = agent.web !== false ? agentBrowser(agent.id) : null;
@@ -413,6 +419,14 @@ function scheduleIdle(run: Run) {
 }
 
 function startTurn(run: Run, text: string, files: string[]) {
+  const thread = findThread(run.threadId);
+  const currentAgent = findAgent(run.agentId);
+  if (thread && currentAgent && run.approvalMode !== currentAgent.approvals) {
+    run.running = false;
+    const next = ensureRun(thread);
+    next.retried = run.retried;
+    run = next;
+  }
   if (run.idleTimer) clearTimeout(run.idleTimer);
   run.running = true;
   run.held = false;
