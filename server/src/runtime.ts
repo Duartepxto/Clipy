@@ -211,7 +211,7 @@ function ensureRun(thread: Thread): Run {
   run.engine = startEngine(agent.engine, {
     cwd: agent.cwd, model: agent.model, effort: agent.effort, approvals: agent.approvals,
     mcpServers: [...extensions.values()], web: agent.web !== false,
-    systemPrompt: [systemPrompt(agent, thread.id), browser && 'For interactive websites use the clipy_browser MCP tools in your own visible browser. Take a scoped snapshot, act, then check the result. When sign-in or a verification code is required, use clipy_ask_user to hand the window to the user and wait until they return control. Ask before spending money.'].filter(Boolean).join('\n'), resume: thread.engineSessionId,
+    systemPrompt: [systemPrompt(agent, thread.id), browser && 'For interactive websites use the clipy_browser MCP tools in your own browser session. Take a scoped snapshot, act, then check the result. When sign-in or a verification code is required, use clipy_ask_user to ask the user to open your Browser panel and wait until they return control. Ask before spending money.'].filter(Boolean).join('\n'), resume: thread.engineSessionId,
     mcp: { url: `${mcpBase}/mcp`, token },
     env: readKeys(),
     emit: (e) => onEngine(run, e),

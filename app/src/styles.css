@@ -933,3 +933,12 @@ button:not(:disabled):active, .btn:not(:disabled):active, .send:not(:disabled):a
   .working-glow { animation: agent-working 2.4s ease-in-out infinite alternate; }
 }
 @keyframes agent-working { from { opacity: .4; } to { opacity: 1; } }
+
+.agent-browser-view { display: grid; gap: 8px; margin-bottom: 18px; }
+.agent-browser-toolbar { display: flex; align-items: center; gap: 4px; }
+.agent-browser-toolbar input { flex: 1; min-width: 0; padding: 7px 8px; border-radius: 6px; border: 1px solid var(--c-line-soft); background: var(--c-panel); color: inherit; font: inherit; }
+.agent-browser-toolbar button { flex: none; }
+.agent-browser-viewport { min-height: 150px; overflow: hidden; border: 1px solid var(--c-line-soft); border-radius: 8px; background: var(--c-panel); }
+.agent-browser-viewport img { display: block; width: 100%; height: auto; user-select: none; cursor: default; }
+.agent-browser-viewport img:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.agent-browser-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; font-size: 13px; }

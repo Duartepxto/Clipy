@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { creditRates, catalogModel, selectedEffort } from '../../../shared/codex.ts';
 import type { Agent, ApprovalLevel, Effort, Item as ChatItem, McpServer, Routine, Shape } from '../../../shared/types.ts';
+import { BrowserView } from './BrowserView.tsx';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { Confirm, Empty, Field, Item, Panel, Pills, Row, Rows, Sec, Switch, Tiles, Toggle } from '../ui/kit.tsx';
@@ -189,7 +190,8 @@ export function BrowserPanel({ agent }: { agent: Agent }) {
   const on = agent.web !== false;
   return (
     <Panel icon="globe" kicker="Browser" title={on ? 'Can use the web' : 'No web'} actions={<Switch on={on} onChange={(v) => void patch(agent, { web: v })} label="Use the web" />}
-      desc={on ? 'Searches and pages they opened, newest first.' : `${agent.name} doesn’t search or open pages.`}>
+      desc={on ? 'View and interact with this agent’s browser.' : `${agent.name} doesn’t search or open pages.`}>
+      {on && <BrowserView key={agent.id} agentId={agent.id} />}
       <div className="kp-list">
         {act && !web.length && <Empty icon="globe">No pages opened yet.</Empty>}
         {web.map(({ threadId, item }) => item.kind === 'tool' && (

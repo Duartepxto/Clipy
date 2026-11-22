@@ -7,6 +7,7 @@ import { WebSocketServer } from 'ws';
 import { handleApi, snapshot } from './api.ts';
 import { bus } from './bus.ts';
 import { sendFile } from './files.ts';
+import { attachBrowser } from './browser.ts';
 import { handleMcp } from './mcp.ts';
 import { setPhoneDir, startPhone, stopPhone } from './phone.ts';
 import { startRoutines, stopRoutines } from './routines.ts';
@@ -64,8 +65,16 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
   });
 
   const wss = new WebSocketServer({ noServer: true });
+  const browserWss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   server.on('upgrade', (req, socket, head) => {
     const origin = req.headers.origin;
+    const browser = /^\/ws\/browser\/([\w-]+)$/.exec(req.url || '');
+    if (browser) {
+      const allowed = localHost(req.headers.host) && (origin === `http://${req.headers.host}` || origin === 'http://127.0.0.1:5277');
+      if (!allowed) { socket.destroy(); return; }
+      browserWss.handleUpgrade(req, socket, head, (ws) => attachBrowser(browser[1], ws));
+      return;
+    }
     if (!localHost(req.headers.host) || req.url !== '/ws' || (origin && !ALLOWED_ORIGIN.test(origin))) { socket.destroy(); return; }
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   });
@@ -92,7 +101,7 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
   const sweep = setInterval(sweepArchive, 3_600_000);
   return {
     url, server,
-    close: () => { clearInterval(sweep); stopRoutines(); void stopPhone(); shutdown(); save(true); wss.close(); server.close(); },
+    close: () => { clearInterval(sweep); stopRoutines(); void stopPhone(); shutdown(); save(true); for (const client of browserWss.clients) client.terminate(); browserWss.close(); wss.close(); server.close(); },
   };
 }
 

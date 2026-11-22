@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.6
+
+- Open an agent’s Browser panel to watch and interact with its live browser session. The browser runs in the background.
+
 ## 0.7.5
 
 - Auto mode lets agents carry out routine work in assigned projects. Clipy still escalates sensitive actions through Working.
