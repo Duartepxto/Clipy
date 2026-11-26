@@ -20,6 +20,8 @@ const CLAUDE_MODELS = [
 
 let cache: EngineInfo[] | null = null;
 
+export function cachedEngines(): EngineInfo[] { return cache ?? []; }
+
 export async function detectEngines(force = false): Promise<EngineInfo[]> {
   if (cache && !force) return cache;
   const [claude, opencode, codex] = await Promise.all([

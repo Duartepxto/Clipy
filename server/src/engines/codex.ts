@@ -63,7 +63,7 @@ function connect(cwd?: string, env?: Record<string, string>, notify?: (method: s
     call,
     write,
     async initialize() {
-      await call('initialize', { clientInfo: { name: 'clipy', title: 'Clipy', version: '0.7.7' } });
+      await call('initialize', { clientInfo: { name: 'clipy', title: 'Clipy', version: '0.7.8' } });
       write({ method: 'initialized' });
     },
     close() {
@@ -277,7 +277,9 @@ export function startCodex(o: EngineOptions): EngineSession {
   async function boot() {
     const tokenVar = 'CLIPY_MCP_TOKEN';
     const mcpServers = Object.fromEntries(o.mcpServers.map((server) => [server.name, server.type === 'http'
-      ? { url: server.url, http_headers: server.headers || {} }
+      ? server.name === 'clipy_browser' && server.url === o.mcp.url + '/browser'
+        ? { url: server.url, bearer_token_env_var: tokenVar }
+        : { url: server.url, http_headers: server.headers || {} }
       : { command: server.command, args: server.args || [], env: server.env || {} }]));
     const config = {
       web_search: o.web ? 'live' : 'disabled',

@@ -4,10 +4,11 @@ import { createServer, type Server } from 'node:http';
 import { join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { handleApi, snapshot } from './api.ts';
+import { appSnapshot, handleApi } from './api.ts';
+import { cachedEngines, detectEngines } from './engines/index.ts';
 import { bus } from './bus.ts';
 import { sendFile } from './files.ts';
-import { attachBrowser } from './browser.ts';
+import { attachBrowser, closeBrowserTools } from './browser.ts';
 import { handleMcp } from './mcp.ts';
 import { setPhoneDir, startPhone, stopPhone } from './phone.ts';
 import { startRoutines, stopRoutines } from './routines.ts';
@@ -46,7 +47,7 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
     const origin = req.headers.origin;
     if (origin && !ALLOWED_ORIGIN.test(origin)) { res.writeHead(403).end(); return; }
     try {
-      if (url.pathname === '/mcp') return void (await handleMcp(req, res));
+      if (url.pathname === '/mcp' || url.pathname === '/mcp/browser') return void (await handleMcp(req, res, url.pathname.endsWith('/browser')));
       if (url.pathname.startsWith('/api/')) {
         if (await handleApi(req, res, url)) return;
         res.writeHead(404).end();
@@ -78,8 +79,17 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
     if (!localHost(req.headers.host) || req.url !== '/ws' || (origin && !ALLOWED_ORIGIN.test(origin))) { socket.destroy(); return; }
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   });
-  wss.on('connection', async (ws) => {
-    ws.send(JSON.stringify({ type: 'snapshot', data: await snapshot() }));
+  let engineScan: ReturnType<typeof detectEngines> | undefined;
+  wss.on('connection', (ws) => {
+    // Onboarding needs the initial engine list. Returning users can see their team while it loads.
+    const onboardedAtConnect = db.profile.onboarded;
+    if (onboardedAtConnect) ws.send(JSON.stringify({ type: 'snapshot', data: appSnapshot(cachedEngines()) }));
+    engineScan ??= detectEngines().finally(() => { engineScan = undefined; });
+    void engineScan.then((engines) => {
+      if (ws.readyState !== 1) return;
+      const event = onboardedAtConnect ? { type: 'engines', engines } : { type: 'snapshot', data: appSnapshot(engines) };
+      ws.send(JSON.stringify(event));
+    }).catch((error) => console.error('engine discovery:', error));
   });
   bus.on((e) => {
     const msg = JSON.stringify(e);
@@ -101,7 +111,7 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
   const sweep = setInterval(sweepArchive, 3_600_000);
   return {
     url, server,
-    close: () => { clearInterval(sweep); stopRoutines(); void stopPhone(); shutdown(); save(true); for (const client of browserWss.clients) client.terminate(); browserWss.close(); wss.close(); server.close(); },
+    close: () => { clearInterval(sweep); stopRoutines(); void stopPhone(); shutdown(); closeBrowserTools(); save(true); for (const client of browserWss.clients) client.terminate(); browserWss.close(); wss.close(); server.close(); },
   };
 }
 

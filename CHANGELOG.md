@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.8
+
+- The desktop app opens with the Clipy particle animation and greets your profile by name while it loads.
+- Each agent’s Browser has tabs, an address bar, an expanded view and manual control for signing in. The agent’s coloured cursor shows where it clicks.
+- Browser actions wait while you have control and resume after you hand the same session back.
+
 ## 0.7.7
 
 - Auto is the default for new agents, onboarding and agent proposals.

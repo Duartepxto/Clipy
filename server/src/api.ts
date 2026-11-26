@@ -26,7 +26,7 @@ import { AGENT_KEYS, applyAgentPatch, createRoutine, createTeam, deleteAgent, de
 import QRCode from 'qrcode';
 import { ANDROID_PAGE } from '../../shared/links.ts';
 
-export const VERSION = '0.7.7';
+export const VERSION = '0.7.8';
 
 export { publicSettings };
 
@@ -38,8 +38,12 @@ export function snapshotData(): Omit<Snapshot, 'settings' | 'engines' | 'routine
   };
 }
 
+export function appSnapshot(engines: Snapshot['engines']): Snapshot {
+  return { ...snapshotData(), routines: db.routines, settings: publicSettings(), engines };
+}
+
 export async function snapshot(): Promise<Snapshot> {
-  return { ...snapshotData(), routines: db.routines, settings: publicSettings(), engines: await detectEngines() };
+  return appSnapshot(await detectEngines());
 }
 
 function body(req: IncomingMessage): Promise<any> {

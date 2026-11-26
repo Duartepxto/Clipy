@@ -1,3 +1,4 @@
+import { browserToolCall } from './browser.ts';
 // Servidor MCP (Streamable HTTP, respostas JSON) que dá aos agentes as
 // ferramentas do Clipy. Cada conversa recebe o seu próprio token.
 import { existsSync, statSync } from 'node:fs';
@@ -246,7 +247,7 @@ function readBody(req: IncomingMessage): Promise<string> {
   });
 }
 
-export async function handleMcp(req: IncomingMessage, res: ServerResponse) {
+export async function handleMcp(req: IncomingMessage, res: ServerResponse, browserOnly = false) {
   const auth = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   const ctx = resolveToken(auth);
   if (!ctx) { res.writeHead(401).end(); return; }
@@ -260,12 +261,20 @@ export async function handleMcp(req: IncomingMessage, res: ServerResponse) {
     const reply = (result: unknown) => ({ jsonrpc: '2.0', id: m.id, result });
     switch (m.method) {
       case 'initialize':
-        return reply({ protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'clipy', version: '0.7.7' } });
+        return reply({ protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: browserOnly ? 'clipy_browser' : 'clipy', version: '0.7.8' } });
       case 'ping':
         return reply({});
       case 'tools/list':
+        if (browserOnly) {
+          try { return reply(await browserToolCall(ctx.agentId, 'tools/list', m.params)); }
+          catch { return reply({ tools: [] }); }
+        }
         return reply({ tools: tools.filter((t) => central || !t.centralOnly).map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
       case 'tools/call': {
+        if (browserOnly) {
+          try { return reply(await browserToolCall(ctx.agentId, 'tools/call', m.params)); }
+          catch (error) { return reply({ content: [{ type: 'text', text: (error as Error).message }], isError: true }); }
+        }
         const tool = tools.find((t) => t.name === m.params?.name && (central || !t.centralOnly));
         if (!tool) return { jsonrpc: '2.0', id: m.id, error: { code: -32602, message: 'unknown tool' } };
         try {

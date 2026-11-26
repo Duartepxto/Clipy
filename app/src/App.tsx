@@ -32,6 +32,7 @@ export function App() {
   const loaded = useStore((s) => s.loaded);
   const connected = useStore((s) => s.connected);
   const onboarded = useStore((s) => s.profile.onboarded);
+  const profileName = useStore((s) => s.profile.name);
   const ui = useStore((s) => s.ui);
   const agents = useStore((s) => s.agents);
   const artifacts = useStore((s) => s.artifacts);
@@ -110,9 +111,12 @@ export function App() {
     return () => window.removeEventListener('keydown', k);
   }, []);
 
-  if (!loaded) return <div className="splash"><div className="splash-drag" /></div>;
+  if (!loaded || (onboarded && !opened)) {
+    return <div className="splash"><div className="splash-drag" /><Opening
+      ready={loaded} name={profileName} still={settings.reduceMotion} onDone={() => setOpened(true)}
+    /></div>;
+  }
   if (!onboarded) return <><TitleBar title="Welcome" /><Onboarding /></>;
-  if (!opened) return <div className="splash"><div className="splash-drag" /><Opening ready={connected} still={settings.reduceMotion} onDone={() => setOpened(true)} /></div>;
 
   const channel = ui.channel ? channels.find((c) => c.id === ui.channel) || null : null;
   // definições do agente abrem no sítio do chat; ferramentas vivas (browser, telemóvel…) abrem ao lado
@@ -133,6 +137,7 @@ export function App() {
 
   // uma ferramenta viva (browser, ficheiros, telemóvel…) ocupa o lugar do agente; o chat fica
   const livePanel = !!(focus && P && !inColumn && !art && !ui.settings);
+  const browserStage = livePanel && ui.panel === 'browser';
   let stage: React.ReactNode = null;
   if (art && artAgent) stage = <Stage artifact={art} agent={artAgent} />;
   else if (livePanel && P && focus) stage = <P key={ui.panel} agent={focus} />;
@@ -142,10 +147,10 @@ export function App() {
       <TitleBar title={title} pending={pending} />
       <main className="main">
         <MapView rightInset={narrow ? 0 : colW} />
-        {stage && <div className={`stage-slot ${livePanel ? 'live' : ''}`} style={{ right: narrow ? 0 : colW, ['--c' as string]: focus?.color }}>{stage}</div>}
+        {stage && <div className={`stage-slot ${livePanel ? 'live' : ''}${browserStage ? ' browser-stage' : ''}`} style={{ right: narrow ? 0 : colW, ['--c' as string]: focus?.color }}>{stage}</div>}
         {!focus && !ui.newAgent && !ui.newChannel && !ui.settings && <><PhoneNudge /><MapComposer /></>}
         {column && (
-          <div className="column-slot" data-tour="column" style={{ width: colW }}>
+          <div className="column-slot" data-tour="column" style={{ width: colW, visibility: narrow && browserStage ? 'hidden' : undefined }}>
             {!narrow && <ColResize />}
             {column}
           </div>

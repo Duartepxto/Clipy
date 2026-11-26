@@ -173,7 +173,7 @@ npm install -g agent-browser@0.43.0
 agent-browser install
 ```
 
-Enable **Use the web** on the agent. Each agent uses its own browser profile. Open the agent’s **Browser** panel to watch or interact with the same session. If an agent needs you to sign in, do it in that panel.
+Enable **Use the web** on the agent. Each agent uses its own browser profile. Open **Browser** above the chat to follow the agent’s activity and see its coloured cursor. Use **Take control** to navigate, manage tabs or sign in. Select **Return control** so the agent can continue in the same session.
 
 ## Run from source
 

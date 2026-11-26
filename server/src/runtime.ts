@@ -213,11 +213,11 @@ function ensureRun(thread: Thread): Run {
   const browser = agent.web !== false ? agentBrowser(agent.id) : null;
   const extensions = new Map(db.settings.sharedMcpServers.map((server) => [server.name, server]));
   for (const server of agent.mcpServers || []) extensions.set(server.name, server);
-  if (browser) extensions.set(browser.name, browser);
+  if (browser) extensions.set(browser.name, { type: 'http', name: browser.name, url: `${mcpBase}/mcp/browser`, headers: { Authorization: `Bearer ${token}` } });
   run.engine = startEngine(agent.engine, {
     cwd: agent.cwd, model: agent.model, effort: agent.effort, approvals: agent.approvals,
     mcpServers: [...extensions.values()], web: agent.web !== false,
-    systemPrompt: [systemPrompt(agent, thread.id), browser && 'For interactive websites use the clipy_browser MCP tools in your own browser session. Take a scoped snapshot, act, then check the result. When sign-in or a verification code is required, use clipy_ask_user to ask the user to open your Browser panel and wait until they return control. Ask before spending money.'].filter(Boolean).join('\n'), resume: thread.engineSessionId,
+    systemPrompt: [systemPrompt(agent, thread.id), browser && 'For interactive websites use the clipy_browser MCP tools in your own browser session. Take a scoped snapshot, act, then check the result. When sign-in or a verification code is required, use clipy_ask_user to ask the user to open your Browser panel, take control and return it once signed in. If the browser says the user has control, stop browser actions and wait. Ask before spending money.'].filter(Boolean).join('\n'), resume: thread.engineSessionId,
     mcp: { url: `${mcpBase}/mcp`, token },
     env: readKeys(),
     emit: (e) => onEngine(run, e),

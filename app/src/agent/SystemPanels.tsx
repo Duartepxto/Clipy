@@ -185,19 +185,11 @@ export function CommandsList({ agent }: { agent: Agent }) {
 
 // ── Browser (ferramenta viva) ──
 export function BrowserPanel({ agent }: { agent: Agent }) {
-  const act = useActivity(agent);
-  const web = (act || []).filter((a) => a.item.kind === 'tool' && a.item.category === 'web').reverse();
   const on = agent.web !== false;
   return (
-    <Panel icon="globe" kicker="Browser" title={on ? 'Can use the web' : 'No web'} actions={<Switch on={on} onChange={(v) => void patch(agent, { web: v })} label="Use the web" />}
-      desc={on ? 'View and interact with this agent’s browser.' : `${agent.name} doesn’t search or open pages.`}>
-      {on && <BrowserView key={agent.id} agentId={agent.id} />}
-      <div className="kp-list">
-        {act && !web.length && <Empty icon="globe">No pages opened yet.</Empty>}
-        {web.map(({ threadId, item }) => item.kind === 'tool' && (
-          <Item key={item.id} icon={<Icon name="globe" size={14} />} title={item.title} right={when(item.ts)} onClick={() => openThread(agent, threadId)} />
-        ))}
-      </div>
+    <Panel icon="globe" kicker="" title="Browser" fill={on}
+      actions={<Switch on={on} onChange={(v) => void patch(agent, { web: v })} label="Use the web" />}>
+      {on ? <BrowserView key={agent.id} agentId={agent.id} agentName={agent.name} /> : <Empty icon="globe">Enable web access to open this agent’s browser.</Empty>}
     </Panel>
   );
 }

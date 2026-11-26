@@ -14,7 +14,7 @@ const TOOLS: Tool[] = [
   { key: 'editor', label: 'Editor', icon: 'edit', hint: 'Text editor' },
   { key: 'changes', label: 'Changes', icon: 'diff', hint: 'What changed in the files' },
   { key: 'term', label: 'Commands', icon: 'terminal', hint: 'Commands it ran' },
-  { key: 'browser', label: 'Browser', icon: 'globe', hint: 'Pages it opened' },
+  { key: 'browser', label: 'Browser', icon: 'globe', hint: 'Open the agent’s browser' },
   { key: 'phone', label: 'Phone', icon: 'phone', hint: 'Android emulator or phone' },
 ];
 
