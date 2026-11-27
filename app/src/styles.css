@@ -923,17 +923,29 @@ button:not(:disabled):active, .btn:not(:disabled):active, .send:not(:disabled):a
 /* Chat controls stay readable as the column narrows. */
 .composer-bar { flex-wrap: wrap; row-gap: 4px; }
 .composer-submit { display: flex; flex: none; align-items: center; gap: 4px; margin-inline-start: auto; }
-.composer-model { display: flex; align-items: center; min-width: 0; max-width: 100%; flex: 0 1 auto; border: 1px solid var(--c-line); border-radius: 9px; }
-.composer-model .model-choice { flex: 1 1 auto; min-width: 0; }
-.composer-model .effort-choice { flex: 0 0 auto; border-inline-start: 1px solid var(--c-line); }
-.model-trigger { max-width: 100%; min-width: 0; height: 28px; gap: 5px; padding-inline: 8px; border-radius: 8px; color: var(--c-text-2); }
-.model-trigger span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.composer-model { min-width: 0; max-width: 100%; flex: 0 1 auto; }
+.model-trigger {
+  max-width: 100%; min-width: 0; height: 30px; gap: 6px; padding-inline: 8px;
+  border: 1px solid var(--c-line); border-radius: 8px; background: var(--c-surface-1); color: var(--c-text);
+}
+.model-trigger-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.model-trigger-effort { color: var(--c-text-2); }
+.model-trigger-effort::before { content: '·'; margin-inline-end: 6px; }
+.model-trigger > svg { color: var(--c-text-2); }
 .model-trigger svg, .cpop .pop-item svg { flex: none; }
 .cpop { width: min(290px, calc(100cqw - 4px)); min-width: 0; max-height: min(48dvh, 420px); overflow: auto; white-space: normal; overscroll-behavior: contain; }
 .cpop.wide { min-width: 0; }
 .cpop.ctx-pop { width: min(320px, calc(100cqw - 4px)); min-width: 0; }
 .cpop.model-pop { width: min(310px, calc(100cqw - 4px)); }
-.cpop.reasoning-pop { width: min(220px, calc(100cqw - 4px)); }
+.model-row {
+  display: grid; grid-template-columns: 16px max-content minmax(0, 1fr) 13px; align-items: center; gap: 8px;
+  min-height: 36px; width: 100%; padding: 6px 8px; border-radius: 8px; text-align: left; color: var(--c-text-2); font-size: 13px;
+}
+.model-row b { color: var(--c-text); font-weight: 600; overflow-wrap: anywhere; text-align: right; }
+.model-row:hover { background: var(--c-surface-2); color: var(--c-text); }
+.model-back { width: 100%; margin-bottom: 4px; border-bottom: 1px solid var(--c-line-soft); font-family: var(--f-sans); font-weight: 600; }
+.model-pop .pop-item[aria-pressed="true"] { color: var(--c-text); background: var(--c-surface-1); }
+.model-pop button:focus-visible, .model-trigger:focus-visible { outline: 1px solid var(--c-amber); outline-offset: -2px; }
 .cpop .pop-item span, .cpop .ctx-row, .pop-empty { overflow-wrap: anywhere; }
 .pop-empty { padding: 8px 10px; color: var(--c-text-2); font-size: 12px; }
 @container cmp (max-width: 400px) {
@@ -943,11 +955,6 @@ button:not(:disabled):active, .btn:not(:disabled):active, .send:not(:disabled):a
   .composer-model { margin-left: auto; }
   .model-trigger { padding-inline: 5px; font-size: 12px; }
 }
-@container cmp (max-width: 320px) {
-  .composer-model { order: 1; margin: 0 auto 0 0; }
-  .composer-bar > .grow { flex: 1; }
-}
-
 .composer-queue { margin: 0 4px 5px; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-panel); }
 .queue-head, .composer-queue li { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 7px; }
 .queue-head { justify-content: space-between; min-height: 28px; color: var(--c-text-2); font-size: 12px; }

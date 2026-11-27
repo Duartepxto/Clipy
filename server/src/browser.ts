@@ -54,13 +54,17 @@ function browserDownloads(agentId: string) {
 }
 
 type BrowserToolClient = ReturnType<typeof connectBrowserTools>;
+interface Viewport { width: number; height: number }
 interface BrowserSession {
   client?: BrowserToolClient;
   viewers: Set<(message: object) => void>;
   holder?: WebSocket;
   viewersState: Map<WebSocket, (control: string) => void>;
+  viewports: Map<WebSocket, Viewport>;
   active: number;
-  frame?: { width: number; height: number };
+  frame?: Viewport;
+  requestedViewport?: Viewport;
+  resizing?: Promise<void>;
   idle?: NodeJS.Timeout;
 }
 const sessions = new Map<string, BrowserSession>();
@@ -97,7 +101,7 @@ async function publishPointer(session: BrowserSession, browser: NonNullable<Retu
 function sessionFor(agentId: string) {
   const existing = sessions.get(agentId);
   if (existing) return existing;
-  const session: BrowserSession = { active: 0, viewers: new Set(), viewersState: new Map() };
+  const session: BrowserSession = { active: 0, viewers: new Set(), viewersState: new Map(), viewports: new Map() };
   sessions.set(agentId, session);
   return session;
 }
@@ -106,6 +110,21 @@ function controlChanged(session: BrowserSession) {
   for (const [viewer, update] of session.viewersState) {
     update(!session.holder ? 'agent' : session.holder !== viewer ? 'other' : session.active ? 'waiting' : 'user');
   }
+}
+
+function fitBrowser(session: BrowserSession, browser: NonNullable<ReturnType<typeof agentBrowser>>) {
+  if (session.active || session.resizing || !session.frame) return;
+  // The person driving the page sets its size. Otherwise use the first viewer.
+  const target = (session.holder && session.viewports.get(session.holder)) || session.viewports.values().next().value;
+  if (!target || (session.requestedViewport?.width === target.width && session.requestedViewport.height === target.height)) return;
+  session.requestedViewport = target;
+  if (session.frame.width === target.width && session.frame.height === target.height) return;
+  session.resizing = browserCommand(browser, ['set', 'viewport', String(target.width), String(target.height)], 5000)
+    .catch(() => { /* Keep the current page size if the engine refuses the resize. */ })
+    .finally(() => {
+      session.resizing = undefined;
+      fitBrowser(session, browser);
+    });
 }
 
 export function closeBrowserTools() {
@@ -134,12 +153,16 @@ export async function browserToolCall(agentId: string, method: 'tools/list' | 't
   if (!session.client || session.client.closed) session.client = connectBrowserTools(browser);
   if (action) session.active++;
   try {
-    if (action) await publishPointer(session, browser, invocation);
+    if (action) {
+      await session.resizing;
+      await publishPointer(session, browser, invocation);
+    }
     return await session.client.call(method, params);
   } finally {
     if (action) session.active--;
     if (!session.active) {
       controlChanged(session);
+      fitBrowser(session, browser);
       session.idle = setTimeout(() => session.client?.close(), 60_000);
       session.idle.unref();
     }
@@ -180,6 +203,7 @@ export function attachBrowser(agentId: string, viewer: WebSocket, localFiles = t
   const command = (args: string[]) => browserCommand(browser, args);
 
   const session = sessionFor(agentId);
+  const fit = () => fitBrowser(session, browser);
   const sendControl = (control: string) => send({ type: 'control', control });
   session.viewers.add(send);
   session.viewersState.set(viewer, sendControl);
@@ -197,6 +221,7 @@ export function attachBrowser(agentId: string, viewer: WebSocket, localFiles = t
     if (pendingInputs >= 32 || (transient && pendingInputs > 0)) return;
     pendingInputs++;
     inputQueue = inputQueue.then(async () => {
+      await session.resizing;
       const current = findAgent(agentId);
       if (session.holder !== viewer || !current || current.web === false) return;
       const origin = `http://127.0.0.1:${streamPort}`;
@@ -215,23 +240,39 @@ export function attachBrowser(agentId: string, viewer: WebSocket, localFiles = t
     releasing = true;
     // Keep the agent paused until the last click, key or navigation finishes.
     void Promise.all([inputQueue, navigation]).finally(() => {
-      if (session.holder === viewer) { session.holder = undefined; controlChanged(session); }
+      if (session.holder === viewer) { session.holder = undefined; controlChanged(session); fit(); }
     });
   }
   viewer.once('close', () => {
     releaseControl();
     session.viewers.delete(send);
     session.viewersState.delete(viewer);
+    session.viewports.delete(viewer);
+    if (!session.viewers.size) {
+      session.frame = undefined;
+      session.requestedViewport = undefined;
+    }
+    fit();
     stream?.terminate();
   });
   viewer.on('error', () => stream?.terminate());
   viewer.on('message', async (raw) => {
-    if (stream?.readyState !== WebSocket.OPEN || !findAgent(agentId) || findAgent(agentId)?.web === false) return;
+    if (!findAgent(agentId) || findAgent(agentId)?.web === false) return;
     let input;
     try { input = JSON.parse(String(raw)); } catch { return; }
     if (!input || typeof input !== 'object') return;
+    if (input.type === 'viewport') {
+      const { width, height } = input;
+      if (Number.isInteger(width) && width >= 200 && width <= 4096 &&
+          Number.isInteger(height) && height >= 160 && height <= 2400) {
+        session.viewports.set(viewer, { width, height });
+        fit();
+      }
+      return;
+    }
+    if (stream?.readyState !== WebSocket.OPEN) return;
     if (input.type === 'take-control') {
-      if (!session.holder) { releasing = false; session.holder = viewer; controlChanged(session); }
+      if (!session.holder) { releasing = false; session.holder = viewer; controlChanged(session); fit(); }
       return;
     }
     if (input.type === 'return-control') {
@@ -275,6 +316,7 @@ export function attachBrowser(agentId: string, viewer: WebSocket, localFiles = t
       pendingNavigation++;
       const operation = args;
       navigation = navigation.then(async () => {
+        await session.resizing;
         const current = findAgent(agentId);
         if (!current || current.web === false) return;
         try {
@@ -292,6 +334,8 @@ export function attachBrowser(agentId: string, viewer: WebSocket, localFiles = t
     }
     if (input.type === 'input_mouse' && ['mouseMoved', 'mousePressed', 'mouseReleased', 'mouseWheel'].includes(input.eventType) &&
         [input.x, input.y].every((n) => Number.isFinite(n) && n >= 0 && n <= 8192)) {
+      if (input.eventType !== 'mouseReleased' && (session.resizing ||
+          (input.viewportWidth !== undefined && (input.viewportWidth !== session.frame?.width || input.viewportHeight !== session.frame?.height)))) return;
       const { x, y, eventType, button, buttons, clickCount, deltaX, deltaY } = input;
       relay({ action: 'input_mouse', type: eventType, x, y,
         button: ['left', 'right', 'middle'].includes(button) ? button : 'none',
@@ -338,6 +382,7 @@ export function attachBrowser(agentId: string, viewer: WebSocket, localFiles = t
           if ([width, height].every((v) => Number.isInteger(v) && v > 0 && v <= 8192)) {
             session.frame = { width, height };
             send({ type: 'frame', data: msg.data, width, height });
+            fit();
           }
         }
         if (msg.type === 'url') {

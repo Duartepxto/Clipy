@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.13
+
+- One button in chat shows the current model and reasoning effort. Open it to choose a model or change the effort.
+- The agent Browser resizes the page to fit its panel, so sites can reflow when you move the divider or expand the Browser.
+
 ## 0.7.12
 
 - Open your laptop’s live workspace in Clipy Desktop on a second computer. Both computers share the team map, conversations, queues, agent settings and workspace preferences.

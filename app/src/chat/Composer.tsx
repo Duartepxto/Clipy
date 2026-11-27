@@ -1,6 +1,6 @@
 // A caixa de escrever: anexar (+), ditar, modo de aprovação, modelo, esforço e o
 // anel de contexto e uso. Cada botão abre um pequeno menu animado.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { catalogModel, selectedEffort } from '../../../shared/codex.ts';
 import type { Agent, ApprovalLevel, Effort, Item as ChatItem } from '../../../shared/types.ts';
 import { isLinkedWorkspace, pickFiles, pickFolder } from '../bridge.ts';
@@ -9,7 +9,9 @@ import { Icon, type IconName } from '../ui/Icon.tsx';
 import { api, sendMessage, setUi, useStore } from '../store.ts';
 
 // ── menu flutuante: fecha ao clicar fora ou com Esc ──
-function Pop({ open, onClose, children, align = 'left', className = '' }: { open: boolean; onClose: () => void; children: React.ReactNode; align?: 'left' | 'right'; className?: string }) {
+function Pop({ open, onClose, children, align = 'left', className = '' }: {
+  open: boolean; onClose: (reason: 'outside' | 'escape') => void; children: React.ReactNode; align?: 'left' | 'right'; className?: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(open);
   const [closing, setClosing] = useState(false);
@@ -23,8 +25,8 @@ function Pop({ open, onClose, children, align = 'left', className = '' }: { open
   }, [open]);
   useEffect(() => {
     if (!open) return;
-    const down = (e: PointerEvent) => { if (!ref.current?.parentElement?.contains(e.target as Node)) onClose(); };
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    const down = (e: PointerEvent) => { if (!ref.current?.parentElement?.contains(e.target as Node)) onClose('outside'); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose('escape'); } };
     window.addEventListener('pointerdown', down, true);
     window.addEventListener('keydown', key, true);
     return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('keydown', key, true); };
@@ -47,7 +49,7 @@ function Pop({ open, onClose, children, align = 'left', className = '' }: { open
     return () => resize.disconnect();
   }, [open, mounted, align]);
   if (!mounted) return null;
-  return <div ref={ref} className={`cpop ${align} ${className} ${closing ? 'closing' : ''}`}>{children}</div>;
+  return <div ref={ref} inert={!open} className={`cpop ${align} ${className} ${closing ? 'closing' : ''}`}>{children}</div>;
 }
 
 const MODES: { id: ApprovalLevel; name: string; short: string; desc: string }[] = [
@@ -81,8 +83,10 @@ export function Composer({ agent, threadId, running, queued, paused }: {
   const [queueAction, setQueueAction] = useState('');
   const [stopping, setStopping] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [menu, setMenu] = useState<null | 'plus' | 'cmd' | 'lang' | 'mode' | 'model' | 'effort' | 'ctx'>(null);
+  const [menu, setMenu] = useState<null | 'plus' | 'cmd' | 'lang' | 'mode' | 'model-settings' | 'models' | 'efforts' | 'ctx'>(null);
   const ta = useRef<HTMLTextAreaElement>(null);
+  const modelTrigger = useRef<HTMLButtonElement>(null);
+  const modelPanelId = useId();
   const engines = useStore((s) => s.engines);
   const live = useStore((s) => s.live[agent.id]);
   const sendKey = useStore((s) => s.settings.sendKey);
@@ -95,9 +99,17 @@ export function Composer({ agent, threadId, running, queued, paused }: {
   const efforts = agent.engine === 'codex' ? (selected?.efforts || []).map(id => ({ id, name: id === 'xhigh' ? 'Extra high' : id[0].toUpperCase() + id.slice(1) })) : EFFORTS;
   const effective = agent.engine === 'codex' ? selectedEffort(agent.effort, selected) : agent.effort;
   const effort = efforts.find(e => e.id === effective) || { id: effective, name: effective || 'Unavailable' };
+  const modelOpen = menu === 'model-settings' || menu === 'models' || menu === 'efforts';
   const close = () => setMenu(null);
   const toggle = (m: NonNullable<typeof menu>) => setMenu((c) => (c === m ? null : m));
   const patch = (p: Partial<Agent>) => api('PATCH', `/api/agents/${agent.id}`, p).catch((e) => setErr((e as Error).message));
+  function closeModel(reason: 'outside' | 'escape') {
+    if (reason === 'escape') {
+      if (menu !== 'model-settings') { setMenu('model-settings'); return; }
+      modelTrigger.current?.focus();
+    }
+    close();
+  }
 
   useLayoutEffect(() => {
     const el = ta.current;
@@ -322,37 +334,46 @@ export function Composer({ agent, threadId, running, queued, paused }: {
 
           <span className="grow" />
 
-          <div className="composer-model">
-            <div className="pop-host model-choice">
-              <button className={`cb-btn model-trigger ${menu === 'model' ? 'on' : ''}`} onClick={() => toggle('model')}
-                title={model} aria-label={`Model: ${model}`} aria-expanded={menu === 'model'}>
-                <span>{model}</span><Icon name="chevDown" size={12} />
-              </button>
-              <Pop open={menu === 'model'} onClose={close} align="right" className="model-pop">
-                <div className="pop-title">{eng?.name || agent.engine}</div>
-                {(eng?.models || []).map((m) => (
-                  <button key={m.id} className="pop-item" onClick={() => { void patch({ model: m.id }); close(); }}>
-                    <span>{modelLabel(m.name)}</span>{m.id === (selected?.id || agent.model) && <Icon name="check" size={14} />}
+          <div className="pop-host composer-model">
+            <button ref={modelTrigger} type="button" className={`cb-btn model-trigger ${modelOpen ? 'on' : ''}`}
+              title={`${model} · ${effort.name}`} aria-label={`Model ${model}, effort ${effort.name}`}
+              aria-expanded={modelOpen} aria-controls={modelOpen ? modelPanelId : undefined}
+              onClick={() => setMenu(modelOpen ? null : 'model-settings')}>
+              <span className="model-trigger-name">{model}</span>
+              <span className="model-trigger-effort">{effort.name}</span><Icon name="chevDown" size={12} />
+            </button>
+            <Pop open={modelOpen} onClose={closeModel} align="right" className="model-pop">
+              <div key={menu} id={modelPanelId} role="group" aria-label={menu === 'models' ? 'Models' : menu === 'efforts' ? 'Reasoning effort' : 'Model settings'}>
+                {menu === 'models' ? <>
+                  <button type="button" autoFocus className="pop-back model-back" onClick={() => setMenu('model-settings')}><Icon name="back" size={14} />Model</button>
+                  {(eng?.models || []).map((m) => {
+                    const current = m.id === (selected?.id || agent.model);
+                    return <button type="button" className="pop-item" key={m.id} aria-pressed={current}
+                      onClick={() => { if (!current) void patch({ model: m.id }); setMenu('model-settings'); }}>
+                      <span>{modelLabel(m.name)}</span>{current && <Icon name="check" size={14} />}
+                    </button>;
+                  })}
+                  {!eng?.models.length && <p className="pop-empty">The model catalog is unavailable.</p>}
+                  <div className="pop-sep" />
+                  <Item icon="sparkle" label="Switch engine…" sub onClick={() => { close(); setUi({ panel: 'engine', stage: null }); }} />
+                </> : menu === 'efforts' ? <>
+                  <button type="button" autoFocus className="pop-back model-back" onClick={() => setMenu('model-settings')}><Icon name="back" size={14} />Reasoning effort</button>
+                  {efforts.length ? efforts.map((option) => (
+                    <button type="button" key={option.id} className="pop-item" aria-pressed={option.id === effective}
+                      onClick={() => { if (option.id !== effective) void patch({ effort: option.id }); setMenu('model-settings'); }}>
+                      <span>{option.name}</span>{option.id === effective && <Icon name="check" size={14} />}
+                    </button>
+                  )) : <p className="pop-empty">Effort options appear when the model catalog is available.</p>}
+                </> : <>
+                  <button type="button" autoFocus className="model-row" onClick={() => setMenu('models')}>
+                    <Icon name="cpu" size={16} /><span>Model</span><b>{model}</b><Icon name="chevron" size={13} />
                   </button>
-                ))}
-                <div className="pop-sep" />
-                <Item icon="sparkle" label="Switch engine…" sub onClick={() => { close(); setUi({ panel: 'engine', stage: null }); }} />
-              </Pop>
-            </div>
-            <div className="pop-host effort-choice">
-              <button className={`cb-btn model-trigger ${menu === 'effort' ? 'on' : ''}`} onClick={() => toggle('effort')}
-                title={`Reasoning effort: ${effort.name}`} aria-label={`Reasoning effort: ${effort.name}`} aria-expanded={menu === 'effort'}>
-                <span>{effort.name}</span><Icon name="chevDown" size={12} />
-              </button>
-              <Pop open={menu === 'effort'} onClose={close} align="right" className="reasoning-pop">
-                <div className="pop-title">Reasoning effort</div>
-                {efforts.length ? efforts.map((option) => (
-                  <button type="button" key={option.id} className="pop-item" onClick={() => { void patch({ effort: option.id }); close(); }}>
-                    <span>{option.name}</span>{option.id === effective && <Icon name="check" size={14} />}
+                  <button type="button" className="model-row" onClick={() => setMenu('efforts')}>
+                    <Icon name="sliders" size={16} /><span>Effort</span><b>{effort.name}</b><Icon name="chevron" size={13} />
                   </button>
-                )) : <p className="pop-empty">Effort options appear when the model catalog is available.</p>}
-              </Pop>
-            </div>
+                </>}
+              </div>
+            </Pop>
           </div>
 
           <div className="pop-host">

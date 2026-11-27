@@ -28,6 +28,7 @@ function addressFor(value: string) {
 export function BrowserView({ agentId, agentName }: { agentId: string; agentName: string }) {
   const socket = useRef<WebSocket | null>(null);
   const addressField = useRef<HTMLInputElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLImageElement>(null);
   const [address, setAddress] = useState('');
   const [currentUrl, setCurrentUrl] = useState('');
@@ -57,6 +58,24 @@ export function BrowserView({ agentId, agentName }: { agentId: string; agentName
     setControl('agent');
     setNotice('');
     setDisconnected(false);
+    const pane = viewport.current!;
+    let resizeTimer: number | undefined;
+    let lastSize = '';
+    function reportSize() {
+      if (!pane.clientWidth || !pane.clientHeight || connection.readyState !== WebSocket.OPEN) return;
+      const width = Math.min(4096, Math.max(200, pane.clientWidth));
+      const height = Math.min(2400, Math.max(160, pane.clientHeight));
+      const size = width + 'x' + height;
+      if (lastSize === size) return;
+      lastSize = size;
+      connection.send(JSON.stringify({ type: 'viewport', width, height }));
+    }
+    const resize = new ResizeObserver(() => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(reportSize, 120);
+    });
+    resize.observe(pane);
+    connection.onopen = reportSize;
     function updateUrl(url: string) {
       const display = url === 'about:blank' ? '' : url;
       setCurrentUrl(display);
@@ -91,6 +110,9 @@ export function BrowserView({ agentId, agentName }: { agentId: string; agentName
     };
     connection.onclose = () => setDisconnected(true);
     return () => {
+      resize.disconnect();
+      window.clearTimeout(resizeTimer);
+      connection.onopen = null;
       connection.onmessage = null;
       connection.onclose = null;
       connection.close();
@@ -105,13 +127,13 @@ export function BrowserView({ agentId, agentName }: { agentId: string; agentName
   function mouse(event: MouseEvent<HTMLImageElement> | WheelEvent, eventType: string) {
     if (!interactive || !frame || !picture.current) return;
     const rect = picture.current.getBoundingClientRect();
-    const scale = Math.min(rect.width / frame.width, rect.height / frame.height);
-    if (!scale) return;
-    const x = (event.clientX - rect.left - (rect.width - frame.width * scale) / 2) / scale;
-    const y = (event.clientY - rect.top - (rect.height - frame.height * scale) / 2) / scale;
+    if (!rect.width || !rect.height) return;
+    const x = (event.clientX - rect.left) * frame.width / rect.width;
+    const y = (event.clientY - rect.top) * frame.height / rect.height;
     if (eventType !== 'mouseReleased' && (x < 0 || y < 0 || x >= frame.width || y >= frame.height)) return;
     send('input_mouse', {
       eventType, x: Math.max(0, Math.min(frame.width - 1, x)), y: Math.max(0, Math.min(frame.height - 1, y)),
+      viewportWidth: frame.width, viewportHeight: frame.height,
       clickCount: event.detail || 1, buttons: event.buttons,
       button: eventType === 'mouseWheel' || eventType === 'mouseMoved' ? 'none' : ['left', 'middle', 'right'][event.button],
       deltaX: 'deltaX' in event ? event.deltaX : 0, deltaY: 'deltaY' in event ? event.deltaY : 0,
@@ -185,8 +207,9 @@ export function BrowserView({ agentId, agentName }: { agentId: string; agentName
             onClick={() => send('downloads')}><Icon name="download" size={16} /></button>
         </>}
       </form>
-      <div className="agent-browser-viewport">
-        {frame && <img ref={picture} src={frame.src} alt="Live web page" draggable={false} tabIndex={interactive ? 0 : -1}
+      <div className="agent-browser-viewport" ref={viewport}>
+        {frame && <div className="agent-browser-page" style={{ ['--page-ratio' as string]: frame.width / frame.height }}>
+          <img ref={picture} src={frame.src} alt="Live web page" draggable={false} tabIndex={interactive ? 0 : -1}
           onMouseDown={(event) => { if (interactive) event.currentTarget.focus(); mouse(event, 'mousePressed'); }}
           onMouseUp={(event) => mouse(event, 'mouseReleased')}
           onMouseMove={(event) => mouse(event, 'mouseMoved')}
@@ -210,15 +233,15 @@ export function BrowserView({ agentId, agentName }: { agentId: string; agentName
             } else {
               send('input_keyboard', { eventType: 'keyDown', key: event.key, control: controlKey, shift: event.shiftKey });
             }
-          }} />}
-        {ready && frame && control === 'agent' && pointer && <div className="agent-browser-pointer-space"
-          style={{ ['--page-ratio' as string]: frame.width / frame.height }} aria-hidden="true">
-          <div className="agent-browser-pointer" style={{ left: `${pointer.x * 100}%`, top: `${pointer.y * 100}%` }}>
-            <span key={pointer.seq} className={pointer.click ? 'is-click' : undefined}>
-              <svg width="19" height="21" viewBox="0 0 19 21"><path d="M2 1l14 10-6 1-3 6z" /></svg>
-              <small>{agentName}</small>
-            </span>
-          </div>
+          }} />
+          {ready && control === 'agent' && pointer && <div className="agent-browser-pointer-space" aria-hidden="true">
+            <div className="agent-browser-pointer" style={{ left: `${pointer.x * 100}%`, top: `${pointer.y * 100}%` }}>
+              <span key={pointer.seq} className={pointer.click ? 'is-click' : undefined}>
+                <svg width="19" height="21" viewBox="0 0 19 21"><path d="M2 1l14 10-6 1-3 6z" /></svg>
+                <small>{agentName}</small>
+              </span>
+            </div>
+          </div>}
         </div>}
         {blank && <div className="agent-browser-empty is-blank">
           <img src="./logo-mark.svg" alt="" />
