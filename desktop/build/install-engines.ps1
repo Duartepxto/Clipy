@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 function Find-Npm {
-    $command = Get-Command npm.cmd -CommandType Application -ErrorAction SilentlyContinue
+    $command = Get-Command npm.cmd -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($command) { return $command.Source }
     $locations = @(
         (Join-Path $env:ProgramFiles 'nodejs\npm.cmd'),
@@ -18,7 +18,7 @@ function Find-Npm {
 try {
     $npm = Find-Npm
     if (!$npm) {
-        $winget = Get-Command winget.exe -CommandType Application -ErrorAction SilentlyContinue
+        $winget = Get-Command winget.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
         if (!$winget) { throw 'Install Node.js LTS from nodejs.org, then run Clipy Setup again to add the engines.' }
         Write-Output 'Installing Node.js LTS with Windows Package Manager...'
         & $winget.Source install --id OpenJS.NodeJS.LTS --exact --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity

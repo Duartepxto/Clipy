@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.9
+## 0.7.10
 
 - Windows Setup includes Browser tools by default. Choose Codex, Claude Code or OpenCode on the tools page if you want Setup to install them.
 - Open the same live agents and conversations on a second computer through **Settings → Linked devices**. The computer that owns the workspace runs the agents.
