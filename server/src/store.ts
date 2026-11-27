@@ -1,3 +1,4 @@
+import { justDelivered } from '../../shared/conversationItems.ts';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -93,6 +94,11 @@ export function readActivity(limit = 300): ActivityEntry[] {
 // ── Transcrições: um ficheiro JSONL por conversa, com upserts ────────────
 const cache = new Map<string, Map<string, Item>>();
 
+function updateLog(items: Map<string, Item>, item: Item) {
+  if (justDelivered(items.get(item.id), item)) items.delete(item.id);
+  items.set(item.id, item);
+}
+
 export function readItems(threadId: string): Item[] {
   let m = cache.get(threadId);
   if (!m) {
@@ -101,7 +107,7 @@ export function readItems(threadId: string): Item[] {
     if (existsSync(f)) {
       for (const line of readFileSync(f, 'utf8').split('\n')) {
         if (!line.trim()) continue;
-        try { const it = JSON.parse(line) as Item; m.set(it.id, it); } catch { /* linha parcial */ }
+        try { const it = JSON.parse(line) as Item; updateLog(m, it); } catch { /* linha parcial */ }
       }
     }
     cache.set(threadId, m);
@@ -112,7 +118,7 @@ export function readItems(threadId: string): Item[] {
 /** Guarda um item. Itens a meio de streaming só são escritos quando terminam. */
 export function putItem(threadId: string, item: Item): void {
   readItems(threadId);
-  cache.get(threadId)!.set(item.id, item);
+  updateLog(cache.get(threadId)!, item);
   if ('streaming' in item && item.streaming) return;
   if (item.kind === 'tool' && item.status === 'running') return;
   appendFileSync(threadFile(threadId), JSON.stringify(item) + '\n');

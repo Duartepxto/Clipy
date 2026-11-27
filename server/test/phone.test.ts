@@ -42,6 +42,13 @@ test('emparelha num endereço privado e revoga a sessão HTTP e o WebSocket', { 
     method, body: body && JSON.stringify(body), headers: { 'Content-Type': 'application/json', 'X-Clipy': '1' },
   });
 
+  const { db } = await import('../src/store.ts');
+  const { newAgent } = await import('../src/seed.ts');
+  const { send } = await import('../src/runtime.ts');
+  db.settings.parallelThreads = 0;
+  const agent = newAgent({ name: 'Windows workspace test', cwd: process.env.CLIPY_HOME, memory: false });
+  const thread = send(agent.id, 'Local message');
+
   const mobile = `http://127.0.0.1:${port}`;
   const privateOrigin = `http://10.55.12.7:${port}`;
   assert.equal((await desktop('', 'POST', { enabled: true })).status, 200);
@@ -85,6 +92,18 @@ test('emparelha num endereço privado e revoga a sessão HTTP e o WebSocket', { 
   const event = JSON.parse(message.toString());
   assert.equal(event.type, 'snapshot');
   assert.ok(!('settings' in event.data));
+  assert.ok(event.data.threads.some((entry: { id: string }) => entry.id === thread.id));
+  const remote = (path: string, body?: object) => fetch(mobile + path, {
+    method: 'POST', headers: { ...headers, 'Content-Type': 'application/json', 'X-Clipy': '1' },
+    body: body && JSON.stringify(body),
+  });
+  assert.equal((await remote('/api/send', { agentId: agent.id, threadId: thread.id, text: 'Remote message' })).status, 200);
+  assert.equal((await remote('/api/threads/' + thread.id + '/stop')).status, 200);
+  assert.equal(thread.queuePaused, true);
+  assert.equal((await remote('/api/threads/' + thread.id + '/queue/resume')).status, 200);
+  assert.equal(thread.queuePaused, undefined);
+  const history = await (await fetch(mobile + '/api/threads/' + thread.id + '/items', { headers })).json();
+  assert.ok(history.some((item: { text?: string, queued?: boolean }) => item.queued && item.text === 'Remote message'));
 
   const closed = once(ws, 'close');
   assert.equal((await desktop('/devices/' + device.id, 'DELETE')).status, 200);

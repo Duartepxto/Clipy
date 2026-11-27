@@ -16,6 +16,11 @@ interface Run {
   agentId: string;
   engine: EngineSession;
   approvalMode: Agent['approvals'];
+  engineId: Agent['engine'];
+  model: Agent['model'];
+  effort: Agent['effort'];
+  starting?: object;
+  retryTimer?: NodeJS.Timeout;
   token: string;
   running: boolean;
   turnStart: number;
@@ -63,7 +68,7 @@ export interface TurnHooks {
 const hooks: TurnHooks[] = [];
 export function addTurnHooks(h: TurnHooks) { hooks.push(h); }
 
-const held: { run: Run; text: string; files: string[] }[] = [];
+const held: Run[] = [];
 
 const runs = new Map<string, Run>();
 const SYSTEM_OF: Record<string, SystemKey> = { read: 'computer', edit: 'computer', run: 'computer', search: 'computer', web: 'computer', show: 'activity', agent: 'activity', other: 'apps' };
@@ -196,7 +201,7 @@ export function createThread(agentId: string, title: string, origin: Thread['ori
 function ensureRun(thread: Thread): Run {
   const existing = runs.get(thread.id);
   const agent = findAgent(thread.agentId)!;
-  if (existing?.engine.alive && (existing.running || existing.approvalMode === agent.approvals)) return existing;
+  if (existing && (existing.running || (existing.engine.alive && matchesAgent(existing, agent)))) return existing;
   if (existing) {
     if (existing.idleTimer) clearTimeout(existing.idleTimer);
     existing.engine.close();
@@ -207,7 +212,7 @@ function ensureRun(thread: Thread): Run {
   const run: Run = {
     threadId: thread.id, agentId: agent.id, token, running: false, turnStart: 0,
     keys: new Map(), tools: new Map(), approvals: new Map(), queue: [], interrupted: false, lastText: '', turnWaiters: [], idleTimer: null, tokens: 0, held: false, lastPrompt: null, retried: false, evidence: newEvidence(), lastActivity: 0,
-    approvalMode: agent.approvals, engine: null as unknown as EngineSession,
+    approvalMode: agent.approvals, engineId: agent.engine, model: agent.model, effort: agent.effort, engine: null as unknown as EngineSession,
   };
   if (existing) { run.queue = existing.queue; run.turnWaiters = existing.turnWaiters; run.evidence = existing.evidence; }
   const browser = agent.web !== false ? agentBrowser(agent.id) : null;
@@ -373,17 +378,18 @@ function onEngine(run: Run, e: EngineEvent) {
         const wait = kind === 'overloaded' ? 30_000 : 3000;
         addItem(tid, { kind: 'notice', tone: 'info', text: kind === 'overloaded' ? 'The service is busy. Trying again in 30 s…' : 'Something failed. Trying again…' });
         run.running = true;
-        setTimeout(() => startTurn(run, again.text, again.files), wait);
+        run.retryTimer = setTimeout(() => {
+          run.retryTimer = undefined;
+          startTurn(run, again.text, again.files);
+        }, wait);
         break;
       }
       run.retried = false;
       maybeSummarize(tid);
       scheduleCapture(tid);
       if (e.error && !ok) for (const h of hooks) { try { h.onFailure?.(tid, { agentId: run.agentId, error: e.error }); } catch (err) { console.error(err); } }
-      const next = run.queue.shift();
-      if (next) { unmarkQueued(tid, next.itemId); startTurn(run, next.text, next.files); }
-      else {
-        scheduleIdle(run);
+      if (!startQueued(run)) {
+        if (!run.queue.length) scheduleIdle(run);
         const info = { text: run.lastText, ok, error: ok ? undefined : e.error, evidence: run.evidence };
         run.evidence = newEvidence();
         for (const h of hooks) { try { h.onIdle?.(tid, info); } catch (err) { console.error(err); } }
@@ -392,7 +398,7 @@ function onEngine(run: Run, e: EngineEvent) {
       break;
     }
     case 'exit': {
-      if (runs.get(tid) === run && !run.running) runs.delete(tid);
+      if (runs.get(tid) === run && !run.running && !run.queue.length) runs.delete(tid);
       refreshLive(run.agentId);
       break;
     }
@@ -405,8 +411,7 @@ function pauseUntil(run: Run, until: number) {
   setTimeout(() => {
     if (run.pausedUntil !== until) return;
     run.pausedUntil = 0;
-    const next = run.queue.shift();
-    if (next && !run.running) { unmarkQueued(run.threadId, next.itemId); startTurn(run, next.text, next.files); }
+    startQueued(run);
   }, Math.max(1000, until - now() + 30_000));
 }
 
@@ -416,12 +421,17 @@ function scheduleIdle(run: Run) {
   run.idleTimer = setTimeout(() => {
     if (!run.running) { run.engine.close(); runs.delete(run.threadId); tokens.delete(run.token); }
   }, 15 * 60_000);
+  run.idleTimer.unref();
+}
+
+function matchesAgent(run: Run, agent: Agent) {
+  return run.approvalMode === agent.approvals && run.engineId === agent.engine && run.model === agent.model && run.effort === agent.effort;
 }
 
 function startTurn(run: Run, text: string, files: string[]) {
   const thread = findThread(run.threadId);
   const currentAgent = findAgent(run.agentId);
-  if (thread && currentAgent && run.approvalMode !== currentAgent.approvals) {
+  if (thread && currentAgent && (!matchesAgent(run, currentAgent) || (run.lastPrompt && !run.engine.alive))) {
     run.running = false;
     const next = ensureRun(thread);
     next.retried = run.retried;
@@ -441,11 +451,13 @@ function startTurn(run: Run, text: string, files: string[]) {
   refreshLive(run.agentId);
   // ponto de restauro antes do turno (no máx. 4 s de espera; sem git, segue sem ele)
   const agent = findAgent(run.agentId);
-  const start = run.turnStart;
+  const start = {};
+  run.starting = start;
   run.checkpoint = null;
-  if (!agent) { run.engine.send(text, files); return; }
+  if (!agent) { run.starting = undefined; run.engine.send(text, files); return; }
   void Promise.race([snapshot(agent, `before turn in ${run.threadId}`), new Promise<null>((ok) => setTimeout(() => ok(null), 4000))]).then((c) => {
-    if (run.turnStart !== start) return;
+    if (runs.get(run.threadId) !== run || run.starting !== start) return;
+    run.starting = undefined;
     run.checkpoint = c;
     run.engine.send(text, files);
   });
@@ -474,7 +486,7 @@ export function checkStalls(at = now()) {
       addItem(run.threadId, { kind: 'notice', tone: 'error', text: `No activity for ${Math.round(quiet / 60_000)} minutes: Clipy stopped this turn.` });
       run.lastActivity = at;
       run.stopping = true; // parado por nós: sem nova tentativa automática
-      run.engine.interrupt();
+      interruptRun(run);
       for (const h of hooks) { try { h.onFailure?.(run.threadId, { agentId: run.agentId, error: `The turn showed no activity for ${Math.round(quiet / 60_000)} minutes and was stopped (it may have been stuck on a command).` }); } catch (err) { console.error(err); } }
     } else if (quiet >= STALL_WARN_MS && !run.stallWarned) {
       run.stallWarned = true;
@@ -488,12 +500,66 @@ export function checkStalls(at = now()) {
 
 const activeRuns = () => [...runs.values()].filter((r) => r.running && !r.held).length;
 
+function removeHeld(run: Run) {
+  if (!run.held) return;
+  const index = held.indexOf(run);
+  if (index >= 0) held.splice(index, 1);
+  run.held = false;
+  run.running = false;
+  if (getLive(run.agentId).label === 'na fila') getLive(run.agentId).label = null;
+}
+
+function startQueued(run: Run): boolean {
+  if (!run.queue.length || (run.running && !run.held) || findThread(run.threadId)?.queuePaused || (run.pausedUntil || 0) > now()) return false;
+  if (activeRuns() >= db.settings.parallelThreads) {
+    if (!run.held) {
+      run.held = true;
+      run.running = true;
+      held.push(run);
+      getLive(run.agentId).label = 'na fila';
+      refreshLive(run.agentId);
+    }
+    return true;
+  }
+  removeHeld(run);
+  const next = run.queue.shift()!;
+  unmarkQueued(run.threadId, next.itemId);
+  startTurn(run, next.text, next.files);
+  return true;
+}
+
 function drainHeld() {
   while (held.length && activeRuns() < db.settings.parallelThreads) {
-    const h = held.shift()!;
-    if (getLive(h.run.agentId).label === 'na fila') getLive(h.run.agentId).label = null;
-    startTurn(h.run, h.text, h.files);
+    const next = held[0];
+    if (!startQueued(next)) { removeHeld(next); refreshLive(next.agentId); }
   }
+}
+
+function setQueuePaused(thread: Thread, paused: boolean) {
+  if (!!thread.queuePaused === paused) return;
+  if (paused) thread.queuePaused = true;
+  else delete thread.queuePaused;
+  save();
+  bus.emit({ type: 'thread', thread });
+}
+
+function interruptRun(run: Run) {
+  if (!run.running || run.held) return;
+  if (run.retryTimer) {
+    clearTimeout(run.retryTimer);
+    run.retryTimer = undefined;
+    run.running = false;
+    run.retried = false;
+    run.interrupted = false;
+    run.stopping = false;
+    refreshLive(run.agentId);
+    if (!startQueued(run) && !run.queue.length) scheduleIdle(run);
+    drainHeld();
+  } else if (run.starting) {
+    // The engine has not received this message yet. There is no engine turn to interrupt.
+    run.starting = undefined;
+    onEngine(run, { t: 'turn_end', stop: 'interrupted' });
+  } else run.engine.interrupt();
 }
 
 /** Arquiva conversas antigas (definição "arquivar depois de N dias"). */
@@ -527,7 +593,7 @@ export function send(agentId: string, text: string, o: SendOpts = {}): Thread {
   let thread = o.threadId ? findThread(o.threadId) : undefined;
   if (!thread) thread = createThread(agentId, text, o.origin);
   const run = ensureRun(thread);
-  const busy = run.running || (run.pausedUntil || 0) > now();
+  const busy = run.running || (run.pausedUntil || 0) > now() || !!thread.queuePaused || activeRuns() >= db.settings.parallelThreads;
   const item = addItem(thread.id, { kind: 'user', text, from: o.from, agentReply: o.agentReply, files: o.files?.length ? o.files : undefined, queued: busy || undefined });
   // lembrança automática: só para mensagens tuas (não de rotinas nem de outros agentes)
   const mine = !o.from && (!thread.origin || thread.origin.kind === 'user');
@@ -538,15 +604,13 @@ export function send(agentId: string, text: string, o: SendOpts = {}): Thread {
     if (o.interrupt) {
       // à frente da fila; ao parar o turno, o turn_end arranca-a de imediato
       run.queue.unshift(entry);
-      if (!run.held) { run.interrupted = true; run.engine.interrupt(); }
-    } else run.queue.push(entry);
-  } else if (activeRuns() >= db.settings.parallelThreads) {
-    // vaga cheia: espera a sua vez (e o agente já aparece a trabalhar)
-    run.running = true;
-    run.held = true;
-    held.push({ run, text: prompt, files: o.files || [] });
-    getLive(run.agentId).label = 'na fila';
-    refreshLive(run.agentId);
+      setQueuePaused(thread, false);
+      if (run.running && !run.held && !run.interrupted && !run.stopping) { run.interrupted = true; interruptRun(run); }
+    } else {
+      if (run.stopping) setQueuePaused(thread, true);
+      run.queue.push(entry);
+    }
+    startQueued(run);
   } else startTurn(run, prompt, o.files || []);
   return thread;
 }
@@ -560,11 +624,7 @@ export function requeue(threadId: string, entries: { text: string; files?: strin
   if (!thread || !findAgent(thread.agentId) || !entries.length) return;
   const run = ensureRun(thread);
   run.queue.push(...entries.map((e) => ({ text: e.text, files: e.files || [], itemId: e.itemId })));
-  if (!run.running) {
-    const next = run.queue.shift()!;
-    unmarkQueued(threadId, next.itemId);
-    startTurn(run, next.text, next.files);
-  }
+  startQueued(run);
 }
 
 /** Espera pelo fim do turno atual de uma conversa e devolve a última resposta. */
@@ -580,10 +640,18 @@ export function waitTurn(threadId: string, timeoutMs = 20 * 60_000): Promise<str
 export function stop(threadId: string) {
   const run = runs.get(threadId);
   if (!run) return;
-  for (const q of run.queue) unmarkQueued(threadId, q.itemId);
-  run.queue = [];
-  if (run.running) run.stopping = true;
-  run.engine.interrupt();
+  const thread = findThread(threadId);
+  if (!thread) return;
+  run.queue = run.queue.filter((entry) => !!entry.itemId);
+  setQueuePaused(thread, run.queue.length > 0);
+  if (run.held) {
+    removeHeld(run);
+    refreshLive(run.agentId);
+    drainHeld();
+  } else if (run.running && !run.stopping && !run.interrupted) {
+    run.stopping = true;
+    interruptRun(run);
+  }
 }
 
 /** "Interromper + adicionar": pára o turno atual e arranca já um turno com esta mensagem. Se não houver turno em curso, é um envio normal. */
@@ -603,7 +671,19 @@ export function sendQueuedNow(threadId: string, itemId: string): boolean {
   if (!run || i < 0) return false;
   const [entry] = run.queue.splice(i, 1);
   run.queue.unshift(entry);
-  if (run.running && !run.held) { run.interrupted = true; run.engine.interrupt(); }
+  const thread = findThread(threadId);
+  if (thread) setQueuePaused(thread, false);
+  if (run.running && !run.held && !run.interrupted && !run.stopping) { run.interrupted = true; interruptRun(run); }
+  startQueued(run);
+  return true;
+}
+
+export function resumeQueue(threadId: string): boolean {
+  const thread = findThread(threadId);
+  const run = runs.get(threadId);
+  if (!thread || !run || !run.queue.length) return false;
+  setQueuePaused(thread, false);
+  startQueued(run);
   return true;
 }
 
@@ -613,6 +693,13 @@ export function cancelQueued(threadId: string, itemId: string): boolean {
   const i = run ? run.queue.findIndex((q) => q.itemId === itemId) : -1;
   if (!run || i < 0) return false;
   run.queue.splice(i, 1);
+  if (!run.queue.length) {
+    const thread = findThread(threadId);
+    if (thread) setQueuePaused(thread, false);
+    removeHeld(run);
+    refreshLive(run.agentId);
+    if (!run.running) scheduleIdle(run);
+  }
   const it = getItem(threadId, itemId);
   if (it?.kind === 'user') emitItem(threadId, { ...it, queued: false, cancelled: true });
   return true;
@@ -707,14 +794,20 @@ export function answer(threadId: string, itemId: string, decision: 'allow' | 'de
 /** Fecha as sessões de um agente (ex.: mudou de engine ou modelo). */
 export function resetAgent(agentId: string) {
   for (const [tid, run] of runs) {
-    if (run.agentId === agentId && !run.running) { run.engine.close(); runs.delete(tid); tokens.delete(run.token); }
+    if (run.agentId === agentId && !run.running && !run.queue.length) { run.engine.close(); runs.delete(tid); tokens.delete(run.token); }
   }
 }
 
 export function shutdown() {
   for (const settle of customAsk.values()) settle(null);
-  for (const run of runs.values()) run.engine.close();
+  for (const run of runs.values()) {
+    clearTimeout(run.retryTimer);
+    if (run.idleTimer) clearTimeout(run.idleTimer);
+    run.starting = undefined;
+    run.engine.close();
+  }
   runs.clear();
+  held.length = 0;
 }
 
 /** Apaga uma conversa parada: a sessão da engine, a transcrição e a entrada. */

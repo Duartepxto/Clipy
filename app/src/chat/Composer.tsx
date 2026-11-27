@@ -2,7 +2,7 @@
 // anel de contexto e uso. Cada botão abre um pequeno menu animado.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { catalogModel, selectedEffort } from '../../../shared/codex.ts';
-import type { Agent, ApprovalLevel, Effort } from '../../../shared/types.ts';
+import type { Agent, ApprovalLevel, Effort, Item as ChatItem } from '../../../shared/types.ts';
 import { pickFiles, pickFolder } from '../bridge.ts';
 import { useFacts } from '../agent/Revolver.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
@@ -29,6 +29,23 @@ function Pop({ open, onClose, children, align = 'left', className = '' }: { open
     window.addEventListener('keydown', key, true);
     return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('keydown', key, true); };
   }, [open, onClose]);
+  useLayoutEffect(() => {
+    if (!open || !mounted) return;
+    const menu = ref.current;
+    const bounds = menu?.closest('.composer');
+    if (!menu || !bounds) return;
+    const place = () => {
+      menu.style.translate = '';
+      const panel = bounds.getBoundingClientRect();
+      const left = align === 'right' ? menu.parentElement!.getBoundingClientRect().right - menu.offsetWidth : menu.parentElement!.getBoundingClientRect().left;
+      const shift = Math.max(panel.left - left, Math.min(0, panel.right - left - menu.offsetWidth));
+      menu.style.translate = shift + 'px 0';
+    };
+    place();
+    const resize = new ResizeObserver(place);
+    resize.observe(bounds);
+    return () => resize.disconnect();
+  }, [open, mounted, align]);
   if (!mounted) return null;
   return <div ref={ref} className={`cpop ${align} ${className} ${closing ? 'closing' : ''}`}>{children}</div>;
 }
@@ -47,15 +64,22 @@ const COMMANDS = [
 ];
 const LANGS = [{ id: 'en-US', name: 'English' }, { id: 'pt-PT', name: 'Português' }, { id: 'es-ES', name: 'Español' }, { id: 'fr-FR', name: 'Français' }];
 
+const modelLabel = (name: string) => name.replace(/\s*\(.*\)/, '').replace(/^(GPT-[\d.]+)-(Sol|Astra|Terra|Luna)\b/i, '$1 $2');
 const fmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n));
 const readLang = () => { try { return localStorage.getItem('clipy.dictation') || 'en-US'; } catch { return 'en-US'; } };
 
 interface Rec { start(): void; stop(): void; abort(): void; lang: string; continuous: boolean; interimResults: boolean; onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null; onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null }
 
-export function Composer({ agent, threadId, running }: { agent: Agent; threadId: string | null; running: boolean }) {
+type QueuedMessage = Extract<ChatItem, { kind: 'user' }>;
+
+export function Composer({ agent, threadId, running, queued, paused }: {
+  agent: Agent; threadId: string | null; running: boolean; queued: QueuedMessage[]; paused: boolean;
+}) {
   const [text, setText] = useState('');
   const [files, setFiles] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [queueAction, setQueueAction] = useState('');
+  const [stopping, setStopping] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [menu, setMenu] = useState<null | 'plus' | 'cmd' | 'lang' | 'mode' | 'model' | 'effort' | 'ctx'>(null);
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -64,11 +88,11 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
   const sendKey = useStore((s) => s.settings.sendKey);
   const facts = useFacts(agent);
   const eng = engines.find((e) => e.id === agent.engine);
-  const modelName = eng?.models.find((m) => m.id === agent.model)?.name.replace(/\s*\(.*\)/, '') || agent.model.split('/').pop() || agent.model;
+  const selected = catalogModel(eng, agent.model);
+  const modelName = modelLabel(selected?.name || agent.model.split('/').pop() || agent.model);
   const model = /^(predefinido|default)/i.test(modelName) ? 'Default' : modelName;
   const mode = MODES.find((m) => m.id === agent.approvals) || MODES[0];
-  const selected = catalogModel(eng, agent.model);
-  const efforts = agent.engine === 'codex' ? (selected?.efforts || []).map(id => ({ id, name: id })) : EFFORTS;
+  const efforts = agent.engine === 'codex' ? (selected?.efforts || []).map(id => ({ id, name: id === 'xhigh' ? 'Extra high' : id[0].toUpperCase() + id.slice(1) })) : EFFORTS;
   const effective = agent.engine === 'codex' ? selectedEffort(agent.effort, selected) : agent.effort;
   const effort = efforts.find(e => e.id === effective) || { id: effective, name: effective || 'Unavailable' };
   const close = () => setMenu(null);
@@ -82,6 +106,8 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
     el.style.height = Math.min(220, el.scrollHeight) + 'px';
   }, [text]);
   useEffect(() => { ta.current?.focus(); }, [agent.id, threadId]);
+  useEffect(() => { if (!running) setStopping(false); }, [running]);
+  useEffect(() => { setStopping(false); setErr(null); }, [threadId]);
 
   // ── ditar ──
   const [listening, setListening] = useState(false);
@@ -145,6 +171,37 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
   };
   useEffect(() => () => { rec.current?.abort(); if (media.current?.state === 'recording') media.current.stop(); }, []);
 
+  async function queuedAction(action: 'now' | 'remove' | 'edit' | 'resume', item?: QueuedMessage) {
+    if (!threadId || queueAction) return;
+    setQueueAction(action === 'now' ? 'now:' + item?.id : action);
+    setErr(null);
+    const base = `/api/threads/${threadId}/queue`;
+    try {
+      if (action === 'resume') await api('POST', base + '/resume');
+      else if (item && action === 'now') await api('POST', base + '/' + item.id + '/now');
+      else if (item) {
+        await api('DELETE', base + '/' + item.id);
+        if (action === 'edit') {
+          setText((draft) => [draft, item.text].filter(Boolean).join('\n\n'));
+          setFiles((draft) => [...new Set([...draft, ...(item.files || [])])]);
+          ta.current?.focus();
+        }
+      }
+    } catch (error) {
+      setErr((error as Error).message);
+    } finally {
+      setQueueAction('');
+    }
+  }
+
+  async function stopTurn() {
+    if (!threadId || stopping) return;
+    setStopping(true);
+    setErr(null);
+    try { await api('POST', `/api/threads/${threadId}/stop`); }
+    catch (error) { setErr((error as Error).message); setStopping(false); }
+  }
+
   const submit = async () => {
     const t = text.trim();
     if (!t || busy) return;
@@ -179,7 +236,24 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
 
   return (
     <div className="composer-wrap">
-      {err && <div className="composer-err">{err}</div>}
+      {err && <div className="composer-err" role="alert">{err}</div>}
+      {queued.length > 0 && <section className="composer-queue" aria-label="Waiting messages">
+        <div className="queue-head">
+          <span><Icon name="clock" size={14} />{paused ? 'Queue paused' : 'In queue'} <b>{queued.length}</b></span>
+          {paused && <button className="btn sm ghost" disabled={!!queueAction} onClick={() => void queuedAction('resume')}>Resume queue</button>}
+        </div>
+        <ul>
+          {queued.map((item) => <li key={item.id}>
+            <span className="queue-message" title={item.text}>{item.text}</span>
+            <button className="btn sm ghost queue-next" type="button" disabled={!!queueAction || stopping}
+              onClick={() => void queuedAction('now', item)}>{queueAction === 'now:' + item.id ? 'Sending…' : running ? 'Stop & send' : 'Send next'}</button>
+            <button className="icon-btn" title="Edit queued message" aria-label="Edit queued message" disabled={!!queueAction}
+              onClick={() => void queuedAction('edit', item)}><Icon name="edit" size={14} /></button>
+            <button className="icon-btn" title="Remove queued message" aria-label="Remove queued message" disabled={!!queueAction}
+              onClick={() => void queuedAction('remove', item)}><Icon name="x" size={14} /></button>
+          </li>)}
+        </ul>
+      </section>}
       <div className={`composer ${listening ? 'listening' : ''}`}>
         {files.length > 0 && (
           <div className="composer-files">
@@ -190,7 +264,7 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
           ref={ta}
           rows={1}
           value={text}
-          placeholder={listening ? 'Listening…' : transcribing ? 'Transcribing…' : running ? `Message ${agent.name} — it’ll queue…` : `Reply to ${agent.name}…`}
+          placeholder={listening ? 'Listening…' : transcribing ? 'Transcribing…' : running || paused ? `Message ${agent.name} · adds to queue…` : `Reply to ${agent.name}…`}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'u') { e.preventDefault(); void addFiles(); return; }
@@ -248,31 +322,37 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
 
           <span className="grow" />
 
-          <div className="pop-host">
-            <button className={`cb-btn txt mono ${menu === 'model' ? 'on' : ''}`} onClick={() => toggle('model')} title={model}><Icon name="sparkle" size={15} className="cb-ico" /><span className="cb-txt">{model}</span></button>
-            <Pop open={menu === 'model'} onClose={close} align="right">
-              <div className="pop-title">{eng?.name || agent.engine}</div>
-              {(eng?.models || []).slice(0, 12).map((m, i) => (
-                <button key={m.id} className="pop-item" onClick={() => { void patch({ model: m.id }); close(); }}>
-                  <span>{m.name.replace(/\s*\(.*\)/, '')}</span>{m.id === agent.model ? <Icon name="check" size={14} /> : <kbd>{i + 1}</kbd>}
-                </button>
-              ))}
-              <div className="pop-sep" />
-              <Item icon="sparkle" label="Switch engine…" sub onClick={() => { close(); setUi({ panel: 'engine', stage: null }); }} />
-            </Pop>
-          </div>
-
-          <div className="pop-host">
-            <button className={`cb-btn txt ${menu === 'effort' ? 'on' : ''}`} onClick={() => toggle('effort')} title={`Effort: ${effort.name}`}><Icon name="gauge" size={15} className="cb-ico" /><span className="cb-txt">{effort.name}</span></button>
-            <Pop open={menu === 'effort'} onClose={close} align="right" className="effort">
-              <div className="eff-head"><span>Effort</span><b>{effort.name}</b></div>
-              <div className="eff-track">
-                <input type="range" min={0} disabled={!efforts.length} max={Math.max(0, efforts.length - 1)} step={1} value={Math.max(0, efforts.findIndex((e) => e.id === effort.id))} onChange={(e) => void patch({ effort: efforts[Number(e.target.value)].id })} aria-label="Effort" />
-                <div className="eff-dots">{efforts.map((e, i) => <i key={e.id} className={i <= efforts.findIndex((x) => x.id === effort.id) ? 'on' : ''} />)}</div>
-              </div>
-              <div className="eff-ends"><span>Faster</span><span>Smarter</span></div>
-              {effort.id && effort.id === (agent.engine === 'codex' ? selected?.defaultEffort : 'medium') && <div className="eff-rec">Recommended</div>}
-            </Pop>
+          <div className="composer-model">
+            <div className="pop-host model-choice">
+              <button className={`cb-btn model-trigger ${menu === 'model' ? 'on' : ''}`} onClick={() => toggle('model')}
+                title={model} aria-label={`Model: ${model}`} aria-expanded={menu === 'model'}>
+                <span>{model}</span><Icon name="chevDown" size={12} />
+              </button>
+              <Pop open={menu === 'model'} onClose={close} align="right" className="model-pop">
+                <div className="pop-title">{eng?.name || agent.engine}</div>
+                {(eng?.models || []).map((m) => (
+                  <button key={m.id} className="pop-item" onClick={() => { void patch({ model: m.id }); close(); }}>
+                    <span>{modelLabel(m.name)}</span>{m.id === (selected?.id || agent.model) && <Icon name="check" size={14} />}
+                  </button>
+                ))}
+                <div className="pop-sep" />
+                <Item icon="sparkle" label="Switch engine…" sub onClick={() => { close(); setUi({ panel: 'engine', stage: null }); }} />
+              </Pop>
+            </div>
+            <div className="pop-host effort-choice">
+              <button className={`cb-btn model-trigger ${menu === 'effort' ? 'on' : ''}`} onClick={() => toggle('effort')}
+                title={`Reasoning effort: ${effort.name}`} aria-label={`Reasoning effort: ${effort.name}`} aria-expanded={menu === 'effort'}>
+                <span>{effort.name}</span><Icon name="chevDown" size={12} />
+              </button>
+              <Pop open={menu === 'effort'} onClose={close} align="right" className="reasoning-pop">
+                <div className="pop-title">Reasoning effort</div>
+                {efforts.length ? efforts.map((option) => (
+                  <button type="button" key={option.id} className="pop-item" onClick={() => { void patch({ effort: option.id }); close(); }}>
+                    <span>{option.name}</span>{option.id === effective && <Icon name="check" size={14} />}
+                  </button>
+                )) : <p className="pop-empty">Effort options appear when the model catalog is available.</p>}
+              </Pop>
+            </div>
           </div>
 
           <div className="pop-host">
@@ -296,8 +376,11 @@ export function Composer({ agent, threadId, running }: { agent: Agent; threadId:
             </Pop>
           </div>
 
-          {running && <button className="stop-btn" title="Stop" onClick={() => threadId && void api('POST', `/api/threads/${threadId}/stop`)}><Icon name="stop" size={12} stroke={2.4} /></button>}
-          <button className="send-btn" disabled={!text.trim() || busy} onClick={() => void submit()} aria-label="Send"><Icon name="arrowUp" size={16} stroke={2.2} /></button>
+          <div className="composer-submit">
+            {running && <button className="stop-btn" title="Stop current turn and pause the queue" aria-label={stopping ? 'Stopping' : 'Stop current turn'}
+            disabled={stopping} onClick={() => void stopTurn()}><Icon name="stop" size={12} stroke={2.4} /></button>}
+            <button className="send-btn" disabled={!text.trim() || busy} onClick={() => void submit()} title={running || paused ? 'Queue message' : 'Send'} aria-label={running || paused ? 'Queue message' : 'Send'}><Icon name="arrowUp" size={16} stroke={2.2} /></button>
+          </div>
         </div>
       </div>
     </div>

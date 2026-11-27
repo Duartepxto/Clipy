@@ -1,3 +1,4 @@
+import { upsertConversationItem } from '../../shared/conversationItems.ts';
 // Estado da app: espelho do servidor (via WebSocket) + estado de interface.
 import { useRef, useSyncExternalStore } from 'react';
 import type { CallInfo } from '../../shared/call-controller.ts';
@@ -69,7 +70,7 @@ let state: State = {
 const COL_MIN = 340;
 function loadColW(): number {
   try { const n = Number(localStorage.getItem('clipy.colW')); if (n >= COL_MIN && n <= 1200) return n; } catch { /* sem storage */ }
-  return 420;
+  return 540;
 }
 export const colMax = () => Math.min(980, Math.round(window.innerWidth * 0.66));
 /** Muda a largura da coluna do chat (arrastar ou botão maior/menor). */
@@ -207,7 +208,7 @@ function onEvent(e: ServerEvent) {
     case 'item': {
       const list = state.items[e.threadId];
       const isNew = !list?.some((x) => x.id === e.item.id);
-      if (list) setState((s) => ({ items: { ...s.items, [e.threadId]: upsert(s.items[e.threadId] || [], e.item) } }));
+      if (list) setState((s) => ({ items: { ...s.items, [e.threadId]: upsertConversationItem(s.items[e.threadId] || [], e.item) } }));
       if (isNew) flowFor(e.threadId, e.item);
       speakItem(e.threadId, e.item);
       break;

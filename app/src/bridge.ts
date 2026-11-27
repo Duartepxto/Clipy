@@ -1,6 +1,9 @@
 // Ponte para o Electron (preload). No browser cai para alternativas simples.
 interface DesktopBridge {
   platform: string;
+  linkedWorkspace(): Promise<string | null>;
+  openWorkspace(address: string): Promise<void>;
+  forgetWorkspace(): Promise<void>;
   pickFolder(defaultPath?: string): Promise<string | null>;
   pickFiles(): Promise<string[]>;
   openPath(p: string): Promise<void>;

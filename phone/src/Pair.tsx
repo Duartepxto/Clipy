@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import '../../android/app/src/main/assets/intro.js';
-import { pair } from './store.ts';
+import { desktopWorkspace, pair } from './store.ts';
 
 const clean = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 const show = (c: string) => (c.length > 4 ? `${c.slice(0, 4)}-${c.slice(4)}` : c);
@@ -20,7 +20,7 @@ export function Pair() {
 
   const go = async (c: string) => {
     setBusy(true); setErr(null);
-    try { await pair(c); history.replaceState(null, '', location.pathname); }
+    try { await pair(c); history.replaceState(null, '', location.pathname + location.search); }
     catch (e) { setErr((e as Error).message); }
     finally { setBusy(false); }
   };
@@ -37,9 +37,9 @@ export function Pair() {
       <canvas ref={cv} className="pair-intro" aria-hidden="true" />
       <div className="pair-space" />
       <h1>Hi! I’m <em>Clipy</em>.</h1>
-      <p className="pair-sub">Connect this phone to Clipy on your computer.</p>
+      <p className="pair-sub">{desktopWorkspace ? 'Connect to the computer that runs your agents.' : 'Connect this phone to Clipy on your computer.'}</p>
       <ol className="pair-steps">
-        <li>On your computer, open <b>Settings → Phone</b>.</li>
+        <li>On your computer, open <b>Settings → Linked devices</b>.</li>
         <li>Turn on access and press <b>Pair</b>.</li>
         <li>Scan the QR code or type the code here.</li>
       </ol>

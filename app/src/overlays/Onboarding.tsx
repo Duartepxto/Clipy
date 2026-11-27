@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { EngineId } from '../../../shared/types.ts';
 import { IntroCanvas } from '../ui/IntroCanvas.tsx';
 import { api, useStore } from '../store.ts';
+import { WorkspaceLink } from './WorkspaceLink.tsx';
 import { Opening } from './Opening.tsx';
 
 /**
@@ -44,6 +45,7 @@ export function Onboarding() {
         <p className="wel-note">
           {found.length ? <>Found {found.join(' and ')} on this computer.</> : <>Couldn’t find Claude Code, OpenCode or Codex. You can install them later; Clipy shows you how.</>}
         </p>
+        <WorkspaceLink compact />
         {error && <p className="hint warn">{error}</p>}
       </form>
     </div>

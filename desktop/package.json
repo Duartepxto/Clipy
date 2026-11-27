@@ -1,7 +1,7 @@
 {
   "name": "@clipy/desktop",
   "private": true,
-  "version": "0.7.8",
+  "version": "0.7.9",
   "description": "Clipy — agents that stick with you.",
   "author": "Duarte Peixoto",
   "license": "Apache-2.0",
@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "node ../scripts/bundle-server.mjs --server-only && electron .",
     "start": "electron .",
-    "package:win": "electron-builder --win --publish never",
+    "package:win": "node ../scripts/prepare-windows-setup.mjs && electron-builder --win --publish never",
     "package:mac": "electron-builder --mac --publish never"
   },
   "devDependencies": {
@@ -28,6 +28,7 @@
     "files": [
       "main.mjs",
       "preload.cjs",
+      "workspace.mjs",
       "assets/**/*",
       "dist/**/*",
       "package.json"

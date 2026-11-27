@@ -17,3 +17,6 @@ android/.gradle/
 android/build/
 android/app/build/
 android/local.properties
+
+# Native helper extracted and verified when building the Windows Setup.
+desktop/build/optional/

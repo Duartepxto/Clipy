@@ -19,8 +19,8 @@ O fluxo Android usa o QR da Clipy e abre o login por PIN de email dentro da app.
    | `CLIPY_PHONE_TUNNEL_TOKEN_FILE` | Caminho absoluto para o ficheiro local com o token |
    | `CLIPY_PHONE_TUNNEL_PORT` | Opcional. Porta loopback usada no serviço da rota, por omissão 8879 |
 
-4. Em **Settings → Phone**, ligue **Phone access** e confirme que o conector aparece *Healthy* no painel Cloudflare. Abra **Pair → Android app → Cloudflare Access** e digitalize o QR na app Android atualizada. Conclua o PIN de email antes de o QR da Clipy expirar. No navegador, pode introduzir o código da Clipy manualmente depois do login.
-5. Com o Wi-Fi desligado no Android, confirme o login, o emparelhamento e uma atualização em tempo real. Retire o dispositivo em **Settings → Phone → Paired** e confirme a interrupção da ligação. Desligue **Phone access** e confirme que o conector desta instalação e os listeners móveis pararam.
+4. Em **Settings → Linked devices**, ligue **Device access** e confirme que o conector aparece *Healthy* no painel Cloudflare. Abra **Pair → Android app → Cloudflare Access** e digitalize o QR na app Android atualizada. Conclua o PIN de email antes de o QR da Clipy expirar. No navegador, pode introduzir o código da Clipy manualmente depois do login.
+5. Com o Wi-Fi desligado no Android, confirme o login, o emparelhamento e uma atualização em tempo real. Retire o dispositivo em **Settings → Linked devices → Paired** e confirme a interrupção da ligação. Desligue **Device access** e confirme que o conector desta instalação e os listeners móveis pararam.
 
 O listener publicado recusa pedidos sem um JWT Access válido para essa equipa e aplicação. Depois do QR, a Clipy usa um cookie HttpOnly, Secure e vinculado à identidade Access. A remoção do aparelho corta HTTP e WebSocket. Use **Reconnect** na app se o login Access expirar. A ponte Android só existe nos ecrãs de ligação e de recuperação incluídos na APK. As chamadas usam as capacidades de voz da WebView. A captura de áudio por HTTPS pede aprovação para a origem. Em endereços HTTP onde a WebView bloqueia o microfone, continua disponível a escrita no chat. [Validação das assertions Access](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)
 
@@ -33,7 +33,7 @@ A regressão Android usa um servidor no próprio emulador. Depois de gerar e ins
 1. No Zero Trust, crie um túnel gerido pela Cloudflare e execute o conector oficial `cloudflared` no PC. Antes de ativar a rota, configure uma política de rede Gateway que permita apenas o utilizador autorizado no dispositivo inscrito para o IP do PC e TCP 8878. Imediatamente abaixo, bloqueie o restante tráfego para esse IP. Use a identidade da sessão do Cloudflare One Client e mantenha a inspeção TLS desativada para este destino.
 2. Adicione apenas o IP privado do PC como rota `/32`. Configure Split Tunnels em modo de inclusão para captar essa rota. Use **Traffic and DNS** para Android ou **Traffic only** para Windows. Mantenha o endereço estável, por exemplo com uma reserva DHCP. A configuração usa apenas a rota privada. O site estático continua em Cloudflare Pages.
 3. Instale o Cloudflare One Client no Android e inscreva o telemóvel na equipa Zero Trust. Ligue o cliente antes de abrir a Clipy. A autenticação da rede acontece no Cloudflare One e a Clipy continua a pedir a sua própria chave de emparelhamento.
-4. Para mostrar a entrada **Private tunnel** em **Settings → Phone → Pair**, arranque o processo Desktop com `CLIPY_PHONE_PRIVATE_ORIGIN=http://192.168.1.20:8878`, usando o endereço real do PC. O QR LAN do mesmo endereço também serve. O QR Android usa `clipy://pair` e o QR do navegador põe o código no fragmento do URL.
+4. Para mostrar a entrada **Private tunnel** em **Settings → Linked devices → Pair**, arranque o processo Desktop com `CLIPY_PHONE_PRIVATE_ORIGIN=http://192.168.1.20:8878`, usando o endereço real do PC. O QR LAN do mesmo endereço também serve. O QR Android usa `clipy://pair` e o QR do navegador põe o código no fragmento do URL.
 
 Para limitar a ligação do listener móvel a uma interface neste modo, arranque com `CLIPY_PHONE_BIND` igual ao IPv4 do PC usado pela rota. A predefinição continua a servir LAN e Tailscale.
 
@@ -43,13 +43,13 @@ O endereço HTTP/WS usa a rede privada encriptada pelo Cloudflare One e Tunnel. 
 
 1. No segundo computador, instale o [Cloudflare One Client para Windows](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/download/#windows), escolha **Zero Trust** e entre na equipa que gere o túnel.
 2. Confirme que o cliente mostra **Connected**. O perfil Windows deve incluir exclusivamente o IPv4 privado do PC principal, como rota `/32`.
-3. No PC principal, com a Clipy e o conector ligados, abra **Settings → Phone → Pair → Browser / iPhone**. No segundo PC, abra no navegador o endereço mostrado e introduza o código de uso único.
-4. Abra uma conversa existente e confirme que vê os mesmos agentes. Repita o teste numa rede diferente, confirme que a página abre com Cloudflare One ligado e que a porta administrativa 8877 continua inacessível.
+3. No PC principal, com a Clipy e o conector ligados, abra **Settings → Linked devices → Pair → Windows / browser**. No segundo PC, abra **Connect to another computer** no primeiro arranque da Clipy ou em **Settings → Linked devices**. Cole o endereço e introduza o código de uso único no espaço de trabalho que abrir. A Clipy guarda o endereço e reabre a ligação no arranque seguinte.
+4. Mantenha a Clipy aberta no computador principal. Abra uma conversa existente e confirme que vê os mesmos agentes. Repita o teste numa rede diferente, confirme que a página abre com Cloudflare One ligado e que a porta administrativa 8877 continua inacessível.
 
 ## Teste em dados móveis
 
 1. Com Wi-Fi desligado e Cloudflare One ligado, digitalize um novo QR na Clipy, ou introduza o endereço e o código. Confirme que aparecem os agentes e uma atualização em tempo real.
 2. Confirme que a porta 8877 do IP privado é inacessível e que a origem móvel deixa de responder em dados móveis quando o Cloudflare One é desligado.
-3. Ligue novamente o Cloudflare One, remova o dispositivo em **Settings → Phone → Paired** e confirme que a Clipy volta ao emparelhamento.
+3. Ligue novamente o Cloudflare One, remova o dispositivo em **Settings → Linked devices → Paired** e confirme que a Clipy volta ao emparelhamento.
 
 [Rota privada por IP](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/private-net/cloudflared/connect-cidr/) · [Inscrição manual no Android](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/deployment/manual-deployment/) · [Aplicações privadas e autenticação com Cloudflare One Client](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/non-http/self-hosted-private-app/)

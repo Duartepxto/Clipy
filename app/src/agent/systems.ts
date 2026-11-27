@@ -67,7 +67,7 @@ export function settingsSystems(s: State): AgentSystem[] {
     { key: 'rotinas', icon: 'clock', label: 'Routines', value: s.routines.length ? `${s.routines.filter((r) => r.enabled).length} on` : 'None', status: 'scheduled work' },
     { key: 'engines', icon: 'cpu', label: 'Engines', value: `${ready} of ${s.engines.length} ready`, status: s.engines.map((e) => e.name).join(' · '), tone: ready ? undefined : 'warn' },
     { key: 'chaves', icon: 'key', label: 'Keys', value: keys ? `${keys} ${keys === 1 ? 'key' : 'keys'}` : 'None', status: 'APIs and dictation' },
-    { key: 'telemovel', icon: 'phone', label: 'Phone', value: s.settings.phoneAccess ? 'Access on' : 'Off', status: 'Android and browser' },
+    { key: 'telemovel', icon: 'phone', label: 'Linked devices', value: s.settings.phoneAccess ? 'Access on' : 'Off', status: 'Phone and Windows' },
     { key: 'aparencia', icon: 'sparkle', label: 'Appearance', value: THEME_NAME[s.settings.theme] || s.settings.theme, status: `${s.settings.fontSize}px${s.settings.reduceMotion ? ' · no motion' : ''}` },
     { key: 'chat', icon: 'chat', label: 'Chat & alerts', value: s.settings.notifications ? 'Alerts on' : 'No alerts', status: s.settings.sendKey === 'enter' ? 'Enter sends' : 'Ctrl Enter sends' },
     { key: 'agentes', icon: 'sliders', label: 'Agents', value: `${s.settings.parallelThreads} in parallel`, status: `new ones on ${s.engines.find((e) => e.id === s.settings.defaultEngine)?.name || s.settings.defaultEngine}` },

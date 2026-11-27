@@ -8,6 +8,7 @@ import { Icon, type IconName } from '../ui/Icon.tsx';
 import { Empty, Field, Item, Panel, Pills, Row, Rows, Sec, Switch, Tiles, Toggle } from '../ui/kit.tsx';
 import { AppsList, DAYS, nextRunAt } from '../agent/SystemPanels.tsx';
 import { api, closeFocus, openAgent, useStore } from '../store.ts';
+import { WorkspaceLink } from './WorkspaceLink.tsx';
 import { startTour } from './Tour.tsx';
 
 const patch = (p: Partial<Settings>) => api('PATCH', '/api/settings', p);
@@ -214,8 +215,9 @@ function Telemovel() {
   const n = acc?.devices.length || 0;
   const qr = pair && link ? ((via === 'app' && link.app) || link.svg) : '';
   return (
-    <P icon="phone" kicker="Phone" title={n ? `${n} ${n === 1 ? 'phone' : 'phones'}` : 'None yet'}
+    <P icon="phone" kicker="" title="Linked devices"
       desc="Talk to your agents and approve requests from your home network or a private tunnel.">
+      {isDesktop && <Sec label="Connect to another computer"><WorkspaceLink /></Sec>}
       <Sec label="1 · Install the Android app">
         <div className="kp-pair">
           <button className="kp-qr" title="Open the Android app page" onClick={() => inst && openExternal(inst.url)} dangerouslySetInnerHTML={{ __html: inst?.svg || '' }} />
@@ -229,10 +231,10 @@ function Telemovel() {
             </span>
           </div>
         </div>
-        <p className="kp-note">On iPhone there’s nothing to install: in step 3 pick <b>Browser / iPhone</b>.</p>
+        <p className="kp-note">On iPhone there’s nothing to install: in step 3 pick <b>Windows / browser</b>.</p>
       </Sec>
       <Rows>
-        <Toggle label="2 · Phone access" hint="Opens a port just for your phones, with one key per device. Use Cloudflare Access for an encrypted connection away from home." on={!!acc?.enabled} onChange={(v) => !busy && void toggle(v)} />
+        <Toggle label="2 · Device access" hint="Lets your other devices access this workspace, with one key per device. Use Cloudflare Access for an encrypted connection away from home." on={!!acc?.enabled} onChange={(v) => !busy && void toggle(v)} />
         {acc?.enabled && <Toggle label="Show the screen on the phone" hint="Paired phones can watch this screen live (in Shown) to follow what your agents do. View only: they can’t control anything." on={screenOn} onChange={(v) => void patch({ phoneScreen: v })} />}
       </Rows>
       {(err || acc?.tunnelError) && <p className="kp-note warn">{err || acc?.tunnelError}</p>}
@@ -243,7 +245,7 @@ function Telemovel() {
             {!pair && <p>Creates a code that lasts 5 minutes and works once.</p>}
             {pair && link && (
               <>
-                <Pills value={via} onChange={setVia} options={[{ id: 'app' as Via, label: 'Android app' }, { id: 'web' as Via, label: 'Browser / iPhone' }]} />
+                <Pills value={via} onChange={setVia} options={[{ id: 'app' as Via, label: 'Android app' }, { id: 'web' as Via, label: 'Windows / browser' }]} />
                 <div className="kp-pair">
                   <div className="kp-qr" dangerouslySetInnerHTML={{ __html: qr }} />
                   <div className="kp-pair-t">
@@ -252,7 +254,7 @@ function Telemovel() {
                         <span className="kp-kick">Code</span>
                         <b className="kp-code">{pair.display}</b>
                         <span className="kp-mono" style={{ color: 'var(--c-text-3)' }}>expires in {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
-                        <p>{via === 'app' && link.kind === 'cloudflare' ? <>In the updated Android app, tap <b>Scan the QR</b>, then sign in with the email allowed in Cloudflare Access.</> : via === 'app' ? <>In the app, tap <b>Scan the QR</b>: it connects to this computer, with the same agents. Or type <b className="kp-mono">{link.url.replace('http://', '')}</b> and the code in the app.</> : <>Scan the QR, or open <b className="kp-mono">{link.url}</b> in a browser and type the code.</>}</p>
+                        <p>{via === 'app' && link.kind === 'cloudflare' ? <>In the updated Android app, tap <b>Scan the QR</b>, then sign in with the email allowed in Cloudflare Access.</> : via === 'app' ? <>In the app, tap <b>Scan the QR</b>: it connects to this computer, with the same agents. Or type <b className="kp-mono">{link.url.replace('http://', '')}</b> and the code in the app.</> : <>Scan the QR, or open <b className="kp-mono">{link.url}</b> in Clipy on Windows or in a browser, then type the code.</>}</p>
                         {link.kind === 'cloudflare' && via === 'web' && <p>Sign in to Cloudflare Access. Type the code shown here after signing in.</p>}
                         {link.kind === 'private' && <p>Connect your phone to the private network before scanning.</p>}
                       </>

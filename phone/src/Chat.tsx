@@ -8,7 +8,7 @@ import { Face } from '../../app/src/ui/Face.tsx';
 import { startCall } from './call.ts';
 import { BackBtn, Icon, STATE_TEXT, stateOf } from './ui.tsx';
 import {
-  agentOf, answerQuestion, open, channelOf, decide, decideProposal, keyThread, loadItems, pickThread, sendMessage, stopRun, threadOf, useStore,
+  agentOf, answerQuestion, call, open, channelOf, decide, decideProposal, keyThread, loadItems, pickThread, sendMessage, stopRun, threadOf, useStore,
 } from './store.ts';
 
 const fmtTime = (ts: number) => {
@@ -160,15 +160,20 @@ export function Chat({ cid }: { cid: string }) {
   const tid = keyThread(s, cid);
   const items = (tid && s.items[tid]) || [];
   const running = !!dm && !!tid && !!s.live[dm.id]?.runningThreads.includes(tid);
+  const paused = !!s.threads.find((thread) => thread.id === tid)?.queuePaused;
+  const queued = items.filter((item): item is Extract<Item, { kind: 'user' }> => item.kind === 'user' && !!item.queued);
   const typingIds = ch ? ch.memberIds.filter((m) => s.live[m]?.runningThreads.length) : running ? [dm!.id] : [];
   const [draft, setDraft] = useState('');
   const [threads, setThreads] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [stopping, setStopping] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const ta = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => { if (tid) void loadItems(tid, true); }, [tid]);
+  useEffect(() => { if (!running) setStopping(false); }, [running, tid]);
 
   const rows = useMemo<Row[]>(() => {
     const out: Row[] = [];
@@ -176,7 +181,7 @@ export function Chat({ cid }: { cid: string }) {
     for (const it of conversationItems(items)) {
       const who = it.kind === 'user' ? 'you' : it.kind === 'text' && it.from ? it.from : owner || (ch?.leadId ?? '');
       if (it.kind === 'text') { if (it.text.trim()) out.push({ k: 'text', id: it.id, who, ts: it.ts, text: it.text, streaming: it.streaming }); }
-      else if (it.kind === 'user') out.push({ k: 'text', id: it.id, who: 'you', ts: it.ts, text: it.text });
+      else if (it.kind === 'user' && !it.queued && !it.cancelled) out.push({ k: 'text', id: it.id, who: 'you', ts: it.ts, text: it.text });
       else if (it.kind === 'tool') {
         const last = out[out.length - 1];
         if (last && last.k === 'tools') last.items.push(it); else out.push({ k: 'tools', id: it.id, who, ts: it.ts, items: [it] });
@@ -194,6 +199,21 @@ export function Chat({ cid }: { cid: string }) {
   }, [rows.length, items[items.length - 1]]);
 
   const name = (id: string) => (id === 'you' ? s.profile.name || 'Tu' : agentOf(s, id)?.name || 'Agente');
+  async function queueAction(action: 'now' | 'remove' | 'edit' | 'resume', item?: Extract<Item, { kind: 'user' }>) {
+    if (!tid || pending) return;
+    setPending(true);
+    setErr(null);
+    const queue = `/api/threads/${tid}/queue`;
+    try {
+      if (action === 'resume') await call('POST', queue + '/resume');
+      else if (item && action === 'now') await call('POST', queue + '/' + item.id + '/now');
+      else if (item) {
+        await call('DELETE', queue + '/' + item.id);
+        if (action === 'edit') { setDraft((text) => [text, item.text].filter(Boolean).join('\n\n')); ta.current?.focus(); }
+      }
+    } catch (error) { setErr((error as Error).message); }
+    finally { setPending(false); }
+  }
   const send = async () => {
     const t = draft.trim();
     if (!t) return;
@@ -264,16 +284,28 @@ export function Chat({ cid }: { cid: string }) {
         })}
       </div>
 
-      {err && <div className="err-bar">{err}</div>}
+      {err && <div className="err-bar" role="alert">{err}</div>}
+      {!!queued.length && <section className="waiting-messages" aria-label="Waiting messages">
+        <header><span>{paused ? 'Queue paused' : 'In queue'} · {queued.length}</span>{paused && <button type="button" disabled={pending} onClick={() => void queueAction('resume')}>Resume</button>}</header>
+        <ul>{queued.map((item) => <li key={item.id}>
+          <span title={item.text}>{item.text}</span>
+          <button type="button" disabled={pending || stopping} onClick={() => void queueAction('now', item)}>{running ? 'Stop & send' : 'Send next'}</button>
+          {!item.files?.length && <button type="button" disabled={pending} onClick={() => void queueAction('edit', item)}>Edit</button>}
+          <button type="button" disabled={pending} onClick={() => void queueAction('remove', item)} aria-label="Remove queued message">×</button>
+        </li>)}</ul>
+      </section>}
       <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         <textarea
           ref={ta} rows={1} value={draft} enterKeyHint="send" placeholder={ch ? `Message #${ch.name}` : `Message ${dm!.name}`}
           onChange={(e) => { setDraft(e.target.value); e.target.style.height = 'auto'; e.target.style.height = Math.min(120, e.target.scrollHeight) + 'px'; }}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }}
         />
-        {running && !draft.trim() && tid
-          ? <button type="button" className="send stop" aria-label="Stop" onClick={() => void stopRun(tid)}><i /></button>
-          : <button type="submit" className="send" disabled={!draft.trim()} aria-label="Send"><Icon d="M12 19V5 M6 11l6-6 6 6" size={20} /></button>}
+        {running && tid && <button type="button" className="send stop" aria-label={stopping ? 'Stopping' : 'Stop current turn'}
+          disabled={stopping} onClick={async () => {
+            setStopping(true); setErr(null);
+            try { await stopRun(tid); } catch (error) { setErr((error as Error).message); setStopping(false); }
+          }}><i /></button>}
+        {(!running || draft.trim()) && <button type="submit" className="send" disabled={!draft.trim()} aria-label={running || paused ? 'Queue message' : 'Send'}><Icon d="M12 19V5 M6 11l6-6 6 6" size={20} /></button>}
       </form>
       {threads && dm && <Threads agent={dm} onClose={() => setThreads(false)} />}
     </div>

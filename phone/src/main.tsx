@@ -4,9 +4,10 @@ import '../../brand/tokens.css';
 import '../../app/src/themes.css';
 import './styles.css';
 import { App } from './App.tsx';
-import { connect } from './store.ts';
+import { connect, desktopWorkspace } from './store.ts';
 
 connect();
+if (desktopWorkspace) document.documentElement.dataset.workspace = 'desktop';
 document.body.classList.add('grain');
 // com o teclado aberto o ecrã visível encolhe: a app acompanha para o compositor ficar sempre à vista
 const vv = window.visualViewport;

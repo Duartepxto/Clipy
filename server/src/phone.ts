@@ -26,6 +26,8 @@ export const PHONE_PORT = Number(process.env.CLIPY_PHONE_PORT) || 8878;
 const ALLOWED: [string, RegExp][] = [
   ['GET', /^\/api\/threads\/[\w-]+\/items$/],
   ['POST', /^\/api\/threads\/[\w-]+\/(approve|stop|answer)$/],
+  ['POST', /^\/api\/threads\/[\w-]+\/queue\/(?:resume|[\w-]+\/now)$/],
+  ['DELETE', /^\/api\/threads\/[\w-]+\/queue\/[\w-]+$/],
   ['GET', /^\/api\/channels\/[\w-]+\/items$/],
   ['POST', /^\/api\/channels\/[\w-]+\/post$/],
   ['GET', /^\/api\/artifacts\/[\w-]+\/raw\/.*$/],

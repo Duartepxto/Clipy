@@ -108,7 +108,7 @@ and, if you allow it, **your computer’s screen live**, to follow what they’r
 
 ### The same Clipy on another computer
 
-Pair a browser on your second computer from **Settings → Phone → Pair → Browser / iPhone** on the computer running Clipy. That browser can talk to the same agents, open the same conversations and handle approvals while your main computer is on. On a different network, connect the second computer to the private route before opening the pairing link. [Remote access setup](docs/PHONE-REMOTE.md#segundo-computador-windows)
+On the computer running your agents, open **Settings → Linked devices**, enable access and choose **Pair → Windows / browser**. On your second PC, choose **Connect to another computer** in Clipy, enter the address and then the one-time code. Both devices see the same live conversations while the host stays on. On different networks, connect through your private Cloudflare One or Tailscale route. [Remote access setup](docs/PHONE-REMOTE.md#segundo-computador-windows)
 
 <p align="center"><a href="docs/media/showcase-phone.mp4">▶ Video: the phone app working, in one take</a></p>
 
@@ -166,7 +166,9 @@ For Codex, sign in with ChatGPT when `codex login` opens your browser. In Clipy,
 > The installers aren’t signed yet: on Windows, click *More info → Run anyway*; on Mac,
 > right-click → *Open*.
 
-For agents to operate the browser inside Clipy, install the browser tools on the desktop host:
+On Windows, keep **Browser tools** selected in Clipy Setup. It includes agent-browser and uses Chrome, Edge or Chromium. You can also select which agent engines to install. Sign in to each engine after Setup.
+
+On macOS or when running from source, install the browser tools on the desktop host:
 
 ```sh
 npm install -g agent-browser@0.43.0

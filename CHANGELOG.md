@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.9
+
+- Windows Setup includes Browser tools by default. Choose Codex, Claude Code or OpenCode on the tools page if you want Setup to install them.
+- Open the same live agents and conversations on a second computer through **Settings → Linked devices**. The computer that owns the workspace runs the agents.
+- Chat opens wider with readable model and effort selectors. Waiting messages sit above the composer with edit, remove and send-next actions. Stopping a turn pauses the queue.
+- Long tool output and the Working list stay within their panels.
+
 ## 0.7.8
 
 - The desktop app opens with the Clipy particle animation and greets your profile by name while it loads.

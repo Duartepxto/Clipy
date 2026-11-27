@@ -128,7 +128,7 @@ function installerSide() {
 /** Cabeçalho das páginas do meio do instalador (150×57). */
 function installerHeader() {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 57" width="150" height="57">${DEFS}
-  <rect width="150" height="57" fill="#ffffff"/>
+  <rect width="150" height="57" fill="#0b0a08"/>
   <g transform="translate(128 29) scale(.62)">${clip({ h: 70 })}</g>
 </svg>`;
 }

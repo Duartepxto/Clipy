@@ -1,4 +1,4 @@
-import { conversationItems } from '../../shared/conversationItems.ts';
+import { conversationItems, upsertConversationItem } from '../../shared/conversationItems.ts';
 // Estado da app do telemóvel: chave do aparelho, ligação em tempo real ao computador e
 // as conversas. Mesma forma de pensar da app do computador, mas só o que um telemóvel precisa.
 import { useRef, useSyncExternalStore } from 'react';
@@ -28,6 +28,8 @@ export interface State {
   view: View;
   error: string | null;
 }
+
+export const desktopWorkspace = new URLSearchParams(location.search).get('surface') === 'desktop';
 
 const TOKEN_KEY = 'clipy.phone.token';
 const SEEN_KEY = 'clipy.phone.seen';
@@ -97,6 +99,7 @@ export const withToken = (path: string) => legacyToken()
 
 // ── emparelhar ──
 export function deviceName(): string {
+  if (desktopWorkspace) return 'Clipy Desktop';
   const ua = navigator.userAgent;
   const m = /\(([^)]+)\)/.exec(ua)?.[1] || '';
   if (/iPhone/.test(ua)) return 'iPhone';
@@ -168,7 +171,7 @@ function onEvent(e: ServerEvent) {
       if (e.live.pending > before) { try { navigator.vibrate?.(60); } catch { /* sem vibração */ } void refreshPending(); }
       break;
     }
-    case 'item': set((s) => ({ items: { ...s.items, [e.threadId]: upsert(s.items[e.threadId] || [], e.item) } })); break;
+    case 'item': set((s) => ({ items: { ...s.items, [e.threadId]: upsertConversationItem(s.items[e.threadId] || [], e.item) } })); break;
     case 'artifact': set((s) => ({ artifacts: upsert(s.artifacts, e.artifact) })); break;
     case 'proposal': set((s) => ({ proposals: upsert(s.proposals, e.proposal) })); break;
     case 'profile': set({ profile: e.profile }); break;

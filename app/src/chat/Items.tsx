@@ -94,30 +94,12 @@ export function Thinking({ text, streaming }: { text: string; streaming?: boolea
   );
 }
 
-export function UserMsg({ text, from, files, onRetry, queue }: {
-  text: string; from?: string; files?: string[]; onRetry?: () => void;
-  /** mensagem enviada com o agente a trabalhar: fica na fila até o turno acabar */
-  queue?: { threadId: string; itemId: string; state: 'queued' | 'cancelled' };
-}) {
-  const [busy, setBusy] = useState(false);
-  const act = (method: 'POST' | 'DELETE') => {
-    if (!queue || busy) return;
-    setBusy(true);
-    void api(method, `/api/threads/${queue.threadId}/queue/${queue.itemId}${method === 'POST' ? '/now' : ''}`).catch(() => {}).finally(() => setBusy(false));
-  };
+export function UserMsg({ text, from, files, onRetry }: { text: string; from?: string; files?: string[]; onRetry?: () => void }) {
   return (
-    <div className={`user-msg ${queue ? queue.state : ''}`}>
+    <div className="user-msg">
       {from && <div className="from">from {from}</div>}
       <div className="bubble">{text}</div>
       {files?.length ? <div className="files">{files.map((f) => <span key={f} className="chip"><Icon name="file" size={12} />{f.split(/[\\/]/).pop()}</span>)}</div> : null}
-      {queue?.state === 'queued' && (
-        <div className="queue-ctl" role="group" aria-label="Queued message">
-          <span className="queue-k"><Icon name="clock" size={12} />Queued · goes in when this turn ends</span>
-          <button onClick={() => act('POST')} disabled={busy} title="Stop the current turn and send this now">Interrupt &amp; send now</button>
-          <button onClick={() => act('DELETE')} disabled={busy} title="Take it out of the queue">Remove</button>
-        </div>
-      )}
-      {queue?.state === 'cancelled' && <div className="queue-ctl"><span className="queue-k">Removed from the queue · not sent</span></div>}
       {onRetry && <div className="msg-actions"><button onClick={onRetry} title="Send again"><Icon name="retry" size={13} /></button><button onClick={() => navigator.clipboard.writeText(text)} title="Copy"><Icon name="copy" size={13} /></button></div>}
     </div>
   );

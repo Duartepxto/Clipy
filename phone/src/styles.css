@@ -388,3 +388,17 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .md, .bubble, input, textarea, .card p, pre, code { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 /* Nota: nada de transform em :active. No WebView do Android, mexer no tamanho do que está
    debaixo do dedo cancela o clique quando o toque cai num ícone (SVG). */
+
+[data-workspace="desktop"] .stage { align-items: stretch; }
+[data-workspace="desktop"] .phone { width: min(100%, 940px); height: 100%; max-width: none; border-radius: 0; }
+
+.waiting-messages { margin: 0 10px 5px; border: 1px solid var(--c-line); border-radius: 10px; background: var(--c-panel); }
+.waiting-messages header, .waiting-messages li { min-width: 0; display: flex; align-items: center; gap: 4px; padding: 4px 7px; font-size: 12px; }
+.waiting-messages header { justify-content: space-between; color: var(--c-text-2); }
+.waiting-messages ul { list-style: none; max-height: 105px; overflow-y: auto; overscroll-behavior: contain; }
+.waiting-messages li { border-top: 1px solid var(--c-line-soft); }
+.waiting-messages li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.waiting-messages button { flex: none; padding: 4px; color: var(--c-text-2); }
+.waiting-messages button:disabled { opacity: .55; }
+.chat .msgs { min-width: 0; overflow-x: hidden; }
+.chat .msgs pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }

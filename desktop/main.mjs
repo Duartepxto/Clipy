@@ -2,6 +2,7 @@
 // Arranca o servidor local dentro da app e abre a janela do mapa.
 import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, session, shell, Tray } from 'electron';
 import { existsSync } from 'node:fs';
+import { linkedWorkspace } from './workspace.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,13 +23,21 @@ app.setAppUserModelId('com.clipy.app');
 let win = null;
 let server = null;
 let tray = null;
+let workspace = null;
 let quitting = false;
 const showWindow = () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); };
 
 async function startLocalServer() {
+  const browserHelper = join(process.resourcesPath, 'optional', 'agent-browser.exe');
+  if (process.platform === 'win32' && existsSync(browserHelper)) process.env.CLIPY_BROWSER_EXECUTABLE = browserHelper;
   const { startServer } = await import(pathToUrl(join(here, 'dist', 'server.mjs')));
   const appDir = join(here, 'dist', 'app');
   const preferred = Number(process.env.CLIPY_PORT) || 8877;
+  if (process.platform === 'win32') {
+    // npm/Node installed by Setup may not be in the environment inherited from Explorer yet.
+    const additional = [process.env.ProgramFiles && join(process.env.ProgramFiles, 'nodejs'), process.env.APPDATA && join(process.env.APPDATA, 'npm')].filter(Boolean);
+    process.env.Path += ';' + additional.join(';');
+  }
   // o telemóvel pode ver o ecrã (se ligares em Definições → Telemóvel): fotografa-o o Electron
   const captureScreen = async () => {
     const [s] = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1600, height: 1000 } });
@@ -69,7 +78,7 @@ function createWindow(url) {
       backgroundThrottling: !(process.env.CLIPY_RECORD || process.env.CLIPY_CAPTURE),
     },
   });
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => { if (!workspace?.show()) win.show(); });
   // fechar a janela não pára os agentes nem as rotinas: o Clipy fica na bandeja (Windows/Linux)
   win.on('close', (e) => {
     if (quitting || isMac || process.env.CLIPY_CAPTURE || process.env.CLIPY_RECORD) return;
@@ -129,9 +138,22 @@ function createWindow(url) {
   void win.loadURL(process.env.CLIPY_LOAD || url + (process.env.CLIPY_OPEN || ''));
 }
 
+function openSavedWorkspace() {
+  const origin = workspace?.selected();
+  if (!origin) { showWindow(); return; }
+  void workspace.open(origin).then(() => win?.hide()).catch(async (error) => {
+    showWindow();
+    await dialog.showMessageBox(win, { type: 'info', title: 'Workspace is offline', message: error.message });
+  });
+}
+
 function menu() {
   const template = [
     ...(isMac ? [{ role: 'appMenu' }] : []),
+    { label: 'Workspace', submenu: [
+      { label: 'Local workspace', click: showWindow },
+      { label: 'Open linked workspace', click: openSavedWorkspace },
+    ] },
     { role: 'editMenu' },
     { label: 'View', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
     { role: 'windowMenu' },
@@ -154,9 +176,22 @@ ipcMain.handle('clipy:openExternal', (_e, u) => { if (typeof u === 'string' && /
 
 ipcMain.handle('clipy:launchAtLogin', (_e, on) => { app.setLoginItemSettings({ openAtLogin: !!on }); });
 
-app.on('second-instance', showWindow);
+function showLastWorkspace() { if (!workspace?.show()) showWindow(); }
+app.on('second-instance', showLastWorkspace);
+
+function fromLocalWindow(event) {
+  return win && !win.isDestroyed() && event.sender === win.webContents && event.senderFrame === win.webContents.mainFrame;
+}
+ipcMain.handle('clipy:linkedWorkspace', (event) => fromLocalWindow(event) ? workspace.selected() : null);
+ipcMain.handle('clipy:openWorkspace', async (event, address) => {
+  if (!fromLocalWindow(event)) throw new Error('Open linked workspaces from Clipy settings.');
+  await workspace.open(address);
+  win.hide();
+});
+ipcMain.handle('clipy:forgetWorkspace', (event) => fromLocalWindow(event) ? workspace.forget() : null);
 
 app.whenReady().then(async () => {
+  workspace = linkedWorkspace(join(app.getPath('userData'), 'workspace-address'), () => { if (!quitting) showWindow(); });
   menu();
   // "mostrar o ecrã": o pedido de captura usa o seletor do sistema
   session.defaultSession.setDisplayMediaRequestHandler((_req, cb) => {
@@ -169,10 +204,11 @@ app.whenReady().then(async () => {
     // tray.png e tray@2x.png: o Electron escolhe o tamanho certo para o ecrã
     tray = new Tray(nativeImage.createFromPath(join(here, 'assets', 'tray.png')));
     tray.setToolTip('Clipy');
-    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Clipy', click: showWindow }, { type: 'separator' }, { label: 'Quit', click: () => { quitting = true; app.quit(); } }]));
-    tray.on('click', showWindow);
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Clipy', click: showLastWorkspace }, { type: 'separator' }, { label: 'Quit', click: () => { quitting = true; app.quit(); } }]));
+    tray.on('click', showLastWorkspace);
   }
   createWindow(devUrl || server.url);
+  if (workspace.selected() && !process.env.CLIPY_CAPTURE && !process.env.CLIPY_RECORD) openSavedWorkspace();
   // atalho global para trazer o Clipy para a frente
   globalShortcut.register('CommandOrControl+Shift+Space', () => { if (win) { win.show(); win.focus(); } });
 });

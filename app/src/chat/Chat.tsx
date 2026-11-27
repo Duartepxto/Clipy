@@ -42,8 +42,10 @@ export function ChatColumn({ agent }: { agent: Agent }) {
     if (el && stick.current) el.scrollTop = el.scrollHeight;
   }, [items, running]);
 
-  const blocks = useMemo(() => group(items), [items]);
-  const lastUser = [...items].reverse().find((i) => i.kind === 'user');
+  const queued = useMemo(() => items.filter((item): item is Extract<Item, { kind: 'user' }> => item.kind === 'user' && !!item.queued), [items]);
+  const transcript = useMemo(() => items.filter((item) => item.kind !== 'user' || (!item.queued && !item.cancelled)), [items]);
+  const blocks = useMemo(() => group(transcript), [transcript]);
+  const lastUser = [...transcript].reverse().find((i) => i.kind === 'user');
   const streamingText = items.some((i) => (i.kind === 'text' || i.kind === 'thinking') && i.streaming);
   // salvaguarda: o mesmo texto do agente duas vezes seguidas (ex.: bloco parcial + final com ids diferentes) mostra-se uma vez
   const repeats = useMemo(() => {
@@ -83,7 +85,7 @@ export function ChatColumn({ agent }: { agent: Agent }) {
             </span>
           </div>
           <button className={`icon-btn call-start ${mine2 ? 'live' : ''}`} title={mine2 ? 'Back to the call' : `Call ${agent.name} (voice)`} onClick={() => (mine2 ? setChatOn(false) : startCall(agent.id))} disabled={!!call && !mine2}><Icon name="call" size={15} /></button>
-          <button className="icon-btn" title={wide ? 'Narrower chat' : 'Wider chat'} onClick={() => setColW(wide ? 420 : 780)}><Icon name={wide ? 'zoomOut' : 'fit'} size={15} /></button>
+          <button className="icon-btn" title={wide ? 'Narrower chat' : 'Wider chat'} onClick={() => setColW(wide ? 520 : 780)}><Icon name={wide ? 'zoomOut' : 'fit'} size={15} /></button>
           <button className={`icon-btn ${menu ? 'on' : ''}`} title="More" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}><Icon name="dots" size={15} /></button>
           <button className="icon-btn" title="Close" onClick={closeFocus}><Icon name="x" size={15} /></button>
           {menu && <ChatMenu agent={agent} thread={thread} running={running} onRename={() => setRenaming(true)} onClose={() => setMenu(false)} />}
@@ -124,7 +126,6 @@ export function ChatColumn({ agent }: { agent: Agent }) {
           const it = b.item;
           switch (it.kind) {
             case 'user': return <UserMsg key={it.id} text={it.text} from={it.from} files={it.files}
-              queue={it.queued && running ? { threadId: threadId!, itemId: it.id, state: 'queued' } : it.cancelled ? { threadId: threadId!, itemId: it.id, state: 'cancelled' } : undefined}
               onRetry={it === lastUser && !running && !it.queued ? () => void sendMessage(agent.id, it.text, it.files) : undefined} />;
             case 'text': return it.text.trim() && !repeats(it) ? <AssistantText key={it.id} text={it.text} streaming={it.streaming} /> : null;
             case 'thinking': return it.text.trim() ? <Thinking key={it.id} text={it.text} streaming={it.streaming} /> : null;
@@ -148,7 +149,7 @@ export function ChatColumn({ agent }: { agent: Agent }) {
       </div>
 
       {mine2 && chatOn && <CallBar agent={agent} onCall={() => setChatOn(false)} />}
-      <div hidden={mine2 && !chatOn} className="call-hide"><Composer agent={agent} threadId={threadId} running={running} /></div>
+      <div hidden={mine2 && !chatOn} className="call-hide"><Composer agent={agent} threadId={threadId} running={running} queued={queued} paused={!!thread?.queuePaused} /></div>
     </aside>
   );
 }

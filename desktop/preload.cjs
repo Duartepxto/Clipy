@@ -3,6 +3,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('clipy', {
   platform: process.platform,
+  linkedWorkspace: () => ipcRenderer.invoke('clipy:linkedWorkspace'),
+  openWorkspace: (address) => ipcRenderer.invoke('clipy:openWorkspace', address),
+  forgetWorkspace: () => ipcRenderer.invoke('clipy:forgetWorkspace'),
   pickFolder: (defaultPath) => ipcRenderer.invoke('clipy:pickFolder', defaultPath),
   pickFiles: () => ipcRenderer.invoke('clipy:pickFiles'),
   openPath: (p) => ipcRenderer.invoke('clipy:openPath', p),

@@ -10,7 +10,8 @@ import { findAgent, HOME } from './store.ts';
 import { which } from './util.ts';
 
 export function agentBrowser(agentId: string): Extract<McpServer, { type: 'stdio' }> | null {
-  const launcher = which('agent-browser');
+  const bundled = process.env.CLIPY_BROWSER_EXECUTABLE;
+  const launcher = bundled && isAbsolute(bundled) && existsSync(bundled) ? bundled : which('agent-browser');
   if (!launcher) return null;
   let command = launcher;
   if (process.platform === 'win32' && /\.(bat|cmd)$/i.test(launcher)) {
@@ -36,8 +37,10 @@ export function agentBrowser(agentId: string): Extract<McpServer, { type: 'stdio
     AGENT_BROWSER_NO_WEBMCP: '1',
   };
   if (process.platform === 'win32') {
-    const chrome = join(process.env.ProgramFiles || 'C:/Program Files', 'Google/Chrome/Application/chrome.exe');
-    if (existsSync(chrome)) env.AGENT_BROWSER_EXECUTABLE_PATH = chrome;
+    const installRoots = [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA].filter((path): path is string => !!path);
+    const executable = ['Google/Chrome/Application/chrome.exe', 'Microsoft/Edge/Application/msedge.exe']
+      .flatMap((relative) => installRoots.map((root) => join(root, relative))).find(existsSync);
+    if (executable) env.AGENT_BROWSER_EXECUTABLE_PATH = executable;
   }
   return { type: 'stdio', name: 'clipy_browser', command, args: ['mcp', '--tools', 'core', '--no-webmcp'], env };
 }
@@ -167,7 +170,9 @@ export function attachBrowser(agentId: string, viewer: WebSocket) {
     if (viewer.readyState === WebSocket.OPEN && viewer.bufferedAmount < MAX_FRAME) viewer.send(JSON.stringify(message));
   };
   if (!browser) {
-    send({ type: 'error', message: 'Enable web access and install agent-browser 0.43 or newer on this computer.' });
+    send({ type: 'error', message: process.platform === 'win32'
+      ? 'Install the Browser tools component in Clipy Setup, then reopen Clipy.'
+      : 'Install agent-browser 0.43 or newer on this computer, then reopen Clipy.' });
     viewer.close();
     return;
   }

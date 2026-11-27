@@ -12,7 +12,7 @@ import * as android from './android.ts';
 import { createPairing, phoneAccess, phoneDir, startPhone, stopPhone } from './phone.ts';
 import { removeDevice } from './devices.ts';
 import { rescheduled, runRoutine } from './routines.ts';
-import { allLive, answer, answerQuestion, cancelQueued, deleteThread, editItem, interruptAndSend, isRunning, pendingItems, resetAgent, send, sendQueuedNow, stop } from './runtime.ts';
+import { allLive, answer, answerQuestion, cancelQueued, deleteThread, editItem, interruptAndSend, isRunning, pendingItems, resetAgent, resumeQueue, send, sendQueuedNow, stop } from './runtime.ts';
 import { restore } from './checkpoints.ts';
 import { words } from './recall.ts';
 import { ensureCentral, newAgent, newTeam, seedStarter } from './seed.ts';
@@ -26,7 +26,7 @@ import { AGENT_KEYS, applyAgentPatch, createRoutine, createTeam, deleteAgent, de
 import QRCode from 'qrcode';
 import { ANDROID_PAGE } from '../../shared/links.ts';
 
-export const VERSION = '0.7.8';
+export const VERSION = '0.7.9';
 
 export { publicSettings };
 
@@ -441,6 +441,10 @@ on('POST', '/api/threads/:id/checkpoint/:item/:action', async (_q, res, [tid, ii
   } catch (e) { if (e instanceof HttpError) throw e; throw new HttpError(500, (e as Error).message); }
 });
 // mensagem na fila: "enviar já" (interrompe o turno atual) ou tirar da fila
+on('POST', '/api/threads/:id/queue/resume', (_q, res, [tid]) => {
+  if (!resumeQueue(tid)) throw new HttpError(409, 'This conversation has no waiting messages.');
+  json(res, { ok: true });
+});
 on('POST', '/api/threads/:id/queue/:item/now', (_q, res, [tid, iid]) => {
   if (!sendQueuedNow(tid, iid)) throw new HttpError(409, 'That message is no longer in the queue.');
   json(res, { ok: true });

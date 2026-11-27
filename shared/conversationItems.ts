@@ -35,3 +35,14 @@ export function conversationItems(items: Item[]): Item[] {
   }
   return out.map(item => item.kind === 'handoff' && item.requestId ? cards.get(item.requestId)! : item);
 }
+
+export function justDelivered(previous: Item | undefined, item: Item): boolean {
+  return previous?.kind === 'user' && previous.queued === true && item.kind === 'user' && !item.queued && !item.cancelled;
+}
+
+export function upsertConversationItem(items: Item[], item: Item): Item[] {
+  const previous = items.find((entry) => entry.id === item.id);
+  if (!previous) return [...items, item];
+  if (justDelivered(previous, item)) return [...items.filter((entry) => entry !== previous), item];
+  return items.map((entry) => entry === previous ? item : entry);
+}

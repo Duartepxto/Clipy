@@ -64,6 +64,8 @@ export interface Agent {
 }
 
 export interface Thread {
+  /** The user stopped the current turn and kept the queued messages. */
+  queuePaused?: boolean;
   id: string;
   agentId: string;
   title: string;

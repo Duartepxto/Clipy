@@ -43,7 +43,7 @@ jobs:
       - run: pnpm build
       - name: Instalador
         working-directory: desktop
-        run: npx electron-builder --${{ matrix.target }} --publish never
+        run: pnpm run package:${{ matrix.target }}
       - name: App Android (já compilada em phone/public)
         if: matrix.target == 'win' && env.RELEASE_TAG != ''
         shell: bash
