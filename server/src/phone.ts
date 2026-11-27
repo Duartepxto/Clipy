@@ -12,12 +12,15 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import type { PhoneAccess, ServerEvent, Snapshot } from '../../shared/types.ts';
 import { handleApi, snapshotData } from './api.ts';
 import { bus } from './bus.ts';
+import { attachBrowser } from './browser.ts';
+import { desktopApi, desktopEvent, desktopSnapshot, workspaceEngines } from './desktop-access.ts';
 import { captureScreen } from './screen.ts';
 import { authenticate, claimPairing, createPairingCode, formatCode, listDevices, PairError, clearPairingCodes } from './devices.ts';
 import { safeJoin, sendFile } from './files.ts';
 import { accessVerifier, phoneTunnelConfig, runPhoneTunnel } from './phone-tunnel.ts';
 import { pendingItems, send } from './runtime.ts';
-import { db, findAgent } from './store.ts';
+import { db, findAgent, findThread } from './store.ts';
+import { HttpError } from './util.ts';
 import { hasTranscriptionKey, transcribe } from './voice.ts';
 
 export const PHONE_PORT = Number(process.env.CLIPY_PHONE_PORT) || 8878;
@@ -105,6 +108,17 @@ export async function createPairing(): Promise<{ code: string; display: string; 
   return { code, display: formatCode(code), expiresAt, apk, links };
 }
 
+export function createDesktopInvite() {
+  const urls = pairingUrls();
+  if (!urls.length) return null;
+  const { code, expiresAt } = createPairingCode('desktop');
+  return { code: formatCode(code), expiresAt, links: urls.map(({ url, kind }) => {
+    const params = new URLSearchParams({ host: url });
+    if (kind === 'cloudflare' && tunnelConfig) params.set('access', tunnelConfig.team);
+    return { url, kind, invite: 'https://clipy-86f.pages.dev/connect/#' + params };
+  }) };
+}
+
 let phone: Server | null = null;
 let remotePhone: Server | null = null;
 let connector: ChildProcess | null = null;
@@ -144,6 +158,9 @@ function mobileListener(config: ReturnType<typeof phoneTunnelConfig> = null) {
     try {
       const url = URL.parse(req.url || '/', 'http://phone');
       if (!url || url.origin !== 'http://phone') return json(res, { error: 'invalid URL' }, 400);
+      const desktop = url.pathname.startsWith('/desktop/');
+      if (desktop) url.pathname = url.pathname.slice('/desktop'.length);
+      const kind = desktop ? 'desktop' : 'phone';
       const origin = config?.origin.origin || requestOrigin(req.headers.host);
       if (req.headers.origin && req.headers.origin !== origin) return json(res, { error: 'request refused' }, 403);
       let identity: Awaited<ReturnType<NonNullable<typeof checkAccess>>> = null;
@@ -153,28 +170,35 @@ function mobileListener(config: ReturnType<typeof phoneTunnelConfig> = null) {
         if (!identity) return json(res, { error: 'Cloudflare Access session required' }, 403);
         if (req.method === 'POST' && req.headers['x-clipy'] !== '1') return json(res, { error: 'request refused' }, 403);
       }
+      if (desktop && url.pathname === '/p/access' && req.method === 'GET') {
+        // The linked app uses this same-origin redirect target to finish Cloudflare sign-in.
+        return json(res, { workspace: true });
+      }
+      if (desktop && req.method !== 'GET' && req.headers['x-clipy'] !== '1') return json(res, { error: 'request refused' }, 403);
       if (url.pathname === '/p/claim' && req.method === 'POST') {
         const b = await readBody(req);
         const { token, device } = claimPairing(String(b.code || ''), String(b.name || ''), identity?.subject || req.socket.remoteAddress || 'local',
-          config ? { audience: config.audience, subject: identity!.subject } : undefined);
+          config ? { audience: config.audience, subject: identity!.subject } : undefined, kind);
         bus.emit({ type: 'phone' });
-        if (remote) res.setHeader('Set-Cookie', `${cookieName}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000`);
-        return json(res, { ...(remote ? { session: true } : { token }), device, computer: db.profile.name || 'Clipy' });
+        if (remote && !desktop) res.setHeader('Set-Cookie', `${cookieName}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000`);
+        return json(res, { ...(remote && !desktop ? { session: true } : { token }), device, computer: db.profile.name || 'Clipy' });
       }
       if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/p/')) {
-        const device = authenticate(bearer(req, url, remote), config ? { audience: config.audience, subject: identity!.subject } : undefined);
+        const token = desktop ? /^Bearer ([A-Za-z0-9_-]+)$/.exec(req.headers.authorization || '')?.[1] : bearer(req, url, remote);
+        const device = authenticate(token, config ? { audience: config.audience, subject: identity!.subject } : undefined, kind);
         if (!device) return json(res, { error: 'no session' }, 401);
-        if (url.pathname === '/p/me') return json(res, { device, name: db.profile.name, version: 1, voice: hasTranscriptionKey(), screen: db.settings.phoneScreen });
+        if (desktop && url.pathname === '/p/me') return json(res, { device, name: db.profile.name });
+        if (!desktop && url.pathname === '/p/me') return json(res, { device, name: db.profile.name, version: 1, voice: hasTranscriptionKey(), screen: db.settings.phoneScreen });
         // o ecrã do computador: só se o utilizador o deixou ver em Definições → Telemóvel
-        if (url.pathname === '/p/screen' && req.method === 'GET') {
+        if (!desktop && url.pathname === '/p/screen' && req.method === 'GET') {
           if (!db.settings.phoneScreen) return json(res, { error: 'The screen is off. On your computer: Settings → Phone → Show the screen on the phone.' }, 403);
           const jpg = await captureScreen();
           res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store', 'Content-Length': jpg.length }).end(jpg);
           return;
         }
         // a voz do telemóvel: áudio curto (WAV) transcrito no computador, com a chave dele
-        if (url.pathname === '/p/transcribe' && req.method === 'POST') return json(res, await transcribe(await readBody(req, 12_000_000)));
-        if (url.pathname === '/api/snapshot' && req.method === 'GET') return json(res, phoneSnapshot());
+        if (!desktop && url.pathname === '/p/transcribe' && req.method === 'POST') return json(res, await transcribe(await readBody(req, 12_000_000)));
+        if (!desktop && url.pathname === '/api/snapshot' && req.method === 'GET') return json(res, phoneSnapshot());
         if (url.pathname === '/api/pending' && req.method === 'GET') return json(res, pendingItems());
         if (url.pathname === '/api/send' && req.method === 'POST') {
           // o telemóvel só envia texto: nunca caminhos de ficheiros do computador
@@ -182,9 +206,11 @@ function mobileListener(config: ReturnType<typeof phoneTunnelConfig> = null) {
           const text = String(b.text || '').trim().slice(0, 20_000);
           if (!findAgent(String(b.agentId || ''))) return json(res, { error: 'agent not found' }, 404);
           if (!text) return json(res, { error: 'empty message' }, 400);
-          const t = send(b.agentId, text, { threadId: typeof b.threadId === 'string' ? b.threadId : null, files: [], voice: b.voice === true });
+          if (desktop && b.threadId && findThread(String(b.threadId))?.agentId !== b.agentId) return json(res, { error: 'Conversation not found.' }, 404);
+          const t = send(b.agentId, text, { threadId: typeof b.threadId === 'string' ? b.threadId : null, files: [], voice: b.voice === true, interrupt: desktop && b.interrupt === true });
           return json(res, { threadId: t.id });
         }
+        if (desktop) { await desktopApi(req, res, url); return; }
         if (!ALLOWED.some(([m, re]) => m === req.method && re.test(url.pathname))) return json(res, { error: 'not allowed' }, 404);
         if (remote && url.pathname.startsWith('/api/artifacts/')) {
           const [, id, file] = /^\/api\/artifacts\/([\w-]+)\/raw\/([^/]+)$/.exec(url.pathname) || [];
@@ -196,7 +222,7 @@ function mobileListener(config: ReturnType<typeof phoneTunnelConfig> = null) {
         if (await handleApi(req, res, url)) return;
         return json(res, { error: 'not found' }, 404);
       }
-      if (dir && req.method === 'GET') {
+      if (!desktop && dir && req.method === 'GET') {
         const rel = decodeURIComponent(url.pathname);
         if (rel === '/') return sendFile(res, join(dir, 'index.html'));
         if (/^\/(assets\/[\w.-]+|[\w-]+\.(js|svg|png|webmanifest|ico|apk))$/.test(rel)) {
@@ -206,51 +232,57 @@ function mobileListener(config: ReturnType<typeof phoneTunnelConfig> = null) {
       }
       res.writeHead(404).end();
     } catch (e) {
-      const status = e instanceof PairError ? e.status : 500;
+      const status = e instanceof PairError || e instanceof HttpError ? e.status : 500;
       if (!res.headersSent && !res.destroyed) json(res, { error: status === 500 && remote ? 'Phone request failed' : (e as Error).message }, status);
     }
   });
 
   server.maxConnections = 64;
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 });
-  const connectedDevices = new Map<WebSocket, string>();
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
+  const connectedDevices = new Map<WebSocket, { id: string; desktop: boolean; browser: boolean }>();
   server.on('upgrade', async (req, socket, head) => {
     const reject = () => socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
     socket.on('error', () => socket.destroy());
     const url = URL.parse(req.url || '/', 'http://phone');
-    if (url?.origin !== 'http://phone' || url.pathname !== '/ws' ||
+    const browser = /^\/desktop\/ws\/browser\/([\w-]+)$/.exec(url?.pathname || '');
+    const desktop = url?.pathname === '/desktop/ws' || !!browser;
+    if (url?.origin !== 'http://phone' || (!desktop && url.pathname !== '/ws') ||
         (req.headers.origin && req.headers.origin !== (config?.origin.origin || requestOrigin(req.headers.host))) ||
         (config && req.headers.host !== config.origin.host)) return reject();
     const identity = checkAccess ? await checkAccess(req.headers['cf-access-jwt-assertion']) : null;
     if (socket.destroyed || !server.listening) return socket.destroy();
     if (remote && !identity) return reject();
-    const device = authenticate(bearer(req, url, remote), config ? { audience: config.audience, subject: identity!.subject } : undefined);
+    const token = desktop ? /^Bearer ([A-Za-z0-9_-]+)$/.exec(req.headers.authorization || '')?.[1] : bearer(req, url, remote);
+    const device = authenticate(token, config ? { audience: config.audience, subject: identity!.subject } : undefined, desktop ? 'desktop' : 'phone');
     if (!device) return reject();
     wss.handleUpgrade(req, socket, head, (ws) => {
-      connectedDevices.set(ws, device.id);
+      connectedDevices.set(ws, { id: device.id, desktop, browser: !!browser });
       const expiry = identity && setTimeout(() => ws.terminate(), Math.min(2_147_483_647, Math.max(0, identity.expiresAt - Date.now())));
       ws.once('close', () => { connectedDevices.delete(ws); if (expiry) clearTimeout(expiry); });
       ws.on('error', () => ws.terminate());
-      wss.emit('connection', ws);
+      if (browser) { attachBrowser(browser[1], ws, false); return; }
+      const data = desktop ? desktopSnapshot() : phoneSnapshot();
+      ws.send(JSON.stringify({ type: 'snapshot', data }));
+      if (desktop) void workspaceEngines().then((engines) => {
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'engines', engines }));
+      }).catch(() => {});
     });
-  });
-  wss.on('connection', (ws) => {
-    try {
-      const data = phoneSnapshot();
-      if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'snapshot', data }));
-    } catch { ws.terminate(); }
   });
   const stopBus = bus.on((e) => {
     if (e.type === 'phone') {
       const active = new Set(db.devices.map((device) => device.id));
-      for (const [ws, id] of connectedDevices) if (!active.has(id)) ws.terminate();
+      for (const [ws, session] of connectedDevices) if (!active.has(session.id)) ws.terminate();
       return;
     }
-    if (SKIP_EVENTS.has(e.type) || e.type === 'snapshot') return;
-    const msg = JSON.stringify(e);
-    for (const ws of wss.clients) {
+    if (e.type === 'snapshot') return;
+    const event = desktopEvent(e);
+    const desktopMessage = event && JSON.stringify(event);
+    const phoneMessage = SKIP_EVENTS.has(e.type) ? null : JSON.stringify(e);
+    for (const [ws, session] of connectedDevices) {
+      if (session.browser) continue;
+      const message = session.desktop ? desktopMessage : phoneMessage;
       if (ws.bufferedAmount > 1_000_000) ws.terminate();
-      else if (ws.readyState === 1) ws.send(msg);
+      else if (message && ws.readyState === 1) ws.send(message);
     }
   });
   closeListeners.set(server, () => {

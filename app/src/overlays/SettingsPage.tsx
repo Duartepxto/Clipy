@@ -2,14 +2,14 @@
 // com o mesmo kit dos painéis dos agentes. Nada abre por cima do mapa.
 import { useEffect, useRef, useState } from 'react';
 import type { PhoneAccess, Routine, Settings, ThemeId, UsageReport } from '../../../shared/types.ts';
-import { desktop, isDesktop, isMac, openExternal, openPath } from '../bridge.ts';
+import { desktop, isDesktop, isLinkedWorkspace, isMac, openExternal, openPath } from '../bridge.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { Empty, Field, Item, Panel, Pills, Row, Rows, Sec, Switch, Tiles, Toggle } from '../ui/kit.tsx';
 import { AppsList, DAYS, nextRunAt } from '../agent/SystemPanels.tsx';
 import { api, closeFocus, openAgent, useStore } from '../store.ts';
 import { Updates } from './Updates.tsx';
-import { WorkspaceLink } from './WorkspaceLink.tsx';
+import { InviteDesktop, WorkspaceLink } from './WorkspaceLink.tsx';
 import { startTour } from './Tour.tsx';
 
 const patch = (p: Partial<Settings>) => api('PATCH', '/api/settings', p);
@@ -31,6 +31,7 @@ function SobreTi() {
   const [name, setName] = useState(profile.name);
   const [about, setAbout] = useState(s.aboutMe);
   useEffect(() => setName(profile.name), [profile.name]);
+  useEffect(() => setAbout(s.aboutMe), [s.aboutMe]);
   return (
     <Sec label="What they know about you">
       <Field label="Your name"><input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name !== profile.name && void api('PATCH', '/api/profile', { name })} /></Field>
@@ -112,7 +113,7 @@ function Engines() {
                     <Row label="Agents using it">{users}</Row>
                   </Rows>
                   {e.signInHint && <p className={e.signedIn === false ? 'kp-note warn' : 'kp-note'}>{e.signInHint}</p>}
-                  {!e.installed && m.install && <Field label="To install, in a terminal"><input className="mono" readOnly value={m.install} onFocus={(ev) => ev.currentTarget.select()} /></Field>}
+                  {!e.installed && m.install && <Field label={isLinkedWorkspace ? 'To install on the host computer' : 'To install, in a terminal'}><input className="mono" readOnly value={m.install} onFocus={(ev) => ev.currentTarget.select()} /></Field>}
                 </div>
               )}
             </div>
@@ -155,6 +156,7 @@ function KeyRow({ k }: { k: typeof KEYS[number] }) {
 }
 function Chaves() {
   const n = useStore((s) => Object.values(s.settings.keys).filter(Boolean).length);
+  if (isLinkedWorkspace) return <P icon="key" kicker="Keys" title="On the host computer" desc="Manage API keys and shared tools on the computer running this workspace." />;
   return (
     <P icon="key" kicker="Keys" title={n ? `${n} ${n === 1 ? 'key saved' : 'keys saved'}` : 'No keys'} desc="You only need these to use APIs instead of your subscriptions. They live in ~/.clipy/keys.json and the app never shows them again.">
       <Sec label="Providers">
@@ -186,9 +188,9 @@ function Telemovel() {
   const known = useRef(0);
   const screenOn = useStore((x) => x.settings.phoneScreen);
   const [inst, setInst] = useState<{ url: string; svg: string } | null>(null);
-  useEffect(() => { api<{ url: string; svg: string }>('GET', '/api/phone/install-qr').then(setInst).catch(() => undefined); }, []);
+  useEffect(() => { if (isLinkedWorkspace) return; api<{ url: string; svg: string }>('GET', '/api/phone/install-qr').then(setInst).catch(() => undefined); }, []);
   const load = () => api<PhoneAccess>('GET', '/api/phone-access').then(setAcc).catch(() => undefined);
-  useEffect(() => { void load(); const t = setInterval(load, 3000); return () => clearInterval(t); }, []);
+  useEffect(() => { if (isLinkedWorkspace) return; void load(); const t = setInterval(load, 3000); return () => clearInterval(t); }, []);
   useEffect(() => {
     if (acc && acc.devices.length > known.current) setPair(null);
     if (acc) known.current = acc.devices.length;
@@ -215,9 +217,15 @@ function Telemovel() {
   const link = pair?.links[pick];
   const n = acc?.devices.length || 0;
   const qr = pair && link ? ((via === 'app' && link.app) || link.svg) : '';
+  if (isLinkedWorkspace) return <P icon="screen" kicker="" title="Linked workspace"
+    desc="This desktop window uses the agents and conversations on your other computer.">
+    <WorkspaceLink />
+    <div><button className="btn sm" onClick={() => void desktop?.localWorkspace()}>Open local workspace</button></div>
+  </P>;
   return (
     <P icon="phone" kicker="" title="Linked devices"
       desc="Talk to your agents and approve requests from your home network or a private tunnel.">
+      <Sec label="Invite another PC"><InviteDesktop access={acc} loading={!acc} enabled={() => toggle(true)} /></Sec>
       {isDesktop && <Sec label="Connect to another computer"><WorkspaceLink /></Sec>}
       <Sec label="1 · Install the Android app">
         <div className="kp-pair">
@@ -232,7 +240,7 @@ function Telemovel() {
             </span>
           </div>
         </div>
-        <p className="kp-note">On iPhone there’s nothing to install: in step 3 pick <b>Windows / browser</b>.</p>
+        <p className="kp-note">On iPhone there’s nothing to install: in step 3 pick <b>iPhone / browser</b>.</p>
       </Sec>
       <Rows>
         <Toggle label="2 · Device access" hint="Lets your other devices access this workspace, with one key per device. Use Cloudflare Access for an encrypted connection away from home." on={!!acc?.enabled} onChange={(v) => !busy && void toggle(v)} />
@@ -246,7 +254,7 @@ function Telemovel() {
             {!pair && <p>Creates a code that lasts 5 minutes and works once.</p>}
             {pair && link && (
               <>
-                <Pills value={via} onChange={setVia} options={[{ id: 'app' as Via, label: 'Android app' }, { id: 'web' as Via, label: 'Windows / browser' }]} />
+                <Pills value={via} onChange={setVia} options={[{ id: 'app' as Via, label: 'Android app' }, { id: 'web' as Via, label: 'iPhone / browser' }]} />
                 <div className="kp-pair">
                   <div className="kp-qr" dangerouslySetInnerHTML={{ __html: qr }} />
                   <div className="kp-pair-t">
@@ -255,7 +263,7 @@ function Telemovel() {
                         <span className="kp-kick">Code</span>
                         <b className="kp-code">{pair.display}</b>
                         <span className="kp-mono" style={{ color: 'var(--c-text-3)' }}>expires in {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
-                        <p>{via === 'app' && link.kind === 'cloudflare' ? <>In the updated Android app, tap <b>Scan the QR</b>, then sign in with the email allowed in Cloudflare Access.</> : via === 'app' ? <>In the app, tap <b>Scan the QR</b>: it connects to this computer, with the same agents. Or type <b className="kp-mono">{link.url.replace('http://', '')}</b> and the code in the app.</> : <>Scan the QR, or open <b className="kp-mono">{link.url}</b> in Clipy on Windows or in a browser, then type the code.</>}</p>
+                        <p>{via === 'app' && link.kind === 'cloudflare' ? <>In the updated Android app, tap <b>Scan the QR</b>, then sign in with the email allowed in Cloudflare Access.</> : via === 'app' ? <>In the app, tap <b>Scan the QR</b>: it connects to this computer, with the same agents. Or type <b className="kp-mono">{link.url.replace('http://', '')}</b> and the code in the app.</> : <>Scan the QR, or open <b className="kp-mono">{link.url}</b> in a browser, then type the code.</>}</p>
                         {link.kind === 'cloudflare' && via === 'web' && <p>Sign in to Cloudflare Access. Type the code shown here after signing in.</p>}
                         {link.kind === 'private' && <p>Connect your phone to the private network before scanning.</p>}
                       </>
@@ -344,7 +352,7 @@ function Agentes() {
         <Toggle label="Retry on failure" hint="Retries once, 3 s later, when the error is temporary." on={s.autoRetry} onChange={(v) => void patch({ autoRetry: v })} />
         <Toggle label="Clipy handles failures" hint="When an agent’s work stops with an error, Clipy is told in its Incidents conversation and retries it or tells you what’s missing." on={s.incidentsToClipy} onChange={(v) => void patch({ incidentsToClipy: v })} />
         <Row label="Archive idle conversations"><Pills value={String(s.archiveAfterDays)} options={[{ id: '0', label: 'Never' }, { id: '30', label: '30 d' }, { id: '90', label: '90 d' }, { id: '180', label: '180 d' }]} onChange={(v) => void patch({ archiveAfterDays: Number(v) })} /></Row>
-        {isDesktop && <Toggle label="Open Clipy at login" on={s.launchAtLogin} onChange={(v) => { void patch({ launchAtLogin: v }); void desktop?.setLaunchAtLogin?.(v); }} />}
+        {isDesktop && !isLinkedWorkspace && <Toggle label="Open Clipy at login" on={s.launchAtLogin} onChange={(v) => { void patch({ launchAtLogin: v }); void desktop?.setLaunchAtLogin?.(v); }} />}
       </Rows>
       <SobreTi />
     </P>
@@ -450,7 +458,12 @@ function Dados() {
   const [msg, setMsg] = useState<string | null>(null);
   const [dir, setDir] = useState('');
   const [list, setList] = useState<{ id: string; ts: number; kind: string; text: string }[] | null>(null);
-  useEffect(() => { void api<{ home: string }>('GET', '/api/data-dir').then((d) => setDir(d.home)); void api<typeof list>('GET', '/api/activity').then(setList); }, []);
+  useEffect(() => {
+    if (isLinkedWorkspace) return;
+    void api<{ home: string }>('GET', '/api/data-dir').then((d) => setDir(d.home));
+    void api<typeof list>('GET', '/api/activity').then(setList);
+  }, []);
+  if (isLinkedWorkspace) return <P icon="folder" kicker="Data" title="On the host computer" desc="Agents, conversations and settings are stored on the computer running this workspace. Manage backups there." />;
   return (
     <P icon="folder" kicker="Data" title="On your computer" desc="Agents, conversations, routines and settings stay right here.">
       <Rows>

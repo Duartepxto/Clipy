@@ -1,7 +1,7 @@
 // Ficheiros da pasta do agente (ferramenta viva, abre ao lado do chat).
 import { useEffect, useState } from 'react';
 import type { Agent } from '../../../shared/types.ts';
-import { isDesktop, openPath, revealPath } from '../bridge.ts';
+import { isDesktop, isLinkedWorkspace, openPath, revealPath, workspacePath } from '../bridge.ts';
 import { Markdown } from '../chat/Markdown.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Panel } from '../ui/kit.tsx';
@@ -30,7 +30,7 @@ export function FilesPanel({ agent }: { agent: Agent }) {
   const isImg = file && /\.(png|jpe?g|gif|webp|svg)$/i.test(file.path);
   return (
     <Panel icon="folder" kicker="Files" title={agent.cwd.split(/[\\/]/).filter(Boolean).pop() || agent.cwd} fill
-      actions={isDesktop && <button className="btn sm ghost" onClick={() => revealPath(agent.cwd)}>Open folder</button>}>
+      actions={isDesktop && !isLinkedWorkspace && <button className="btn sm ghost" onClick={() => revealPath(agent.cwd)}>Open folder</button>}>
       <div className="files">
         <div className="tree">
           <div className="crumbs">
@@ -55,7 +55,7 @@ export function FilesPanel({ agent }: { agent: Agent }) {
                 <span className="grow" />
                 {isDesktop && <button className="icon-btn" title="Open with the default app" onClick={() => openPath(`${agent.cwd}/${file.path}`)}><Icon name="external" size={14} /></button>}
               </div>
-              {isImg ? <div className="img-view"><img src={`/api/agents/${agent.id}/raw/${encodeURIComponent(file.path)}`} alt={file.path} /></div>
+              {isImg ? <div className="img-view"><img src={workspacePath(`/api/agents/${agent.id}/raw/${encodeURIComponent(file.path)}`)} alt={file.path} /></div>
                 : file.mime.startsWith('text/markdown') ? <div className="doc-view"><Markdown text={file.text} /></div>
                 : file.text ? <div className="doc-view code-view"><Markdown text={'```' + (file.path.split('.').pop() || '') + '\n' + file.text + '\n```'} /></div>
                 : <div className="empty-panel"><p>Binary file.</p></div>}

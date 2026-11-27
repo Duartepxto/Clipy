@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.12
+
+- Open your laptop’s live workspace in Clipy Desktop on a second computer. Both computers share the team map, conversations, queues, agent settings and workspace preferences.
+- Create a desktop invite under **Settings → Linked devices**, share the link and enter its one-time code in the app. Clipy saves the encrypted session and reopens the linked workspace on restart.
+
 ## 0.7.11
 
 - Windows downloads use the version in the installer filename.

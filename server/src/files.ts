@@ -21,7 +21,17 @@ export function safeJoin(root: string, rel: string): string | null {
   const full = resolve(root, rel || '.');
   const r = relative(resolve(root), full);
   if (r === '..' || r.startsWith(`..${sep}`) || r.startsWith('../') || isAbsolute(r)) return null;
-  try { if (existsSync(full) && lstatSync(full).isSymbolicLink()) return null; } catch { return null; }
+  // Refuse junctions and symlinks in parent directories too.
+  let current = resolve(root);
+  for (const part of ['', ...r.split(sep).filter(Boolean)]) {
+    current = join(current, part);
+    try {
+      if (lstatSync(current).isSymbolicLink()) return null;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return null;
+      break;
+    }
+  }
   return full;
 }
 

@@ -7,25 +7,25 @@ import { id, now } from './util.ts';
 
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sem 0/O, 1/I/L
 const CODE_TTL = 5 * 60_000;
-const codes = new Map<string, number>();
+const codes = new Map<string, { expiresAt: number; kind: 'phone' | 'desktop' }>();
 const failures = new Map<string, number[]>();
 let allFailures: number[] = [];
 type AccessIdentity = { audience: string; subject: string };
 export const clearPairingCodes = () => codes.clear();
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
-const publicDevice = ({ id: i, name, createdAt, lastSeen }: PairedDevice): PairedDevice => ({ id: i, name, createdAt, lastSeen });
+const publicDevice = ({ id: i, name, createdAt, lastSeen, kind }: PairedDevice): PairedDevice => ({ id: i, name, createdAt, lastSeen, kind });
 
 export const normalizeCode = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, '');
 export const formatCode = (c: string) => `${c.slice(0, 4)}-${c.slice(4)}`;
 
 /** Código de 8 letras, válido durante 5 minutos e uma única vez. */
-export function createPairingCode(): { code: string; expiresAt: number } {
-  clearPairingCodes();
+export function createPairingCode(kind: 'phone' | 'desktop' = 'phone'): { code: string; expiresAt: number } {
+  for (const [code, invite] of codes) if (invite.kind === kind || invite.expiresAt <= now()) codes.delete(code);
   let code = '';
   for (let i = 0; i < 8; i++) code += ALPHABET[randomInt(ALPHABET.length)];
   const expiresAt = now() + CODE_TTL;
-  codes.set(code, expiresAt);
+  codes.set(code, { expiresAt, kind });
   return { code, expiresAt };
 }
 
@@ -47,29 +47,29 @@ export class PairError extends Error {
 }
 
 /** Troca um código válido pela chave do aparelho. */
-export function claimPairing(rawCode: string, name: string, source = 'local', access?: AccessIdentity): { token: string; device: PairedDevice } {
+export function claimPairing(rawCode: string, name: string, source = 'local', access?: AccessIdentity, kind: 'phone' | 'desktop' = 'phone'): { token: string; device: PairedDevice } {
   if (tooMany(source)) throw new PairError('Too many attempts. Wait a minute.', 429);
   const code = normalizeCode(rawCode);
-  const exp = codes.get(code);
-  if (!exp || exp <= now()) {
+  const invite = codes.get(code);
+  if (!invite || invite.expiresAt <= now() || invite.kind !== kind) {
     allFailures.push(now());
     failures.set(source, [...(failures.get(source) || []), now()]);
     throw new PairError('Invalid or expired code. Make a new one on your computer.', 403);
   }
   codes.delete(code);
   const token = randomBytes(24).toString('base64url');
-  const device = { id: id('d_'), name: (name || 'Phone').trim().slice(0, 40) || 'Phone', createdAt: now(), lastSeen: now(), tokenHash: hash(token), access };
+  const device = { id: id('d_'), name: (name || 'Phone').trim().slice(0, 40) || 'Phone', createdAt: now(), lastSeen: now(), tokenHash: hash(token), access, kind: kind === 'desktop' ? 'desktop' as const : undefined };
   db.devices.push(device);
   save(true);
   return { token, device: publicDevice(device) };
 }
 
 /** Devolve o aparelho dono da chave (e marca-o como visto). */
-export function authenticate(token: string | null | undefined, access?: AccessIdentity): PairedDevice | null {
+export function authenticate(token: string | null | undefined, access?: AccessIdentity, kind: 'phone' | 'desktop' = 'phone'): PairedDevice | null {
   if (!token || token.length < 20) return null;
   const h = hash(token);
   const d = db.devices.find((x) => x.tokenHash === h);
-  if (!d || d.access?.audience !== access?.audience || d.access?.subject !== access?.subject) return null;
+  if (!d || (d.kind || 'phone') !== kind || d.access?.audience !== access?.audience || d.access?.subject !== access?.subject) return null;
   if (!d.lastSeen || now() - d.lastSeen > 30_000) { d.lastSeen = now(); save(); }
   return publicDevice(d);
 }

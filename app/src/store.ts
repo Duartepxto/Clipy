@@ -1,3 +1,4 @@
+import { workspacePath } from './bridge.ts';
 import { upsertConversationItem } from '../../shared/conversationItems.ts';
 // Estado da app: espelho do servidor (via WebSocket) + estado de interface.
 import { useRef, useSyncExternalStore } from 'react';
@@ -118,7 +119,7 @@ export function useStore<T>(sel: (s: State) => T): T {
 
 // ── API ──────────────────────────────────────────────────────────────────
 export async function api<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
-  const r = await fetch(path, {
+  const r = await fetch(workspacePath(path), {
     method,
     headers: method === 'GET' ? {} : { 'Content-Type': 'application/json', 'X-Clipy': '1' },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -282,7 +283,7 @@ function chime() {
 let ws: WebSocket | null = null;
 let retry = 0;
 export function connect() {
-  const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+  const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${workspacePath('/ws')}`;
   ws = new WebSocket(url);
   ws.onopen = () => { retry = 0; setState(() => ({ connected: true })); refetchOpenThreads(); };
   ws.onmessage = (m) => { try { onEvent(JSON.parse(m.data)); } catch (err) { console.error(err); } };
@@ -293,7 +294,7 @@ export function connect() {
 }
 
 function refetchOpenThreads() {
-  for (const tid of Object.keys(state.items)) void loadThread(tid, true);
+  for (const tid of Object.keys(state.items)) void loadThread(tid, true).catch(() => {});
 }
 
 export async function loadThread(threadId: string, force = false) {

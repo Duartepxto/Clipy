@@ -7,7 +7,16 @@ contextBridge.exposeInMainWorld('clipy', {
   downloadUpdate: () => ipcRenderer.invoke('clipy:downloadUpdate'),
   installUpdate: () => ipcRenderer.invoke('clipy:installUpdate'),
   linkedWorkspace: () => ipcRenderer.invoke('clipy:linkedWorkspace'),
-  openWorkspace: (address) => ipcRenderer.invoke('clipy:openWorkspace', address),
+  workspaceInvite: () => ipcRenderer.invoke('clipy:workspaceInvite'),
+  clearWorkspaceInvite: () => ipcRenderer.invoke('clipy:clearWorkspaceInvite'),
+  onWorkspaceInvite: (callback) => {
+    const listener = (_event, value) => callback(value);
+    ipcRenderer.on('clipy:workspaceInvite', listener);
+    return () => ipcRenderer.removeListener('clipy:workspaceInvite', listener);
+  },
+  openWorkspace: (address, code) => ipcRenderer.invoke('clipy:openWorkspace', address, code),
+  reconnectWorkspace: () => ipcRenderer.invoke('clipy:reconnectWorkspace'),
+  localWorkspace: () => ipcRenderer.invoke('clipy:localWorkspace'),
   forgetWorkspace: () => ipcRenderer.invoke('clipy:forgetWorkspace'),
   pickFolder: (defaultPath) => ipcRenderer.invoke('clipy:pickFolder', defaultPath),
   pickFiles: () => ipcRenderer.invoke('clipy:pickFiles'),

@@ -974,3 +974,25 @@ button:not(:disabled):active, .btn:not(:disabled):active, .send:not(:disabled):a
   .titlebar .aw-pill { max-width: 108px; gap: 4px; padding-inline: 6px; }
   .aw-pop { position: fixed; top: 46px; right: 9px; }
 }
+
+.workspace-dialog { position: fixed; margin: auto; width: min(480px, calc(100% - 30px)); max-height: calc(100% - 30px); overflow: auto; padding: 28px; color: var(--c-text); background: var(--c-panel); border: 1px solid var(--c-line-strong); border-radius: 18px; box-shadow: 0 26px 64px #0008; }
+.workspace-dialog::backdrop { background: #080705bc; }
+.workspace-dialog h1 { font: 650 26px/1.15 var(--f-display); margin: 14px 0 8px; letter-spacing: -.03em; }
+.workspace-dialog p, .workspace-dialog footer > span { color: var(--c-text-2); font-size: 13px; }
+.workspace-close { position: absolute; top: 15px; right: 15px; }
+.workspace-emblem { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--c-surface-2); color: var(--c-amber); }
+.workspace-dialog form { display: grid; gap: 14px; margin-top: 20px; }
+.workspace-dialog label, .workspace-select { display: grid; gap: 6px; min-width: 0; color: var(--c-text-2); font-size: 13px; }
+.workspace-dialog input, .workspace-select input, .workspace-select select { min-width: 0; width: 100%; padding: 9px 12px; color: var(--c-text); border: 1px solid var(--c-line-strong); border-radius: 9px; background: var(--c-night); }
+.workspace-dialog input:focus-visible { outline-color: var(--c-amber); }
+.workspace-code { font-family: var(--f-mono); letter-spacing: .12em; font-weight: 600; }
+.workspace-dialog footer, .workspace-destination, .workspace-invite-code { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.workspace-destination, .workspace-invite-code { background: var(--c-surface-1); border-radius: 9px; padding: 8px 11px; }
+.workspace-destination > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.workspace-invite-code > div { display: grid; gap: 2px; }
+.workspace-invite-code b { font: 650 19px var(--f-mono); }
+.workspace-invite-code span { color: var(--c-text-2); font-size: 12px; }
+.workspace-offline-screen { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 20px; text-align: center; background: var(--c-night); }
+.workspace-offline-screen strong { display: block; margin: 10px 0 4px; font: 650 24px var(--f-display); }
+.workspace-offline-screen p, .workspace-offline-strip p { color: var(--c-text-2); font-size: 13px; }
+.workspace-offline-strip { position: absolute; z-index: 70; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 12px; background: var(--c-card); border: 1px solid var(--c-line-strong); border-radius: 12px; }

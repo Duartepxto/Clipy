@@ -9,7 +9,7 @@ import { bus } from './bus.ts';
 import { detectEngines } from './engines/index.ts';
 import { isSecretName, listDir, readText, safeJoin, sendFile } from './files.ts';
 import * as android from './android.ts';
-import { createPairing, phoneAccess, phoneDir, startPhone, stopPhone } from './phone.ts';
+import { createDesktopInvite, createPairing, phoneAccess, phoneDir, startPhone, stopPhone } from './phone.ts';
 import { removeDevice } from './devices.ts';
 import { rescheduled, runRoutine } from './routines.ts';
 import { allLive, answer, answerQuestion, cancelQueued, deleteThread, editItem, interruptAndSend, isRunning, pendingItems, resetAgent, resumeQueue, send, sendQueuedNow, stop } from './runtime.ts';
@@ -26,7 +26,7 @@ import { AGENT_KEYS, applyAgentPatch, createRoutine, createTeam, deleteAgent, de
 import QRCode from 'qrcode';
 import { ANDROID_PAGE } from '../../shared/links.ts';
 
-export const VERSION = '0.7.11';
+export const VERSION = '0.7.12';
 
 export { publicSettings };
 
@@ -509,6 +509,11 @@ on('POST', '/api/phone-access', async (req, res) => {
   save();
   bus.emit({ type: 'settings', settings: publicSettings() });
   json(res, phoneAccess());
+});
+on('POST', '/api/phone-access/desktop-invite', (_q, res) => {
+  const invite = createDesktopInvite();
+  if (!invite) throw new HttpError(409, 'Turn on Device access and connect this computer to the network.');
+  json(res, invite);
 });
 on('POST', '/api/phone-access/pair', async (_q, res) => {
   if (!phoneAccess().enabled) throw new HttpError(400, 'Turn on phone access first.');

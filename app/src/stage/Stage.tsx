@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Agent, Artifact } from '../../../shared/types.ts';
-import { openExternal, openPath, revealPath, isDesktop } from '../bridge.ts';
+import { openExternal, openPath, revealPath, isDesktop, isLinkedWorkspace, workspacePath } from '../bridge.ts';
 import { Markdown } from '../chat/Markdown.tsx';
 import { Face } from '../ui/Face.tsx';
 import { Icon } from '../ui/Icon.tsx';
@@ -22,8 +22,8 @@ export function Stage({ artifact, agent }: { artifact: Artifact; agent: Agent })
         <span className="stage-who"><b style={{ color: agent.color }}>{agent.name}</b> is showing you</span>
         <span className="chip">{artifact.title}<em>{kind}</em></span>
         <span className="grow" />
-        {artifact.path && isDesktop && <button className="icon-btn" title="Show in folder" onClick={() => revealPath(artifact.path!)}><Icon name="folder" size={15} /></button>}
-        {artifact.path && isDesktop && <button className="icon-btn" title="Open with the default app" onClick={() => openPath(artifact.path!)}><Icon name="external" size={15} /></button>}
+        {artifact.path && isDesktop && !isLinkedWorkspace && <button className="icon-btn" title="Show in folder" onClick={() => revealPath(artifact.path!)}><Icon name="folder" size={15} /></button>}
+        {artifact.path && isDesktop && !isLinkedWorkspace && <button className="icon-btn" title="Open with the default app" onClick={() => openPath(artifact.path!)}><Icon name="external" size={15} /></button>}
         {artifact.url && <button className="icon-btn" title="Open in the browser" onClick={() => openExternal(artifact.url!)}><Icon name="external" size={15} /></button>}
         <button className="btn sm" onClick={() => setUi({ stage: null })}>Back to the map <kbd>esc</kbd></button>
       </div>
@@ -37,7 +37,7 @@ function Viewer({ artifact }: { artifact: Artifact }) {
   if (artifact.kind === 'screen') return <ScreenView />;
   if (artifact.kind === 'url') return <iframe className="frame" src={artifact.url} sandbox="allow-scripts allow-forms allow-popups" title={artifact.title} />;
   const base = artifact.path!.split(/[\\/]/).pop()!;
-  const src = `/api/artifacts/${artifact.id}/raw/${encodeURIComponent(base)}`;
+  const src = workspacePath(`/api/artifacts/${artifact.id}/raw/${encodeURIComponent(base)}`);
   const mime = artifact.mime || '';
   if (mime.startsWith('text/html')) return <iframe className="frame white" src={src} sandbox="allow-scripts allow-forms allow-popups allow-modals" title={artifact.title} />;
   if (mime.startsWith('image/')) return <div className="img-view"><img src={src} alt={artifact.title} /></div>;

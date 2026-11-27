@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { catalogModel, selectedEffort } from '../../../shared/codex.ts';
 import type { Agent, ApprovalLevel, Effort, Item as ChatItem } from '../../../shared/types.ts';
-import { pickFiles, pickFolder } from '../bridge.ts';
+import { isLinkedWorkspace, pickFiles, pickFolder } from '../bridge.ts';
 import { useFacts } from '../agent/Revolver.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { api, sendMessage, setUi, useStore } from '../store.ts';
@@ -277,8 +277,8 @@ export function Composer({ agent, threadId, running, queued, paused }: {
           <div className="pop-host">
             <button className={`cb-btn round ${menu === 'plus' || menu === 'cmd' ? 'on' : ''}`} title="Add" aria-label="Add" onClick={() => toggle('plus')}><Icon name="plus" size={18} stroke={1.9} /></button>
             <Pop open={menu === 'plus'} onClose={close}>
-              <Item icon="attach" label="Add files or photos" kbd="Ctrl+U" onClick={() => void addFiles()} />
-              <Item icon="folder" label="Add folder" onClick={() => void addFolder()} />
+              {!isLinkedWorkspace && <><Item icon="attach" label="Add files or photos" kbd="Ctrl+U" onClick={() => void addFiles()} />
+                <Item icon="folder" label="Add folder" onClick={() => void addFolder()} /></>}
               <Item icon="code" label="Quick commands" sub onClick={() => setMenu('cmd')} />
               <Item icon="sliders" label="Conectores e apps" onClick={() => { close(); setUi({ panel: 'apps', stage: null }); }} />
               <Item icon="sparkle" label="Add skills" onClick={() => { close(); setUi({ panel: 'apps', stage: null }); }} />

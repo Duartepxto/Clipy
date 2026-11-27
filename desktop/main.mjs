@@ -2,7 +2,7 @@
 // Arranca o servidor local dentro da app e abre a janela do mapa.
 import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, session, shell, Tray } from 'electron';
 import { existsSync } from 'node:fs';
-import { linkedWorkspace } from './workspace.mjs';
+import { linkedWorkspace, workspaceInvite } from './workspace.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,6 +25,7 @@ let server = null;
 let tray = null;
 let workspace = null;
 let updater = null;
+let pendingInvite = null;
 let quitting = false;
 const showWindow = () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); };
 
@@ -46,7 +47,7 @@ async function startLocalServer() {
     if (!s || s.thumbnail.isEmpty()) throw new Error('The system didn’t allow capturing the screen.');
     return s.thumbnail.toJPEG(72);
   };
-  const opts = { appDir: existsSync(appDir) ? appDir : null, captureScreen };
+  const opts = { appDir: existsSync(appDir) ? appDir : null, captureScreen, workspace: () => workspace.transport() };
   try {
     return await startServer({ port: preferred, ...opts });
   } catch {
@@ -60,6 +61,7 @@ function pathToUrl(p) {
 }
 
 function createWindow(url) {
+  const origin = new URL(process.env.CLIPY_LOAD || url).origin;
   win = new BrowserWindow({
     width: Number(process.env.CLIPY_SIZE?.split('x')[0]) || 1360,
     height: Number(process.env.CLIPY_SIZE?.split('x')[1]) || 860,
@@ -80,7 +82,7 @@ function createWindow(url) {
       backgroundThrottling: !(process.env.CLIPY_RECORD || process.env.CLIPY_CAPTURE),
     },
   });
-  win.once('ready-to-show', () => { if (!workspace?.show()) win.show(); });
+  win.once('ready-to-show', () => win.show());
   // fechar a janela não pára os agentes nem as rotinas: o Clipy fica na bandeja (Windows/Linux)
   win.on('close', (e) => {
     if (quitting || isMac || process.env.CLIPY_CAPTURE || process.env.CLIPY_RECORD) return;
@@ -109,11 +111,11 @@ function createWindow(url) {
   }
   // links externos abrem no browser; a janela nunca navega para fora do Clipy
   win.webContents.setWindowOpenHandler(({ url: target }) => {
-    if (/^https?:\/\//.test(target) && !target.startsWith(url)) void shell.openExternal(target);
+    if (/^https?:\/\//.test(target) && URL.parse(target)?.origin !== origin) void shell.openExternal(target);
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, target) => {
-    if (!target.startsWith(url) && !(process.env.CLIPY_LOAD && target.startsWith(new URL(process.env.CLIPY_LOAD).origin))) { e.preventDefault(); if (/^https?:\/\//.test(target)) void shell.openExternal(target); }
+    if (URL.parse(target)?.origin !== origin) { e.preventDefault(); if (/^https?:\/\//.test(target)) void shell.openExternal(target); }
   });
   // CLIPY_RECORD=pasta grava cada fotograma pintado (para vídeos do site e do trailer);
   // CLIPY_SCRIPT=ficheiro.json corre passos [ms, código] na página durante a gravação
@@ -140,20 +142,43 @@ function createWindow(url) {
   void win.loadURL(process.env.CLIPY_LOAD || url + (process.env.CLIPY_OPEN || ''));
 }
 
-function openSavedWorkspace() {
-  const origin = workspace?.selected();
-  if (!origin) { showWindow(); return; }
-  void workspace.open(origin).then(() => win?.hide()).catch(async (error) => {
-    showWindow();
-    await dialog.showMessageBox(win, { type: 'info', title: 'Workspace is offline', message: error.message });
-  });
+function workspaceUrl(linked) {
+  const url = new URL(linked ? server.url : devUrl || server.url);
+  if (linked) { url.searchParams.set('workspace', 'linked'); url.hash = 'noopen'; }
+  return url.href;
 }
+async function showWorkspace(linked) {
+  if (win && !win.isDestroyed()) await win.loadURL(workspaceUrl(linked));
+  showWindow();
+}
+function showLocalWorkspace() {
+  workspace.local();
+  void showWorkspace(false);
+}
+function openSavedWorkspace() {
+  if (workspace.restore()) void showWorkspace(true);
+  else receiveInvite(workspace.description()?.origin || '');
+}
+function receiveInvite(value) {
+  pendingInvite = value || '';
+  if (win && !win.isDestroyed()) {
+    showWindow();
+    if (!win.webContents.isLoadingMainFrame()) win.webContents.send('clipy:workspaceInvite', pendingInvite);
+  }
+}
+const inviteIn = (args) => args.find((arg) => arg.startsWith('clipy://workspace') && workspaceInvite(arg));
+if (app.isPackaged) app.setAsDefaultProtocolClient('clipy');
+pendingInvite = inviteIn(process.argv) || null;
+app.on('open-url', (event, value) => {
+  event.preventDefault();
+  if (value.startsWith('clipy://workspace') && workspaceInvite(value)) receiveInvite(value);
+});
 
 function menu() {
   const template = [
     ...(isMac ? [{ role: 'appMenu' }] : []),
     { label: 'Workspace', submenu: [
-      { label: 'Local workspace', click: showWindow },
+      { label: 'Local workspace', click: showLocalWorkspace },
       { label: 'Open linked workspace', click: openSavedWorkspace },
     ] },
     { role: 'editMenu' },
@@ -178,16 +203,19 @@ ipcMain.handle('clipy:openExternal', (_e, u) => { if (typeof u === 'string' && /
 
 ipcMain.handle('clipy:launchAtLogin', (_e, on) => { app.setLoginItemSettings({ openAtLogin: !!on }); });
 
-function showLastWorkspace() { if (!workspace?.show()) showWindow(); }
-app.on('second-instance', showLastWorkspace);
+app.on('second-instance', (_event, args) => {
+  const invite = inviteIn(args);
+  if (invite) receiveInvite(invite);
+  else showWindow();
+});
 
 function fromLocalWindow(event) {
-  return win && !win.isDestroyed() && event.sender === win.webContents && event.senderFrame === win.webContents.mainFrame;
+  if (!server || !win || win.isDestroyed() || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame) return false;
+  const origin = URL.parse(event.senderFrame.url)?.origin;
+  return origin === new URL(server.url).origin || (devUrl && origin === new URL(devUrl).origin);
 }
 function updateClient(event) {
   if (!updater || !fromLocalWindow(event)) throw new Error('Open Clipy settings to manage updates.');
-  const localOrigin = new URL(devUrl || server.url).origin;
-  if (new URL(event.senderFrame.url).origin !== localOrigin) throw new Error('Open Clipy settings to manage updates.');
   return updater;
 }
 
@@ -200,16 +228,30 @@ ipcMain.handle('clipy:installUpdate', async (event) => {
   app.quit();
 });
 
-ipcMain.handle('clipy:linkedWorkspace', (event) => fromLocalWindow(event) ? workspace.selected() : null);
-ipcMain.handle('clipy:openWorkspace', async (event, address) => {
+ipcMain.handle('clipy:linkedWorkspace', (event) => fromLocalWindow(event) ? workspace.description() : null);
+ipcMain.handle('clipy:workspaceInvite', (event) => fromLocalWindow(event) ? pendingInvite : null);
+ipcMain.handle('clipy:clearWorkspaceInvite', (event) => { if (fromLocalWindow(event)) pendingInvite = null; });
+ipcMain.handle('clipy:openWorkspace', async (event, address, code) => {
   if (!fromLocalWindow(event)) throw new Error('Open linked workspaces from Clipy settings.');
-  await workspace.open(address);
-  win.hide();
+  await workspace.pair(address, code, win);
+  pendingInvite = null;
+  setImmediate(() => void showWorkspace(true));
 });
-ipcMain.handle('clipy:forgetWorkspace', (event) => fromLocalWindow(event) ? workspace.forget() : null);
+ipcMain.handle('clipy:reconnectWorkspace', async (event) => {
+  if (!fromLocalWindow(event)) throw new Error('Open linked workspaces from Clipy settings.');
+  if (!await workspace.reconnect(win)) throw new Error('Pair this computer with a desktop invite first.');
+  setImmediate(() => void showWorkspace(true));
+});
+ipcMain.handle('clipy:localWorkspace', (event) => { if (fromLocalWindow(event)) showLocalWorkspace(); });
+ipcMain.handle('clipy:forgetWorkspace', (event) => {
+  if (!fromLocalWindow(event)) return;
+  const wasLinked = !!workspace.transport();
+  workspace.forget();
+  if (wasLinked) setImmediate(showLocalWorkspace);
+});
 
 app.whenReady().then(async () => {
-  workspace = linkedWorkspace(join(app.getPath('userData'), 'workspace-address'), () => { if (!quitting) showWindow(); });
+  workspace = linkedWorkspace(join(app.getPath('userData'), 'workspace-session'), join(app.getPath('userData'), 'workspace-address'));
   menu();
   // "mostrar o ecrã": o pedido de captura usa o seletor do sistema
   session.defaultSession.setDisplayMediaRequestHandler((_req, cb) => {
@@ -222,16 +264,16 @@ app.whenReady().then(async () => {
     // tray.png e tray@2x.png: o Electron escolhe o tamanho certo para o ecrã
     tray = new Tray(nativeImage.createFromPath(join(here, 'assets', 'tray.png')));
     tray.setToolTip('Clipy');
-    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Clipy', click: showLastWorkspace }, { type: 'separator' }, { label: 'Quit', click: () => { quitting = true; app.quit(); } }]));
-    tray.on('click', showLastWorkspace);
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Clipy', click: showWindow }, { type: 'separator' }, { label: 'Quit', click: () => { quitting = true; app.quit(); } }]));
+    tray.on('click', showWindow);
   }
-  createWindow(devUrl || server.url);
-  if (workspace.selected() && !process.env.CLIPY_CAPTURE && !process.env.CLIPY_RECORD) openSavedWorkspace();
+  const restore = !process.env.CLIPY_CAPTURE && !process.env.CLIPY_RECORD && workspace.restore();
+  createWindow(workspaceUrl(restore));
   // atalho global para trazer o Clipy para a frente
   globalShortcut.register('CommandOrControl+Shift+Space', () => { if (win) { win.show(); win.focus(); } });
 });
 
 app.on('before-quit', () => { quitting = true; });
 app.on('window-all-closed', () => { if (!isMac && quitting) app.quit(); });
-app.on('activate', () => { if (!BrowserWindow.getAllWindows().length && server) createWindow(devUrl || server.url); });
+app.on('activate', () => { if (!BrowserWindow.getAllWindows().length && server) createWindow(workspaceUrl(workspace.restore())); });
 app.on('will-quit', () => { globalShortcut.unregisterAll(); server?.close(); });

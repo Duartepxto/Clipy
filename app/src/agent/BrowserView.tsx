@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { isDesktop, openPath, pickFiles } from '../bridge.ts';
+import { isDesktop, isLinkedWorkspace, openPath, pickFiles, workspacePath } from '../bridge.ts';
 import { Icon } from '../ui/Icon.tsx';
 import './browser.css';
 
@@ -45,7 +45,7 @@ export function BrowserView({ agentId, agentName }: { agentId: string; agentName
   }
 
   useEffect(() => {
-    const url = new URL('/ws/browser/' + encodeURIComponent(agentId), window.location.href);
+    const url = new URL(workspacePath('/ws/browser/' + encodeURIComponent(agentId)), window.location.href);
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
     const connection = new WebSocket(url);
     socket.current = connection;
@@ -178,7 +178,7 @@ export function BrowserView({ agentId, agentName }: { agentId: string; agentName
             autoCapitalize="none" spellCheck={false} autoComplete="off"
             onFocus={(event) => event.currentTarget.select()} onBlur={() => setAddress(currentUrl)} onChange={(event) => setAddress(event.target.value)} />
         </label>
-        {isDesktop && <>
+        {isDesktop && !isLinkedWorkspace && <>
           <button type="button" className="agent-browser-icon" title="Upload files to this page" aria-label="Upload files to this page" disabled={!interactive}
             onClick={() => void pickFiles().then((files) => { if (files.length) send('upload', { files }); }).catch(() => setNotice('Could not open the file picker.'))}><Icon name="attach" size={16} /></button>
           <button type="button" className="agent-browser-icon" title="Open downloads folder" aria-label="Open downloads folder" disabled={!interactive}

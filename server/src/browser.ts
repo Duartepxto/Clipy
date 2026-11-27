@@ -163,7 +163,7 @@ function browserTabs(raw: unknown) {
   });
 }
 
-export function attachBrowser(agentId: string, viewer: WebSocket) {
+export function attachBrowser(agentId: string, viewer: WebSocket, localFiles = true) {
   const agent = findAgent(agentId);
   const browser = agent?.web !== false && agent ? agentBrowser(agentId) : null;
   const send = (message: object) => {
@@ -252,6 +252,7 @@ export function attachBrowser(agentId: string, viewer: WebSocket) {
       case 'select-tab': if (tabId) args = ['tab', tabId]; break;
       case 'close-tab': if (tabId) args = ['tab', 'close', tabId]; break;
       case 'downloads': {
+        if (!localFiles) return;
         send({ type: 'downloads', path: browserDownloads(agentId) });
         return;
       }
@@ -261,6 +262,7 @@ export function attachBrowser(agentId: string, viewer: WebSocket) {
         break;
       }
       case 'upload': {
+        if (!localFiles) return;
         if (Array.isArray(input.files) && input.files.length > 0 && input.files.length <= 12 &&
           input.files.every((path: unknown) => typeof path === 'string' && path.length <= 1024 && isAbsolute(path))) {
           args = ['upload', 'input[type=file]:not([disabled])', ...input.files];

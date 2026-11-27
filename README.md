@@ -108,7 +108,7 @@ and, if you allow it, **your computer’s screen live**, to follow what they’r
 
 ### The same Clipy on another computer
 
-On the computer running your agents, open **Settings → Linked devices**, enable access and choose **Pair → Windows / browser**. On your second PC, choose **Connect to another computer** in Clipy, enter the address and then the one-time code. Both devices see the same live conversations while the host stays on. On different networks, connect through your private Cloudflare One or Tailscale route. [Remote access setup](docs/PHONE-REMOTE.md#segundo-computador-windows)
+Update Clipy Desktop on both PCs. On the computer running your agents, open **Settings → Linked devices → Create desktop invite**. On your second PC, open the invitation link in Clipy and enter the one-time code shown on the first PC. Both computers use the same workspace, with live messages, the same history and shared workspace settings. Clipy remembers the connection on the second PC. Keep Clipy running on the host and use your private Cloudflare One or Tailscale route when the computers are on different networks. [Remote access setup](docs/PHONE-REMOTE.md#segundo-computador-windows)
 
 <p align="center"><a href="docs/media/showcase-phone.mp4">▶ Video: the phone app working, in one take</a></p>
 

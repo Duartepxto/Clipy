@@ -41,10 +41,10 @@ O endereço HTTP/WS usa a rede privada encriptada pelo Cloudflare One e Tunnel. 
 
 ## Segundo computador Windows
 
-1. No segundo computador, instale o [Cloudflare One Client para Windows](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/download/#windows), escolha **Zero Trust** e entre na equipa que gere o túnel.
-2. Confirme que o cliente mostra **Connected**. O perfil Windows deve incluir exclusivamente o IPv4 privado do PC principal, como rota `/32`.
-3. No PC principal, com a Clipy e o conector ligados, abra **Settings → Linked devices → Pair → Windows / browser**. No segundo PC, abra **Connect to another computer** no primeiro arranque da Clipy ou em **Settings → Linked devices**. Cole o endereço e introduza o código de uso único no espaço de trabalho que abrir. A Clipy guarda o endereço e reabre a ligação no arranque seguinte.
-4. Mantenha a Clipy aberta no computador principal. Abra uma conversa existente e confirme que vê os mesmos agentes. Repita o teste numa rede diferente, confirme que a página abre com Cloudflare One ligado e que a porta administrativa 8877 continua inacessível.
+1. Atualize a Clipy Desktop nos dois computadores. Para usar a rota privada fora de casa, instale o [Cloudflare One Client para Windows](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/download/#windows) no segundo computador e inscreva-o na sua equipa Zero Trust.
+2. Confirme que o cliente mostra **Connected** e que o perfil encaminha o IPv4 do anfitrião como rota `/32`. Em casa, também pode usar o endereço da rede local.
+3. No computador principal, abra **Settings → Linked devices → Create desktop invite**. Escolha a ligação que o segundo PC consegue alcançar e envie-lhe o link. Abra o link no segundo PC, clique em **Open Clipy Desktop** e introduza o código mostrado no primeiro PC. Também pode colar o link em **Connect to another computer** na Clipy Desktop.
+4. Abra uma conversa existente nos dois PCs. Envie uma mensagem de cada lado e veja-a chegar à mesma conversa. Feche e abra a Clipy no segundo PC para verificar a sessão guardada. Mantenha a Clipy a correr no computador principal. Fora de casa, confirme que a ligação funciona com o Cloudflare One ligado e que a porta administrativa 8877 continua inacessível.
 
 ## Teste em dados móveis
 

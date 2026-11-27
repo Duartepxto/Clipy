@@ -227,6 +227,7 @@ export interface EngineInfo {
 
 /** Um telemóvel emparelhado (a chave nunca sai do servidor). */
 export interface PairedDevice {
+  kind?: 'desktop';
   id: string;
   name: string;
   createdAt: number;

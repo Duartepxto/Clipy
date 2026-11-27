@@ -6,6 +6,6 @@ export default defineConfig({
   server: { host: '127.0.0.1', port: 5280, strictPort: true, fs: { allow: ['..'] } },
   build: {
     outDir: 'dist', emptyOutDir: true,
-    rollupOptions: { input: { main: resolve(import.meta.dirname, 'index.html'), android: resolve(import.meta.dirname, 'android/index.html') } },
+    rollupOptions: { input: { main: resolve(import.meta.dirname, 'index.html'), android: resolve(import.meta.dirname, 'android/index.html'), connect: resolve(import.meta.dirname, 'connect/index.html') } },
   },
 });

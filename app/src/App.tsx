@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { FilesPanel } from './agent/Panels.tsx';
 import { EditorPanel, PhonePanel, TermPanel } from './agent/Tools.tsx';
 import { ActivityTabsPanel, AppsTabsPanel, ApprovalsPanel, BrowserPanel, ComputerPanel, EnginePanel, MemoryPanel, ProfileTabsPanel, RoutinesPanel } from './agent/SystemPanels.tsx';
-import { isDesktop, isMac } from './bridge.ts';
+import { desktop, isDesktop, isLinkedWorkspace, isMac } from './bridge.ts';
 import { ChatColumn } from './chat/Chat.tsx';
 import { ChannelColumn, NewChannel } from './chat/Channel.tsx';
 import { MapView } from './map/MapView.tsx';
 import { NewAgent } from './overlays/NewAgent.tsx';
 import { Onboarding } from './overlays/Onboarding.tsx';
 import { Inbox, Palette } from './overlays/Overlays.tsx';
+import { WorkspaceConnection } from './overlays/WorkspaceLink.tsx';
 import { SettingsColumn } from './overlays/SettingsPage.tsx';
 import { Tour, tourDone } from './overlays/Tour.tsx';
 import { endCall } from './call.ts';
@@ -111,6 +112,7 @@ export function App() {
     return () => window.removeEventListener('keydown', k);
   }, []);
 
+  if (isLinkedWorkspace && !loaded) return <WorkspaceConnection initial />;
   if (!loaded || (onboarded && !opened)) {
     return <div className="splash"><div className="splash-drag" /><Opening
       ready={loaded} name={profileName} still={settings.reduceMotion} onDone={() => setOpened(true)}
@@ -148,14 +150,14 @@ export function App() {
       <main className="main">
         <MapView rightInset={narrow ? 0 : colW} />
         {stage && <div className={`stage-slot ${livePanel ? 'live' : ''}${browserStage ? ' browser-stage' : ''}`} style={{ right: narrow ? 0 : colW, ['--c' as string]: focus?.color }}>{stage}</div>}
-        {!focus && !ui.newAgent && !ui.newChannel && !ui.settings && <><PhoneNudge /><MapComposer /></>}
+        {!focus && !ui.newAgent && !ui.newChannel && !ui.settings && <>{!isLinkedWorkspace && <PhoneNudge />}<MapComposer /></>}
         {column && (
           <div className="column-slot" data-tour="column" style={{ width: colW, visibility: narrow && browserStage ? 'hidden' : undefined }}>
             {!narrow && <ColResize />}
             {column}
           </div>
         )}
-        {!connected && <div className="offline">Lost connection to Clipy — retrying…</div>}
+        {!connected && (isLinkedWorkspace ? <WorkspaceConnection /> : <div className="offline">Lost connection to Clipy — retrying…</div>)}
       </main>
       <LookBanner />
       {ui.palette && <Palette />}
@@ -178,6 +180,7 @@ function TitleBar({ title, pending = 0 }: { title: string; pending?: number }) {
       <div className="tb-crumb">clipy<span>—</span><b>{title}</b></div>
       {onboarded && (
         <div className="tb-right">
+          {isLinkedWorkspace && <button title="Return to this computer" onClick={() => void desktop?.localWorkspace()}><Icon name="screen" size={14} /><span className="lbl">Linked workspace</span></button>}
           <ActiveWork />
           <button title="New agent" onClick={() => setUi({ newAgent: { teamId: null }, settings: false, newChannel: false })}><Icon name="plus" size={13} stroke={2} /><span className="lbl">New</span></button>
           <button data-tour="search" title="Search" onClick={() => setUi({ palette: true })}><Icon name="search" size={13} stroke={2} /><span className="lbl">Search</span><kbd>{isMac ? '⌘K' : 'Ctrl K'}</kbd></button>

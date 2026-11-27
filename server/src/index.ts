@@ -18,11 +18,12 @@ import { ensureAllMemory, sweepAllExpired } from './memory.ts';
 import { recoverAfterRestart } from './requests.ts';
 import { db, HOME, save } from './store.ts';
 
+import { workspaceRelay, type WorkspaceTransport } from './workspace-relay.ts';
 import { setCapturer, type Capturer } from './screen.ts';
 
 export { createUpdater } from './updates.ts';
 
-export interface StartOptions { port?: number; appDir?: string | null; host?: string; phoneDir?: string | null; captureScreen?: Capturer }
+export interface StartOptions { port?: number; appDir?: string | null; host?: string; phoneDir?: string | null; captureScreen?: Capturer; workspace?: () => WorkspaceTransport | null }
 
 const ALLOWED_ORIGIN = /^(https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?|file:\/\/|null)$/;
 
@@ -41,6 +42,7 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
   const stallTimer = setInterval(() => checkStalls(), 60_000);
   stallTimer.unref();
 
+  const linked = workspaceRelay(o.workspace ?? (() => null));
   const localHost = (authority: string | undefined) => /^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(authority || '');
   const server = createServer(async (req, res) => {
     if (!localHost(req.headers.host)) { res.writeHead(403).end(); return; }
@@ -49,6 +51,7 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
     const origin = req.headers.origin;
     if (origin && !ALLOWED_ORIGIN.test(origin)) { res.writeHead(403).end(); return; }
     try {
+      if (url.pathname.startsWith('/linked/')) return void (await linked.request(req, res, url));
       if (url.pathname === '/mcp' || url.pathname === '/mcp/browser') return void (await handleMcp(req, res, url.pathname.endsWith('/browser')));
       if (url.pathname.startsWith('/api/')) {
         if (await handleApi(req, res, url)) return;
@@ -71,6 +74,11 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
   const browserWss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   server.on('upgrade', (req, socket, head) => {
     const origin = req.headers.origin;
+    if (req.url?.startsWith('/linked/')) {
+      if (!localHost(req.headers.host)) { socket.destroy(); return; }
+      void linked.upgrade(req, socket, head, req.url);
+      return;
+    }
     const browser = /^\/ws\/browser\/([\w-]+)$/.exec(req.url || '');
     if (browser) {
       const allowed = localHost(req.headers.host) && (origin === `http://${req.headers.host}` || origin === 'http://127.0.0.1:5277');
@@ -113,7 +121,7 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
   const sweep = setInterval(sweepArchive, 3_600_000);
   return {
     url, server,
-    close: () => { clearInterval(sweep); stopRoutines(); void stopPhone(); shutdown(); closeBrowserTools(); save(true); for (const client of browserWss.clients) client.terminate(); browserWss.close(); wss.close(); server.close(); },
+    close: () => { clearInterval(sweep); stopRoutines(); void stopPhone(); shutdown(); closeBrowserTools(); save(true); for (const client of browserWss.clients) client.terminate(); browserWss.close(); wss.close(); linked.close(); server.close(); },
   };
 }
 
