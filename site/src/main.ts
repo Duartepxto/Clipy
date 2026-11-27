@@ -1,3 +1,4 @@
+import { latestClipyRelease } from '../../shared/releases';
 // Clipy — the intro site. Everything that moves here is the app's own engine:
 // the bronze clip (android/…/intro.js), the particle agents (brand/mascot), the
 // map layout, skies, cards and panels (ported from app/src). The starter team is
@@ -877,3 +878,24 @@ addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimati
 const loop = (t: number) => { if (mapOn || flows.length) drawFlows(t); requestAnimationFrame(loop); };
 requestAnimationFrame(loop);
 onNav(); onPhone();
+
+
+// Check on request so visitors can refresh the download links on a page already open.
+const checkRelease = document.querySelector<HTMLButtonElement>('#check-release');
+const latestVersion = document.querySelector<HTMLParagraphElement>('#latest-version');
+if (checkRelease && latestVersion) checkRelease.addEventListener('click', async () => {
+  checkRelease.disabled = true;
+  latestVersion.textContent = 'Checking GitHub for updates…';
+  try {
+    const release = await latestClipyRelease();
+    latestVersion.textContent = 'Latest desktop version ' + release.version;
+    for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-dl="win"]')) {
+      link.href = release.windows?.url ?? release.page;
+    }
+    for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-dl="mac"]')) link.href = release.page;
+  } catch {
+    latestVersion.textContent = 'Could not check GitHub. Try again or open release history.';
+  } finally {
+    checkRelease.disabled = false;
+  }
+});

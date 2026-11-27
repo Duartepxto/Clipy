@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.11
+
+- Windows downloads use the version in the installer filename.
+- Check for updates under **Settings → About → Versions**. On Windows, download the verified installer and choose when to open it.
+- The website’s **Versions** section refreshes the download links on request.
+
 ## 0.7.10
 
 - Windows Setup includes Browser tools by default. Choose Codex, Claude Code or OpenCode on the tools page if you want Setup to install them.

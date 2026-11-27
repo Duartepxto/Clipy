@@ -17,6 +17,8 @@ try { sh('gh', ['repo', 'view', REPO, '--json', 'name']); } catch {
   sh('gh', ['repo', 'create', REPO, '--public', '--description', 'Clipy: site e transferências (o código está noutro repositório)', '--homepage', 'https://duartepxto.github.io/clipy-site/']);
 }
 
+if (process.argv.includes('--release')) sh(process.execPath, [join(root, 'scripts', 'publish-release.mjs')]);
+
 // 2. o site
 sh('pnpm', ['--filter', 'site', 'build']);
 const dist = join(root, 'site', 'dist');
@@ -40,20 +42,4 @@ rmSync(tmp, { recursive: true, force: true });
 
 try { sh('gh', ['api', '-X', 'POST', `repos/${REPO}/pages`, '-f', 'source[branch]=main', '-f', 'source[path]=/']); } catch { /* já ativo */ }
 
-// 4. os instaladores, com nomes fixos para os botões do site
-if (process.argv.includes('--release')) {
-  const tag = `v${version}`;
-  const dir = mkdtempSync(join(tmpdir(), 'clipy-rel-'));
-  sh('gh', ['release', 'download', tag, '-R', 'Duartepxto/Clipy', '-D', dir, '-p', '*.exe', '-p', '*.dmg', '-p', 'Clipy-Android.apk']);
-  const named = [
-    [`Clipy-Setup-${version}.exe`, 'Clipy-Setup.exe'],
-    [`Clipy-${version}-arm64.dmg`, 'Clipy-mac-AppleSilicon.dmg'],
-    [`Clipy-${version}-x64.dmg`, 'Clipy-mac-Intel.dmg'],
-    ['Clipy-Android.apk', 'Clipy-Android.apk'],
-  ].filter(([a]) => existsSync(join(dir, a))).map(([a, b]) => `${join(dir, a)}#${b}`);
-  const files = named.map((n) => { const [p, b] = n.split('#'); const to = join(dir, b); if (p !== to) copyFileSync(p, to); return to; });
-  try { sh('gh', ['release', 'delete', tag, '-R', REPO, '-y']); } catch { /* nova */ }
-  sh('gh', ['release', 'create', tag, '-R', REPO, '--title', `Clipy ${version}`, '--notes', `Clipy ${version}. Windows: Clipy-Setup.exe · Mac: Apple Silicon or Intel · Android: Clipy-Android.apk\n\nWhat’s new: https://duartepxto.github.io/clipy-site/`, ...files]);
-  rmSync(dir, { recursive: true, force: true });
-}
 console.log('Site → https://duartepxto.github.io/clipy-site/');

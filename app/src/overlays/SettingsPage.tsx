@@ -8,6 +8,7 @@ import { Icon, type IconName } from '../ui/Icon.tsx';
 import { Empty, Field, Item, Panel, Pills, Row, Rows, Sec, Switch, Tiles, Toggle } from '../ui/kit.tsx';
 import { AppsList, DAYS, nextRunAt } from '../agent/SystemPanels.tsx';
 import { api, closeFocus, openAgent, useStore } from '../store.ts';
+import { Updates } from './Updates.tsx';
 import { WorkspaceLink } from './WorkspaceLink.tsx';
 import { startTour } from './Tour.tsx';
 
@@ -481,6 +482,7 @@ function Sobre() {
       <Rows>
         <Row label="Clipy tour" hint="Shows you around the app again."><button className="btn sm" onClick={startTour}>Take the tour</button></Row>
       </Rows>
+      <Updates version={host.version} />
       <Sec label="Shortcuts">
         <div className="kp-keys-list">
           {[[`${mod} K`, 'Search anything'], [`${mod} N`, 'New agent'], ['Esc', 'Back'], ['← ↑ → ↓', 'Move the map'], ['+ −', 'Zoom in and out'], ['0', 'Fit everything'], [`${mod} ⇧ Space`, 'Bring Clipy to the front']].map(([k, d]) => (

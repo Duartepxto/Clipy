@@ -20,6 +20,8 @@ import { db, HOME, save } from './store.ts';
 
 import { setCapturer, type Capturer } from './screen.ts';
 
+export { createUpdater } from './updates.ts';
+
 export interface StartOptions { port?: number; appDir?: string | null; host?: string; phoneDir?: string | null; captureScreen?: Capturer }
 
 const ALLOWED_ORIGIN = /^(https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?|file:\/\/|null)$/;

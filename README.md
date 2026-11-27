@@ -147,7 +147,7 @@ request, which files the agent changed, with before and after.
 
 | | |
 |---|---|
-| **Windows** | [`Clipy-Setup.exe`](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-Setup.exe) (or `Clipy-Setup-x.y.z.exe` in the [release](../../releases/latest)) |
+| **Windows** | [Windows installer](https://clipy-86f.pages.dev/#download) (`Clipy-Setup-x.y.z.exe`) |
 | **Mac** | [Apple Silicon](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-mac-AppleSilicon.dmg) or [Intel](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-mac-Intel.dmg) |
 | **Android** | [App page](https://clipy-86f.pages.dev/android/) with the APK, or via the QR in Settings → Phone |
 | **iPhone** | Via the “Browser / iPhone” QR: opens in Safari, add it to your Home Screen |
@@ -165,6 +165,8 @@ For Codex, sign in with ChatGPT when `codex login` opens your browser. In Clipy,
 
 > The installers aren’t signed yet: on Windows, click *More info → Run anyway*; on Mac,
 > right-click → *Open*.
+
+Check for updates from **Settings → About → Versions**. On Windows you can download and open the installer from that panel.
 
 On Windows, keep **Browser tools** selected in Clipy Setup. It includes agent-browser and uses Chrome, Edge or Chromium. You can also select which agent engines to install. Sign in to each engine after Setup.
 

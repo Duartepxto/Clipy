@@ -1,6 +1,11 @@
+import type { ClipyRelease } from '../../shared/releases.ts';
+
 // Ponte para o Electron (preload). No browser cai para alternativas simples.
 interface DesktopBridge {
   platform: string;
+  checkUpdate(): Promise<{ release: ClipyRelease; available: boolean; canInstall: boolean; ready: boolean }>;
+  downloadUpdate(): Promise<void>;
+  installUpdate(): Promise<void>;
   linkedWorkspace(): Promise<string | null>;
   openWorkspace(address: string): Promise<void>;
   forgetWorkspace(): Promise<void>;

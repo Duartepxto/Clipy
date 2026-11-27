@@ -162,3 +162,7 @@ body.og .nav, body.og .pill, body.og .cta, body.og .fine, body.og .scroll-cue { 
 body.og .hero { min-height: 630px; height: 630px; padding: 0 70px; }
 body.og .hero h1 { font-size: 76px; }
 body.og .hero .lede { font-size: 21px; max-width: 540px; }
+
+.dl-versions { margin: 24px auto 0; padding-top: 16px; border-top: 1px solid var(--line); }
+.dl-versions > p { margin-bottom: 10px; color: var(--text-2); font-size: 13px; }
+.dl-versions button:disabled { opacity: .6; cursor: wait; }

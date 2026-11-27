@@ -3,6 +3,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('clipy', {
   platform: process.platform,
+  checkUpdate: () => ipcRenderer.invoke('clipy:checkUpdate'),
+  downloadUpdate: () => ipcRenderer.invoke('clipy:downloadUpdate'),
+  installUpdate: () => ipcRenderer.invoke('clipy:installUpdate'),
   linkedWorkspace: () => ipcRenderer.invoke('clipy:linkedWorkspace'),
   openWorkspace: (address) => ipcRenderer.invoke('clipy:openWorkspace', address),
   forgetWorkspace: () => ipcRenderer.invoke('clipy:forgetWorkspace'),

@@ -24,13 +24,15 @@ let win = null;
 let server = null;
 let tray = null;
 let workspace = null;
+let updater = null;
 let quitting = false;
 const showWindow = () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); };
 
 async function startLocalServer() {
   const browserHelper = join(process.resourcesPath, 'optional', 'agent-browser.exe');
   if (process.platform === 'win32' && existsSync(browserHelper)) process.env.CLIPY_BROWSER_EXECUTABLE = browserHelper;
-  const { startServer } = await import(pathToUrl(join(here, 'dist', 'server.mjs')));
+  const { startServer, createUpdater } = await import(pathToUrl(join(here, 'dist', 'server.mjs')));
+  updater = createUpdater(app.getVersion());
   const appDir = join(here, 'dist', 'app');
   const preferred = Number(process.env.CLIPY_PORT) || 8877;
   if (process.platform === 'win32') {
@@ -182,6 +184,22 @@ app.on('second-instance', showLastWorkspace);
 function fromLocalWindow(event) {
   return win && !win.isDestroyed() && event.sender === win.webContents && event.senderFrame === win.webContents.mainFrame;
 }
+function updateClient(event) {
+  if (!updater || !fromLocalWindow(event)) throw new Error('Open Clipy settings to manage updates.');
+  const localOrigin = new URL(devUrl || server.url).origin;
+  if (new URL(event.senderFrame.url).origin !== localOrigin) throw new Error('Open Clipy settings to manage updates.');
+  return updater;
+}
+
+ipcMain.handle('clipy:checkUpdate', (event) => updateClient(event).check());
+ipcMain.handle('clipy:downloadUpdate', (event) => updateClient(event).download());
+ipcMain.handle('clipy:installUpdate', async (event) => {
+  const path = await updateClient(event).installer();
+  const error = await shell.openPath(path);
+  if (error) throw new Error('Windows could not open the Clipy installer.');
+  app.quit();
+});
+
 ipcMain.handle('clipy:linkedWorkspace', (event) => fromLocalWindow(event) ? workspace.selected() : null);
 ipcMain.handle('clipy:openWorkspace', async (event, address) => {
   if (!fromLocalWindow(event)) throw new Error('Open linked workspaces from Clipy settings.');
