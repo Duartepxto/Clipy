@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.14
+
+- Sync a workspace between PCs using OneDrive or another synced folder. Each PC can run its agents from a local copy of the conversations, settings and selected project files.
+- Clipy encrypts saved versions and keeps divergent copies when both computers make changes before syncing.
+
 ## 0.7.13
 
 - One button in chat shows the current model and reasoning effort. Open it to choose a model or change the effort.

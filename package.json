@@ -1,7 +1,7 @@
 {
   "name": "clipy",
   "private": true,
-  "version": "0.7.13",
+  "version": "0.7.14",
   "description": "Agents that stick with you — a tua equipa de agentes de IA num mapa à tua volta.",
   "license": "Apache-2.0",
   "author": "Duarte Peixoto",
@@ -20,7 +20,7 @@
     "build:site": "pnpm --filter @clipy/site build",
     "dev:desktop": "pnpm --filter @clipy/desktop dev",
     "typecheck": "tsc -p server && tsc -p app && tsc -p phone && tsc -p site",
-    "test": "node --test \"server/test/*.test.ts\"",
+    "test": "node --test \"server/test/*.test.ts\" \"server/test/*.test.mjs\"",
     "build": "pnpm --filter @clipy/app build && pnpm --filter @clipy/phone build && node scripts/bundle-server.mjs",
     "android": "node scripts/android.mjs",
     "package:win": "pnpm build && pnpm --filter @clipy/desktop package:win",

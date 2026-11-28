@@ -12,16 +12,25 @@ import { attachBrowser, closeBrowserTools } from './browser.ts';
 import { handleMcp } from './mcp.ts';
 import { setPhoneDir, startPhone, stopPhone } from './phone.ts';
 import { startRoutines, stopRoutines } from './routines.ts';
-import { checkStalls, setMcpBase, shutdown, sweepArchive } from './runtime.ts';
+import { checkStalls, setMcpBase, shutdown, sweepArchive, workspaceIdle } from './runtime.ts';
 import { ensureCentral } from './seed.ts';
 import { ensureAllMemory, sweepAllExpired } from './memory.ts';
 import { recoverAfterRestart } from './requests.ts';
-import { db, HOME, save } from './store.ts';
+import { db, HOME, save, workspaceStamp } from './store.ts';
 
 import { workspaceRelay, type WorkspaceTransport } from './workspace-relay.ts';
 import { setCapturer, type Capturer } from './screen.ts';
 
 export { createUpdater } from './updates.ts';
+
+export function workspaceSnapshotStamp() {
+  if (!workspaceIdle()) return null;
+  save(true);
+  return workspaceStamp();
+}
+export function onWorkspaceTurnEnded(listener: () => void) {
+  return bus.on((event) => { if (event.type === 'item' && event.item.kind === 'turn') listener(); });
+}
 
 export interface StartOptions { port?: number; appDir?: string | null; host?: string; phoneDir?: string | null; captureScreen?: Capturer; workspace?: () => WorkspaceTransport | null }
 

@@ -1,7 +1,7 @@
 {
   "name": "@clipy/desktop",
   "private": true,
-  "version": "0.7.13",
+  "version": "0.7.14",
   "description": "Clipy — agents that stick with you.",
   "author": "Duarte Peixoto",
   "license": "Apache-2.0",
@@ -29,6 +29,8 @@
       "main.mjs",
       "preload.cjs",
       "workspace.mjs",
+      "sync-workspace.mjs",
+      "sync-vault.mjs",
       "assets/**/*",
       "dist/**/*",
       "package.json"

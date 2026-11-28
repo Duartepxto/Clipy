@@ -10,6 +10,7 @@ import { AppsList, DAYS, nextRunAt } from '../agent/SystemPanels.tsx';
 import { api, closeFocus, openAgent, useStore } from '../store.ts';
 import { Updates } from './Updates.tsx';
 import { InviteDesktop, WorkspaceLink } from './WorkspaceLink.tsx';
+import { WorkspaceSync } from './WorkspaceSync.tsx';
 import { startTour } from './Tour.tsx';
 
 const patch = (p: Partial<Settings>) => api('PATCH', '/api/settings', p);
@@ -219,12 +220,14 @@ function Telemovel() {
   const qr = pair && link ? ((via === 'app' && link.app) || link.svg) : '';
   if (isLinkedWorkspace) return <P icon="screen" kicker="" title="Linked workspace"
     desc="This desktop window uses the agents and conversations on your other computer.">
+    {isDesktop && <Sec label="Synced workspace"><WorkspaceSync /></Sec>}
     <WorkspaceLink />
     <div><button className="btn sm" onClick={() => void desktop?.localWorkspace()}>Open local workspace</button></div>
   </P>;
   return (
     <P icon="phone" kicker="" title="Linked devices"
       desc="Talk to your agents and approve requests from your home network or a private tunnel.">
+      {isDesktop && <Sec label="Synced workspace"><WorkspaceSync /></Sec>}
       <Sec label="Invite another PC"><InviteDesktop access={acc} loading={!acc} enabled={() => toggle(true)} /></Sec>
       {isDesktop && <Sec label="Connect to another computer"><WorkspaceLink /></Sec>}
       <Sec label="1 · Install the Android app">

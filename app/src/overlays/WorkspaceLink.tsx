@@ -3,6 +3,7 @@ import { desktop, isLinkedWorkspace } from '../bridge.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { api } from '../store.ts';
 import type { PhoneAccess } from '../../../shared/types.ts';
+import { WorkspaceSync } from './WorkspaceSync.tsx';
 
 type SavedWorkspace = Awaited<ReturnType<NonNullable<typeof desktop>['linkedWorkspace']>>;
 type DesktopInvite = { code: string; expiresAt: number; links: { url: string; kind: string; invite: string }[] };
@@ -197,6 +198,7 @@ export function WorkspaceConnection({ initial = false }: { initial?: boolean }) 
       }}>{busy ? 'Reconnecting…' : 'Reconnect'}</button>
       <button className="btn sm ghost" onClick={() => void desktop?.localWorkspace()}>Open local workspace</button>
     </div>
+    {initial && <WorkspaceSync compact />}
     {error && <WorkspaceLink compact />}
   </div>;
 }

@@ -70,6 +70,8 @@ export interface Thread {
   agentId: string;
   title: string;
   engineSessionId: string | null;
+  /** This machine starts a fresh engine session with context from a synced transcript. */
+  portableContext?: boolean;
   codexContext?: { model: string; used: number; size: number };
   createdAt: number;
   updatedAt: number;

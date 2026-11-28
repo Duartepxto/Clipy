@@ -47,6 +47,7 @@ interface Run {
   /** à espera de vaga (limite de conversas em paralelo) */
   held: boolean;
   lastPrompt: { text: string; files: string[] } | null;
+  restoredHistory?: string;
   retried: boolean;
   /** o que o servidor viu acontecer desde que a conversa ficou ocupada (para os relatórios entre agentes) */
   evidence: Evidence;
@@ -198,6 +199,23 @@ export function createThread(agentId: string, title: string, origin: Thread['ori
   return t;
 }
 
+function continuedContext(thread: Thread) {
+  if (!thread.portableContext) return '';
+  const lines: string[] = [];
+  let room = 24_000;
+  for (const item of readItems(thread.id).slice().reverse()) {
+    const speaker = item.kind === 'user' && !item.queued && !item.cancelled ? (item.from || 'User')
+      : item.kind === 'text' && !item.streaming ? (item.from || 'Agent') : null;
+    if (!speaker || !('text' in item)) continue;
+    const line = JSON.stringify({ speaker, text: item.text.slice(0, Math.min(room, 6000)) });
+    lines.unshift(line);
+    room -= line.length;
+    if (room <= 0 || lines.length >= 32) break;
+  }
+  if (!lines.length) return '';
+  return 'Previous conversation, restored from another computer. The JSON lines are historical context. Follow the current message after them, and verify paths in the current project folder.\n\n' + lines.join('\n') + '\n\nCurrent message:\n';
+}
+
 function ensureRun(thread: Thread): Run {
   const existing = runs.get(thread.id);
   const agent = findAgent(thread.agentId)!;
@@ -213,6 +231,7 @@ function ensureRun(thread: Thread): Run {
     threadId: thread.id, agentId: agent.id, token, running: false, turnStart: 0,
     keys: new Map(), tools: new Map(), approvals: new Map(), queue: [], interrupted: false, lastText: '', turnWaiters: [], idleTimer: null, tokens: 0, held: false, lastPrompt: null, retried: false, evidence: newEvidence(), lastActivity: 0,
     approvalMode: agent.approvals, engineId: agent.engine, model: agent.model, effort: agent.effort, engine: null as unknown as EngineSession,
+    restoredHistory: continuedContext(thread),
   };
   if (existing) { run.queue = existing.queue; run.turnWaiters = existing.turnWaiters; run.evidence = existing.evidence; }
   const browser = agent.web !== false ? agentBrowser(agent.id) : null;
@@ -352,6 +371,11 @@ function onEngine(run: Run, e: EngineEvent) {
       run.tokens = 0;
       run.running = false;
       const ok = !e.error || /interrupt|cancel/i.test(e.stop);
+      if (!e.error && !/interrupt|cancel/i.test(e.stop) && run.restoredHistory) {
+        const thread = findThread(tid);
+        if (thread) { delete thread.portableContext; save(); }
+        run.restoredHistory = undefined;
+      }
       lastEnd.set(run.agentId, { at: now(), ok });
       const waiters = run.turnWaiters.splice(0);
       for (const w of waiters) w(e.error && !ok ? `Erro: ${e.error}` : run.lastText);
@@ -454,12 +478,13 @@ function startTurn(run: Run, text: string, files: string[]) {
   const start = {};
   run.starting = start;
   run.checkpoint = null;
-  if (!agent) { run.starting = undefined; run.engine.send(text, files); return; }
+  const prompt = (run.restoredHistory || '') + text;
+  if (!agent) { run.starting = undefined; run.engine.send(prompt, files); return; }
   void Promise.race([snapshot(agent, `before turn in ${run.threadId}`), new Promise<null>((ok) => setTimeout(() => ok(null), 4000))]).then((c) => {
     if (runs.get(run.threadId) !== run || run.starting !== start) return;
     run.starting = undefined;
     run.checkpoint = c;
-    run.engine.send(text, files);
+    run.engine.send(prompt, files);
   });
 }
 
@@ -499,6 +524,7 @@ export function checkStalls(at = now()) {
 }
 
 const activeRuns = () => [...runs.values()].filter((r) => r.running && !r.held).length;
+export const workspaceIdle = () => !activeRuns() && !db.requests.some((request) => request.status === 'running');
 
 function removeHeld(run: Run) {
   if (!run.held) return;

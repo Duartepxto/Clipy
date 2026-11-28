@@ -60,8 +60,11 @@ function load(): State {
 export const db: State = load();
 
 let saveTimer: NodeJS.Timeout | null = null;
+let workspaceRevision = 0;
+export const workspaceStamp = () => workspaceRevision;
 /** Grava o estado (agrupa escritas próximas). */
 export function save(immediate = false): void {
+  if (!immediate) workspaceRevision++;
   if (saveTimer) clearTimeout(saveTimer);
   const write = () => { saveTimer = null; writeAtomic(STATE_FILE, JSON.stringify(db, null, 2)); };
   if (immediate) write();
@@ -73,7 +76,7 @@ export const findThread = (id: string) => db.threads.find((t) => t.id === id);
 export const findTeam = (id: string) => db.teams.find((t) => t.id === id);
 
 // ── Chaves de API (ficheiro à parte; nunca vão para a app) ────────────────
-const KEYS_FILE = join(HOME, 'keys.json');
+const KEYS_FILE = process.env.CLIPY_KEYS_FILE || join(HOME, 'keys.json');
 export function readKeys(): Record<string, string> {
   try { return JSON.parse(readFileSync(KEYS_FILE, 'utf8')); } catch { return {}; }
 }
@@ -121,11 +124,13 @@ export function putItem(threadId: string, item: Item): void {
   updateLog(cache.get(threadId)!, item);
   if ('streaming' in item && item.streaming) return;
   if (item.kind === 'tool' && item.status === 'running') return;
+  workspaceRevision++;
   appendFileSync(threadFile(threadId), JSON.stringify(item) + '\n');
 }
 
 /** Apaga a transcrição de uma conversa (os ficheiros que o agente criou ficam). */
 export function dropItems(threadId: string): void {
+  workspaceRevision++;
   cache.delete(threadId);
   rmSync(threadFile(threadId), { force: true });
 }

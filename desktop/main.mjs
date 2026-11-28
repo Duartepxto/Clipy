@@ -1,8 +1,9 @@
 // Clipy — processo principal do Electron.
 // Arranca o servidor local dentro da app e abre a janela do mapa.
-import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, session, shell, Tray } from 'electron';
+import { app, BrowserWindow, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, session, shell, Tray } from 'electron';
 import { existsSync } from 'node:fs';
 import { linkedWorkspace, workspaceInvite } from './workspace.mjs';
+import { syncedWorkspace } from './sync-workspace.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -27,12 +28,40 @@ let workspace = null;
 let updater = null;
 let pendingInvite = null;
 let quitting = false;
+let syncWorkspace = null;
+let snapshotWorkspace = null;
+let syncTimer;
+let afterTurnTimer;
+let stopTurnEvents;
+let skipExitSync = false;
 const showWindow = () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); };
 
-async function startLocalServer() {
+async function startLocalServer(syncPaths) {
   const browserHelper = join(process.resourcesPath, 'optional', 'agent-browser.exe');
   if (process.platform === 'win32' && existsSync(browserHelper)) process.env.CLIPY_BROWSER_EXECUTABLE = browserHelper;
-  const { startServer, createUpdater } = await import(pathToUrl(join(here, 'dist', 'server.mjs')));
+  const options = syncPaths && {
+    CLIPY_HOME: syncPaths.home, CLIPY_WORKSPACE: syncPaths.projects,
+    CLIPY_KEYS_FILE: syncWorkspace.keyFile, CLIPY_SYNCED: '1',
+  };
+  const original = Object.fromEntries(Object.keys(options || {}).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, options || {});
+  let bundled;
+  try { bundled = await import(pathToUrl(join(here, 'dist', 'server.mjs'))); }
+  finally {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+  const { startServer, createUpdater, workspaceSnapshotStamp, onWorkspaceTurnEnded } = bundled;
+  snapshotWorkspace = workspaceSnapshotStamp;
+  if (syncPaths) {
+    syncTimer = setInterval(() => void backgroundSync(), 60_000);
+    stopTurnEvents = onWorkspaceTurnEnded(() => {
+      clearTimeout(afterTurnTimer);
+      afterTurnTimer = setTimeout(() => void backgroundSync(), 1300);
+    });
+  }
   updater = createUpdater(app.getVersion());
   const appDir = join(here, 'dist', 'app');
   const preferred = Number(process.env.CLIPY_PORT) || 8877;
@@ -152,8 +181,35 @@ async function showWorkspace(linked) {
   showWindow();
 }
 function showLocalWorkspace() {
+  if (syncWorkspace?.status().active) {
+    void switchSyncedWorkspace(false).catch((error) => dialog.showErrorBox('Clipy workspace', error.message));
+    return;
+  }
   workspace.local();
   void showWorkspace(false);
+}
+function restartWorkspace() {
+  skipExitSync = true;
+  app.relaunch();
+  app.quit();
+}
+async function backgroundSync() {
+  if (!snapshotWorkspace || syncWorkspace.busy() || quitting) return;
+  await syncWorkspace.sync(snapshotWorkspace).catch(() => {});
+}
+async function openWorkspaceWindow() {
+  if (syncWorkspace?.status().active && snapshotWorkspace && !syncWorkspace.busy() && !workspace.transport()) {
+    const result = await syncWorkspace.sync(snapshotWorkspace).catch(() => null);
+    if (result?.restart && snapshotWorkspace() !== null) { restartWorkspace(); return; }
+  }
+  showWindow();
+}
+async function switchSyncedWorkspace(active) {
+  if (syncWorkspace.busy()) throw new Error('Wait for the workspace sync to finish.');
+  if (snapshotWorkspace() === null) throw new Error('Wait for active agents to finish before switching workspaces.');
+  if (!active) await syncWorkspace.sync(snapshotWorkspace);
+  await syncWorkspace.activate(active);
+  setImmediate(restartWorkspace);
 }
 function openSavedWorkspace() {
   if (workspace.restore()) void showWorkspace(true);
@@ -179,6 +235,11 @@ function menu() {
     ...(isMac ? [{ role: 'appMenu' }] : []),
     { label: 'Workspace', submenu: [
       { label: 'Local workspace', click: showLocalWorkspace },
+      { label: 'Open synced workspace', click: () => {
+        if (syncWorkspace.status().active) void showWorkspace(false);
+        else if (syncWorkspace.status().configured) void switchSyncedWorkspace(true).catch((error) => dialog.showErrorBox('Clipy workspace', error.message));
+        else dialog.showMessageBox(win, { message: 'Set up a synced workspace in Settings → Linked devices.' });
+      } },
       { label: 'Open linked workspace', click: openSavedWorkspace },
     ] },
     { role: 'editMenu' },
@@ -206,7 +267,7 @@ ipcMain.handle('clipy:launchAtLogin', (_e, on) => { app.setLoginItemSettings({ o
 app.on('second-instance', (_event, args) => {
   const invite = inviteIn(args);
   if (invite) receiveInvite(invite);
-  else showWindow();
+  else void openWorkspaceWindow();
 });
 
 function fromLocalWindow(event) {
@@ -250,8 +311,40 @@ ipcMain.handle('clipy:forgetWorkspace', (event) => {
   if (wasLinked) setImmediate(showLocalWorkspace);
 });
 
+function syncClient(event) {
+  if (!fromLocalWindow(event)) throw new Error('Open Clipy settings to manage workspace sync.');
+  return syncWorkspace;
+}
+ipcMain.handle('clipy:syncStatus', (event) => syncClient(event).status());
+ipcMain.handle('clipy:syncProjects', (event) => syncClient(event).suggestedProjects());
+ipcMain.handle('clipy:syncFolder', async (event, kind) => {
+  syncClient(event);
+  const result = await dialog.showOpenDialog(win, {
+    title: kind === 'join' ? 'Select the synced .clipy folder' : 'Select a sync folder',
+    properties: ['openDirectory', 'createDirectory'],
+    defaultPath: process.env.OneDrive,
+  });
+  return result.canceled ? null : result.filePaths[0];
+});
+ipcMain.handle('clipy:syncCreate', (event, folder, name, projects) =>
+  syncClient(event).create(folder, name, projects, snapshotWorkspace));
+ipcMain.handle('clipy:syncJoin', (event, folder, code) => syncClient(event).connect(folder, code));
+ipcMain.handle('clipy:syncOpen', (event) => { syncClient(event); return switchSyncedWorkspace(true); });
+ipcMain.handle('clipy:syncNow', async (event, preferLocal = false) => {
+  const client = syncClient(event);
+  const result = await client.sync(snapshotWorkspace, { preferLocal: preferLocal === true });
+  if (result.restart && snapshotWorkspace() !== null) setImmediate(restartWorkspace);
+  return result.status;
+});
+ipcMain.handle('clipy:syncCopyKey', (event) => {
+  const code = syncClient(event).key();
+  if (code) clipboard.writeText(code);
+});
+
 app.whenReady().then(async () => {
   workspace = linkedWorkspace(join(app.getPath('userData'), 'workspace-session'), join(app.getPath('userData'), 'workspace-address'));
+  syncWorkspace = syncedWorkspace();
+  const syncPaths = await syncWorkspace.bootstrap();
   menu();
   // "mostrar o ecrã": o pedido de captura usa o seletor do sistema
   session.defaultSession.setDisplayMediaRequestHandler((_req, cb) => {
@@ -259,21 +352,37 @@ app.whenReady().then(async () => {
   }, { useSystemPicker: true });
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(['notifications', 'clipboard-sanitized-write', 'media', 'display-capture'].includes(permission)));
 
-  server = await startLocalServer();
+  server = await startLocalServer(syncPaths);
   if (!isMac) {
     // tray.png e tray@2x.png: o Electron escolhe o tamanho certo para o ecrã
     tray = new Tray(nativeImage.createFromPath(join(here, 'assets', 'tray.png')));
     tray.setToolTip('Clipy');
-    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Clipy', click: showWindow }, { type: 'separator' }, { label: 'Quit', click: () => { quitting = true; app.quit(); } }]));
-    tray.on('click', showWindow);
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Clipy', click: openWorkspaceWindow }, { type: 'separator' }, { label: 'Quit', click: () => app.quit() }]));
+    tray.on('click', () => void openWorkspaceWindow());
   }
-  const restore = !process.env.CLIPY_CAPTURE && !process.env.CLIPY_RECORD && workspace.restore();
+  const restore = !syncPaths && !process.env.CLIPY_CAPTURE && !process.env.CLIPY_RECORD && workspace.restore();
   createWindow(workspaceUrl(restore));
   // atalho global para trazer o Clipy para a frente
   globalShortcut.register('CommandOrControl+Shift+Space', () => { if (win) { win.show(); win.focus(); } });
 });
 
-app.on('before-quit', () => { quitting = true; });
+app.on('before-quit', (event) => {
+  if (!skipExitSync && syncWorkspace?.status().active && snapshotWorkspace && !syncWorkspace.busy() && snapshotWorkspace() !== null) {
+    event.preventDefault();
+    skipExitSync = true;
+    void syncWorkspace.sync(snapshotWorkspace).finally(() => app.quit());
+    return;
+  }
+  quitting = true;
+});
 app.on('window-all-closed', () => { if (!isMac && quitting) app.quit(); });
-app.on('activate', () => { if (!BrowserWindow.getAllWindows().length && server) createWindow(workspaceUrl(workspace.restore())); });
-app.on('will-quit', () => { globalShortcut.unregisterAll(); server?.close(); });
+app.on('activate', () => {
+  if (!BrowserWindow.getAllWindows().length && server) createWindow(workspaceUrl(!syncWorkspace.status().active && workspace.restore()));
+});
+app.on('will-quit', () => {
+  clearInterval(syncTimer);
+  clearTimeout(afterTurnTimer);
+  stopTurnEvents?.();
+  globalShortcut.unregisterAll();
+  server?.close();
+});

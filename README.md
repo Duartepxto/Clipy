@@ -114,6 +114,10 @@ Update Clipy Desktop on both PCs. On the computer running your agents, open **Se
 
 <p align="center"><img src="docs/media/phone.gif" alt="On the phone: open Max, approve a request and see the answer" width="300"></p>
 
+### Work on either PC with workspace sync
+
+In **Settings → Linked devices → Synced workspace**, choose **Create synced workspace** on the PC with your projects. Choose a folder synced by OneDrive or another file-sync service, select the projects to include, and copy the workspace key. On the second PC, use **Join synced workspace** with the same .clipy folder and key. Open the synced workspace on each PC to run agents from your local copy. [Workspace sync setup](docs/WORKSPACE-SYNC.md)
+
 ### The composer
 
 Attachments, folder and quick commands under **+**, dictation, approval mode, model, effort and

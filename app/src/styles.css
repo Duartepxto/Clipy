@@ -1003,3 +1003,15 @@ button:not(:disabled):active, .btn:not(:disabled):active, .send:not(:disabled):a
 .workspace-offline-screen strong { display: block; margin: 10px 0 4px; font: 650 24px var(--f-display); }
 .workspace-offline-screen p, .workspace-offline-strip p { color: var(--c-text-2); font-size: 13px; }
 .workspace-offline-strip { position: absolute; z-index: 70; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 12px; background: var(--c-card); border: 1px solid var(--c-line-strong); border-radius: 12px; }
+.sync-status { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--c-line); border-radius: 10px; }
+.sync-status time, .sync-folder-row small, .sync-projects small { display: block; color: var(--c-text-2); font-size: 12px; }
+.sync-folder-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; background: var(--c-surface-1); border-radius: 9px; font-size: 13px; }
+.sync-folder-row > span, .sync-projects label > span { min-width: 0; }
+.sync-folder-row small, .sync-projects small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sync-projects { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 6px 0; border: 0; max-height: 200px; overflow: auto; }
+.sync-projects legend { color: var(--c-text-2); font-size: 13px; }
+.sync-projects label { grid-template-columns: 16px minmax(0, 1fr); align-items: center; padding: 5px 2px; color: var(--c-text); }
+.sync-projects input[type="checkbox"] { width: 15px; height: 15px; margin: 0; accent-color: var(--c-amber); }
+.sync-projects > button { justify-self: start; }
+.sync-conflict { display: grid; gap: 7px; }
+.sync-conflict > button { justify-self: start; }

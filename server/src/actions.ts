@@ -8,7 +8,7 @@ import { bus } from './bus.ts';
 import { rescheduled } from './routines.ts';
 import { resetAgent } from './runtime.ts';
 import { dropCheckpoints } from './checkpoints.ts';
-import { newTeam } from './seed.ts';
+import { checkAgentFolder, newTeam } from './seed.ts';
 import { db, DEFAULT_SETTINGS, logActivity, readKeys, save } from './store.ts';
 import { HttpError, id, now } from './util.ts';
 
@@ -31,6 +31,7 @@ export function applyAgentPatch(a: Agent, patch: Partial<Agent>, verb: string, b
   }
   if (patch.cwd) {
     if (!isAbsolute(patch.cwd)) throw new HttpError(400, 'the folder must be an absolute path');
+    checkAgentFolder(patch.cwd);
     mkdirSync(patch.cwd, { recursive: true });
   }
   const prev: Record<string, unknown> = {}, next: Record<string, unknown> = {};

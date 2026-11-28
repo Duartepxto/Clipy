@@ -1,13 +1,23 @@
 import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 import type { Agent, EngineId, Team } from '../../shared/types.ts';
 import { bus } from './bus.ts';
 import { ensureMemory } from './memory.ts';
 import { db, save } from './store.ts';
-import { id, now } from './util.ts';
+import { HttpError, id, now } from './util.ts';
+import { safeJoin } from './files.ts';
 
 export const WORKSPACE = process.env.CLIPY_WORKSPACE || join(homedir(), 'Clipy');
+const syncedWorkspace = process.env.CLIPY_SYNCED === '1';
+
+export function checkAgentFolder(folder: string) {
+  if (!syncedWorkspace) return;
+  const path = relative(WORKSPACE, folder);
+  if (!isAbsolute(folder) || !path || !safeJoin(WORKSPACE, path)) {
+    throw new HttpError(400, 'Choose a project folder inside this synced workspace.');
+  }
+}
 
 export function agentFolder(name: string): string {
   const dir = join(WORKSPACE, name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'agent');
@@ -16,6 +26,7 @@ export function agentFolder(name: string): string {
 }
 
 export function newAgent(p: Partial<Agent> & { name: string }, engine: EngineId = 'claude'): Agent {
+  if (p.cwd) checkAgentFolder(p.cwd);
   const a: Agent = {
     id: id('ag_'), name: p.name, role: p.role || 'Agente', tagline: p.tagline || '', shape: p.shape || 'laptop',
     color: p.color || '#7cf0c8', teamId: p.teamId ?? null, central: p.central, engine: p.engine || engine,

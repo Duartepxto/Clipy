@@ -1,5 +1,15 @@
 import type { ClipyRelease } from '../../shared/releases.ts';
 
+export interface SyncWorkspaceStatus {
+  configured: boolean;
+  active: boolean;
+  name?: string;
+  folder?: string;
+  phase: string;
+  detail: string;
+  savedAt: number;
+}
+
 // Ponte para o Electron (preload). No browser cai para alternativas simples.
 interface DesktopBridge {
   platform: string;
@@ -14,6 +24,14 @@ interface DesktopBridge {
   reconnectWorkspace(): Promise<void>;
   localWorkspace(): Promise<void>;
   forgetWorkspace(): Promise<void>;
+  syncStatus(): Promise<SyncWorkspaceStatus>;
+  syncProjects(): Promise<string[]>;
+  syncFolder(kind: 'create' | 'join'): Promise<string | null>;
+  syncCreate(folder: string, name: string, projects: string[]): Promise<SyncWorkspaceStatus>;
+  syncJoin(folder: string, code: string): Promise<SyncWorkspaceStatus>;
+  syncOpen(): Promise<void>;
+  syncNow(preferLocal?: boolean): Promise<SyncWorkspaceStatus>;
+  syncCopyKey(): Promise<void>;
   pickFolder(defaultPath?: string): Promise<string | null>;
   pickFiles(): Promise<string[]>;
   openPath(p: string): Promise<void>;
