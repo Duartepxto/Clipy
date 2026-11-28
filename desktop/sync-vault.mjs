@@ -1,8 +1,13 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { copyFile, open, lstat, mkdir, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import * as nodeFiles from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { gzip, gunzip } from 'node:zlib';
+
+// A project can contain ASAR archives. Sync the actual files, outside Electron's virtual filesystem.
+export const workspaceFiles = process.versions.electron ? createRequire(import.meta.url)('original-fs').promises : nodeFiles;
+const { copyFile, open, lstat, mkdir, readFile, readdir, realpath, rename, rm, writeFile } = workspaceFiles;
 
 const compress = promisify(gzip);
 const decompress = promisify(gunzip);

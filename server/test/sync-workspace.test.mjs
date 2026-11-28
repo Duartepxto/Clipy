@@ -18,6 +18,8 @@ test('sync recreates agent paths and chats on the other PC, then brings work bac
   await Promise.all([mkdir(join(data, 'threads'), { recursive: true }), mkdir(project, { recursive: true }), mkdir(cloud)]);
   const file = join(project, 'results.txt');
   await writeFile(file, 'Laptop: race strategy');
+  const archiveBytes = Buffer.from('08000000000000000000000000434c495059ff', 'hex');
+  await writeFile(join(project, 'app-codex.asar'), archiveBytes);
   await writeFile(join(project, '.env'), 'SECRET=test-value');
   await writeFile(join(data, 'keys.json'), '{"OPENAI_API_KEY":"device-only"}');
   await writeFile(join(data, 'state.json'), JSON.stringify({
@@ -42,6 +44,7 @@ test('sync recreates agent paths and chats on the other PC, then brings work bac
   await restoreRevision(connected, first, fixed);
   const desktopProject = join(fixed, 'projects', 'Fórmula 1');
   const desktopState = await readLocalState(join(fixed, 'data'));
+  assert.deepEqual(await readFile(join(desktopProject, 'app-codex.asar')), archiveBytes);
   assert.equal(desktopState.agents[0].cwd, desktopProject);
   assert.equal(desktopState.agents[0].instructions, 'Check tyre wear');
   assert.equal(desktopState.agents[0].mcpServers, undefined);

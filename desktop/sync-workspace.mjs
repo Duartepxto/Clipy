@@ -1,12 +1,12 @@
 import { app, safeStorage } from 'electron';
-import { lstat, readFile, readdir, realpath, rename, rm } from 'node:fs/promises';
 import { hostname, homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import {
   atomicFile, collectRevision, contains, makeVault, markHead, openVault, readHead, readLocalState, readRevisions,
-  replicaProjects, restoreRevision, vaultName, workspaceProjects, writeRevision,
+  replicaProjects, restoreRevision, vaultName, workspaceFiles, workspaceProjects, writeRevision,
 } from './sync-vault.mjs';
 
+const { lstat, readFile, readdir, realpath, rename, rm } = workspaceFiles;
 const device = hostname().slice(0, 60);
 const isDirectory = async (path) => {
   try { const info = await lstat(path); return info.isDirectory() && !info.isSymbolicLink(); }

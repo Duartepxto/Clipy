@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.16
+
+- Workspace sync copies ASAR archives as project files. Retry setup to resume a workspace blocked by an ASAR error.
+
 ## 0.7.15
 
 - Workspace sync automatically includes agent project folders. Set up once with OneDrive or a synced folder of your choice.
