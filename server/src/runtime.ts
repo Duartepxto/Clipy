@@ -524,7 +524,7 @@ export function checkStalls(at = now()) {
 }
 
 const activeRuns = () => [...runs.values()].filter((r) => r.running && !r.held).length;
-export const workspaceIdle = () => !activeRuns() && !db.requests.some((request) => request.status === 'running');
+export const workspaceIdle = () => !activeRuns();
 
 function removeHeld(run: Run) {
   if (!run.held) return;

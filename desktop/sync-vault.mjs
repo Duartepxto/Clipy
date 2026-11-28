@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { copyFile, open, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, open, lstat, mkdir, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { gzip, gunzip } from 'node:zlib';
@@ -18,6 +18,7 @@ const GIT_LOCAL = /^(?:config(?:\.worktree)?|hooks|index\.lock|objects\/info\/al
 const LOCAL_SETTINGS = ['phoneAccess', 'phoneScreen', 'launchAtLogin', 'sharedMcpServers'];
 const PORTABLE_PREFIX = '@clipy/';
 const nonce = (bytes = 16) => randomBytes(bytes).toString('hex');
+export const vaultName = (name) => name.trim().replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 64);
 const mac = (key, text) => createHmac('sha256', key).update(text).digest('hex');
 async function exists(path) { return lstat(path).then(() => true, (error) => { if (error.code === 'ENOENT') return false; throw error; }); }
 
@@ -34,6 +35,43 @@ export const contains = (root, path) => {
   const rel = relative(root, path);
   return rel === '' || (!isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + sep));
 };
+
+export async function workspaceProjects({ state, projectsHome, protectedFolders }) {
+  const roots = [];
+  const unavailable = [];
+  const candidates = new Set([projectsHome, ...state.agents.map((agent) => agent.cwd)]);
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string' || !isAbsolute(candidate)) continue;
+    try {
+      const source = await realpath(candidate);
+      if (!(await lstat(source)).isDirectory() ||
+          protectedFolders.some((folder) => contains(source, folder) || contains(folder, source))) {
+        unavailable.push(candidate);
+        continue;
+      }
+      roots.push({ source, path: candidate });
+    } catch (error) {
+      if (candidate !== projectsHome || error.code !== 'ENOENT') unavailable.push(candidate);
+    }
+  }
+
+  const projects = [];
+  const used = new Set(['agents']);
+  for (const { source } of roots.sort((a, b) => a.source.length - b.source.length)) {
+    if (projects.some((project) => contains(project.source, source))) continue;
+    const base = vaultName(basename(source)) || 'Project';
+    let name = base;
+    for (let n = 2; used.has(name.toLowerCase()); n++) name = base + ' ' + n;
+    used.add(name.toLowerCase());
+    projects.push({ name, source, aliases: [] });
+  }
+  // Agents can refer to the same directory by an alias, junction, or a nested path.
+  for (const item of roots) {
+    const project = projects.find(({ source }) => contains(source, item.source));
+    if (project && item.path !== item.source) project.aliases.push({ path: item.path, suffix: portable(relative(project.source, item.source)) });
+  }
+  return { projects, unavailable };
+}
 const chunkName = (folder, id) => join(folder, 'objects', id.slice(0, 2), id + '.clipy');
 
 export async function atomicFile(path, data) {
@@ -117,7 +155,10 @@ function localPointer(root, pointer) {
 }
 
 function portableState(state, projects, home) {
-  const mappings = [...projects.map(({ source, name }) => ({ source, target: 'projects/' + name })), { source: home, target: 'data' }]
+  const mappings = [...projects.flatMap(({ source, name, aliases = [] }) => [
+    { source, target: 'projects/' + name },
+    ...aliases.map(({ path, suffix }) => ({ source: path, target: 'projects/' + name + (suffix && '/' + suffix) })),
+  ]), { source: home, target: 'data' }]
     .sort((a, b) => b.source.length - a.source.length);
   const transformed = structuredClone(state);
   transformed.devices = [];
@@ -189,7 +230,9 @@ export async function collectRevision(vault, source, { write = false } = {}) {
         chunks.push(await chunk(buffer.subarray(0, bytesRead)));
       }
       const after = await handles.stat();
-      if (info.mtimeMs !== after.mtimeMs || info.size !== after.size) throw new Error('A project file changed during sync. Clipy will retry.');
+      if (info.mtimeMs !== after.mtimeMs || info.size !== after.size) {
+        throw Object.assign(new Error('A project file changed during sync. Clipy will retry.'), { code: 'CLIPY_PROJECT_CHANGED' });
+      }
     } finally { await handles.close(); }
     entries.push({ path, mode: info.mode & 0o777, chunks });
   }

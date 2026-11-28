@@ -116,7 +116,7 @@ Update Clipy Desktop on both PCs. On the computer running your agents, open **Se
 
 ### Work on either PC with workspace sync
 
-In **Settings → Linked devices → Synced workspace**, choose **Create synced workspace** on the PC with your projects. Choose a folder synced by OneDrive or another file-sync service, select the projects to include, and copy the workspace key. On the second PC, use **Join synced workspace** with the same .clipy folder and key. Open the synced workspace on each PC to run agents from your local copy. [Workspace sync setup](docs/WORKSPACE-SYNC.md)
+In **Settings → Linked devices → Synced workspace**, choose **Create synced workspace** on the PC with your projects. Clipy discovers the workspace and agent project folders and starts setup when active turns finish. Use the suggested OneDrive folder or choose another synced location. Copy the workspace key, then use **Join synced workspace** on the second PC. Open the synced workspace on each PC to run agents from its local copy. [Workspace sync setup](docs/WORKSPACE-SYNC.md)
 
 ### The composer
 

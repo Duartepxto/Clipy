@@ -3,6 +3,8 @@ import type { ClipyRelease } from '../../shared/releases.ts';
 export interface SyncWorkspaceStatus {
   configured: boolean;
   active: boolean;
+  pending: boolean;
+  opening?: boolean;
   name?: string;
   folder?: string;
   phase: string;
@@ -25,11 +27,14 @@ interface DesktopBridge {
   localWorkspace(): Promise<void>;
   forgetWorkspace(): Promise<void>;
   syncStatus(): Promise<SyncWorkspaceStatus>;
-  syncProjects(): Promise<string[]>;
+  syncDefaultFolder(): Promise<string | null>;
   syncFolder(kind: 'create' | 'join'): Promise<string | null>;
-  syncCreate(folder: string, name: string, projects: string[]): Promise<SyncWorkspaceStatus>;
+  syncCreate(folder: string, name: string): Promise<SyncWorkspaceStatus>;
+  syncRetry(): Promise<SyncWorkspaceStatus>;
+  syncCancel(): Promise<SyncWorkspaceStatus>;
   syncJoin(folder: string, code: string): Promise<SyncWorkspaceStatus>;
   syncOpen(): Promise<void>;
+  syncCancelOpen(): Promise<void>;
   syncNow(preferLocal?: boolean): Promise<SyncWorkspaceStatus>;
   syncCopyKey(): Promise<void>;
   pickFolder(defaultPath?: string): Promise<string | null>;

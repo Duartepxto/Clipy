@@ -86,6 +86,8 @@ export function Composer({ agent, threadId, running, queued, paused }: {
   const [menu, setMenu] = useState<null | 'plus' | 'cmd' | 'lang' | 'mode' | 'model-settings' | 'models' | 'efforts' | 'ctx'>(null);
   const ta = useRef<HTMLTextAreaElement>(null);
   const modelTrigger = useRef<HTMLButtonElement>(null);
+  const modelRow = useRef<HTMLButtonElement>(null);
+  const effortRow = useRef<HTMLButtonElement>(null);
   const modelPanelId = useId();
   const engines = useStore((s) => s.engines);
   const live = useStore((s) => s.live[agent.id]);
@@ -105,7 +107,11 @@ export function Composer({ agent, threadId, running, queued, paused }: {
   const patch = (p: Partial<Agent>) => api('PATCH', `/api/agents/${agent.id}`, p).catch((e) => setErr((e as Error).message));
   function closeModel(reason: 'outside' | 'escape') {
     if (reason === 'escape') {
-      if (menu !== 'model-settings') { setMenu('model-settings'); return; }
+      if (menu !== 'model-settings') {
+        (menu === 'models' ? modelRow : effortRow).current?.focus();
+        setMenu('model-settings');
+        return;
+      }
       modelTrigger.current?.focus();
     }
     close();
@@ -343,35 +349,47 @@ export function Composer({ agent, threadId, running, queued, paused }: {
               <span className="model-trigger-effort">{effort.name}</span><Icon name="chevDown" size={12} />
             </button>
             <Pop open={modelOpen} onClose={closeModel} align="right" className="model-pop">
-              <div key={menu} id={modelPanelId} role="group" aria-label={menu === 'models' ? 'Models' : menu === 'efforts' ? 'Reasoning effort' : 'Model settings'}>
-                {menu === 'models' ? <>
-                  <button type="button" autoFocus className="pop-back model-back" onClick={() => setMenu('model-settings')}><Icon name="back" size={14} />Model</button>
+              <div id={modelPanelId} role="group" aria-label="Model settings">
+                <div className="model-controls">
+                  <button ref={modelRow} type="button" autoFocus className="model-row" aria-expanded={menu === 'models'}
+                    aria-controls={menu === 'models' ? modelPanelId + '-options' : undefined}
+                    onClick={() => setMenu(menu === 'models' ? 'model-settings' : 'models')}>
+                    <Icon name="cpu" size={16} /><span>Model</span><b>{model}</b><Icon name="chevDown" size={13} />
+                  </button>
+                  <button ref={effortRow} type="button" className="model-row" aria-expanded={menu === 'efforts'}
+                    aria-controls={menu === 'efforts' ? modelPanelId + '-options' : undefined}
+                    onClick={() => setMenu(menu === 'efforts' ? 'model-settings' : 'efforts')}>
+                    <Icon name="sliders" size={16} /><span>Effort</span><b>{effort.name}</b><Icon name="chevDown" size={13} />
+                  </button>
+                </div>
+                {menu === 'models' && <div className="model-options" id={modelPanelId + '-options'} role="group" aria-label="Models">
                   {(eng?.models || []).map((m) => {
                     const current = m.id === (selected?.id || agent.model);
                     return <button type="button" className="pop-item" key={m.id} aria-pressed={current}
-                      onClick={() => { if (!current) void patch({ model: m.id }); setMenu('model-settings'); }}>
+                      onClick={() => {
+                        if (!current) void patch({ model: m.id });
+                        setMenu('model-settings');
+                        modelRow.current?.focus();
+                      }}>
                       <span>{modelLabel(m.name)}</span>{current && <Icon name="check" size={14} />}
                     </button>;
                   })}
                   {!eng?.models.length && <p className="pop-empty">The model catalog is unavailable.</p>}
                   <div className="pop-sep" />
                   <Item icon="sparkle" label="Switch engine…" sub onClick={() => { close(); setUi({ panel: 'engine', stage: null }); }} />
-                </> : menu === 'efforts' ? <>
-                  <button type="button" autoFocus className="pop-back model-back" onClick={() => setMenu('model-settings')}><Icon name="back" size={14} />Reasoning effort</button>
+                </div>}
+                {menu === 'efforts' && <div className="model-options effort-options" id={modelPanelId + '-options'} role="group" aria-label="Reasoning effort">
                   {efforts.length ? efforts.map((option) => (
-                    <button type="button" key={option.id} className="pop-item" aria-pressed={option.id === effective}
-                      onClick={() => { if (option.id !== effective) void patch({ effort: option.id }); setMenu('model-settings'); }}>
-                      <span>{option.name}</span>{option.id === effective && <Icon name="check" size={14} />}
+                    <button type="button" key={option.id} aria-pressed={option.id === effective}
+                      onClick={() => {
+                        if (option.id !== effective) void patch({ effort: option.id });
+                        setMenu('model-settings');
+                        effortRow.current?.focus();
+                      }}>
+                      {option.name}
                     </button>
                   )) : <p className="pop-empty">Effort options appear when the model catalog is available.</p>}
-                </> : <>
-                  <button type="button" autoFocus className="model-row" onClick={() => setMenu('models')}>
-                    <Icon name="cpu" size={16} /><span>Model</span><b>{model}</b><Icon name="chevron" size={13} />
-                  </button>
-                  <button type="button" className="model-row" onClick={() => setMenu('efforts')}>
-                    <Icon name="sliders" size={16} /><span>Effort</span><b>{effort.name}</b><Icon name="chevron" size={13} />
-                  </button>
-                </>}
+                </div>}
               </div>
             </Pop>
           </div>

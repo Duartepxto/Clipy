@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import {
   collectRevision, makeVault, markHead, openVault, readHead, readLocalState, readRevisions,
-  replicaProjects, restoreRevision, writeRevision,
+  replicaProjects, restoreRevision, workspaceProjects, writeRevision,
 } from '../../desktop/sync-vault.mjs';
 
 test('sync recreates agent paths and chats on the other PC, then brings work back', async (t) => {
@@ -82,4 +82,40 @@ test('sync recreates agent paths and chats on the other PC, then brings work bac
   assert.equal(await readFile(join(desktopProject, 'results.txt'), 'utf8'), 'Desktop: revised strategy');
   assert.equal((await readHead(fixed)).id, second.id);
   assert.ok(!(await readdir(join(root, 'desktop'))).some((name) => name.includes('.staging-')));
+});
+
+test('discovers every agent project while sharing nested folders and keeping machine data out', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'clipy-auto-projects-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const projectsHome = join(root, 'Clipy');
+  const nested = join(projectsHome, 'Fórmula 1');
+  const external = join(root, 'External project');
+  const accountData = join(root, 'account');
+  const cloud = join(root, 'cloud');
+  const missing = join(root, 'missing');
+  await Promise.all([mkdir(nested, { recursive: true }), mkdir(external), mkdir(accountData), mkdir(cloud)]);
+  const state = {
+    profile: { onboarded: true },
+    agents: [nested, external, nested, accountData, missing].map((cwd, index) => ({ id: 'agent' + index, cwd })),
+    threads: [], artifacts: [], settings: {}, devices: [],
+  };
+  await writeFile(join(nested, 'race.txt'), 'Fórmula 1');
+  await writeFile(join(external, 'portfolio.txt'), 'Portfolio');
+  await writeFile(join(accountData, 'state.json'), JSON.stringify(state));
+  const { projects, unavailable } = await workspaceProjects({
+    state, projectsHome, protectedFolders: [accountData, cloud],
+  });
+  assert.deepEqual(new Set(projects.map((project) => project.name)), new Set(['Clipy', 'External project']));
+  assert.deepEqual(new Set(unavailable), new Set([accountData, missing]));
+
+  const vault = await makeVault(cloud, 'Auto.clipy');
+  const manifest = await collectRevision(vault, { home: accountData, projects }, { write: true });
+  const revision = await writeRevision(vault, manifest, [], 'Laptop');
+  const desktop = join(root, 'Desktop replica');
+  await restoreRevision(vault, revision, desktop);
+  const replica = await readLocalState(join(desktop, 'data'));
+  assert.equal(replica.agents[0].cwd, replica.agents[2].cwd);
+  assert.equal(await readFile(join(replica.agents[0].cwd, 'race.txt'), 'utf8'), 'Fórmula 1');
+  assert.equal(await readFile(join(replica.agents[1].cwd, 'portfolio.txt'), 'utf8'), 'Portfolio');
+  assert.equal(replica.agents[3].cwd, join(desktop, 'projects', 'Agents', 'agent3'));
 });

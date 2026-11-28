@@ -31,9 +31,11 @@ let quitting = false;
 let syncWorkspace = null;
 let snapshotWorkspace = null;
 let syncTimer;
+let creationTimer;
 let afterTurnTimer;
 let stopTurnEvents;
 let skipExitSync = false;
+let queuedSyncOpen = false;
 const showWindow = () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); };
 
 async function startLocalServer(syncPaths) {
@@ -55,13 +57,15 @@ async function startLocalServer(syncPaths) {
   }
   const { startServer, createUpdater, workspaceSnapshotStamp, onWorkspaceTurnEnded } = bundled;
   snapshotWorkspace = workspaceSnapshotStamp;
-  if (syncPaths) {
-    syncTimer = setInterval(() => void backgroundSync(), 60_000);
-    stopTurnEvents = onWorkspaceTurnEnded(() => {
-      clearTimeout(afterTurnTimer);
-      afterTurnTimer = setTimeout(() => void backgroundSync(), 1300);
-    });
-  }
+  if (syncPaths) syncTimer = setInterval(() => void backgroundSync(), 60_000);
+  creationTimer = setInterval(() => void continueSyncSetup(), 3000);
+  stopTurnEvents = onWorkspaceTurnEnded(() => {
+    clearTimeout(afterTurnTimer);
+    afterTurnTimer = setTimeout(() => {
+      void continueSyncSetup();
+      if (syncPaths) void backgroundSync();
+    }, 1300);
+  });
   updater = createUpdater(app.getVersion());
   const appDir = join(here, 'dist', 'app');
   const preferred = Number(process.env.CLIPY_PORT) || 8877;
@@ -197,6 +201,15 @@ async function backgroundSync() {
   if (!snapshotWorkspace || syncWorkspace.busy() || quitting) return;
   await syncWorkspace.sync(snapshotWorkspace).catch(() => {});
 }
+async function continueSyncSetup() {
+  if (!snapshotWorkspace || quitting) return;
+  if (queuedSyncOpen && !syncWorkspace.busy() && snapshotWorkspace() !== null) {
+    queuedSyncOpen = false;
+    restartWorkspace();
+    return;
+  }
+  if (syncWorkspace.status().pending) await syncWorkspace.advanceCreation(snapshotWorkspace).catch(() => {});
+}
 async function openWorkspaceWindow() {
   if (syncWorkspace?.status().active && snapshotWorkspace && !syncWorkspace.busy() && !workspace.transport()) {
     const result = await syncWorkspace.sync(snapshotWorkspace).catch(() => null);
@@ -206,9 +219,17 @@ async function openWorkspaceWindow() {
 }
 async function switchSyncedWorkspace(active) {
   if (syncWorkspace.busy()) throw new Error('Wait for the workspace sync to finish.');
-  if (snapshotWorkspace() === null) throw new Error('Wait for active agents to finish before switching workspaces.');
-  if (!active) await syncWorkspace.sync(snapshotWorkspace);
+  if (active && syncWorkspace.status().active) {
+    workspace.local();
+    return showWorkspace(false);
+  }
+  if (!active) {
+    if (snapshotWorkspace() === null) throw new Error('Wait for active agents to finish before switching workspaces.');
+    await syncWorkspace.sync(snapshotWorkspace);
+  }
   await syncWorkspace.activate(active);
+  if (active && snapshotWorkspace() === null) { queuedSyncOpen = true; return; }
+  queuedSyncOpen = false;
   setImmediate(restartWorkspace);
 }
 function openSavedWorkspace() {
@@ -315,8 +336,11 @@ function syncClient(event) {
   if (!fromLocalWindow(event)) throw new Error('Open Clipy settings to manage workspace sync.');
   return syncWorkspace;
 }
-ipcMain.handle('clipy:syncStatus', (event) => syncClient(event).status());
-ipcMain.handle('clipy:syncProjects', (event) => syncClient(event).suggestedProjects());
+ipcMain.handle('clipy:syncStatus', (event) => {
+  const status = syncClient(event).status();
+  return queuedSyncOpen ? { ...status, opening: true, detail: 'Clipy will open this workspace when active turns finish.' } : status;
+});
+ipcMain.handle('clipy:syncDefaultFolder', (event) => syncClient(event).defaultFolder());
 ipcMain.handle('clipy:syncFolder', async (event, kind) => {
   syncClient(event);
   const result = await dialog.showOpenDialog(win, {
@@ -326,10 +350,26 @@ ipcMain.handle('clipy:syncFolder', async (event, kind) => {
   });
   return result.canceled ? null : result.filePaths[0];
 });
-ipcMain.handle('clipy:syncCreate', (event, folder, name, projects) =>
-  syncClient(event).create(folder, name, projects, snapshotWorkspace));
+ipcMain.handle('clipy:syncCreate', async (event, folder, name) => {
+  const result = await syncClient(event).queueCreate(folder, name);
+  void continueSyncSetup();
+  return result;
+});
+ipcMain.handle('clipy:syncRetry', async (event) => {
+  const result = await syncClient(event).retryCreation();
+  void continueSyncSetup();
+  return result;
+});
+ipcMain.handle('clipy:syncCancel', (event) => syncClient(event).cancelCreation());
 ipcMain.handle('clipy:syncJoin', (event, folder, code) => syncClient(event).connect(folder, code));
 ipcMain.handle('clipy:syncOpen', (event) => { syncClient(event); return switchSyncedWorkspace(true); });
+ipcMain.handle('clipy:syncCancelOpen', async (event) => {
+  const client = syncClient(event);
+  if (!queuedSyncOpen) return;
+  queuedSyncOpen = false;
+  try { await client.activate(false); }
+  catch (error) { queuedSyncOpen = true; throw error; }
+});
 ipcMain.handle('clipy:syncNow', async (event, preferLocal = false) => {
   const client = syncClient(event);
   const result = await client.sync(snapshotWorkspace, { preferLocal: preferLocal === true });
@@ -381,6 +421,7 @@ app.on('activate', () => {
 });
 app.on('will-quit', () => {
   clearInterval(syncTimer);
+  clearInterval(creationTimer);
   clearTimeout(afterTurnTimer);
   stopTurnEvents?.();
   globalShortcut.unregisterAll();

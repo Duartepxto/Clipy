@@ -1,14 +1,13 @@
 import { app, safeStorage } from 'electron';
-import { lstat, mkdir, readFile, readdir, realpath, rename } from 'node:fs/promises';
+import { lstat, readFile, readdir, realpath, rename, rm } from 'node:fs/promises';
 import { hostname, homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import {
   atomicFile, collectRevision, contains, makeVault, markHead, openVault, readHead, readLocalState, readRevisions,
-  replicaProjects, restoreRevision, writeRevision,
+  replicaProjects, restoreRevision, vaultName, workspaceProjects, writeRevision,
 } from './sync-vault.mjs';
 
 const device = hostname().slice(0, 60);
-const vaultName = (name) => name.trim().replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 64);
 const isDirectory = async (path) => {
   try { const info = await lstat(path); return info.isDirectory() && !info.isSymbolicLink(); }
   catch (error) { if (error.code === 'ENOENT') return false; throw error; }
@@ -17,33 +16,54 @@ const isDirectory = async (path) => {
 export function syncedWorkspace() {
   const userData = app.getPath('userData');
   const configFile = join(userData, 'sync-workspace');
+  const pendingFile = join(userData, 'sync-pending');
   const localBase = join(userData, 'sync-local');
   const home = process.env.CLIPY_HOME || join(homedir(), '.clipy');
+  const projectsHome = process.env.CLIPY_WORKSPACE || join(homedir(), 'Clipy');
   let config = null;
+  let pending = null;
   let executing = false;
   let selected;
   let state = { phase: 'idle', detail: '', savedAt: 0 };
-  const status = () => ({ ...state, configured: !!config, active: !!selected, name: config?.name, folder: config?.folder });
+  const status = () => ({ ...state, configured: !!config, active: !!selected, pending: !!pending,
+    name: config?.name || pending?.name, folder: config?.folder || pending?.folder });
   const set = (phase, detail, savedAt = state.savedAt) => { state = { phase, detail, savedAt }; return status(); };
 
   function encryptionAvailable() {
     return safeStorage.isEncryptionAvailable() && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text');
   }
 
-  async function loadConfig() {
-    try { config = JSON.parse(safeStorage.decryptString(await readFile(configFile))); }
+  const vaultKey = /^[\w-]{43}$/;
+  const vaultId = /^[a-f0-9]{32}$/;
+  async function loadEncrypted(file) {
+    try { return JSON.parse(safeStorage.decryptString(await readFile(file))); }
     catch (error) {
       if (error.code !== 'ENOENT') throw new Error('The saved sync settings could not be unlocked.');
-    }
-    if (config && (!/^[a-f0-9]{32}$/.test(config.id) || !isAbsolute(config.folder) || !/^[\w-]{43}$/.test(config.code))) {
-      throw new Error('The saved sync settings are invalid.');
+      return null;
     }
   }
 
-  async function saveConfig(next) {
+  async function saveEncrypted(file, next) {
     if (!encryptionAvailable()) throw new Error('Secure storage is unavailable on this computer.');
-    await atomicFile(configFile, safeStorage.encryptString(JSON.stringify(next)));
+    await atomicFile(file, safeStorage.encryptString(JSON.stringify(next)));
+  }
+
+  async function saveConfig(next) {
+    await saveEncrypted(configFile, next);
     config = next;
+  }
+
+  async function savePending(next) {
+    if (next) await saveEncrypted(pendingFile, next);
+    else await rm(pendingFile, { force: true });
+    pending = next;
+  }
+
+  async function defaultFolder() {
+    for (const path of [process.env.OneDrive, process.env.OneDriveConsumer, process.env.OneDriveCommercial]) {
+      if (path && await isDirectory(path).catch(() => false)) return path;
+    }
+    return null;
   }
 
   const replicaPath = (id) => join(localBase, id, 'workspace');
@@ -66,8 +86,17 @@ export function syncedWorkspace() {
   }
 
   async function bootstrap() {
-    try { await loadConfig(); }
-    catch (error) { set('error', error.message); return; }
+    try {
+      config = await loadEncrypted(configFile);
+      if (config && (!vaultId.test(config.id) || typeof config.folder !== 'string' || !isAbsolute(config.folder) || !vaultKey.test(config.code))) {
+        config = null;
+        throw new Error('The saved sync settings are invalid.');
+      }
+      pending = config ? null : await loadEncrypted(pendingFile);
+      if (pending && typeof pending.folder === 'string' && isAbsolute(pending.folder) && typeof pending.name === 'string') {
+        set(pending.retry ? 'waiting' : 'error', pending.retry ? 'Clipy will create the synced workspace as soon as active turns end.' : 'Workspace setup needs attention. Retry to continue.');
+      } else pending = null;
+    } catch (error) { set('error', error.message); return; }
     if (!config?.active) return;
     const replica = replicaPath(config.id);
     try {
@@ -114,59 +143,96 @@ export function syncedWorkspace() {
     finally { executing = false; }
   }
 
-  function assertIdle(snapshot) {
-    const stamp = snapshot();
-    if (stamp === null) throw new Error('Wait for active agents to finish, then try again.');
-    return stamp;
-  }
-
-  async function suggestedProjects() {
-    const data = await readLocalState(home);
-    const paths = [...new Set((data?.agents || []).map((agent) => agent.cwd).filter((path) => typeof path === 'string' && isAbsolute(path)))];
-    return paths.filter((path) => path !== homedir() && path !== resolve(path, '..') && !contains(path, userData) && !contains(path, home));
-  }
-
-  async function create(parent, rawName, paths, snapshot) {
+  async function queueCreate(parent, rawName) {
     return exclusive(async () => {
       if (config) throw new Error('This computer already has a synced workspace.');
-      if (!encryptionAvailable()) throw new Error('Secure storage is unavailable on this computer.');
-      const name = typeof rawName === 'string' ? vaultName(rawName) : '';
-      if (!name || !Array.isArray(paths) || paths.length > 40 || !await isDirectory(parent)) throw new Error('Choose a name and a sync folder.');
-      const storage = await realpath(parent);
-      const canonicalHome = resolve(home);
-      const projects = [];
-      for (const path of paths) {
-        if (typeof path !== 'string' || !isAbsolute(path) || !await isDirectory(path)) throw new Error('One project folder is unavailable.');
-        const source = await realpath(path);
-        if (contains(source, storage) || contains(source, canonicalHome) || contains(source, userData) ||
-            contains(canonicalHome, source) || contains(join(storage, name + '.clipy'), source) || contains(userData, source)) {
-          throw new Error('Choose individual project folders outside Clipy data and the sync folder.');
-        }
-        if (projects.some((project) => contains(project.source, source) || contains(source, project.source))) throw new Error('Choose each project only once.');
-        const prefix = vaultName(basename(source)) || 'Project';
-        const used = new Set(projects.map((project) => project.name.toLowerCase()).concat('agents'));
-        let projectName = prefix;
-        for (let n = 2; used.has(projectName.toLowerCase()); n++) projectName = prefix + ' ' + n;
-        projects.push({ name: projectName, source });
+      if (pending) throw new Error('Workspace setup is already queued.');
+      const baseName = typeof rawName === 'string' && vaultName(rawName);
+      if (!baseName || typeof parent !== 'string' || !isAbsolute(parent) || !await isDirectory(parent)) {
+        throw new Error('Choose a name and a sync folder.');
       }
-
-      const stamp = assertIdle(snapshot);
-      const seedState = await readLocalState(home);
-      const vault = await makeVault(storage, name + '.clipy');
-      const manifest = await collectRevision(vault, { home, projects }, { write: true });
-      if (snapshot() !== stamp) throw new Error('The workspace changed during the first sync. Use a new folder name to retry.');
-      const revision = await writeRevision(vault, manifest, [], device);
-      await restoreRevision(vault, revision, replicaPath(vault.id), { seedState, originalProjects: projects });
-      await saveConfig({ id: vault.id, folder: vault.folder, code: vault.key.toString('base64url'), name, active: false });
-      return set('ready', 'Saved to the sync folder', revision.createdAt);
+      const folder = await realpath(parent);
+      if (contains(resolve(home), folder) || contains(userData, folder)) throw new Error('Choose a sync folder outside Clipy’s local data.');
+      const used = new Set((await readdir(folder)).map((entry) => entry.toLowerCase()));
+      let name = baseName;
+      for (let n = 2; used.has((name + '.clipy').toLowerCase()); n++) name = baseName + ' ' + n;
+      await savePending({ name, folder, retry: true });
+      return set('waiting', 'Clipy will create the synced workspace as soon as active turns end.');
     });
+  }
+
+  async function advanceCreation(snapshot) {
+    if (!pending?.retry || config || executing) return status();
+    const stamp = snapshot();
+    if (stamp === null) return set('waiting', 'Waiting for active turns. Clipy will continue automatically.');
+    return exclusive(async () => {
+      set('preparing', 'Preparing all project folders and conversations…');
+      try {
+        const { folder, name, code } = pending;
+        const seedState = await readLocalState(home);
+        if (!seedState?.profile?.onboarded) throw new Error('Set up your local Clipy workspace first.');
+        const vaultFolder = join(folder, name + '.clipy');
+        const machineFolders = [process.env.SystemRoot, process.env.ProgramFiles, process.env['ProgramFiles(x86)'],
+          process.env.APPDATA, process.env.LOCALAPPDATA].filter(Boolean);
+        const { projects, unavailable } = await workspaceProjects({
+          state: seedState, projectsHome, protectedFolders: [resolve(home), userData, vaultFolder, ...machineFolders],
+        });
+        const vault = code ? await openVault(vaultFolder, code) : await makeVault(folder, name + '.clipy');
+        if (!code) await savePending({ ...pending, code: vault.key.toString('base64url') });
+        const manifest = await collectRevision(vault, { home, projects }, { write: true });
+        if (snapshot() !== stamp) return set('waiting', 'The workspace changed during setup. Clipy will retry once it is idle.');
+        const { heads } = await readRevisions(vault);
+        if (heads.length > 1) throw new Error('This folder contains conflicting versions.');
+        const revision = heads[0]?.fingerprint === manifest.fingerprint ? heads[0] :
+          await writeRevision(vault, manifest, heads.map((head) => head.id), device);
+        await restoreRevision(vault, revision, replicaPath(vault.id), { seedState, originalProjects: projects });
+        if (snapshot() !== stamp) return set('waiting', 'The workspace changed during setup. Clipy will retry once it is idle.');
+        await saveConfig({ id: vault.id, folder: vault.folder, code: vault.key.toString('base64url'), name, active: false });
+        await savePending(null).catch(() => { pending = null; });
+        const skipped = unavailable.length ? ' ' + unavailable.length + ' unavailable or device-wide folder(s) were skipped.' : '';
+        return set('ready', 'Saved to the sync folder.' + skipped, revision.createdAt);
+      } catch (error) {
+        if (error.code === 'CLIPY_PROJECT_CHANGED') return set('waiting', error.message);
+        await savePending({ ...pending, retry: false }).catch(() => { pending.retry = false; });
+        return set('error', error.message);
+      }
+    });
+  }
+
+  async function retryCreation() {
+    return exclusive(async () => {
+      if (!pending) throw new Error('There is no workspace setup to retry.');
+      await savePending({ ...pending, retry: true });
+      return set('waiting', 'Clipy will continue setup automatically.');
+    });
+  }
+
+  async function cancelCreation() {
+    return exclusive(async () => {
+      await savePending(null);
+      return set('idle', '');
+    });
+  }
+
+  async function findVault(code) {
+    const parent = await defaultFolder();
+    if (!parent || typeof code !== 'string' || !vaultKey.test(code.trim())) throw new Error('Select the synced workspace folder and enter its key.');
+    for (const item of await readdir(parent, { withFileTypes: true })) {
+      if (!item.isDirectory() || !item.name.endsWith('.clipy')) continue;
+      const vault = await openVault(join(parent, item.name), code).catch(() => null);
+      if (vault) return vault;
+    }
+    throw new Error('The workspace is not in the default sync folder yet. Wait for it to arrive or choose its folder.');
   }
 
   async function connect(folder, code) {
     return exclusive(async () => {
       if (config) throw new Error('This computer already has a synced workspace.');
-      if (!await isDirectory(folder)) throw new Error('Select the .clipy folder from your sync service.');
-      const vault = await openVault(await realpath(folder), code);
+      if (pending) throw new Error('Cancel pending workspace setup before joining another workspace.');
+      if (folder && (typeof folder !== 'string' || !isAbsolute(folder) || !await isDirectory(folder))) {
+        throw new Error('Select the .clipy folder from your sync service.');
+      }
+      const vault = folder ? await openVault(await realpath(folder), code) : await findVault(code);
       const { heads } = await readRevisions(vault);
       if (heads.length !== 1) throw new Error(heads.length ? 'This workspace has conflicting versions.' : 'Wait for the workspace to finish downloading to this PC.');
       await restoreRevision(vault, heads[0], replicaPath(vault.id));
@@ -220,5 +286,6 @@ export function syncedWorkspace() {
     });
   }
 
-  return { bootstrap, suggestedProjects, create, connect, activate, status, sync, key: () => config?.code, busy: () => executing, keyFile: join(home, 'keys.json') };
+  return { bootstrap, defaultFolder, queueCreate, advanceCreation, retryCreation, cancelCreation, connect, activate,
+    status, sync, key: () => config?.code, busy: () => executing, keyFile: join(home, 'keys.json') };
 }

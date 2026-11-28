@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.15
+
+- Workspace sync automatically includes agent project folders. Set up once with OneDrive or a synced folder of your choice.
+- Setup waits for active turns, resumes on its own and survives a restart. Use **Show active work** to see the turns that are still running.
+- The model and effort controls expand their options inside the same composer panel.
+
 ## 0.7.14
 
 - Sync a workspace between PCs using OneDrive or another synced folder. Each PC can run its agents from a local copy of the conversations, settings and selected project files.

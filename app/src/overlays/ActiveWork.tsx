@@ -36,6 +36,11 @@ export function ActiveWork() {
   const ref = useRef<HTMLDivElement>(null);
   const rows = useMemo(() => agents.flatMap((a) => (live[a.id]?.runningThreads || []).map((tid) => ({ a, tid, t: threads.find((x) => x.id === tid), l: live[a.id] }))), [agents, live, threads]);
   useEffect(() => {
+    const show = () => { if (rows.length) setOpen(true); };
+    window.addEventListener('clipy:show-active-work', show);
+    return () => window.removeEventListener('clipy:show-active-work', show);
+  }, [rows.length]);
+  useEffect(() => {
     if (!open) return;
     const down = (e: PointerEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
