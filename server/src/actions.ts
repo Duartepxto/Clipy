@@ -6,7 +6,7 @@ import { isAbsolute } from 'node:path';
 import type { Agent, McpServer, Routine, Settings, Team } from '../../shared/types.ts';
 import { bus } from './bus.ts';
 import { rescheduled } from './routines.ts';
-import { resetAgent } from './runtime.ts';
+import { resetAgent, retireAgent } from './runtime.ts';
 import { dropCheckpoints } from './checkpoints.ts';
 import { checkAgentFolder, newTeam } from './seed.ts';
 import { db, DEFAULT_SETTINGS, logActivity, readKeys, save } from './store.ts';
@@ -49,7 +49,7 @@ export function applyAgentPatch(a: Agent, patch: Partial<Agent>, verb: string, b
 
 export function deleteAgent(a: Agent, by?: string) {
   if (a.central) throw new HttpError(400, 'Clipy can’t be deleted');
-  resetAgent(a.id);
+  retireAgent(a.id);
   dropCheckpoints(a);
   db.agents = db.agents.filter((x) => x.id !== a.id);
   logActivity({ kind: 'agent', text: `${by ? `${by} ` : ''}Deleted ${a.name}` });

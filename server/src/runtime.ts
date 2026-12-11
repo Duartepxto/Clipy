@@ -824,6 +824,33 @@ export function resetAgent(agentId: string) {
   }
 }
 
+/**
+ * Pára tudo o que um agente tem em curso antes de ele ser apagado: recusa as aprovações
+ * pendentes, esvazia as filas, cancela tentativas e fecha os processos das engines.
+ */
+export function retireAgent(agentId: string) {
+  for (const [tid, run] of [...runs]) {
+    if (run.agentId !== agentId) continue;
+    for (const [reqId, itemId] of [...run.approvals]) {
+      answer(tid, itemId, 'deny');
+      customAsk.get(reqId)?.(null);
+    }
+    clearTimeout(run.retryTimer);
+    if (run.idleTimer) clearTimeout(run.idleTimer);
+    run.queue = [];
+    run.starting = undefined;
+    run.running = false;
+    if (run.held) removeHeld(run);
+    for (const wake of run.turnWaiters.splice(0)) wake('(the agent was deleted)');
+    run.engine.close();
+    runs.delete(tid);
+    tokens.delete(run.token);
+  }
+  live.delete(agentId);
+  lastEnd.delete(agentId);
+  drainHeld();
+}
+
 export function shutdown() {
   for (const settle of customAsk.values()) settle(null);
   for (const run of runs.values()) {
