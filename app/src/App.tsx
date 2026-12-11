@@ -1,3 +1,4 @@
+import { AgentTabs } from './agent/Revolver.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { FilesPanel } from './agent/Panels.tsx';
 import { EditorPanel, PhonePanel, TermPanel } from './agent/Tools.tsx';
@@ -154,7 +155,9 @@ export function App() {
         {column && (
           <div className="column-slot" data-tour="column" style={{ width: colW, visibility: narrow && browserStage ? 'hidden' : undefined }}>
             {!narrow && <ColResize />}
-            {column}
+            {focus && !ui.settings && !ui.newAgent && !ui.newChannel && !channel
+              ? <div className="agent-col"><AgentTabs agent={focus} />{column}</div>
+              : column}
           </div>
         )}
         {!connected && (isLinkedWorkspace ? <WorkspaceConnection /> : <div className="offline">Lost connection to Clipy — retrying…</div>)}
