@@ -375,6 +375,9 @@ function Uso() {
   useEffect(() => { void api<UsageReport>('GET', '/api/usage').then(setU); }, [s.weeklyTokenLimit]);
   const rows = agents.map((a) => ({ a, ...(u?.agents[a.id] || { turns: 0, tokens: 0, costUsd: 0, estimated: false }) })).filter((r) => r.turns).sort((x, y) => y.tokens - x.tokens);
   const models = Object.entries(u?.models || {}).sort((x, y) => y[1].costUsd - x[1].costUsd);
+  // quanto da entrada veio da cache: é o número que mostra se os prompts estão estáveis
+  const inTotals = models.reduce((t, [, x]) => ({ read: t.read + x.cacheRead, all: t.all + x.input + x.cacheRead + x.cacheWrite }), { read: 0, all: 0 });
+  const cacheShare = inTotals.all ? Math.round((inTotals.read / inTotals.all) * 100) : null;
   const max = Math.max(1, ...rows.map((r) => r.tokens));
   const w = u?.week;
   const pct = Math.round((w?.pct || 0) * 100);
@@ -429,6 +432,7 @@ function Uso() {
         <div><b>{u?.totals.turns ?? 0}</b><span>replies · 7 d</span></div>
         <div><b>{fmtTok(u?.totals.tokens || 0)}</b><span>tokens excluding cache reads</span></div>
         <div><b>{u?.totals.costUsd ? fmtUsd(u.totals.costUsd) : '—'}</b><span>{estimated ? 'est. cost' : 'cost'}</span></div>
+        <div title="Share of input read from the provider’s prompt cache. Cached input costs about a tenth of fresh input."><b>{cacheShare === null ? '—' : `${cacheShare}%`}</b><span>input from cache</span></div>
       </div>
       {!!models.length && (
         <Sec label="By model · 7 days">

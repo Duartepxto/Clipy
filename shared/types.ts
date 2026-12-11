@@ -70,6 +70,8 @@ export interface Thread {
   agentId: string;
   title: string;
   engineSessionId: string | null;
+  /** Que contexto vivo (memória, notas) esta conversa já recebeu, e em que sessão da engine. */
+  contextSent?: { hash: string; session: string | null };
   /** This machine starts a fresh engine session with context from a synced transcript. */
   portableContext?: boolean;
   codexContext?: { model: string; used: number; size: number };

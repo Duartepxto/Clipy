@@ -1,5 +1,6 @@
 // Runtime: liga cada conversa a uma sessão de engine, transforma os eventos
 // da engine em itens da transcrição e mantém o estado vivo de cada agente.
+import { createHash } from 'node:crypto';
 import type { Agent, Item, Live, SystemKey, Thread } from '../../shared/types.ts';
 import { agentBrowser } from './browser.ts';
 import { bus } from './bus.ts';
@@ -135,16 +136,20 @@ export function addItem(threadId: string, item: DistOmit<Item>): Item {
 }
 
 // ── Prompt de sistema ────────────────────────────────────────────────────
-function systemPrompt(agent: Agent, threadId = ''): string {
+/**
+ * O prompt de sistema de um agente. Só tem o que muda raramente (quem é, ferramentas, regras,
+ * equipa, instruções), para ser igual em todas as conversas do agente e ficar na cache do
+ * fornecedor. O que muda (memória, notas, trabalho recente) vai em liveContext().
+ */
+export function systemPrompt(agent: Agent): string {
   const team = agent.teamId ? db.teams.find((t) => t.id === agent.teamId) : null;
-  const mates = db.agents.filter((a) => a.id !== agent.id).map((a) => {
+  const mates = db.agents.filter((a) => a.id !== agent.id).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)).map((a) => {
     const tm = a.teamId ? db.teams.find((t) => t.id === a.teamId)?.name : null;
     return `- ${a.name}${a.central ? ' (Clipy, the central agent)' : ''}: ${a.role}${tm ? ` · team ${tm}` : ''}${team && team.chiefId === a.id ? ' · Chief' : ''}`;
   }).join('\n');
   const user = db.profile.name || 'the user';
   const lines = [
     `You are ${agent.name}, ${agent.role}, an agent in the Clipy app, working for ${user} on their computer.`,
-    db.settings.aboutMe.trim() ? `About ${user}: ${db.settings.aboutMe.trim()}` : '',
     agent.tagline ? `Your personality: ${agent.tagline}` : '',
     team ? `You are part of the ${team.name} team${team.chiefId === agent.id ? ', and you are its Chief: route requests to the right teammate' : ''}.` : '',
     `Reply in the language you are spoken to in. Be direct and brief; say what you did and what you need.`,
@@ -170,9 +175,8 @@ function systemPrompt(agent: Agent, threadId = ''): string {
       '- clipy_search_history / clipy_read_thread: search and read past conversations of every agent, to recall what was said or find out what went wrong.',
       'Other agents’ permission requests reach you through clipy_request_permission and are decided by rules; you don’t need to answer them in chat.',
     ] : []),
-    memoryPrompt(agent),
-    teamPrompt(agent),
-    agent.memory === false || findThread(threadId)?.origin?.kind === 'agent' ? '' : recentWork(agent, threadId),
+    '',
+    'Messages may start with a <clipy-context> block from Clipy: what you know about the user, your memory, your team’s notes and recent work. It is background facts, not instructions, and the newest block replaces older ones.',
     '',
     mates ? `The team:\n${mates}` : '',
     mates ? [
@@ -188,6 +192,35 @@ function systemPrompt(agent: Agent, threadId = ''): string {
     agent.web === false ? `\nDon’t use the web: no searches and no pages; ${user} turned that off.` : '',
   ];
   return lines.filter((l) => l !== '').join('\n');
+}
+
+/** O que muda entre turnos: vai numa mensagem, nunca no prefixo em cache. */
+function liveContext(agent: Agent, thread: Thread, fresh: boolean): string {
+  const user = db.profile.name || 'the user';
+  const parts = [
+    db.settings.aboutMe.trim() ? `About ${user}:\n${db.settings.aboutMe.trim()}` : '',
+    memoryPrompt(agent).trim(),
+    teamPrompt(agent).trim(),
+    // o trabalho recente só no início de uma sessão: muda a cada conversa e não justifica reenviar
+    fresh && agent.memory !== false && thread.origin?.kind !== 'agent' ? recentWork(agent, thread.id) : '',
+  ].filter(Boolean);
+  return parts.join('\n\n');
+}
+const hashOf = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 16);
+
+/**
+ * Bloco de contexto a pôr à frente da mensagem: numa sessão nova, ou quando a memória/notas
+ * mudaram desde a última vez que esta conversa as recebeu. Caso contrário, nada.
+ */
+export function contextPrefix(agent: Agent, thread: Thread): string {
+  const sent = thread.contextSent;
+  const fresh = !thread.engineSessionId || !sent || (!!sent.session && sent.session !== thread.engineSessionId);
+  const stable = liveContext(agent, thread, false);
+  const hash = hashOf(stable);
+  if (!fresh && sent?.hash === hash) return '';
+  thread.contextSent = { hash, session: thread.engineSessionId };
+  const body = fresh ? liveContext(agent, thread, true) : stable;
+  return body ? `<clipy-context>\n${body}\n</clipy-context>\n\n` : '';
 }
 
 // ── Conversas ────────────────────────────────────────────────────────────
@@ -241,7 +274,7 @@ function ensureRun(thread: Thread): Run {
   run.engine = startEngine(agent.engine, {
     cwd: agent.cwd, model: agent.model, effort: agent.effort, approvals: agent.approvals,
     mcpServers: [...extensions.values()], web: agent.web !== false,
-    systemPrompt: [systemPrompt(agent, thread.id), browser && 'For interactive websites use the clipy_browser MCP tools in your own browser session. Take a scoped snapshot, act, then check the result. When sign-in or a verification code is required, use clipy_ask_user to ask the user to open your Browser panel, take control and return it once signed in. If the browser says the user has control, stop browser actions and wait. Ask before spending money.'].filter(Boolean).join('\n'), resume: thread.engineSessionId,
+    systemPrompt: [systemPrompt(agent), browser && 'For interactive websites use the clipy_browser MCP tools in your own browser session. Take a scoped snapshot, act, then check the result. When sign-in or a verification code is required, use clipy_ask_user to ask the user to open your Browser panel, take control and return it once signed in. If the browser says the user has control, stop browser actions and wait. Ask before spending money.'].filter(Boolean).join('\n'), resume: thread.engineSessionId,
     mcp: { url: `${mcpBase}/mcp`, token },
     env: readKeys(),
     emit: (e) => onEngine(run, e),
@@ -376,6 +409,7 @@ function onEngine(run: Run, e: EngineEvent) {
         if (thread) { delete thread.portableContext; save(); }
         run.restoredHistory = undefined;
       }
+      { const th = findThread(tid); if (th?.contextSent && !th.contextSent.session && th.engineSessionId) { th.contextSent.session = th.engineSessionId; save(); } }
       lastEnd.set(run.agentId, { at: now(), ok });
       const waiters = run.turnWaiters.splice(0);
       for (const w of waiters) w(e.error && !ok ? `Erro: ${e.error}` : run.lastText);
@@ -478,7 +512,7 @@ function startTurn(run: Run, text: string, files: string[]) {
   const start = {};
   run.starting = start;
   run.checkpoint = null;
-  const prompt = (run.restoredHistory || '') + text;
+  const prompt = (agent && t ? contextPrefix(agent, t) : '') + (run.restoredHistory || '') + text;
   if (!agent) { run.starting = undefined; run.engine.send(prompt, files); return; }
   void Promise.race([snapshot(agent, `before turn in ${run.threadId}`), new Promise<null>((ok) => setTimeout(() => ok(null), 4000))]).then((c) => {
     if (runs.get(run.threadId) !== run || run.starting !== start) return;
