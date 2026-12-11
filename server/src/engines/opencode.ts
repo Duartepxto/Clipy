@@ -148,9 +148,11 @@ export function startOpenCode(o: EngineOptions): EngineSession {
 
   async function boot() {
     // o OpenCode só pergunta se a configuração dele mandar; o nível do agente decide o que fica "ask"
-    const permission = o.approvals === 'auto' ? { edit: 'allow', bash: 'allow', webfetch: 'allow' }
+    const permission: Record<string, string> = o.approvals === 'auto' ? { edit: 'allow', bash: 'allow', webfetch: 'allow' }
       : o.approvals === 'edits' ? { edit: 'allow', bash: 'ask', webfetch: 'ask' }
       : { edit: 'ask', bash: 'ask', webfetch: 'ask' };
+    // "Use the web" desligado: o OpenCode recusa buscar páginas, como o Claude e o Codex já faziam
+    if (o.web === false) permission.webfetch = 'deny';
     proc = spawnCli('opencode', ['acp'], { cwd: o.cwd, stdio: ['pipe', 'pipe', 'pipe'], env: { ...o.env, OPENCODE_CONFIG_CONTENT: JSON.stringify({ permission }) } });
     alive = true;
     proc.on('error', (e) => { alive = false; o.emit({ t: 'error', message: `Couldn’t start OpenCode (${e.message}). Is it installed?` }); });

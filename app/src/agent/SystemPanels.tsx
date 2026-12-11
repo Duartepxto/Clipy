@@ -267,7 +267,7 @@ export const AppsTabsPanel = ({ agent }: { agent: Agent }) => {
 const LEVELS: { id: ApprovalLevel; label: string; icon: IconName; long: string; tone?: 'danger' }[] = [
   { id: 'ask', label: 'Asks first', icon: 'shieldCheck', long: 'Asks you before editing files or running commands.' },
   { id: 'edits', label: 'Edits alone', icon: 'shieldPen', long: 'Edits in their folder without asking; asks before running commands.' },
-  { id: 'auto', label: 'Autonomous', icon: 'wand', long: 'Does everything alone. Only in folders with nothing to lose.', tone: 'danger' },
+  { id: 'auto', label: 'Autonomous', icon: 'wand', long: 'Runs commands, edits anywhere it can reach and uses the network without asking: the engine’s own safety checks are off. Only for folders with nothing to lose.', tone: 'danger' },
 ];
 export function ApprovalsPanel({ agent }: { agent: Agent }) {
   const act = useActivity(agent);
