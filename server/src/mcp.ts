@@ -110,6 +110,7 @@ const tools: Tool[] = [
       properties: {
         agent: { type: 'string', description: 'Agent name' },
         message: { type: 'string', description: 'Self-contained brief' },
+        done_when: { type: 'string', description: 'What counts as done (e.g. "tests pass and the PR is open"). They report Done: yes | partly | no against it.' },
         rework: { type: 'boolean', description: 'More work on something this agent already finished for this request' },
         wait: { type: 'boolean', description: 'Block until the answer (only for quick facts)' },
       },
@@ -122,7 +123,7 @@ const tools: Tool[] = [
       const brief = String(a.message || '').trim();
       if (!brief) throw new Error('The message is empty.');
       if (from.askPeers && !(await askUser(ctx.threadId, `Talk to ${target.name}`, brief))) return `${db.profile.name || 'The user'} declined letting you contact ${target.name}.`;
-      const { request } = createRequest(from, ctx.threadId, target, brief, { rework: a.rework === true });
+      const { request } = createRequest(from, ctx.threadId, target, brief, { rework: a.rework === true, doneWhen: typeof a.done_when === 'string' ? a.done_when : undefined });
       if (a.wait === true) {
         const done = await whenDone(request.id);
         if (!done) return `${target.name} is still working (${request.id}). Their answer will come back to you here automatically — end your turn.`;

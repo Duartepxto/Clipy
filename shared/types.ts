@@ -317,8 +317,12 @@ export interface AgentRequest {
   rootId: string;
   depth: number;
   brief: string;
+  /** o que conta como feito, dito por quem pediu */
+  doneWhen?: string;
   status: 'running' | 'done' | 'failed';
   result?: string;
+  /** o que o agente declarou na linha "Done:" da resposta (o contrato de resposta) */
+  outcome?: 'yes' | 'partly' | 'no';
   /** o que o servidor viu o agente fazer (não o que ele diz) */
   evidence?: { tools: number; commands: string[]; files: string[] };
   /** a resposta já chegou a quem pediu */
