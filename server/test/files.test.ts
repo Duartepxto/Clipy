@@ -29,3 +29,11 @@ test('isSecretName reconhece credenciais com separadores do Windows e do Unix', 
   for (const p of ['.env', 'sub\\.env', 'sub/.env', '.env.local', 'id_rsa', 'chave.pem', 'api.key', 'credentials.json']) assert.equal(isSecretName(p), true, p);
   for (const p of ['nota.md', 'sub/env.txt', 'environment.ts', 'monkey.txt']) assert.equal(isSecretName(p), false, p);
 });
+
+test('uma só política decide o que se pode mostrar ou servir', async () => {
+  const { isShareablePath } = await import('../src/files.ts');
+  for (const bad of ['.env', 'app/.env.local', 'id_ed25519', 'cert.p12', '.npmrc', 'secrets.json', 'C:\\Users\\me\\.ssh\\config', '/home/me/.aws/credentials', 'proj/.git/config', 'C:\\Users\\me\\.clipy\\keys.json'])
+    assert.equal(isShareablePath(bad), false, bad);
+  for (const ok of ['report.md', 'site/index.html', 'C:\\Users\\me\\Clipy\\Max\\dashboard.html', 'C:\\Users\\me\\.clipy\\browser-downloads\\x\\invoice.pdf', '.gitignore', 'config.ts'])
+    assert.equal(isShareablePath(ok), true, ok);
+});

@@ -7,7 +7,7 @@ import type { Agent, Channel, Item, Routine, Settings, Snapshot, Team } from '..
 import { createChannel, postToChannel, removeChannel } from './channels.ts';
 import { bus } from './bus.ts';
 import { detectEngines } from './engines/index.ts';
-import { isSecretName, listDir, readText, safeJoin, sendFile } from './files.ts';
+import { isSecretName, isShareablePath, listDir, readText, safeJoin, sendFile } from './files.ts';
 import * as android from './android.ts';
 import { createDesktopInvite, createPairing, phoneAccess, phoneDir, startPhone, stopPhone } from './phone.ts';
 import { removeDevice } from './devices.ts';
@@ -280,8 +280,10 @@ on('POST', '/api/phone/create', (_q, res) => json(res, android.createEmulator())
 
 on('GET', '/api/agents/:id/raw/*', (_q, res, [aid, rel]) => {
   const a = needAgent(aid);
-  const f = safeJoin(a.cwd, decodeURIComponent(rel));
+  const want = decodeURIComponent(rel);
+  const f = safeJoin(a.cwd, want);
   if (!f) throw new HttpError(403, 'outside the agent’s folder');
+  if (!isShareablePath(want)) throw new HttpError(403, 'credentials file hidden');
   sendFile(res, f);
 });
 
@@ -557,6 +559,7 @@ on('GET', '/api/artifacts/:id/raw/*', (_q, res, [aid, rel]) => {
   const base = art.path.split(/[\\/]/).pop();
   const f = !want || want === base ? art.path : safeJoin(dirname(art.path), want);
   if (!f) throw new HttpError(403, 'outside the artifact’s folder');
+  if (!isShareablePath(f)) throw new HttpError(403, 'credentials file hidden');
   sendFile(res, f);
 });
 

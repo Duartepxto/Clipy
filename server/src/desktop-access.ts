@@ -5,7 +5,7 @@ import type { Agent, ServerEvent, Settings } from '../../shared/types.ts';
 import { applyAgentPatch, patchSettings, pick, publicSettings } from './actions.ts';
 import { appSnapshot, handleApi } from './api.ts';
 import { cachedEngines, detectEngines } from './engines/index.ts';
-import { isSecretName, safeJoin, sendFile } from './files.ts';
+import { isSecretName, isShareablePath, PRIVATE_SEGMENT, safeJoin, sendFile } from './files.ts';
 import { interruptAndSend } from './runtime.ts';
 import { newAgent } from './seed.ts';
 import { db, findAgent, findThread, logActivity, save } from './store.ts';
@@ -72,8 +72,7 @@ async function jsonInput(req: IncomingMessage, limit = 2_000_000) {
 
 const reply = (res: ServerResponse, data: unknown, code = 200) =>
   res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(data));
-const privateSegment = /(?:^|[\\/])\.(?:git|ssh|aws|clipy|codex|config)(?:$|[\\/])/i;
-const privatePath = (path: string) => privateSegment.test(path) || path.includes(':') || path.split(/[\\/]/).some(isSecretName);
+const privatePath = (path: string) => PRIVATE_SEGMENT.test(path) || path.includes(':') || path.split(/[\\/]/).some(isSecretName);
 
 export async function desktopApi(req: IncomingMessage, res: ServerResponse, url: URL) {
   const { pathname } = url;
@@ -137,7 +136,7 @@ export async function desktopApi(req: IncomingMessage, res: ServerResponse, url:
   const rawArtifact = /^\/api\/artifacts\/([\w-]+)\/raw\/([^/]+)$/.exec(pathname);
   if (req.method === 'GET' && rawArtifact) {
     const path = db.artifacts.find((artifact) => artifact.id === rawArtifact[1])?.path;
-    if (!path || isSecretName(path) || privateSegment.test(path) || decodeURIComponent(rawArtifact[2]) !== path.split(/[\\/]/).pop()) { reply(res, { error: 'Artifact not found.' }, 404); return; }
+    if (!path || !isShareablePath(path) || decodeURIComponent(rawArtifact[2]) !== path.split(/[\\/]/).pop()) { reply(res, { error: 'Artifact not found.' }, 404); return; }
     res.setHeader('Content-Security-Policy', rawCsp);
     sendFile(res, path);
     return;

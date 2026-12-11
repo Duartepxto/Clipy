@@ -16,7 +16,7 @@ import { attachBrowser } from './browser.ts';
 import { desktopApi, desktopEvent, desktopSnapshot, workspaceEngines } from './desktop-access.ts';
 import { captureScreen } from './screen.ts';
 import { authenticate, claimPairing, createPairingCode, formatCode, listDevices, PairError, clearPairingCodes } from './devices.ts';
-import { safeJoin, sendFile } from './files.ts';
+import { isShareablePath, safeJoin, sendFile } from './files.ts';
 import { accessVerifier, phoneTunnelConfig, runPhoneTunnel } from './phone-tunnel.ts';
 import { pendingItems, send } from './runtime.ts';
 import { db, findAgent, findThread } from './store.ts';
@@ -216,7 +216,7 @@ function mobileListener(config: ReturnType<typeof phoneTunnelConfig> = null) {
         if (remote && url.pathname.startsWith('/api/artifacts/')) {
           const [, id, file] = /^\/api\/artifacts\/([\w-]+)\/raw\/([^/]+)$/.exec(url.pathname) || [];
           const path = db.artifacts.find((artifact) => artifact.id === id)?.path;
-          if (!path || decodeURIComponent(file) !== path.split(/[\\/]/).pop()) return json(res, { error: 'artifact not found' }, 404);
+          if (!path || !isShareablePath(path) || decodeURIComponent(file) !== path.split(/[\\/]/).pop()) return json(res, { error: 'artifact not found' }, 404);
           res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'");
           return sendFile(res, path);
         }

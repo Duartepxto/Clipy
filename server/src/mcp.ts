@@ -6,7 +6,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isAbsolute, resolve } from 'node:path';
 import type { Artifact, Proposal, ProposedAgent, Shape } from '../../shared/types.ts';
 import { bus } from './bus.ts';
-import { mimeOf } from './files.ts';
+import { isShareablePath, mimeOf } from './files.ts';
 import { addItem, allLive, askQuestion, askUser, resolveToken, setLabel } from './runtime.ts';
 import { requestPermission } from './babyseat.ts';
 import { createRequest, retryThread, whenDone } from './requests.ts';
@@ -52,6 +52,7 @@ const tools: Tool[] = [
       } else if (a.path) {
         const p = isAbsolute(a.path) ? a.path : resolve(agent.cwd, a.path);
         if (!existsSync(p) || !statSync(p).isFile()) throw new Error(`File not found: ${p}`);
+        if (!isShareablePath(p)) throw new Error('That file holds credentials or private app data; it can’t be shown.');
         art.path = p; art.mime = mimeOf(p);
       } else throw new Error('Give path, url or screen.');
       db.artifacts.push(art);
