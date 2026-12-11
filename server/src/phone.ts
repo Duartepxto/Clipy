@@ -21,6 +21,7 @@ import { accessVerifier, phoneTunnelConfig, runPhoneTunnel } from './phone-tunne
 import { pendingItems, send } from './runtime.ts';
 import { db, findAgent, findThread } from './store.ts';
 import { HttpError } from './util.ts';
+import { phoneAgent, redactEvent } from './redact.ts';
 import { hasTranscriptionKey, transcribe } from './voice.ts';
 
 export const PHONE_PORT = Number(process.env.CLIPY_PHONE_PORT) || 8878;
@@ -39,8 +40,8 @@ const ALLOWED: [string, RegExp][] = [
 
 /** O mesmo retrato que a app do computador recebe, sem definições, chaves nem engines. */
 export function phoneSnapshot(): Omit<Snapshot, 'settings' | 'engines' | 'routines'> & { theme: string } {
-  const { host, ...rest } = snapshotData();
-  return { ...rest, theme: db.settings.theme, host: { ...host, home: '' } };
+  const { host, agents, ...rest } = snapshotData();
+  return { ...rest, agents: agents.map(phoneAgent), theme: db.settings.theme, host: { ...host, home: '' } };
 }
 
 const SKIP_EVENTS = new Set<ServerEvent['type']>(['settings', 'engines', 'routine', 'routine:removed']);
@@ -277,7 +278,7 @@ function mobileListener(config: ReturnType<typeof phoneTunnelConfig> = null) {
     if (e.type === 'snapshot') return;
     const event = desktopEvent(e);
     const desktopMessage = event && JSON.stringify(event);
-    const phoneMessage = SKIP_EVENTS.has(e.type) ? null : JSON.stringify(e);
+    const phoneMessage = SKIP_EVENTS.has(e.type) ? null : JSON.stringify(redactEvent(e, phoneAgent));
     for (const [ws, session] of connectedDevices) {
       if (session.browser) continue;
       const message = session.desktop ? desktopMessage : phoneMessage;
