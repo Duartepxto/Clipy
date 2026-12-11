@@ -11,6 +11,7 @@ import { maybeSummarize, memoryPrompt, scheduleCapture, teamPrompt } from './mem
 import { changedSince, snapshot } from './checkpoints.ts';
 import { blockedUntil, classifyError, notePlanLimit, planLabel, planLimits } from './plan.ts';
 import { recallBlock, recentWork } from './recall.ts';
+import { addSpend, nextDay, overBudget, spentToday, turnCost } from './budget.ts';
 
 interface Run {
   threadId: string;
@@ -36,6 +37,8 @@ interface Run {
   stopping?: boolean;
   /** em pausa até esta hora (limite do plano atingido): o que chegar fica na fila */
   pausedUntil?: number;
+  /** em pausa por ter chegado ao orçamento do dia */
+  budgetPaused?: boolean;
   /** ponto de restauro tirado antes do turno atual */
   checkpoint?: string | null;
   /** último sinal de vida da engine (para dar por turnos presos) */
@@ -400,7 +403,8 @@ function onEngine(run: Run, e: EngineEvent) {
         if (!known) addItem(tid, { kind: 'notice', tone: 'error', text: truncate(e.error, 600) });
       }
       noteChanges(run);
-      addItem(tid, { kind: 'turn', durationMs: now() - run.turnStart, costUsd: e.costUsd, tokens: e.countedTokens === undefined ? run.tokens || undefined : e.countedTokens ?? undefined, stop: e.stop, estimated: e.estimated || undefined, models: e.models?.length ? e.models : undefined });
+      const turnItem = addItem(tid, { kind: 'turn', durationMs: now() - run.turnStart, costUsd: e.costUsd, tokens: e.countedTokens === undefined ? run.tokens || undefined : e.countedTokens ?? undefined, stop: e.stop, estimated: e.estimated || undefined, models: e.models?.length ? e.models : undefined });
+      if (turnItem.kind === 'turn') addSpend(run.agentId, turnCost(turnItem));
       run.tokens = 0;
       run.running = false;
       const ok = !e.error || /interrupt|cancel/i.test(e.stop);
@@ -470,7 +474,31 @@ function pauseUntil(run: Run, until: number) {
     if (run.pausedUntil !== until) return;
     run.pausedUntil = 0;
     startQueued(run);
-  }, Math.max(1000, until - now() + 30_000));
+  }, Math.max(1000, until - now() + 30_000)).unref();
+}
+
+/** Orçamento do dia esgotado: a mensagem fica na fila até amanhã ou até subires o limite. */
+function holdForBudget(run: Run): boolean {
+  const agent = findAgent(run.agentId);
+  if (!agent || !overBudget(agent)) return false;
+  if (!run.budgetPaused) {
+    run.budgetPaused = true;
+    const used = spentToday(agent.id).toFixed(2), cap = (agent.dailyBudgetUsd || 0).toFixed(2);
+    addItem(run.threadId, { kind: 'notice', tone: 'info', text: `${agent.name} reached today’s budget (US$ ${used} of US$ ${cap}). Messages wait in the queue until tomorrow, or raise the budget in ${agent.name}’s Engine settings.` });
+  }
+  pauseUntil(run, nextDay());
+  refreshLive(run.agentId);
+  return true;
+}
+
+/** O limite de um agente mudou: as conversas que esperavam por orçamento tentam outra vez. */
+export function budgetChanged(agentId: string) {
+  for (const run of runs.values()) {
+    if (run.agentId !== agentId || !run.budgetPaused) continue;
+    run.budgetPaused = false;
+    run.pausedUntil = 0;
+    startQueued(run);
+  }
 }
 
 function scheduleIdle(run: Run) {
@@ -571,6 +599,7 @@ function removeHeld(run: Run) {
 
 function startQueued(run: Run): boolean {
   if (!run.queue.length || (run.running && !run.held) || findThread(run.threadId)?.queuePaused || (run.pausedUntil || 0) > now()) return false;
+  if (holdForBudget(run)) return false;
   if (activeRuns() >= db.settings.parallelThreads) {
     if (!run.held) {
       run.held = true;
@@ -653,7 +682,7 @@ export function send(agentId: string, text: string, o: SendOpts = {}): Thread {
   let thread = o.threadId ? findThread(o.threadId) : undefined;
   if (!thread) thread = createThread(agentId, text, o.origin);
   const run = ensureRun(thread);
-  const busy = run.running || (run.pausedUntil || 0) > now() || !!thread.queuePaused || activeRuns() >= db.settings.parallelThreads;
+  const busy = run.running || (run.pausedUntil || 0) > now() || !!thread.queuePaused || activeRuns() >= db.settings.parallelThreads || overBudget(agent);
   const item = addItem(thread.id, { kind: 'user', text, from: o.from, agentReply: o.agentReply, files: o.files?.length ? o.files : undefined, queued: busy || undefined });
   // lembrança automática: só para mensagens tuas (não de rotinas nem de outros agentes)
   const mine = !o.from && (!thread.origin || thread.origin.kind === 'user');

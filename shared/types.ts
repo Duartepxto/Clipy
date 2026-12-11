@@ -57,6 +57,8 @@ export interface Agent {
   /** pode usar a web (pesquisa e abrir páginas) */
   web?: boolean;
   mcpServers?: McpServer[];
+  /** limite de gasto por dia, em dólares (sem valor ou 0: sem limite) */
+  dailyBudgetUsd?: number;
   memory: boolean;
   createdAt: number;
   /** posição no mapa definida pelo utilizador (coordenadas do mundo) */

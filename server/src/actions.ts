@@ -6,7 +6,7 @@ import { isAbsolute } from 'node:path';
 import type { Agent, McpServer, Routine, Settings, Team } from '../../shared/types.ts';
 import { bus } from './bus.ts';
 import { rescheduled } from './routines.ts';
-import { resetAgent, retireAgent } from './runtime.ts';
+import { budgetChanged, resetAgent, retireAgent } from './runtime.ts';
 import { dropCheckpoints } from './checkpoints.ts';
 import { checkAgentFolder, newTeam } from './seed.ts';
 import { db, DEFAULT_SETTINGS, logActivity, readKeys, save } from './store.ts';
@@ -18,7 +18,7 @@ export function publicSettings(): Settings {
   return { ...db.settings, keys: Object.fromEntries(KEY_NAMES.map((n) => [n, !!k[n]])) };
 }
 
-export const AGENT_KEYS: (keyof Agent)[] = ['askPeers', 'alwaysAllow', 'name', 'role', 'tagline', 'shape', 'color', 'teamId', 'engine', 'model', 'effort', 'cwd', 'instructions', 'approvals', 'voice', 'speak', 'web', 'mcpServers', 'memory', 'pos'];
+export const AGENT_KEYS: (keyof Agent)[] = ['askPeers', 'alwaysAllow', 'name', 'role', 'tagline', 'shape', 'color', 'teamId', 'engine', 'model', 'effort', 'cwd', 'instructions', 'approvals', 'voice', 'speak', 'web', 'mcpServers', 'memory', 'pos', 'dailyBudgetUsd'];
 const RESET_KEYS = new Set(['engine', 'model', 'effort', 'cwd', 'approvals', 'instructions', 'name', 'role', 'tagline', 'teamId', 'web', 'mcpServers', 'memory']);
 
 export const pick = <T extends object>(src: any, keys: (keyof T)[]): Partial<T> =>
@@ -34,12 +34,17 @@ export function applyAgentPatch(a: Agent, patch: Partial<Agent>, verb: string, b
     checkAgentFolder(patch.cwd);
     mkdirSync(patch.cwd, { recursive: true });
   }
+  if ('dailyBudgetUsd' in patch) {
+    const v = Number(patch.dailyBudgetUsd);
+    patch.dailyBudgetUsd = Number.isFinite(v) && v > 0 ? Math.min(Math.round(v * 100) / 100, 10_000) : undefined;
+  }
   const prev: Record<string, unknown> = {}, next: Record<string, unknown> = {};
   for (const k of Object.keys(patch) as (keyof Agent)[]) {
     if (JSON.stringify(a[k]) !== JSON.stringify(patch[k])) { prev[k] = a[k] ?? null; next[k] = patch[k] ?? null; }
   }
   Object.assign(a, patch);
   if (Object.keys(patch).some((k) => RESET_KEYS.has(k))) resetAgent(a.id);
+  if ('dailyBudgetUsd' in patch) budgetChanged(a.id);
   save();
   bus.emit({ type: 'agent', agent: a });
   const keys = Object.keys(prev).filter((k) => k !== 'pos');

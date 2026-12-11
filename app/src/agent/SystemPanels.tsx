@@ -137,6 +137,15 @@ export function EnginePanel({ agent }: { agent: Agent }) {
         {!efforts.length && <p>Effort information unavailable.</p>}
         <p>More effort thinks longer before answering and uses more of your plan.</p>
       </Sec>
+      <Sec label="Daily budget">
+        <Rows>
+          <Row label="Limit per day (US$)" hint="When reached, new messages wait in the queue until tomorrow. Empty: no limit.">
+            <input className="kp-input" style={{ width: 90 }} type="number" min={0} step={0.5} inputMode="decimal" aria-label="Daily budget in US dollars"
+              defaultValue={agent.dailyBudgetUsd ?? ''} key={agent.id + (agent.dailyBudgetUsd ?? '')}
+              onBlur={(e) => { const v = e.currentTarget.value.trim(); if (String(agent.dailyBudgetUsd ?? '') !== v) void patch(agent, { dailyBudgetUsd: v ? Number(v) : 0 }); }} />
+          </Row>
+        </Rows>
+      </Sec>
     </Panel>
   );
 }
