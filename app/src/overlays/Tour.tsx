@@ -42,6 +42,8 @@ export function Tour({ onEnd }: { onEnd: () => void }) {
   const list = steps(name);
   const [i, setI] = useState(0);
   const [box, setBox] = useState<Box | null>(null);
+  // passos sem alvo: o guia senta-se em cima do Clipy do mapa, para nunca haver dois clips
+  const [home, setHome] = useState<{ x: number; y: number } | null>(null);
   const [vw, setVw] = useState({ w: window.innerWidth, h: window.innerHeight });
   const step = list[i];
 
@@ -53,7 +55,13 @@ export function Tour({ onEnd }: { onEnd: () => void }) {
     const start = performance.now();
     const find = () => {
       setVw({ w: window.innerWidth, h: window.innerHeight });
-      if (!step.target) { setBox(null); return; }
+      if (!step.target) {
+        setBox(null);
+        const c = document.querySelector('[data-tour="central"]')?.getBoundingClientRect();
+        setHome(c && c.width ? { x: c.left + c.width / 2, y: c.top + c.height / 2 } : null);
+        if (performance.now() - start < 1600) raf = requestAnimationFrame(find);
+        return;
+      }
       const el = document.querySelector(step.target);
       if (el) {
         const r = el.getBoundingClientRect();
@@ -82,7 +90,10 @@ export function Tour({ onEnd }: { onEnd: () => void }) {
   const G = 120; // tamanho do Clipy
   const card = 300;
   let gx = vw.w / 2 - G / 2, gy = vw.h / 2 - G - 40, side: 'left' | 'right' | 'below' = 'below';
-  if (box) {
+  if (!box && home) {
+    side = 'right';
+    gx = home.x - G / 2; gy = home.y - G / 2;
+  } else if (box) {
     const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
     const roomRight = vw.w - (box.x + box.w), roomLeft = box.x;
     if (roomRight > G + card + 30) { side = 'right'; gx = box.x + box.w + 18; gy = Math.min(vw.h - G - 160, Math.max(50, cy - G / 2)); }

@@ -177,6 +177,9 @@ export function Revolver({ agent, at, R, labels, compact = false, hub = false }:
             const hot = !!s && live?.system === s.key;
             const on = i === sel;
             const side = sideOf(a + rot);
+            // dois rótulos lado a lado em cima/em baixo: o da esquerda cresce para a esquerda e o da direita para a direita
+            const cx = Math.cos(((a + rot) * Math.PI) / 180);
+            const lean = side === 't' || side === 'b' ? (cx < -0.05 ? 'lean-l' : cx > 0.05 ? 'lean-r' : '') : '';
             return (
               <div key={s ? s.key : 'empty'} className="rev-slot" style={{ transform: `rotate(${a}deg)`, ['--c' as string]: agent.color }}>
                 <i className={`rev-spoke ${hot ? 'hot' : ''} ${on ? 'on' : ''}`} style={{ width: R - 28 }}>{hot && <b />}</i>
@@ -188,7 +191,7 @@ export function Revolver({ agent, at, R, labels, compact = false, hub = false }:
                 >
                   {s ? <Icon name={s.icon} size={20} stroke={1.7} /> : <span className="rev-gap" />}
                   {s?.tone === 'warn' && <em className="rev-badge" />}
-                  <span className={`rev-label side-${side} ${showText ? 'show' : ''}`}>
+                  <span className={`rev-label side-${side} ${lean} ${showText ? 'show' : ''}`}>
                     <b>{s ? s.label : 'Nothing open'}</b>
                     <i>{s ? s.value : 'spin to open a system'}</i>
                     {s && <u>{s.status}</u>}
