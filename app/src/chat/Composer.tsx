@@ -298,7 +298,7 @@ export function Composer({ agent, threadId, running, queued, paused }: {
               {!isLinkedWorkspace && <><Item icon="attach" label="Add files or photos" kbd="Ctrl+U" onClick={() => void addFiles()} />
                 <Item icon="folder" label="Add folder" onClick={() => void addFolder()} /></>}
               <Item icon="code" label="Quick commands" sub onClick={() => setMenu('cmd')} />
-              <Item icon="sliders" label="Conectores e apps" onClick={() => { close(); setUi({ panel: 'apps', stage: null }); }} />
+              <Item icon="sliders" label="Connectors and apps" onClick={() => { close(); setUi({ panel: 'apps', stage: null }); }} />
               <Item icon="sparkle" label="Add skills" onClick={() => { close(); setUi({ panel: 'apps', stage: null }); }} />
             </Pop>
             <Pop open={menu === 'cmd'} onClose={close}>

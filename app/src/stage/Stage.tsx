@@ -49,7 +49,7 @@ function Viewer({ artifact }: { artifact: Artifact }) {
 function TextView({ src, markdown, name }: { src: string; markdown: boolean; name: string }) {
   const [text, setText] = useState<string | null>(null);
   useEffect(() => { void fetch(src).then((r) => r.text()).then(setText).catch(() => setText('(couldn’t read the file)')); }, [src]);
-  if (text === null) return <div className="loading">A abrir…</div>;
+  if (text === null) return <div className="loading">Opening…</div>;
   if (markdown) return <div className="doc-view"><Markdown text={text} /></div>;
   const lang = name.split('.').pop();
   return <div className="doc-view code-view"><Markdown text={'```' + lang + '\n' + text.slice(0, 300_000) + '\n```'} /></div>;
