@@ -33,3 +33,17 @@ test('eventos de agente passam pelo mesmo filtro', () => {
   const other = { type: 'agent:removed', id: 'a1' } as never;
   assert.equal(redactEvent(other, phoneAgent), other);
 });
+
+test('o backup não leva valores MCP, dispositivos nem chaves no texto', async () => {
+  const { backupState, redactSecrets } = await import('../src/redact.ts');
+  const state = {
+    agents: [agent], devices: [{ id: 'd', tokenHash: 'abc' }],
+    settings: { sharedMcpServers: [{ name: 'x', type: 'http', url: 'https://x', headers: { Authorization: 'Bearer abcdefghijklmnopqrstuvwxyz123456' } }] },
+    note: 'my key is sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAAAAAA and ghp_BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+  };
+  const out = JSON.stringify(backupState(state as never));
+  for (const leak of ['secret-token', 'abcdefghijklmnopqrstuvwxyz123456', 'sk-ant-api03', 'ghp_BBBB', 'tokenHash']) assert.ok(!out.includes(leak), leak);
+  assert.ok(out.includes('GITHUB_TOKEN'), 'o nome da variável fica, para se saber o que repor');
+  assert.equal(redactSecrets('nothing secret here'), 'nothing secret here');
+  assert.equal(redactSecrets('Authorization: Bearer abcdefghijklmnopqrstuvwxyz123456'), 'Authorization: Bearer [removed]');
+});

@@ -471,7 +471,7 @@ function Dados() {
     <P icon="folder" kicker="Data" title="On your computer" desc="Agents, conversations, routines and settings stay right here.">
       <Rows>
         <Row label="Data folder" hint={<span className="kp-mono">{dir}</span>}>{isDesktop && dir && <button className="btn sm ghost" onClick={() => openPath(dir)}>Open</button>}</Row>
-        <Row label="Export everything" hint="A JSON file in your Downloads folder, without API keys."><button className="btn sm" onClick={async () => { const r = await api<{ file: string }>('POST', '/api/backup'); setMsg(r.file); }}>Export</button></Row>
+        <Row label="Export everything" hint="A JSON file in your Downloads folder. API keys, app connection secrets and paired devices are left out; known key formats in chats are removed."><button className="btn sm" onClick={async () => { const r = await api<{ file: string }>('POST', '/api/backup'); setMsg(r.file); }}>Export</button></Row>
       </Rows>
       {msg && <p className="kp-note">Saved to <span className="kp-mono">{msg}</span></p>}
       <Sec label="Log">

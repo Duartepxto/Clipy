@@ -7,6 +7,7 @@ import type { Agent, Channel, Item, Routine, Settings, Snapshot, Team } from '..
 import { createChannel, postToChannel, removeChannel } from './channels.ts';
 import { bus } from './bus.ts';
 import { detectEngines } from './engines/index.ts';
+import { backupState, redactSecrets } from './redact.ts';
 import { isSecretName, isShareablePath, listDir, readText, safeJoin, sendFile } from './files.ts';
 import * as android from './android.ts';
 import { createDesktopInvite, createPairing, phoneAccess, phoneDir, startPhone, stopPhone } from './phone.ts';
@@ -120,7 +121,7 @@ on('POST', '/api/backup', (_q, res) => {
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `clipy-backup-${new Date().toISOString().slice(0, 10)}.json`);
   const threads = Object.fromEntries(db.threads.map((t) => [t.id, readItems(t.id)]));
-  writeAtomic(file, JSON.stringify({ version: VERSION, at: Date.now(), state: db, threads }, null, 1));
+  writeAtomic(file, redactSecrets(JSON.stringify({ version: VERSION, at: Date.now(), state: backupState(db), threads }, null, 1)));
   logActivity({ kind: 'backup', text: `Backup saved to ${file}` });
   json(res, { file });
 });
