@@ -7,7 +7,7 @@ import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { Empty, Field, Item, Panel, Pills, Row, Rows, Sec, Switch, Tiles, Toggle } from '../ui/kit.tsx';
 import { AppsList, DAYS, nextRunAt } from '../agent/SystemPanels.tsx';
-import { api, openAgent, useStore } from '../store.ts';
+import { api, closeFocus, openAgent, useStore } from '../store.ts';
 import { RoutineIdeas } from '../home/Pages.tsx';
 import { Updates } from './Updates.tsx';
 import { InviteDesktop, WorkspaceLink } from './WorkspaceLink.tsx';
@@ -15,8 +15,8 @@ import { WorkspaceSync } from './WorkspaceSync.tsx';
 import { startTour } from './Tour.tsx';
 
 const patch = (p: Partial<Settings>) => api('PATCH', '/api/settings', p);
-// o título, os separadores e o fechar vivem por cima (SettingsTabs); cada página só traz o conteúdo
-const P = (props: Omit<Parameters<typeof Panel>[0], 'back' | 'onClose'>) => <Panel {...props} />;
+// as secções estão à volta do Clipy no mapa (ou em separadores, numa janela estreita)
+const P = (props: Omit<Parameters<typeof Panel>[0], 'back' | 'onClose'>) => <Panel {...props} onClose={closeFocus} />;
 
 /** A página certa para o sistema escolhido à volta do Clipy. */
 export function SettingsColumn({ tab }: { tab: string }) {

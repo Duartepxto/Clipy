@@ -128,7 +128,7 @@ export function App() {
   // definições do agente abrem no sítio do chat; ferramentas vivas (browser, telemóvel…) abrem ao lado
   const P = focus && ui.panel ? PANELS[ui.panel as string] : undefined;
   const inColumn = !!(P && !LIVE_PANELS.has(ui.panel as string) && !ui.stage);
-  const column = ui.settings ? <div className="agent-col set-col"><SettingsTabs /><SettingsColumn tab={ui.settingsTab} /></div>
+  const column = ui.settings ? (narrow ? <div className="agent-col set-col"><SettingsTabs /><SettingsColumn tab={ui.settingsTab} /></div> : <SettingsColumn tab={ui.settingsTab} />)
     : ui.projects ? <ProjectsColumn />
     : ui.newChannel ? <NewChannel />
     : ui.newAgent ? <NewAgent teamId={ui.newAgent.teamId} />
