@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { creditRates, catalogModel, selectedEffort } from '../../../shared/codex.ts';
 import type { Agent, ApprovalLevel, Effort, Item as ChatItem, McpServer, Routine, Shape } from '../../../shared/types.ts';
 import { BrowserView } from './BrowserView.tsx';
+import { AppCatalog } from './AppCatalog.tsx';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { Confirm, Empty, Field, Item, Panel, Pills, Row, Rows, Sec, Switch, Tiles, Toggle } from '../ui/kit.tsx';
@@ -209,6 +210,7 @@ export function AppsList({ agent }: { agent?: Agent }) {
   const list = agent ? agent.mcpServers || [] : shared;
   const [error, setError] = useState('');
   const [form, setForm] = useState<{ name: string; kind: 'stdio' | 'http'; cmd: string; url: string } | null>(null);
+  const [adding, setAdding] = useState(false);
   const save = async (next: McpServer[]) => {
     try {
       if (agent) await patch(agent, { mcpServers: next });
@@ -226,7 +228,13 @@ export function AppsList({ agent }: { agent?: Agent }) {
     if (await save([...list.filter((x) => x.name !== name), s])) setForm(null);
   };
   return (
-    <Panel icon="sliders" kicker="" title={agent ? "" : "Shared tools"} actions={!form && <button className="btn sm" onClick={() => setForm({ name: '', kind: 'stdio', cmd: '', url: '' })}><Icon name="plus" size={13} />Add app</button>}>
+    <Panel icon="sliders" kicker="" title={agent ? "" : "Shared tools"} actions={!form && !adding && <button className="btn sm" onClick={() => setAdding(true)}><Icon name="plus" size={13} />Add app</button>}>
+      {adding && !form && (
+        <Sec label="Add an app" aside={<button className="btn sm ghost" onClick={() => setAdding(false)}>Cancel</button>}>
+          <AppCatalog taken={list.map((x) => x.name)} onAdd={async (srv) => { const ok = await save([...list.filter((x) => x.name !== srv.name), srv]); if (ok) setAdding(false); return ok; }}
+            onCustom={() => { setAdding(false); setForm({ name: '', kind: 'stdio', cmd: '', url: '' }); }} />
+        </Sec>
+      )}
       {form && (
         <Sec label="New app">
           <Field label="Name"><input value={form.name} placeholder="github" onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
@@ -265,7 +273,7 @@ function SkillsList({ agent }: { agent: Agent }) {
 export const AppsTabsPanel = ({ agent }: { agent: Agent }) => {
   const n = (agent.mcpServers || []).length;
   return (
-    <Panel icon="sliders" kicker="Apps" title={n ? `${n + 1} apps` : 'Just Clipy’s'} tabs={[
+    <Panel icon="sliders" kicker="Apps" title={n ? `${n} ${n === 1 ? 'app' : 'apps'} connected` : 'No apps yet'} desc="Give the agent your email, calendar or any other tool." tabs={[
       { id: 'apps', label: 'Apps', render: () => <AppsList agent={agent} /> },
       { id: 'skills', label: 'Skills', render: () => <SkillsList agent={agent} /> },
     ]} />
