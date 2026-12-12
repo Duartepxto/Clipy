@@ -10,12 +10,12 @@ import { TabBar } from './Tabs.tsx';
 import { Splash } from './Splash.tsx';
 import { BackBtn, Icon, STATE_TEXT, stateOf } from './ui.tsx';
 import {
-  agentOf, back, forget, getState, lastOf, open, pendingOf, setTeam, unreadOf, useStore,
+  agentOf, back, call, forget, getState, lastOf, open, pendingOf, setTeam, unreadOf, useStore,
 } from './store.ts';
 
 function greeting(name: string) {
   const h = new Date().getHours();
-  const g = h < 6 ? 'Boa noite' : h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
+  const g = h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   return name ? `${g}, ${name}` : g;
 }
 
@@ -179,12 +179,55 @@ function Settings() {
         </div>
         <div className="sect nopad">THIS PHONE</div>
         <p className="note">Clipy talks to your computer over this connection. Agents keep working even with your phone locked; open the app to see what they did and approve.</p>
+        <Alerts />
         <p className="note">To keep it on your home screen: in the browser menu choose <b>Add to Home screen</b> (on iPhone: Share → Add to Home Screen).</p>
         {!sure
           ? <button className="btn danger" onClick={() => setSure(true)}>Forget this computer</button>
           : <div className="confirm"><p>You’ll have to pair again with a new code.</p><div><button className="btn" onClick={() => setSure(false)}>Cancel</button><button className="btn danger" onClick={forget}>Forget</button></div></div>}
-        <p className="note dim">Clipy · {s.agents.length} agents · v0.7.2</p>
+        <p className="note dim">Clipy · {s.agents.length} agents</p>
       </div>
+    </div>
+  );
+}
+
+/** Avisos com a app fechada (Web Push): precisa de ligação segura e, no iPhone, da app no ecrã principal. */
+function Alerts() {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const can = 'serviceWorker' in navigator && 'PushManager' in window && window.isSecureContext;
+  const ios = /iPhone|iPad/.test(navigator.userAgent);
+  const installed = matchMedia('(display-mode: standalone)').matches;
+  const shell = /ClipyAndroid/.test(navigator.userAgent);
+  useEffect(() => { if (can) void call<{ on: boolean }>('GET', '/p/push').then((r) => setOn(r.on)).catch(() => setOn(false)); }, [can]);
+  const toggle = async () => {
+    setBusy(true); setMsg('');
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      if (on) {
+        await (await reg.pushManager.getSubscription())?.unsubscribe();
+        await call('POST', '/p/push', { subscription: null });
+        setOn(false);
+        return;
+      }
+      if ((await Notification.requestPermission()) !== 'granted') { setMsg('Notifications are blocked for this site. Allow them in the browser settings.'); return; }
+      const { key } = await call<{ key: string }>('GET', '/p/push');
+      const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+      await call('POST', '/p/push', { subscription: sub.toJSON() });
+      setOn(true);
+    } catch (e) { setMsg(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  };
+  return (
+    <div className="card alerts">
+      <div className="alerts-row">
+        <div><b>Alerts with the app closed</b><span>When an agent needs you, finishes your task, or a routine has news.</span></div>
+        {can && !(ios && !installed) && <button className={`switch ${on ? 'on' : ''}`} role="switch" aria-checked={!!on} aria-label="Alerts with the app closed" disabled={busy || on === null} onClick={() => void toggle()}><i /></button>}
+      </div>
+      {!can && shell && <p className="note dim">The Android app can’t receive alerts while fully closed yet. For that, open Clipy’s secure link in Chrome and choose Add to Home screen.</p>}
+      {!can && !shell && <p className="note dim">Needs the secure link: on your computer, Settings → Linked devices → private tunnel, then open Clipy on the phone from that link.</p>}
+      {can && ios && !installed && <p className="note dim">On iPhone, add Clipy to the Home Screen first (Share → Add to Home Screen), then open it from there.</p>}
+      {msg && <p className="note warn">{msg}</p>}
     </div>
   );
 }

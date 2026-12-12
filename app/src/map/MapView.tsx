@@ -3,7 +3,8 @@ import type { Agent, FaceState } from '../../../shared/types.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { api, closeFocus, getState, LIVE_PANELS, openAgent, openChannel, setUi, showArtifact, useStore } from '../store.ts';
-import { focusLayout, Revolver } from '../agent/Revolver.tsx';
+import { AgentHub, focusLayout, Revolver } from '../agent/Revolver.tsx';
+import { SettingsHub } from './SettingsHub.tsx';
 import { Sky } from '../ui/Sky.tsx';
 import { FlowsCanvas } from './FlowsCanvas.tsx';
 import { bounds, layout, line } from './layout.ts';
@@ -94,10 +95,12 @@ export function MapView({ rightInset }: { rightInset: number }) {
       if (!p) return;
       const k = portrait ? 0.9 : fl.compact ? 0.7 : 1;
       // o agente (com o revólver) fica no meio do mapa, ou à esquerda quando há um painel aberto
-      setCam({ k, x: (portrait ? 0 : fl.x - size.w / 2) - p.x * k, y: -p.y * k - size.h * 0.02 });
+      // nas definições num mapa estreito, o Clipy sobe para as secções caberem por baixo
+      const up = size.h * 0.02;
+      setCam({ k, x: (portrait ? 0 : fl.x - size.w / 2) - p.x * k, y: -p.y * k - up });
     } else fit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focus?.id, rightInset, size.w, size.h, agents.length, teams.length, fl.x, fl.compact]);
+  }, [focus?.id, ui.settings, rightInset, size.w, size.h, agents.length, teams.length, fl.x, fl.compact]);
 
   // ── pan, zoom e arrastar agentes ──
   // arrastar o Chief leva a equipa inteira com o mesmo movimento; um membro mexe-se sozinho
@@ -239,7 +242,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
           const step = 360 / Math.max(1, cols.length);
           const busy = c.memberIds.some((m) => running(m));
           return (
-            <button key={c.id} className={`chan ${busy ? 'busy' : ''} ${ui.channel === c.id ? 'on' : ''}`} style={{ left: p.x, top: p.y, opacity: focus ? 0.08 : 1, pointerEvents: focus ? 'none' : undefined }}
+            <button key={c.id} className={`chan ${busy ? 'busy' : ''} ${ui.channel === c.id ? 'on' : ''}`} style={{ left: p.x, top: p.y, opacity: focus ? 0 : 1, pointerEvents: focus ? 'none' : undefined }}
               onPointerDown={(e) => e.stopPropagation()} onClick={() => openChannel(c.id)} aria-label={`Canal ${c.name}`}>
               <span className="chan-ring" style={{ background: `conic-gradient(${cols.map((col, i) => `${col} ${i * step}deg ${(i + 1) * step - 6}deg, transparent ${(i + 1) * step - 6}deg ${(i + 1) * step}deg`).join(',')})` }} />
               <span className="chan-core">#</span>
@@ -258,7 +261,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
           return (
             <div key={s.id} className="team-label" data-tour={si === 0 ? 'team' : undefined} style={{ left: at.x + (right ? 72 : -72), top: at.y - 34, transform: right ? 'none' : 'translateX(-100%)', textAlign: right ? 'left' : 'right', opacity: focus ? 0 : dim ? 0.15 : 1, pointerEvents: focus ? 'none' : undefined }}>
               <div className="team-name" style={{ color: t.color }}>{t.name.toUpperCase()}</div>
-              <div className="team-sub">{chief ? `Chief · ${chief.name}` : 'sem Chief'} · {count}</div>
+              <div className="team-sub">{count} {count === 1 ? 'agent' : 'agents'}{chief ? '' : ' · no chief'}</div>
               <button className="team-add" title={`New agent in ${t.name}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => setUi({ newAgent: { teamId: t.id } })}><Icon name="plus" size={11} stroke={2} /></button>
             </div>
           );
@@ -284,7 +287,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
               {!isFocus && (
                 <div className="node-label">
                   <b style={{ color: a.central ? 'var(--c-text)' : a.color }}>{a.name}</b>
-                  <span style={{ color: STATE_COLOR[st] || 'var(--c-text-3)' }}>{l?.label || (a.central && !l?.runningThreads.length ? (agents.length > 1 ? 'you · centre' : 'hi!') : STATE_TEXT[st])}</span>
+                  <span style={{ color: STATE_COLOR[st] || 'var(--c-text-3)' }}>{l?.label || (a.central && agents.length === 1 && !l?.runningThreads.length ? 'say hi' : STATE_TEXT[st])}</span>
                 </div>
               )}
               {!!l?.pending && <span className="node-badge" title="Needs you">{l.pending}</span>}
@@ -307,6 +310,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
       {focus && !portrait && arrived && !livePanel && (
         <Revolver
           hub={!!ui.settings}
+          ringless
           agent={focus}
           at={{ x: size.w / 2 + cam.x + pos(focus.id).x * cam.k, y: size.h / 2 + cam.y + pos(focus.id).y * cam.k }}
           R={fl.R}
@@ -315,6 +319,9 @@ export function MapView({ rightInset }: { rightInset: number }) {
         />
       )}
 
+      {focus && arrived && !livePanel && (ui.settings
+        ? <SettingsHub at={{ x: size.w / 2 + cam.x + pos(focus.id).x * cam.k, y: size.h / 2 + cam.y + pos(focus.id).y * cam.k }} w={mapW} h={size.h} />
+        : <AgentHub agent={focus} at={{ x: size.w / 2 + cam.x + pos(focus.id).x * cam.k, y: size.h / 2 + cam.y + pos(focus.id).y * cam.k }} w={mapW} h={size.h} />)}
       {focus && <button className="back-link map-back" onPointerDown={(e) => e.stopPropagation()} onClick={closeFocus}><Icon name="back" size={14} /><span className="lbl">Team map</span> <kbd>esc</kbd></button>}
       <div className={`map-ctl ${focus ? "hide" : ""}`} onPointerDown={(e) => e.stopPropagation()}>
         <button onClick={() => setLegend((v) => !v)} className={legend ? 'on' : ''}><Icon name="info" size={14} /><span className="lbl">Legend</span></button>

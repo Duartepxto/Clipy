@@ -43,14 +43,14 @@ export function Panel({ icon, kicker, title, desc, actions, tabs, children, fill
   const cur = tabs?.find((t) => t.id === tab) || tabs?.[0];
   return (
     <section className={`panel kp ${fill ? 'fill' : ''}`}>
-      <div className="kp-top">
+      {/* as abas do agente e a barra lateral já levam de volta; aqui só ferramentas vivas e quem pede "voltar" */}
+      {(live || back || onClose || actions) && <div className="kp-top">
         {live && <LiveWho />}
-        {back ? <button className="kp-back" onClick={back.onClick}><Icon name="back" size={13} />{back.label}</button>
-          : !live && <button className="kp-back" onClick={() => setUi({ panel: null, chatOpen: true })}><Icon name="back" size={13} />Back to chat</button>}
+        {back && <button className="kp-back" onClick={back.onClick}><Icon name="back" size={13} />{back.label}</button>}
         <span className="grow" />
         {actions}
-        <button className="icon-btn" onClick={onClose || (() => setUi({ panel: null }))} aria-label="Close" title="Close (Esc)"><Icon name="x" size={15} /></button>
-      </div>
+        {(live || onClose) && <button className="icon-btn" onClick={onClose || (() => setUi({ panel: null }))} aria-label="Close" title="Close (Esc)"><Icon name="x" size={15} /></button>}
+      </div>}
       <header className="kp-head">
         <span className="kp-ic"><Icon name={icon} size={20} /></span>
         <div className="kp-ttl"><span className="kp-kick">{kicker}</span><h2>{title}</h2></div>

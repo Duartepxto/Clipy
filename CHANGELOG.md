@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.8.1
+
+- The orbit around each agent, and around Clipy in settings, is livelier. When you pick a system, a trail of particles grows from the agent to it, and the system lights up as the trail arrives. Picking another first draws the old trail back into the agent. A few sparks circle the open system.
+- Clicking a system on the orbit always opens it; before, a click could only make it twitch.
+- The open system no longer has a second ring, and the trail runs behind the character to its centre. The orbit is larger on tall screens.
+- Adding an app no longer turns the window blank, and the **Add app** button is no longer cut off.
+- The memory editor uses normal-size text again.
+- New recordings on the site and in the README.
+
+## 0.8.0
+
+- The team map stays the main screen. Open **Projects** from the title bar to see each project's folder, agents, Git status and recent work.
+- Settings sit on an orbit around Clipy, and each agent's systems (chat, profile, engine, computer, apps, approvals, routines, memory, activity) sit on an orbit around that agent. In a small window the orbit is compact, and each system opens over it with a back button.
+- The agent browser responds faster: the address bar, tabs, back and reload skip a program start, and the picture streams at up to 30 frames a second.
+- The Android emulator shows its screen in under a second; before, a cold emulator could show nothing. If the emulator stops while starting, the panel says why.
+- Choose models as in Claude Code: each model has a short description, including Fable 5.2 and Opus 5.5 with 1M context. Effort ranges from Low to Max.
+- Give a task its own Git branch: the agent works in a separate worktree. Review the diff, then merge or discard it.
+- Turn on phone alerts that arrive with the app closed when an agent needs you, finishes your task or a routine has news. Alerts need a secure connection, such as Cloudflare Access.
+- Agents find apps on their own. When a task needs email, a calendar, GitHub, Notion or another service, the agent searches Clipy’s picks and the official MCP registry. It then asks you to connect the app on a card in the chat. Enter the account details there; the agent never sees them.
+- Add email (IMAP/SMTP: Gmail, iCloud, Yahoo, Fastmail), calendar (CalDAV), GitHub, Notion and web search apps for an agent from **Apps → Add**.
+- Welcome screen checks which engines are ready. Start with a team or with Clipy only.
+- Light routines run on a smaller, cheaper model. Replies from several helpers reach the agent that asked in one turn.
+- Errors appear once. Account errors, such as subscription access that is turned off, are not retried.
+- Clearer labels and empty states. The phone app is in English throughout.
+
 ## 0.7.16
 
 - Workspace sync copies ASAR archives as project files. Retry setup to resume a workspace blocked by an ASAR error.

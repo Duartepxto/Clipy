@@ -52,7 +52,7 @@ function pill(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
   if (alpha <= 0.01) return;
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.font = '500 12px Geist, system-ui, sans-serif';
+  ctx.font = '500 12px "Instrument Sans", system-ui, sans-serif';
   const tw = ctx.measureText(text).width, lead = icon ? 16 : 14, w = tw + lead + 14, h = 26;
   ctx.translate(x, y);
   ctx.scale(scale, scale);
@@ -68,7 +68,7 @@ function pill(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
   }
   const lx = -w / 2 + 12;
   if (icon) {
-    ctx.fillStyle = rgba(lift(c, 0.2), 1); ctx.font = '600 12px Geist, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = rgba(lift(c, 0.2), 1); ctx.font = '600 12px "Instrument Sans", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(icon, lx + 2, 0.5);
   } else {
     ctx.fillStyle = rgba(c, 1); ctx.shadowColor = rgba(c, 0.9); ctx.shadowBlur = 6; ctx.shadowOffsetY = 0;
@@ -77,7 +77,7 @@ function pill(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
   // sem sombra no texto: o deslocamento da sombra da pílula (6 px) com a cor do ponto
   // desenhava uma segunda cópia do texto por baixo — o "texto duplicado" nas pílulas
   ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
-  ctx.font = '500 12px Geist, system-ui, sans-serif';
+  ctx.font = '500 12px "Instrument Sans", system-ui, sans-serif';
   ctx.fillStyle = '#ecebe6'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillText(text, -w / 2 + lead + 6, 0.5);
   ctx.restore();

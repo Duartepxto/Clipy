@@ -1,3 +1,5 @@
+import { ProjectsColumn } from './home/Project.tsx';
+import './home/home.css';
 import { useEffect, useRef, useState } from 'react';
 import { FilesPanel } from './agent/Panels.tsx';
 import { EditorPanel, PhonePanel, TermPanel } from './agent/Tools.tsx';
@@ -20,7 +22,7 @@ import { Opening } from './overlays/Opening.tsx';
 import { Icon } from './ui/Icon.tsx';
 import { ChangesPanel } from './agent/Changes.tsx';
 import { ActiveWork } from './overlays/ActiveWork.tsx';
-import { api, closeFocus, closeSettings, colMax, getState, LIVE_PANELS, openAgent, openSettings, sendMessage, setColW, setUi, showArtifact, useStore } from './store.ts';
+import { api, closeFocus, closeSettings, openProjects, colMax, getState, LIVE_PANELS, openAgent, openSettings, sendMessage, setColW, setUi, showArtifact, useStore } from './store.ts';
 import type { Agent } from '../../shared/types.ts';
 
 type PanelC = (p: { agent: Agent }) => React.ReactElement;
@@ -102,6 +104,7 @@ export function App() {
         else if (u.newChannel) setUi({ newChannel: false });
         else if (u.newAgent) setUi({ newAgent: null });
         else if (u.channel) setUi({ channel: null });
+        else if (u.projects) closeFocus();
         else if (u.settings) closeFocus();
         else if (u.stage) setUi({ stage: null });
         else if (u.panel) setUi({ panel: null });
@@ -124,7 +127,11 @@ export function App() {
   // definições do agente abrem no sítio do chat; ferramentas vivas (browser, telemóvel…) abrem ao lado
   const P = focus && ui.panel ? PANELS[ui.panel as string] : undefined;
   const inColumn = !!(P && !LIVE_PANELS.has(ui.panel as string) && !ui.stage);
-  const column = ui.settings ? <SettingsColumn tab={ui.settingsTab} />
+  // numa janela estreita a coluna tapa o mapa: o "voltar" esconde-a e mostra a bola à volta do agente
+  const backTo = focus && narrow && !ui.projects && !ui.newAgent && !ui.newChannel && !channel ? (ui.settings ? 'Settings' : focus.name) : null;
+  const column = narrow && backTo && ui.colHidden ? null
+    : ui.settings ? <SettingsColumn tab={ui.settingsTab} />
+    : ui.projects ? <ProjectsColumn />
     : ui.newChannel ? <NewChannel />
     : ui.newAgent ? <NewAgent teamId={ui.newAgent.teamId} />
     : channel ? <ChannelColumn channel={channel} />
@@ -135,7 +142,7 @@ export function App() {
   const art = ui.stage ? artifacts.find((a) => a.id === ui.stage!.artifactId) : null;
   const artAgent = art ? agents.find((a) => a.id === art.agentId) : null;
   const pending = Object.values(live).reduce((n, l) => n + (l.pending || 0), 0);
-  const title = ui.settings ? 'Settings' : focus ? focus.name : ui.newAgent ? 'New agent' : ui.newChannel ? 'New channel' : channel ? `#${channel.name}` : 'Team map';
+  const title = ui.settings ? 'Settings' : ui.projects ? 'Projects' : focus ? focus.name : ui.newAgent ? 'New agent' : ui.newChannel ? 'New channel' : channel ? `#${channel.name}` : 'Team map';
 
   // uma ferramenta viva (browser, ficheiros, telemóvel…) ocupa o lugar do agente; o chat fica
   const livePanel = !!(focus && P && !inColumn && !art && !ui.settings);
@@ -150,11 +157,13 @@ export function App() {
       <main className="main">
         <MapView rightInset={narrow ? 0 : colW} />
         {stage && <div className={`stage-slot ${livePanel ? 'live' : ''}${browserStage ? ' browser-stage' : ''}`} style={{ right: narrow ? 0 : colW, ['--c' as string]: focus?.color }}>{stage}</div>}
-        {!focus && !ui.newAgent && !ui.newChannel && !ui.settings && <>{!isLinkedWorkspace && <PhoneNudge />}<MapComposer /></>}
+        {!focus && !ui.newAgent && !ui.newChannel && !ui.settings && !ui.projects && <>{!isLinkedWorkspace && <PhoneNudge />}<MapComposer /></>}
         {column && (
           <div className="column-slot" data-tour="column" style={{ width: colW, visibility: narrow && browserStage ? 'hidden' : undefined }}>
             {!narrow && <ColResize />}
-            {column}
+            {backTo
+              ? <div className="agent-col"><button className="col-back" onClick={() => setUi({ colHidden: true })}><Icon name="back" size={14} />{backTo}</button>{column}</div>
+              : column}
           </div>
         )}
         {!connected && (isLinkedWorkspace ? <WorkspaceConnection /> : <div className="offline">Lost connection to Clipy — retrying…</div>)}
@@ -183,6 +192,7 @@ function TitleBar({ title, pending = 0 }: { title: string; pending?: number }) {
           {isLinkedWorkspace && <button title="Return to this computer" onClick={() => void desktop?.localWorkspace()}><Icon name="screen" size={14} /><span className="lbl">Linked workspace</span></button>}
           <ActiveWork />
           <button title="New agent" onClick={() => setUi({ newAgent: { teamId: null }, settings: false, newChannel: false })}><Icon name="plus" size={13} stroke={2} /><span className="lbl">New</span></button>
+          <button className={ui.projects ? 'on' : ''} title="Projects" onClick={() => (ui.projects ? closeFocus() : openProjects())}><Icon name="folder" size={13} /><span className="lbl">Projects</span></button>
           <button data-tour="search" title="Search" onClick={() => setUi({ palette: true })}><Icon name="search" size={13} stroke={2} /><span className="lbl">Search</span><kbd>{isMac ? '⌘K' : 'Ctrl K'}</kbd></button>
           <i className="tb-sep" />
           <button data-tour="bell" className={`icon bell ${ui.inbox ? 'on' : ''}`} title="Needs you" onClick={() => setUi((u) => ({ inbox: !u.inbox }))}><Icon name="bell" size={15} />{pending > 0 && <em>{pending}</em>}</button>

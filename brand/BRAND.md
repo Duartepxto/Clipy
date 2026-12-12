@@ -2,7 +2,7 @@
 
 > **Agents that stick with you.** · *Agentes sempre à mão.*
 
-Livro de marca interativo: [`brand/index.html`](index.html) (servir a pasta `brand/` e abrir no browser).
+Guia da marca interativo: [`brand/index.html`](index.html) (servir a pasta `brand/` e abrir no browser): capa animada, ideia, símbolo, cor, tipografia, personagens, interface, aplicações (outdoor, cartões, crachá, ícone, redes) e voz.
 
 ## Ideia
 
@@ -79,29 +79,48 @@ e no trailer.
 - `drawAgent(state, ctx, W, props, t)` desenha um frame para um tempo `t`. É
   determinístico, por isso serve para renderizar o trailer frame a frame.
 
-## Cor
+## Cor — papel, aço e âmbar
 
 Tokens em [`tokens.css`](tokens.css).
 
 | Token | Hex | Papel |
 |---|---|---|
-| `--c-night` | `#0f0e0c` | Fundo |
-| `--c-surface-1/2/3` | `#161511` `#1d1c17` `#26241e` | Superfícies |
-| `--c-line` / `-strong` | `#2a2823` `#3a372f` | Bordas 1 px |
-| `--c-text` / `-2` / `-3` | `#f2ede3` `#a09a8d` `#726c61` | Texto |
-| `--c-clip` / `--c-eye` | `#f1e7d0` `#fff8ea` | Clipy |
-| `--c-amber` | `#ffb04d` | **Única** cor de ação e de "precisa de ti" |
-| `--c-red` | `#ff5d6c` | Parado / erro |
-| `--c-mint` `--c-sky` `--c-coral` `--c-lime` `--c-rose` | `#7cf0c8` `#7db4ff` `#ff8a5c` `#c6e86b` `#ff8a94` | Identidade dos agentes (não indicam estado) |
+| `--c-night` | `#11100d` | Fundo da app: preto **quente**, nunca cinzento neutro |
+| `--c-surface-1/2/3` | `#191813` `#22201a` `#2c2a22` | Superfícies |
+| `--c-line` / `-strong` | `#2e2b24` `#423e34` | Bordas 1 px |
+| `--c-text` / `-2` / `-3` | `#f4efe4` `#b8b1a3` `#989183` | Texto (≥ 4,5:1 até ao nível 3) |
+| `--c-paper` / `--c-ink` | `#f4efe4` `#17150f` | Papel e tinta: as páginas claras da marca |
+| `--c-clip` | `#d9dde2` | Aço do clipe e o arame da seleção |
+| `--c-amber` | `#ffb04d` | **A cor do Clipy**: ação e "precisa de ti", e nada mais |
+| `--c-red` | `#ff6170` | Parado / erro |
+| `--c-mint` `--c-sky` `--c-coral` `--c-lime` `--c-rose` | `#7cf0c8` `#7db4ff` `#ff8a5c` `#c6e86b` `#ff8a94` | Identidade dos agentes (quem, nunca como está) |
+
+## O arame (motivo gráfico)
+
+O clipe é um só traço com voltas redondas, e esse traço repete-se em toda a marca:
+a seleção na app é uma volta de arame (contorno de `--wire` 1,5 px em `--c-clip`, cantos `--r-loop`),
+os separadores podem acabar numa volta, e as ligações no mapa são arame fino.
+Botões secundários são voltas vazias; o único botão cheio de cada vista é âmbar.
 
 ## Tipografia
 
-- **Bricolage Grotesque:** títulos e marca, peso 700, tracking −3%.
-- **Geist:** interface e texto, 15/1.55.
-- **Geist Mono:** dados, etiquetas e código. Etiquetas em maiúsculas a 11 px com +14%.
+- **Bricolage Grotesque 700:** marca e títulos, tracking −3 a −4%.
+- **Instrument Sans:** interface e texto, 14–15/1.55.
+- **JetBrains Mono:** só código, comandos e dados técnicos.
+- **Instrument Serif itálico:** tempero de marketing, uma palavra de cada vez ("stick", "segura"). Nunca na app.
 
-As três estão em `fonts/` (só o subconjunto latino), sob SIL OFL 1.1. As
-licenças estão em `fonts/OFL-*.txt`.
+Todas em `fonts/` (subconjunto latino) sob SIL OFL 1.1, com as licenças em `fonts/OFL-*.txt`.
+
+## O que nos separa do Orbit
+
+O Orbit (app de um amigo, com a mesma família de ideias) é cinzento neutro quase preto, Geist,
+e "o canvas é a app": tudo acontece no mapa, sem barras laterais nem abas. O Clipy escolhe o contrário de propósito:
+
+- **Começa no teu dia, não no mapa.** "Hoje" é o ecrã inicial; o mapa da equipa é uma vista.
+- **Navegação visível:** barra lateral com Hoje · Equipa · Rotinas · Definições, e abas com nome dentro do agente.
+- **Quente e de papel:** preto quente, creme, aço e âmbar; páginas claras na marca.
+- **Letra própria:** Bricolage + Instrument Sans, nada de Geist.
+- **O arame** como assinatura visual.
 
 ## Voz
 

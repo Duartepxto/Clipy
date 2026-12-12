@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { creditRates, catalogModel, selectedEffort } from '../../../shared/codex.ts';
 import type { Agent, ApprovalLevel, Effort, Item as ChatItem, McpServer, Routine, Shape } from '../../../shared/types.ts';
 import { BrowserView } from './BrowserView.tsx';
+import { AppCatalog } from './AppCatalog.tsx';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { Confirm, Empty, Field, Item, Panel, Pills, Row, Rows, Sec, Switch, Tiles, Toggle } from '../ui/kit.tsx';
@@ -100,7 +101,7 @@ export const ProfileTabsPanel = ({ agent }: { agent: Agent }) => (
 );
 
 // ── Engine ──
-const EFFORT: { id: Effort; label: string }[] = [{ id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }, { id: 'max', label: 'Max' }];
+const EFFORT = [{ id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }, { id: 'xhigh', label: 'Extra high' }, { id: 'max', label: 'Max' }] as { id: Effort; label: string }[];
 export function EnginePanel({ agent }: { agent: Agent }) {
   const engines = useStore((s) => s.engines);
   const eng = engines.find((e) => e.id === agent.engine);
@@ -110,7 +111,7 @@ export function EnginePanel({ agent }: { agent: Agent }) {
   const sessionWindow = useStore(s => s.threads.filter(t => t.agentId === agent.id && t.codexContext?.model === selected?.id && t.codexContext)
     .sort((a, b) => b.updatedAt - a.updatedAt)[0]?.codexContext?.size);
   const rates = creditRates(selected?.id || '');
-  const efforts = agent.engine === 'codex' ? (selected?.efforts || []).map(id => ({ id, label: id })) : EFFORT;
+  const efforts = agent.engine === 'codex' ? (selected?.efforts || []).map(id => ({ id, label: id === 'xhigh' ? 'Extra high' : id[0].toUpperCase() + id.slice(1) })) : EFFORT;
   const model = eng?.models.find((m) => m.id === agent.model)?.name || agent.model;
   return (
     <Panel icon="cpu" kicker="Engine" title={`${eng?.name || agent.engine} · ${model}`} desc="New conversations use this; a reply already under way finishes with the model it started with.">
@@ -122,7 +123,7 @@ export function EnginePanel({ agent }: { agent: Agent }) {
       <Sec label="Model">
         {(eng?.models.length || 0) > 8 && <input className="kp-input" placeholder="Search models…" value={q} onChange={(e) => setQ(e.target.value)} />}
         <div className="kp-list">
-          {models.map((m) => <Item key={m.id} title={m.name} meta={m.id !== m.name ? m.id : undefined} right={agent.model === m.id ? <Icon name="check" size={14} /> : undefined} onClick={() => void patch(agent, { model: m.id })} />)}
+          {models.map((m) => <Item key={m.id} title={m.name} meta={m.desc || (m.id !== m.name ? m.id : undefined)} right={agent.model === m.id ? <Icon name="check" size={14} /> : undefined} onClick={() => void patch(agent, { model: m.id })} />)}
           {!models.length && <Empty icon="search">No model with that name.</Empty>}
         </div>
       </Sec>
@@ -136,6 +137,15 @@ export function EnginePanel({ agent }: { agent: Agent }) {
         <Pills value={(agent.engine === 'codex' ? selectedEffort(agent.effort, selected) : agent.effort) || agent.effort} options={efforts} onChange={(v) => void patch(agent, { effort: v })} />
         {!efforts.length && <p>Effort information unavailable.</p>}
         <p>More effort thinks longer before answering and uses more of your plan.</p>
+      </Sec>
+      <Sec label="Daily budget">
+        <Rows>
+          <Row label="Limit per day (US$)" hint="When reached, new messages wait in the queue until tomorrow. Empty: no limit.">
+            <input className="kp-input" style={{ width: 90 }} type="number" min={0} step={0.5} inputMode="decimal" aria-label="Daily budget in US dollars"
+              defaultValue={agent.dailyBudgetUsd ?? ''} key={agent.id + (agent.dailyBudgetUsd ?? '')}
+              onBlur={(e) => { const v = e.currentTarget.value.trim(); if (String(agent.dailyBudgetUsd ?? '') !== v) void patch(agent, { dailyBudgetUsd: v ? Number(v) : 0 }); }} />
+          </Row>
+        </Rows>
       </Sec>
     </Panel>
   );
@@ -200,6 +210,7 @@ export function AppsList({ agent }: { agent?: Agent }) {
   const list = agent ? agent.mcpServers || [] : shared;
   const [error, setError] = useState('');
   const [form, setForm] = useState<{ name: string; kind: 'stdio' | 'http'; cmd: string; url: string } | null>(null);
+  const [adding, setAdding] = useState(false);
   const save = async (next: McpServer[]) => {
     try {
       if (agent) await patch(agent, { mcpServers: next });
@@ -217,7 +228,13 @@ export function AppsList({ agent }: { agent?: Agent }) {
     if (await save([...list.filter((x) => x.name !== name), s])) setForm(null);
   };
   return (
-    <Panel icon="sliders" kicker="" title={agent ? "" : "Shared tools"} actions={!form && <button className="btn sm" onClick={() => setForm({ name: '', kind: 'stdio', cmd: '', url: '' })}><Icon name="plus" size={13} />Add app</button>}>
+    <Panel icon="sliders" kicker="" title={agent ? "" : ""} actions={!form && !adding && <button className="btn sm" onClick={() => setAdding(true)}><Icon name="plus" size={13} />Add app</button>}>
+      {adding && !form && (
+        <Sec label="Add an app" aside={<button className="btn sm ghost" onClick={() => setAdding(false)}>Cancel</button>}>
+          <AppCatalog taken={list.map((x) => x.name)} onAdd={async (srv) => { const ok = await save([...list.filter((x) => x.name !== srv.name), srv]); if (ok) setAdding(false); return ok; }}
+            onCustom={() => { setAdding(false); setForm({ name: '', kind: 'stdio', cmd: '', url: '' }); }} />
+        </Sec>
+      )}
       {form && (
         <Sec label="New app">
           <Field label="Name"><input value={form.name} placeholder="github" onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
@@ -256,7 +273,7 @@ function SkillsList({ agent }: { agent: Agent }) {
 export const AppsTabsPanel = ({ agent }: { agent: Agent }) => {
   const n = (agent.mcpServers || []).length;
   return (
-    <Panel icon="sliders" kicker="Apps" title={n ? `${n + 1} apps` : 'Just Clipy’s'} tabs={[
+    <Panel icon="sliders" kicker="Apps" title={n ? `${n} ${n === 1 ? 'app' : 'apps'} connected` : 'Only Clipy’s tools'} desc="Give the agent your email, calendar or any other tool." tabs={[
       { id: 'apps', label: 'Apps', render: () => <AppsList agent={agent} /> },
       { id: 'skills', label: 'Skills', render: () => <SkillsList agent={agent} /> },
     ]} />
@@ -267,7 +284,7 @@ export const AppsTabsPanel = ({ agent }: { agent: Agent }) => {
 const LEVELS: { id: ApprovalLevel; label: string; icon: IconName; long: string; tone?: 'danger' }[] = [
   { id: 'ask', label: 'Asks first', icon: 'shieldCheck', long: 'Asks you before editing files or running commands.' },
   { id: 'edits', label: 'Edits alone', icon: 'shieldPen', long: 'Edits in their folder without asking; asks before running commands.' },
-  { id: 'auto', label: 'Autonomous', icon: 'wand', long: 'Does everything alone. Only in folders with nothing to lose.', tone: 'danger' },
+  { id: 'auto', label: 'Autonomous', icon: 'wand', long: 'Runs commands, edits anywhere it can reach and uses the network without asking: the engine’s own safety checks are off. Only for folders with nothing to lose.', tone: 'danger' },
 ];
 export function ApprovalsPanel({ agent }: { agent: Agent }) {
   const act = useActivity(agent);
@@ -282,7 +299,7 @@ export function ApprovalsPanel({ agent }: { agent: Agent }) {
       </Sec>
       <Rows>
         <Toggle label="Ask before talking to teammates" on={!!agent.askPeers} onChange={(v) => void patch(agent, { askPeers: v })} />
-        <Row label="Always allowed">{allow.length ? `${allow.length} ${allow.length === 1 ? 'tool' : 'tools'}` : 'nothing'}</Row>
+        <Row label="Tools you said “always” to">{allow.length ? `${allow.length}` : 'None yet'}</Row>
       </Rows>
       {!!allow.length && (
         <Sec label="Tap to revoke">

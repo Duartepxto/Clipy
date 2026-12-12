@@ -79,10 +79,9 @@ export function Sky({ theme, still }: { theme: ThemeId; still: boolean }) {
       }
       if (!still) raf = requestAnimationFrame(frame);
     };
-    frame(performance.now());
+    frame(performance.now()); // desenha já e agenda o ciclo (um só: o frame volta a pedir-se a si próprio)
     const vis = () => { cancelAnimationFrame(raf); if (!document.hidden && !still) raf = requestAnimationFrame(frame); };
     document.addEventListener('visibilitychange', vis);
-    if (!still) raf = requestAnimationFrame(frame);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('visibilitychange', vis); };
   }, [theme, still]);
   return <canvas ref={ref} className="sky" aria-hidden="true" />;

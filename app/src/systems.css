@@ -91,6 +91,13 @@
 .rev-label.side-l { right: calc(100% + 12px); top: 50%; transform: translateY(-50%); text-align: right; align-items: flex-end; }
 .rev-label.side-t { bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); text-align: center; align-items: center; }
 .rev-label.side-b { top: calc(100% + 10px); left: 50%; transform: translateX(-50%); text-align: center; align-items: center; }
+/* em cima e em baixo dois rótulos vizinhos ficam a ~110px: cortam com reticências em vez de se sobreporem */
+.rev-label.side-t, .rev-label.side-b { max-width: 150px; }
+.rev-label.lean-l { left: auto; right: -8px; transform: none; text-align: right; align-items: flex-end; }
+.rev-label.lean-r { left: -8px; transform: none; text-align: left; align-items: flex-start; }
+.rev-label.side-t b, .rev-label.side-b b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.rev-chip:hover .rev-label, .rev-chip:focus-visible .rev-label { max-width: 220px; }
+.rev-chip:hover .rev-label i, .rev-chip:hover .rev-label u, .rev-chip:focus-visible .rev-label i, .rev-chip:focus-visible .rev-label u { white-space: normal; }
 .rev-chip:not(.on) .rev-label b { color: var(--c-text-2); font-weight: 600; }
 .rev-chip.on .rev-label b { color: var(--c-text); }
 .rev-chip.on .rev-label { color: var(--c-text-2); }

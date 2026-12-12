@@ -41,7 +41,7 @@ export interface AskResult { request: AgentRequest; thread: Thread }
  * Cria um pedido de `from` (na conversa fromThreadId) a `to`. Recusa ciclos, cadeias longas,
  * pedidos repetidos e trabalho a quem já acabou o mesmo pedido (sem `rework`).
  */
-export function createRequest(from: Agent, fromThreadId: string, to: Agent, brief: string, o: { rework?: boolean } = {}): AskResult {
+export function createRequest(from: Agent, fromThreadId: string, to: Agent, brief: string, o: { rework?: boolean; doneWhen?: string } = {}): AskResult {
   if (to.id === from.id) throw new Error('You can’t ask yourself for work.');
   const parent = requestOfThread(fromThreadId);
   const rootId = parent?.rootId;
@@ -63,7 +63,7 @@ export function createRequest(from: Agent, fromThreadId: string, to: Agent, brie
 
   const rid = id('rq_');
   const thread = createThread(to.id, brief, { kind: 'agent', agentId: from.id, requestId: rid });
-  const req: AgentRequest = {
+  const req: AgentRequest = { doneWhen: o.doneWhen?.trim().slice(0, 400) || undefined,
     id: rid, fromAgentId: from.id, fromThreadId, toAgentId: to.id, toThreadId: thread.id, parentId: parent?.id ?? null, rootId: rootId || rid, depth,
     brief, status: 'running', reported: false, createdAt: now(), updatedAt: now(),
   };
@@ -83,9 +83,14 @@ function envelope(req: AgentRequest, from: Agent, brief: string): string {
   return [
     `[Request from ${from.name}${chain ? ` · handed on through ${chain}` : ''} · ${req.id}]`,
     brief,
+    req.doneWhen ? `\nDone when: ${req.doneWhen}` : '',
     '',
-    `(Your final reply goes back to ${from.name} automatically: make it the answer — what you did, where the results are, what is missing. Don’t thank or acknowledge. Work for ${user}’s request; ask ${user} only before a step it doesn’t plainly cover.)`,
-  ].join('\n');
+    `(Your final reply goes back to ${from.name} automatically. Don’t thank or acknowledge. Work for ${user}’s request; ask ${user} only before a step it doesn’t plainly cover.`,
+    'End your final reply with these lines, filled in:',
+    'Done: yes | partly | no',
+    'Files: <paths you created or changed, or none>',
+    'Missing: <what is left or blocked, or nothing>)',
+  ].filter((l, i) => !(i === 2 && l === '')).join('\n');
 }
 
 const pending = new Map<string, (r: AgentRequest) => void>();
@@ -123,17 +128,42 @@ function evidenceLine(e?: AgentRequest['evidence']): string {
   return `Observed by Clipy: ${parts.join(' · ')}.`;
 }
 
-/** Entrega a resposta na conversa de quem pediu (acorda-o: entra na fila se estiver ocupado). */
-export function deliver(req: AgentRequest) {
+/** Lê a linha "Done: yes | partly | no" do fim da resposta; sem ela, conta como feita. */
+export function parseOutcome(text: string): 'yes' | 'partly' | 'no' | undefined {
+  const m = /^\s*\**done\**\s*:\s*\**\s*(yes|partly|partial|no)\b/im.exec(text.split('\n').slice(-12).join('\n'));
+  if (!m) return undefined;
+  const v = m[1].toLowerCase();
+  return v === 'yes' ? 'yes' : v === 'no' ? 'no' : 'partly';
+}
+
+/**
+ * Entrega a resposta na conversa de quem pediu. Se quem pediu ainda espera por outros colegas,
+ * a resposta fica guardada e todas chegam juntas num só turno (no máximo HOLD_MAX depois),
+ * em vez de o acordar uma vez por resposta.
+ */
+export const HOLD_MAX = 10 * 60_000;
+const holds = new Map<string, NodeJS.Timeout>();
+export function deliver(req: AgentRequest, force = false) {
   if (req.reported || req.status === 'running') return;
-  req.reported = true;
-  req.updatedAt = now();
-  save();
-  const from = findAgent(req.fromAgentId), to = findAgent(req.toAgentId);
-  if (!from || !findThread(req.fromThreadId)) return;
-  const others = db.requests.filter((r) => r.fromThreadId === req.fromThreadId && r.status === 'running').map((r) => findAgent(r.toAgentId)?.name).filter(Boolean);
-  const head = req.status === 'done' ? `[Reply from ${to?.name || 'a teammate'} · ${req.id}]` : `[${to?.name || 'A teammate'} couldn’t finish · ${req.id}]`;
-  const text = [
+  const waiting = db.requests.some((r) => r.fromThreadId === req.fromThreadId && r.status === 'running');
+  if (waiting && !force) {
+    if (!holds.has(req.fromThreadId)) {
+      const t = setTimeout(() => flushReplies(req.fromThreadId), HOLD_MAX);
+      t.unref();
+      holds.set(req.fromThreadId, t);
+    }
+    return;
+  }
+  flushReplies(req.fromThreadId);
+}
+
+function replyText(req: AgentRequest, others: string[]): string {
+  const to = findAgent(req.toAgentId);
+  const head = req.status !== 'done' ? `[${to?.name || 'A teammate'} couldn’t finish · ${req.id}]`
+    : req.outcome === 'partly' ? `[Reply from ${to?.name || 'a teammate'} · partly done · ${req.id}]`
+    : req.outcome === 'no' ? `[Reply from ${to?.name || 'a teammate'} · not done · ${req.id}]`
+    : `[Reply from ${to?.name || 'a teammate'} · ${req.id}]`;
+  return [
     head,
     req.result || '(no text)',
     '',
@@ -141,16 +171,36 @@ export function deliver(req: AgentRequest) {
     `That is ${to?.name || 'their'} own account, not a check: verify what matters before you rely on it.`,
     others.length ? `Still working on your other requests: ${others.join(', ')}.` : '',
   ].filter((l) => l !== '').join('\n');
-  bus.emit({ type: 'handoff', from: req.toAgentId, to: req.fromAgentId, text: (req.result || '').replace(/\s+/g, ' ').slice(0, 80) });
-  send(from.id, text, { threadId: req.fromThreadId, from: to?.name || 'teammate',
-    agentReply: { requestId: req.id, agentId: req.toAgentId, threadId: req.toThreadId, brief: req.brief,
-      status: req.status, result: req.result || '(no text)' },
-  });
+}
+
+/** Entrega de uma vez todas as respostas prontas para esta conversa. */
+export function flushReplies(fromThreadId: string) {
+  const t = holds.get(fromThreadId);
+  if (t) { clearTimeout(t); holds.delete(fromThreadId); }
+  const ready = db.requests.filter((r) => r.fromThreadId === fromThreadId && r.status !== 'running' && !r.reported).sort((a, b) => a.updatedAt - b.updatedAt);
+  if (!ready.length) return;
+  for (const r of ready) { r.reported = true; r.updatedAt = now(); }
+  save();
+  const from = findAgent(ready[0].fromAgentId);
+  if (!from || !findThread(fromThreadId)) return;
+  const others = db.requests.filter((r) => r.fromThreadId === fromThreadId && r.status === 'running').map((r) => findAgent(r.toAgentId)?.name || '').filter(Boolean);
+  const card = (r: AgentRequest) => ({ requestId: r.id, agentId: r.toAgentId, threadId: r.toThreadId, brief: r.brief, status: r.status === 'done' ? 'done' as const : 'failed' as const, result: r.result || '(no text)' });
+  const earlier: string[] = [];
+  for (const r of ready) bus.emit({ type: 'handoff', from: r.toAgentId, to: r.fromAgentId, text: (r.result || '').replace(/\s+/g, ' ').slice(0, 80) });
+  // as anteriores só aparecem na conversa; o texto delas vai à frente da última, num só turno
+  for (const r of ready.slice(0, -1)) {
+    const text = replyText(r, []);
+    earlier.push(text);
+    addItem(fromThreadId, { kind: 'user', text, from: findAgent(r.toAgentId)?.name || 'teammate', agentReply: card(r) });
+  }
+  const last = ready[ready.length - 1];
+  send(from.id, replyText(last, others), { threadId: fromThreadId, from: findAgent(last.toAgentId)?.name || 'teammate', agentReply: card(last), before: earlier.length ? earlier.join('\n\n') + '\n\n' : undefined });
 }
 
 function finish(req: AgentRequest, info: { text: string; ok: boolean; error?: string; evidence: Evidence }) {
   req.status = info.ok ? 'done' : 'failed';
   req.result = truncate((info.ok ? info.text : `${info.text ? `${info.text}\n\n` : ''}Error: ${info.error || 'it stopped'}`).trim(), RESULT_MAX);
+  req.outcome = info.ok ? parseOutcome(info.text) : 'no';
   req.evidence = { tools: info.evidence.tools, commands: info.evidence.commands.slice(0, 20), files: [...info.evidence.files].slice(0, 30) };
   req.updatedAt = now();
   save();

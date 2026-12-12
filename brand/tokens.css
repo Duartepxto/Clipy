@@ -1,30 +1,33 @@
-/* Clipy — design tokens (fonte única para app, site e trailer) */
+/* Clipy — design tokens (fonte única para app, telemóvel, site e trailer). Guia: brand/BRAND.md */
 
 @font-face { font-family: 'Bricolage Grotesque'; font-weight: 200 800; font-display: swap; src: url('fonts/BricolageGrotesque-latin.woff2') format('woff2'); }
-@font-face { font-family: 'Geist'; font-weight: 100 900; font-display: swap; src: url('fonts/Geist-latin.woff2') format('woff2'); }
-@font-face { font-family: 'Geist Mono'; font-weight: 100 900; font-display: swap; src: url('fonts/GeistMono-latin.woff2') format('woff2'); }
+@font-face { font-family: 'Instrument Sans'; font-weight: 400 700; font-display: swap; src: url('fonts/InstrumentSans-latin.woff2') format('woff2'); }
+@font-face { font-family: 'Instrument Serif'; font-style: italic; font-weight: 400; font-display: swap; src: url('fonts/InstrumentSerif-Italic-latin.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 100 800; font-display: swap; src: url('fonts/JetBrainsMono-latin.woff2') format('woff2'); }
 
 :root {
   color-scheme: dark;
 
-  /* base */
-  --c-night: #0f0e0c;
-  --c-surface-1: #161511;
-  --c-surface-2: #1d1c17;
-  --c-surface-3: #26241e;
-  --c-line: #2a2823;
-  --c-line-strong: #3a372f;
+  /* base: preto quente (nunca cinzento neutro) */
+  --c-night: #11100d;
+  --c-surface-1: #191813;
+  --c-surface-2: #22201a;
+  --c-surface-3: #2c2a22;
+  --c-line: #2e2b24;
+  --c-line-strong: #423e34;
 
-  /* texto */
-  --c-text: #f2ede3;
-  --c-text-2: #a09a8d;
-  --c-text-3: #8c8679;
+  /* texto: creme, contraste ≥ 4,5:1 até ao nível 3 */
+  --c-text: #f4efe4;
+  --c-text-2: #b8b1a3;
+  --c-text-3: #989183;
 
-  /* marca */
-  --c-clip: #e6e8eb;   /* aço do clipe */
+  /* marca: papel, aço e âmbar */
+  --c-paper: #f4efe4;   /* papel: fundo claro da marca */
+  --c-ink: #17150f;     /* tinta: texto sobre papel */
+  --c-clip: #d9dde2;    /* aço do clipe */
   --c-eye: #fff8ea;
-  --c-amber: #ffb04d;   /* ação e "precisa de ti" */
-  --c-red: #ff5d6c;     /* parado / erro */
+  --c-amber: #ffb04d;   /* a cor do Clipy: ação e "precisa de ti" */
+  --c-red: #ff6170;     /* parado / erro */
 
   /* cores de agente (identidade, não estado) */
   --c-mint: #7cf0c8;
@@ -34,15 +37,18 @@
   --c-rose: #ff8a94;
 
   /* tipografia */
-  --f-display: 'Bricolage Grotesque', 'Geist', system-ui, sans-serif;
-  --f-sans: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --f-mono: 'Geist Mono', ui-monospace, 'Cascadia Code', monospace;
+  --f-display: 'Bricolage Grotesque', 'Instrument Sans', system-ui, sans-serif;
+  --f-sans: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --f-serif: 'Instrument Serif', Georgia, serif;   /* só em marketing, uma palavra de cada vez */
+  --f-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', monospace;
 
-  /* forma */
+  /* forma: o arame do clipe — traço fino, voltas redondas */
+  --wire: 1.5px;
   --r-sm: 8px;
   --r-md: 12px;
-  --r-lg: 18px;
-  --r-xl: 24px;
+  --r-lg: 16px;
+  --r-xl: 22px;
+  --r-loop: 999px;
 
   /* movimento */
   --ease-out: cubic-bezier(.2, .8, .2, 1);

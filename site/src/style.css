@@ -1,4 +1,4 @@
-/* Clipy site — one type family (Geist), one accent (amber), the app's own tokens. */
+/* Clipy site — one type family (Instrument Sans), one accent (amber), the app's own tokens. */
 :root {
   --bg: #0b0a09;
   --bg-2: #121110;
@@ -13,8 +13,8 @@
   --bronze-1: #ffd29a;
   --bronze-2: #e08a3c;
   --grad: linear-gradient(100deg, #ffe0b3 0%, #ffb04d 45%, #d9773a 100%);
-  --f: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --mono: 'Geist Mono', ui-monospace, 'Cascadia Code', monospace;
+  --f: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', monospace;
   --ease: cubic-bezier(.2, .8, .2, 1);
   --w: 1180px;
 }

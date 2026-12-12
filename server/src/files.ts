@@ -36,9 +36,15 @@ export function safeJoin(root: string, rel: string): string | null {
 }
 
 const HIDDEN = /^(node_modules|\.git|\.next|dist|build|\.venv|__pycache__|\.DS_Store)$/;
-const SECRET = /^(\.env(\..*)?|id_rsa.*|.*\.pem|.*\.key|credentials.*)$/i;
+const SECRET = /^(\.env(\..*)?|id_(rsa|dsa|ecdsa|ed25519).*|.*\.(pem|key|p12|pfx|kdbx|keystore|jks)|credentials.*|secrets?\..*|\.npmrc|\.netrc|\.pypirc|\.git-credentials|keys\.json)$/i;
+/** Pastas que guardam credenciais ou dados de apps: nunca se servem, mesmo dentro da pasta de um agente. */
+export const PRIVATE_SEGMENT = /(?:^|[\\/])\.(?:git|ssh|aws|azure|gnupg|kube|docker|clipy|codex|claude|config)(?:$|[\\/])/i;
 
 export const isSecretName = (path: string) => SECRET.test(path.split(/[\\/]/).pop() || '');
+
+/** A política única para mostrar ou servir um ficheiro: nem nome de segredo, nem dentro de uma pasta privada. */
+export const isShareablePath = (path: string) =>
+  !isSecretName(path) && !PRIVATE_SEGMENT.test(path.replace(/[\\/]\.clipy[\\/]browser-downloads[\\/]/i, '/downloads/'));
 
 export function listDir(root: string, rel: string) {
   const dir = safeJoin(root, rel);

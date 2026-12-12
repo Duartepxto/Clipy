@@ -235,6 +235,23 @@ export function attachBrowser(agentId: string, viewer: WebSocket, localFiles = t
     }).catch(() => send({ type: 'notice', message: 'The browser did not accept that input.' }))
       .finally(() => { pendingInputs--; });
   }
+  /** Um comando pelo servidor do stream já ligado (~100 ms); se falhar, pelo programa (~400 ms a arrancar). */
+  async function daemon(action: Record<string, unknown>, fallback: string[]) {
+    if (streamPort) {
+      try {
+        const origin = `http://127.0.0.1:${streamPort}`;
+        const response = await fetch(origin + '/api/command', {
+          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(20_000),
+          headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify(action),
+        });
+        if (response.ok) {
+          const result = await response.json();
+          if (result.success) return result.data;
+        } else await response.body?.cancel();
+      } catch { /* cai para o programa */ }
+    }
+    return command(fallback);
+  }
   function releaseControl() {
     if (session.holder !== viewer || releasing) return;
     releasing = true;
@@ -282,16 +299,17 @@ export function attachBrowser(agentId: string, viewer: WebSocket, localFiles = t
     if (releasing || session.holder !== viewer || session.active) return;
     const tabId = typeof input.id === 'string' && /^t[1-9]\d{0,8}$/.test(input.id) ? input.id : null;
     let args: string[] | undefined;
+    let action: Record<string, unknown> | undefined;
     switch (input.type) {
       case 'navigate': {
         const url = displayBrowserUrl(input.url);
-        if (url && /^https?:/.test(url)) args = ['open', url];
+        if (url && /^https?:/.test(url)) { args = ['open', url]; action = { action: 'navigate', url }; }
         break;
       }
-      case 'back': case 'forward': case 'reload': args = [input.type]; break;
-      case 'new-tab': args = ['tab', 'new']; break;
-      case 'select-tab': if (tabId) args = ['tab', tabId]; break;
-      case 'close-tab': if (tabId) args = ['tab', 'close', tabId]; break;
+      case 'back': case 'forward': case 'reload': args = [input.type]; action = { action: input.type }; break;
+      case 'new-tab': args = ['tab', 'new']; action = { action: 'tab_new' }; break;
+      case 'select-tab': if (tabId) { args = ['tab', tabId]; action = { action: 'tab_switch', tabId }; } break;
+      case 'close-tab': if (tabId) { args = ['tab', 'close', tabId]; action = { action: 'tab_close', tabId }; } break;
       case 'downloads': {
         if (!localFiles) return;
         send({ type: 'downloads', path: browserDownloads(agentId) });
@@ -299,7 +317,9 @@ export function attachBrowser(agentId: string, viewer: WebSocket, localFiles = t
       }
       case 'copy': {
         // Only the user's selection. Exclude password inputs.
-        args = ['eval', '(() => { const e = document.activeElement; if (e?.type === "password") return ""; if (e && typeof e.value === "string" && e.selectionStart !== null) return e.value.slice(e.selectionStart, e.selectionEnd).slice(0, 4096); return String(window.getSelection()).slice(0, 4096); })()'];
+        const script = '(() => { const e = document.activeElement; if (e?.type === "password") return ""; if (e && typeof e.value === "string" && e.selectionStart !== null) return e.value.slice(e.selectionStart, e.selectionEnd).slice(0, 4096); return String(window.getSelection()).slice(0, 4096); })()';
+        args = ['eval', script];
+        action = { action: 'evaluate', script };
         break;
       }
       case 'upload': {
@@ -315,12 +335,13 @@ export function attachBrowser(agentId: string, viewer: WebSocket, localFiles = t
       if (pendingNavigation >= 8) return;
       pendingNavigation++;
       const operation = args;
+      const fast = action;
       navigation = navigation.then(async () => {
         await session.resizing;
         const current = findAgent(agentId);
         if (!current || current.web === false) return;
         try {
-          const result = await command(operation);
+          const result = fast ? await daemon(fast, operation) : await command(operation);
           if (input.type === 'copy') {
             if (typeof result.result === 'string') send({ type: 'clipboard', text: result.result.slice(0, 4096) });
           } else if (input.type === 'upload') {
@@ -357,7 +378,7 @@ export function attachBrowser(agentId: string, viewer: WebSocket, localFiles = t
   });
 
   async function refreshTabs() {
-    const { tabs } = await command(['tab', 'list']);
+    const { tabs } = await daemon({ action: 'tab_list' }, ['tab', 'list']);
     const update = { type: 'tabs', tabs: browserTabs(tabs) };
     for (const notify of session.viewers) notify(update);
   }
@@ -372,7 +393,7 @@ export function attachBrowser(agentId: string, viewer: WebSocket, localFiles = t
       if (!Number.isInteger(status.port) || status.port < 1024 || status.port > 65535) throw new Error('Invalid stream port');
       if (viewer.readyState !== WebSocket.OPEN) return;
       streamPort = status.port;
-      stream = new WebSocket(`ws://127.0.0.1:${streamPort}/?maxFps=12`, { maxPayload: MAX_FRAME, handshakeTimeout: 10_000 });
+      stream = new WebSocket(`ws://127.0.0.1:${streamPort}/?maxFps=${localFiles ? 30 : 12}`, { maxPayload: MAX_FRAME, handshakeTimeout: 10_000 });
       stream.on('message', (raw) => {
         if (findAgent(agentId)?.web === false || !findAgent(agentId)) { viewer.close(); return; }
         let msg;

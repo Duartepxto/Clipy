@@ -19,7 +19,7 @@ next and approve what matters. On Windows, Mac, Android and iPhone.
 
 <sub>Everything here is the real app, recorded by a script (<code>scripts/record.mjs</code>) with agents doing real work.</sub>
 
-**[Download](https://clipy-86f.pages.dev/)** · [Website](https://clipy-86f.pages.dev/) · [What’s new](CHANGELOG.md) · [Run from source](#run-from-source)
+**[Download](https://duartepxto.github.io/clipy-site/)** · [Website](https://duartepxto.github.io/clipy-site/) · [What’s new](CHANGELOG.md) · [Run from source](#run-from-source)
 
 </div>
 
@@ -39,11 +39,24 @@ up and the answer travels back the same way. A caption shows under whoever is ta
 
 ### Every agent, its own systems
 
-Click an agent and the camera flies to it. Around it spins the revolver: profile, engine,
-computer, apps, approvals, routines, memory and activity. Spin it with the mouse wheel or the
-arrow keys; the chosen system opens where the chat was, all with the same design.
+Click an agent and the camera flies to it. Its systems sit on an orbit around it: chat,
+profile, engine, computer, apps, approvals, routines, memory and activity. Pick one and it opens
+where the chat was. A trail of particles grows from the agent to the system and lights it up
+when it arrives; pick another and the old trail draws back first. Settings work the same way, around
+Clipy. In a small window the orbit gets compact, and each system opens over it with a back
+button.
 
-<p align="center"><img src="docs/media/revolver.gif" alt="The systems revolver spinning around Max, each panel opening in place of the chat" width="780"></p>
+<p align="center"><img src="docs/media/orbit.gif" alt="The systems orbit around Max: a trail of particles reaches each system as it opens beside the map" width="780"></p>
+
+### Apps they find themselves
+
+When a task needs a service an agent can’t reach yet, such as email, a calendar, GitHub or
+Notion, the agent searches Clipy’s picks and the official MCP registry and asks you to connect
+the best match. A card appears in the chat, where you enter the account details and connect it.
+The agent never sees your passwords or keys, and carries on with the new tools as soon as the
+app is connected. You can also add apps yourself under **Apps → Add app**.
+
+<p align="center"><img src="docs/media/apps.gif" alt="Adding an email app to Max from the Apps system" width="780"></p>
 
 ### What they do, in plain sight
 
@@ -81,7 +94,7 @@ The wheel in the corner takes you to Clipy, and settings spin around it just lik
 systems: about you, engines, keys, phone, appearance, chat and alerts, agents, usage, data and
 about. Every page opens in the side column; nothing covers the map.
 
-<p align="center"><img src="docs/media/settings.gif" alt="Settings spinning around Clipy, each opening in the column" width="780"></p>
+<p align="center"><img src="docs/media/settings.gif" alt="Settings around Clipy, each opening in the column" width="780"></p>
 
 ### Talk to them
 
@@ -99,7 +112,7 @@ emulator yet? Clipy creates a Pixel with Android 15 when you ask.
 
 ### In your pocket
 
-In **Settings → Phone**, three steps: a QR opens the [Android app page](https://clipy-86f.pages.dev/android/)
+In **Settings → Phone**, three steps: a QR opens the [Android app page](https://duartepxto.github.io/clipy-site/android/)
 to install it, you turn access on, and another QR pairs it with this computer — the app scans it
 with the camera, nothing to type. On iPhone, the same app opens in the browser and lives on your
 Home Screen. Teams, channels, conversations and approvals work over Wi-Fi, Tailscale, or a private Cloudflare One route, with a per-device key you can revoke
@@ -112,7 +125,7 @@ Update Clipy Desktop on both PCs. On the computer running your agents, open **Se
 
 <p align="center"><a href="docs/media/showcase-phone.mp4">▶ Video: the phone app working, in one take</a></p>
 
-<p align="center"><img src="docs/media/phone.gif" alt="On the phone: open Max, approve a request and see the answer" width="300"></p>
+<p align="center"><img src="docs/media/phone.gif" alt="On the phone: the clip forms as the app opens, then open Max, approve a request and see the answer" width="300"></p>
 
 ### Work on either PC with workspace sync
 
@@ -151,9 +164,9 @@ request, which files the agent changed, with before and after.
 
 | | |
 |---|---|
-| **Windows** | [Windows installer](https://clipy-86f.pages.dev/#download) (`Clipy-Setup-x.y.z.exe`) |
+| **Windows** | [Windows installer](https://duartepxto.github.io/clipy-site/#download) (`Clipy-Setup-x.y.z.exe`) |
 | **Mac** | [Apple Silicon](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-mac-AppleSilicon.dmg) or [Intel](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-mac-Intel.dmg) |
-| **Android** | [App page](https://clipy-86f.pages.dev/android/) with the APK, or via the QR in Settings → Phone |
+| **Android** | [App page](https://duartepxto.github.io/clipy-site/android/) with the APK, or via the QR in Settings → Phone |
 | **iPhone** | Via the “Browser / iPhone” QR: opens in Safari, add it to your Home Screen |
 
 You need at least one engine installed and signed in:
@@ -244,7 +257,8 @@ serves the app, the APK and a small slice of the API, always with the device’s
 | v0.3 · tidy | One design for every panel, settings around Clipy, tools in the agent’s place, particle hand-offs, Android app, new icons, new website |
 | v0.4 · voice and emulator | Voice calls with agents, Android emulator in the app, Android app that scans the QR, invite to pair your phone |
 | **v0.5 · conversations** | Conversations (search, pin, rename, delete, export, … menu), Changes, “working” in the top bar, Shown and live screen on the phone, custom installer, everything in English, new website |
-| next | Push notifications, Live Activities, Codex and more engines |
+| **v0.8 · the whole app** | Systems on an orbit around each agent, agents that find and connect apps (MCP registry), email and calendar, task branches (worktrees), phone alerts with the app closed, model picker like Claude Code, faster browser and emulator, cheaper routines |
+| next | Live Activities and more engines |
 
 Details for every version are in the [CHANGELOG](CHANGELOG.md).
 
