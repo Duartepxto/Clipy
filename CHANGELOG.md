@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.0
+
+- The team map stays the main screen. Open **Projects** from the title bar to see each project's folder, agents, Git status and recent work.
+- Settings sit on an orbit around Clipy, and each agent's systems (chat, profile, engine, computer, apps, approvals, routines, memory, activity) sit on an orbit around that agent. Narrow windows show tabs instead.
+- Choose models as in Claude Code: each model has a short description, including Fable 5.2 and Opus 5.5 with 1M context. Effort ranges from Low to Max.
+- Give a task its own Git branch: the agent works in a separate worktree. Review the diff, then merge or discard it.
+- Turn on phone alerts that arrive with the app closed when an agent needs you, finishes your task or a routine has news. Alerts need a secure connection, such as Cloudflare Access.
+- Add email (IMAP/SMTP: Gmail, iCloud, Yahoo, Fastmail) and calendar (CalDAV) apps for an agent from **Apps → Add**.
+- Welcome screen checks which engines are ready. Start with a team or with Clipy only.
+- Light routines run on a smaller, cheaper model. Replies from several helpers reach the agent that asked in one turn.
+- Errors appear once. Account errors, such as subscription access that is turned off, are not retried.
+- Clearer labels and empty states. The phone app is in English throughout.
+
 ## 0.7.16
 
 - Workspace sync copies ASAR archives as project files. Retry setup to resume a workspace blocked by an ASAR error.
