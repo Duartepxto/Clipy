@@ -365,6 +365,8 @@
 .kp-pills span.on { background: var(--c-surface-2); border-color: var(--c-line-strong); color: var(--c-text); font-weight: 500; }
 .kp-field { display: flex; flex-direction: column; gap: 6px; }
 .kp-field > span { font-size: 12.5px; color: var(--c-text-2); }
+.recs.one { grid-template-columns: 1fr; max-width: 900px; margin-inline: auto; }
+.recs.one + .grid3 { margin-top: 28px; }
 .kp-field input { width: 100%; min-height: 38px; padding: 9px 12px; border-radius: 8px; background: var(--c-surface-1); border: 1px solid var(--c-line); color: var(--c-text); font: 13px var(--f-sans); outline: none; }
 .kp-split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .kp-list { display: flex; flex-direction: column; gap: 2px; }
