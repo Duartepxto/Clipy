@@ -125,7 +125,7 @@ Update Clipy Desktop on both PCs. On the computer running your agents, open **Se
 
 <p align="center"><a href="docs/media/showcase-phone.mp4">▶ Video: the phone app working, in one take</a></p>
 
-<p align="center"><img src="docs/media/phone.gif" alt="On the phone: open Max, approve a request and see the answer" width="300"></p>
+<p align="center"><img src="docs/media/phone.gif" alt="On the phone: the clip forms as the app opens, then open Max, approve a request and see the answer" width="300"></p>
 
 ### Work on either PC with workspace sync
 

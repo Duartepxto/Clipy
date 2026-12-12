@@ -123,9 +123,10 @@ const SCENES = {
     script: [[600, aria('Add')], [2000, key('Escape')], [2500, click('Edits') + ' || ' + click('Auto') + ' || ' + click('Manual')], [3900, key('Escape')], [4400, aria('Context and usage')], [6200, key('Escape')], [6700, click('Medium')]],
   },
   phone: {
-    phone: true, size: '430x900', ms: 22000, delay: 2500, ask: 'Max',
-    send: [[3500, 'Max', 'Create the file tasks.md with 3 tasks for today.']],
-    script: [[800, `(() => { const r = [...document.querySelectorAll('.h-row')].find((x) => x.textContent.includes('Max')); r && r.click(); })()`], [1500, `(() => { const t = setInterval(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Allow'); if (b) { setTimeout(() => b.click(), 1200); clearInterval(t); } }, 300); setTimeout(() => clearInterval(t), 30000); })()`]],
+    // abre a app (a animação do clipe) e, a seguir, a app a funcionar: abre o Max, pede um ficheiro e aprova
+    phone: true, size: '430x932', ms: 40000, delay: 2500, ask: 'Max',
+    send: [[1700, 'Max', 'Create the file tasks.md with 3 tasks for today.']],
+    script: [[5600, `(() => { const r = [...document.querySelectorAll('.h-row')].find((x) => x.textContent.includes('Max')); r && r.click(); })()`], [6500, `(() => { const seen = new WeakSet(); const t = setInterval(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Allow' && !x.disabled && !seen.has(x)); if (b) { seen.add(b); setTimeout(() => b.click(), 1400); } }, 300); setTimeout(() => clearInterval(t), 60000); })()`]],
   },
 };
 
