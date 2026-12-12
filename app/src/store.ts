@@ -21,6 +21,8 @@ export interface UiState {
   newChannel: boolean;
   channel: string | null;       // canal aberto na coluna
   settingsTab: string;          // separador das definições
+  /** janela estreita: a coluna fica escondida e vê-se o agente com a bola à volta */
+  colHidden: boolean;
   focus: string | null;          // agente em foco no mapa
   panel: Panel | null;           // painel aberto no palco (ao lado da coluna)
   chatOpen: boolean;
@@ -68,7 +70,7 @@ let state: State = {
   teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [], projects: [], channels: [], settings: DEFAULT_CLIENT_SETTINGS, live: {}, engines: [],
   host: { platform: '', home: '', version: '' },
   items: {}, flows: [], call: null,
-  ui: { projects: false, project: null, colW: loadColW(), look: null, newChannel: false, channel: null, settingsTab: 'perfil', focus: null, panel: null, chatOpen: false, thread: {}, stage: null, palette: false, inbox: false, settings: false, newAgent: null, recipient: null, seen: loadSeen() },
+  ui: { projects: false, project: null, colW: loadColW(), look: null, newChannel: false, channel: null, settingsTab: 'perfil', colHidden: false, focus: null, panel: null, chatOpen: false, thread: {}, stage: null, palette: false, inbox: false, settings: false, newAgent: null, recipient: null, seen: loadSeen() },
 };
 
 const COL_MIN = 340;
@@ -95,7 +97,12 @@ export function setState(fn: (s: State) => Partial<State>) {
   for (const s of subs) s();
 }
 export function setUi(patch: Partial<UiState> | ((u: UiState) => Partial<UiState>)) {
-  setState((s) => ({ ui: { ...s.ui, ...(typeof patch === 'function' ? patch(s.ui) : patch) } }));
+  setState((s) => {
+    const p = typeof patch === 'function' ? patch(s.ui) : patch;
+    // abrir alguma coisa (chat, painel, canal…) volta a mostrar a coluna numa janela estreita
+    const opens = p.colHidden === undefined && (p.chatOpen || p.panel || p.channel || p.newAgent || p.newChannel || p.projects || p.settingsTab !== undefined && p.settingsTab !== s.ui.settingsTab);
+    return { ui: { ...s.ui, ...p, ...(opens ? { colHidden: false } : {}) } };
+  });
 }
 const subscribe = (cb: () => void) => { subs.add(cb); return () => { subs.delete(cb); }; };
 export const subscribeStore = subscribe;
@@ -330,7 +337,7 @@ export function openAgent(agentId: string, panel: Panel | null = null) {
   const threads = state.threads.filter((t) => t.agentId === agentId).sort((a, b) => b.updatedAt - a.updatedAt);
   const current = state.ui.thread[agentId] !== undefined ? state.ui.thread[agentId] : threads.find((t) => !t.origin || t.origin.kind === 'user')?.id ?? null;
   if (current) void loadThread(current);
-  setUi((u) => ({ projects: false, project: null, channel: null, settings: false, focus: agentId, chatOpen: true, panel, stage: null, recipient: agentId, thread: { ...u.thread, [agentId]: current }, palette: false, inbox: false }));
+  setUi((u) => ({ projects: false, project: null, channel: null, settings: false, focus: agentId, chatOpen: true, colHidden: !panel, panel, stage: null, recipient: agentId, thread: { ...u.thread, [agentId]: current }, palette: false, inbox: false }));
 }
 
 /** Projetos abrem na coluna, por cima do mapa: a lista, ou um projeto. */
@@ -346,7 +353,7 @@ export function closeFocus() {
 /** As definições vivem à volta do Clipy: a câmara voa até ele e a página abre na coluna. */
 export function openSettings(tab?: string) {
   const central = state.agents.find((a) => a.central);
-  setUi((u) => ({ projects: false, project: null, settings: true, settingsTab: tab || (u.settingsTab && u.settingsTab !== 'perfil' && u.settingsTab !== 'conta' ? u.settingsTab : 'telemovel'), focus: central?.id ?? u.focus, panel: null, stage: null, chatOpen: false, channel: null, newChannel: false, newAgent: null, palette: false, inbox: false }));
+  setUi((u) => ({ projects: false, project: null, settings: true, settingsTab: tab || (u.settingsTab && u.settingsTab !== 'perfil' && u.settingsTab !== 'conta' ? u.settingsTab : 'telemovel'), focus: central?.id ?? u.focus, colHidden: !tab, panel: null, stage: null, chatOpen: false, channel: null, newChannel: false, newAgent: null, palette: false, inbox: false }));
 }
 export function closeSettings() {
   setUi((u) => ({ settings: false, chatOpen: !!u.focus }));

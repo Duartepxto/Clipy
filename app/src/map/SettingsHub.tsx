@@ -6,7 +6,6 @@ import { settingsSystems, type AgentSystem } from '../agent/systems.ts';
 import { setUi, useStore } from '../store.ts';
 import { Icon } from '../ui/Icon.tsx';
 
-export const HUB_WIDE = 600; // a partir desta largura do mapa, colunas dos dois lados do Clipy
 
 type Pt = { x: number; y: number };
 
@@ -14,7 +13,7 @@ export function SettingsHub({ at, w, h }: { at: Pt; w: number; h: number }) {
   const state = useStore((s) => s);
   const tab = useStore((s) => s.ui.settingsTab);
   const items = useMemo(() => settingsSystems(state), [state]);
-  return <Hub items={items} sel={tab} onPick={(k) => setUi({ settingsTab: k })} at={at} w={w} h={h} label="Settings" />;
+  return <Hub items={items} sel={tab} onPick={(k) => setUi({ settingsTab: k, colHidden: false })} at={at} w={w} h={h} label="Settings" />;
 }
 
 /**
@@ -23,15 +22,22 @@ export function SettingsHub({ at, w, h }: { at: Pt; w: number; h: number }) {
  * ficam numa grelha por baixo.
  */
 export function Hub({ items, sel, onPick, at, w, h, label, color }: { items: Pick<AgentSystem, 'key' | 'icon' | 'label' | 'value' | 'status' | 'tone'>[]; sel: string | null; onPick: (key: string) => void; at: Pt; w: number; h: number; label: string; color?: string }) {
-  const room = Math.min(at.x - 150, w - at.x - 150, at.y - 64, h - at.y - 64);
-  const R = Math.max(0, Math.min(230, room));
-  const orbit = w >= HUB_WIDE && R >= 128;
+  // órbita larga (nome e estado ao lado de cada círculo) ou compacta (só o nome, por baixo)
+  const roomWide = Math.min(at.x - 150, w - at.x - 150, at.y - 64, h - at.y - 64);
+  const wideOrbit = roomWide >= 128;
+  const R = wideOrbit ? Math.min(230, roomWide) : Math.max(0, Math.min(170, at.x - 48, w - at.x - 48, at.y - 44, h - at.y - 56));
+  const orbit = R >= 84;
+  const compact = orbit && !wideOrbit;
   const n = items.length;
   const pos = items.map((it, i) => {
     if (orbit) {
-      const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+      // arco de 300°, com a abertura por baixo (onde está o nome do agente); a 1.ª secção no topo
+      const gap = compact ? (Math.PI * 11) / 18 : Math.PI / 3, step = (2 * Math.PI - gap) / Math.max(1, n - 1);
+      const slots = Array.from({ length: n }, (_, k) => Math.PI / 2 + gap / 2 + k * step);
+      const top = slots.reduce((b, x, k) => (Math.abs(x - 1.5 * Math.PI) < Math.abs(slots[b] - 1.5 * Math.PI) ? k : b), 0);
+      const a = slots[(top + i) % n];
       const c = Math.cos(a), sn = Math.sin(a);
-      const side = c > 0.3 ? 'r' : c < -0.3 ? 'l' : sn < 0 ? 't' : 'b';
+      const side = compact ? 'b' : c > 0.3 ? 'r' : c < -0.3 ? 'l' : sn < 0 ? 't' : 'b';
       return { it, x: at.x + R * c, y: at.y + R * sn, side };
     }
     const bw = Math.min(200, (w - 40) / 2);
@@ -40,7 +46,7 @@ export function Hub({ items, sel, onPick, at, w, h, label, color }: { items: Pic
   });
   const cur = pos.find((p) => p.it.key === sel);
   return (
-    <div className={`hub ${orbit ? 'orbit' : 'grid'}`} onPointerDown={(e) => e.stopPropagation()} style={color ? { ['--hc' as string]: color } : undefined}>
+    <div className={`hub ${orbit ? 'orbit' : 'grid'}${compact ? ' compact' : ''}`} onPointerDown={(e) => e.stopPropagation()} style={color ? { ['--hc' as string]: color } : undefined}>
       {orbit && (
         <svg className="hub-wires" width={w} height={h} aria-hidden>
           <circle cx={at.x} cy={at.y} r={R} />

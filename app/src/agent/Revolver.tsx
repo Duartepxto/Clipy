@@ -292,5 +292,5 @@ export function AgentHub({ agent, at, w, h }: { agent: Agent; at: { x: number; y
   }, [agent, state, facts, threads]);
   const onChat = !panel || LIVE_PANELS.has(panel as string);
   return <Hub items={items} sel={onChat ? 'chat' : (panel as string)} at={at} w={w} h={h} label={agent.name} color={agent.color}
-    onPick={(k) => setUi({ panel: k === 'chat' ? null : (k as never), stage: null, chatOpen: true })} />;
+    onPick={(k) => setUi({ panel: k === 'chat' ? null : (k as never), stage: null, chatOpen: true, colHidden: false })} />;
 }

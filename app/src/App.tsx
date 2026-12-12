@@ -1,4 +1,3 @@
-import { AgentTabs, SettingsTabs } from './agent/Revolver.tsx';
 import { ProjectsColumn } from './home/Project.tsx';
 import './home/home.css';
 import { useEffect, useRef, useState } from 'react';
@@ -128,7 +127,10 @@ export function App() {
   // definições do agente abrem no sítio do chat; ferramentas vivas (browser, telemóvel…) abrem ao lado
   const P = focus && ui.panel ? PANELS[ui.panel as string] : undefined;
   const inColumn = !!(P && !LIVE_PANELS.has(ui.panel as string) && !ui.stage);
-  const column = ui.settings ? (narrow ? <div className="agent-col set-col"><SettingsTabs /><SettingsColumn tab={ui.settingsTab} /></div> : <SettingsColumn tab={ui.settingsTab} />)
+  // numa janela estreita a coluna tapa o mapa: o "voltar" esconde-a e mostra a bola à volta do agente
+  const backTo = focus && narrow && !ui.projects && !ui.newAgent && !ui.newChannel && !channel ? (ui.settings ? 'Settings' : focus.name) : null;
+  const column = narrow && backTo && ui.colHidden ? null
+    : ui.settings ? <SettingsColumn tab={ui.settingsTab} />
     : ui.projects ? <ProjectsColumn />
     : ui.newChannel ? <NewChannel />
     : ui.newAgent ? <NewAgent teamId={ui.newAgent.teamId} />
@@ -159,8 +161,8 @@ export function App() {
         {column && (
           <div className="column-slot" data-tour="column" style={{ width: colW, visibility: narrow && browserStage ? 'hidden' : undefined }}>
             {!narrow && <ColResize />}
-            {focus && !ui.settings && !ui.projects && !ui.newAgent && !ui.newChannel && !channel && (narrow || livePanel)
-              ? <div className="agent-col"><AgentTabs agent={focus} />{column}</div>
+            {backTo
+              ? <div className="agent-col"><button className="col-back" onClick={() => setUi({ colHidden: true })}><Icon name="back" size={14} />{backTo}</button>{column}</div>
               : column}
           </div>
         )}
