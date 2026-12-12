@@ -14,6 +14,7 @@ export interface Flow { id: number; path: string[]; color: string; at: number; k
 export const LIVE_PANELS = new Set<string>(['files', 'editor', 'term', 'browser', 'phone', 'changes']);
 
 export interface UiState {
+  view: 'today' | 'team' | 'routines' | 'settings'; // página principal (barra lateral)
   colW: number;                 // largura da coluna do chat
   look: string | null;          // artefacto que um agente pediu para veres
   newChannel: boolean;
@@ -65,7 +66,7 @@ let state: State = {
   teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [], channels: [], settings: DEFAULT_CLIENT_SETTINGS, live: {}, engines: [],
   host: { platform: '', home: '', version: '' },
   items: {}, flows: [], call: null,
-  ui: { colW: loadColW(), look: null, newChannel: false, channel: null, settingsTab: 'perfil', focus: null, panel: null, chatOpen: false, thread: {}, stage: null, palette: false, inbox: false, settings: false, newAgent: null, recipient: null, seen: loadSeen() },
+  ui: { view: 'today', colW: loadColW(), look: null, newChannel: false, channel: null, settingsTab: 'perfil', focus: null, panel: null, chatOpen: false, thread: {}, stage: null, palette: false, inbox: false, settings: false, newAgent: null, recipient: null, seen: loadSeen() },
 };
 
 const COL_MIN = 340;
@@ -308,20 +309,24 @@ export function openAgent(agentId: string, panel: Panel | null = null) {
   const threads = state.threads.filter((t) => t.agentId === agentId).sort((a, b) => b.updatedAt - a.updatedAt);
   const current = state.ui.thread[agentId] !== undefined ? state.ui.thread[agentId] : threads.find((t) => !t.origin || t.origin.kind === 'user')?.id ?? null;
   if (current) void loadThread(current);
-  setUi((u) => ({ channel: null, settings: false, focus: agentId, chatOpen: true, panel, stage: null, recipient: agentId, thread: { ...u.thread, [agentId]: current }, palette: false, inbox: false }));
+  setUi((u) => ({ view: 'team', channel: null, settings: false, focus: agentId, chatOpen: true, panel, stage: null, recipient: agentId, thread: { ...u.thread, [agentId]: current }, palette: false, inbox: false }));
+}
+
+/** Barra lateral: muda de página e fecha o que estava aberto ao lado. */
+export function goTo(view: UiState['view']) {
+  setUi({ view, focus: null, panel: null, stage: null, chatOpen: false, channel: null, newChannel: false, settings: false, newAgent: null, palette: false, inbox: false });
 }
 
 export function closeFocus() {
   setUi({ focus: null, panel: null, stage: null, chatOpen: false, channel: null, newChannel: false, settings: false });
 }
 
-/** As definições vivem à volta do Clipy: a câmara voa até ele e a página abre na coluna. */
+/** As definições são uma página: lista de secções à esquerda, a secção à direita. */
 export function openSettings(tab?: string) {
-  const central = state.agents.find((a) => a.central);
-  setUi((u) => ({ settings: true, settingsTab: tab || (u.settingsTab && u.settingsTab !== 'perfil' && u.settingsTab !== 'conta' ? u.settingsTab : 'telemovel'), focus: central?.id ?? u.focus, panel: null, stage: null, channel: null, newAgent: null, newChannel: false, palette: false, inbox: false }));
+  setUi((u) => ({ view: 'settings', settings: false, settingsTab: tab || (u.settingsTab && u.settingsTab !== 'perfil' && u.settingsTab !== 'conta' ? u.settingsTab : 'agentes'), focus: null, panel: null, stage: null, chatOpen: false, channel: null, newChannel: false, newAgent: null, palette: false, inbox: false }));
 }
 export function closeSettings() {
-  setUi((u) => ({ settings: false, chatOpen: !!u.focus }));
+  goTo('today');
 }
 
 export function openChannel(channelId: string) {

@@ -7,15 +7,15 @@ import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { Empty, Field, Item, Panel, Pills, Row, Rows, Sec, Switch, Tiles, Toggle } from '../ui/kit.tsx';
 import { AppsList, DAYS, nextRunAt } from '../agent/SystemPanels.tsx';
-import { api, closeFocus, openAgent, useStore } from '../store.ts';
+import { api, openAgent, useStore } from '../store.ts';
 import { Updates } from './Updates.tsx';
 import { InviteDesktop, WorkspaceLink } from './WorkspaceLink.tsx';
 import { WorkspaceSync } from './WorkspaceSync.tsx';
 import { startTour } from './Tour.tsx';
 
 const patch = (p: Partial<Settings>) => api('PATCH', '/api/settings', p);
-const back = { label: 'Team map', onClick: closeFocus };
-const P = (props: Omit<Parameters<typeof Panel>[0], 'back' | 'onClose'>) => <Panel {...props} back={back} onClose={closeFocus} />;
+// as definições são uma página da barra lateral: sem voltar nem fechar
+const P = (props: Omit<Parameters<typeof Panel>[0], 'back' | 'onClose'>) => <Panel {...props} />;
 
 /** A página certa para o sistema escolhido à volta do Clipy. */
 export function SettingsColumn({ tab }: { tab: string }) {
@@ -46,7 +46,7 @@ function SobreTi() {
 // ── Rotinas: o trabalho agendado de todos os agentes ──
 const schedText = (r: Routine) => (r.schedule.kind === 'once' ? `once · ${new Date(r.schedule.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
   : r.schedule.kind === 'daily' ? `${r.schedule.days && r.schedule.days.length < 7 ? r.schedule.days.map((d) => DAYS[d]).join(' ') : 'every day'} at ${r.schedule.time}` : `every ${r.schedule.minutes} min`);
-function Rotinas() {
+export function Rotinas() {
   const routines = useStore((s) => s.routines);
   const agents = useStore((s) => s.agents);
   const on = routines.filter((r) => r.enabled);
