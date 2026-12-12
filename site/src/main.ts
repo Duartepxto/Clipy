@@ -774,7 +774,7 @@ const wheel = $('.rev-wheel', rev), track = $('.rev-track', rev) as unknown as S
 face($<HTMLCanvasElement>('.rev-face', rev), { shape: MAX.shape, color: MAX.color, size: 120, state: 'idle', chief: true, assemble: true });
 const chips = slots.map((s, i) => {
   const slot = document.createElement('div'); slot.className = 'rev-slot'; slot.style.transform = `rotate(${ang[i]}deg)`;
-  slot.innerHTML = `<i class="rev-spoke"></i><button type="button" class="rev-chip" aria-label="${s.label}: ${s.value} · ${s.status}">${svg(s.icon, 20)}<span class="rev-label"><b>${s.label}</b><i>${esc(s.value)}</i></span></button>`;
+  slot.innerHTML = `<i class="rev-spoke"><b></b><b></b><b></b></i><button type="button" class="rev-chip" aria-label="${s.label}: ${s.value} · ${s.status}"><span class="rev-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>${svg(s.icon, 20)}<span class="rev-label"><b>${s.label}</b><i>${esc(s.value)}</i></span></button>`;
   wheel.appendChild(slot);
   const b = $<HTMLButtonElement>('button', slot);
   b.addEventListener('click', () => { touched = true; open(i); });
@@ -785,12 +785,14 @@ function sideOf(deg: number) {
   if (Math.abs(c) < 0.08) return s < 0 ? 't' : 'b';
   return c >= 0 ? 'r' : 'l';
 }
+// o círculo só acende quando o traço de partículas lá chega (como na app)
+let lit = -1, litT = 0;
 function drawRev() {
   const showText = revStage.clientWidth >= 560;
   chips.forEach((c, i) => {
     const on = i === sel;
-    c.spoke.style.width = `${R - 28}px`; c.spoke.classList.toggle('on', on);
-    c.b.classList.toggle('on', on);
+    c.spoke.style.width = `${R - 24}px`; c.spoke.classList.toggle('on', on);
+    c.b.classList.toggle('on', i === lit);
     c.b.style.left = `${R}px`;
     c.b.style.transform = `translate(-50%, -50%) rotate(${-ang[i]}deg) scale(${on ? 1.12 : 1})`;
     c.label.className = `rev-label side-${sideOf(ang[i])} ${showText ? 'show' : ''}`;
@@ -804,7 +806,11 @@ function sizeRev() {
   drawRev();
 }
 function open(i: number) {
+  const was = sel;
   sel = ((i % nS) + nS) % nS;
+  clearTimeout(litT);
+  if (reduce || was === sel) lit = sel;
+  else { lit = -1; litT = window.setTimeout(() => { lit = sel; drawRev(); }, 620); }
   drawRev();
   revPanel.innerHTML = slots[sel].panel();
 }

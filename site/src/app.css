@@ -286,11 +286,29 @@
 .rev-wheel { position: absolute; left: 0; top: 0; width: 0; height: 0; --spin: .9s; transition: transform var(--spin) cubic-bezier(.25,.95,.3,1.08); }
 .rev.dragging .rev-wheel, .rev.dragging .rev-chip { transition: none; }
 .rev-slot { position: absolute; left: 0; top: 0; width: 0; height: 0; }
-.rev-spoke { position: absolute; left: 30px; top: 0; height: 1px; transform-origin: 0 50%; background: color-mix(in srgb, var(--c-line-strong) 45%, transparent); display: block; pointer-events: none; transition: width .6s, background .4s; }
-.rev-spoke.on { background: color-mix(in srgb, var(--c) 65%, transparent); }
+.rev-spoke { position: absolute; left: 0; top: -1.5px; height: 3px; transform-origin: 0 50%; display: block; pointer-events: none; transform: scaleX(0); transition: transform .3s cubic-bezier(.5,0,.8,.4);
+  background: radial-gradient(circle, var(--c) 1.2px, transparent 1.7px) 0 50% / 7px 3px repeat-x; animation: rev-drift 1.2s linear infinite; }
+.rev-spoke.on { transform: scaleX(1); transition: transform .42s cubic-bezier(.3,.7,.2,1) .2s; }
+.rev-spoke b { position: absolute; top: 50%; left: 0; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px var(--c); opacity: 0; }
+.rev-spoke.on b { animation: rev-run 1.6s linear infinite; }
+.rev-spoke.on b:nth-child(2) { animation-duration: 1.9s; animation-delay: .5s; width: 3px; height: 3px; }
+.rev-spoke.on b:nth-child(3) { animation-duration: 2.2s; animation-delay: 1s; }
+@keyframes rev-drift { to { background-position-x: 7px; } }
+@keyframes rev-run { 0% { left: 0; opacity: 0; } 15% { opacity: 1; } 80% { opacity: 1; } 100% { left: 100%; opacity: 0; } }
+.rev-sparks { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .3s; animation: rev-turn 7s linear infinite; }
+.rev-chip.on .rev-sparks { opacity: 1; }
+.rev-sparks i { position: absolute; left: -1.5px; top: -1.5px; width: 3px; height: 3px; border-radius: 50%; background: var(--c); box-shadow: 0 0 5px var(--c); animation: rev-twinkle 2.4s ease-in-out infinite; }
+.rev-sparks i:nth-child(1) { transform: rotate(0deg) translateX(30px); }
+.rev-sparks i:nth-child(2) { transform: rotate(72deg) translateX(32px); animation-delay: -.5s; }
+.rev-sparks i:nth-child(3) { transform: rotate(144deg) translateX(29px); animation-delay: -1s; }
+.rev-sparks i:nth-child(4) { transform: rotate(216deg) translateX(33px); animation-delay: -1.5s; }
+.rev-sparks i:nth-child(5) { transform: rotate(288deg) translateX(31px); animation-delay: -2s; }
+@keyframes rev-turn { to { transform: rotate(360deg); } }
+@keyframes rev-twinkle { 0%, 100% { opacity: 0; } 40%, 60% { opacity: .9; } }
+@media (prefers-reduced-motion: reduce) { .rev-spoke, .rev-spoke.on b, .rev-sparks, .rev-sparks i { animation: none; } .rev-spoke { transition: none; } }
 .rev-chip { position: absolute; top: 0; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--c-card); border: 1px solid var(--c-line-strong); color: var(--c-text-2); cursor: pointer; transition: transform var(--spin, .9s) cubic-bezier(.25,.95,.3,1.08), border-color .2s, background .2s, color .2s, box-shadow .3s; }
 .rev-chip:hover { border-color: var(--c-text-4); color: var(--c-text); z-index: 3; }
-.rev-chip.on { background: var(--c); border-color: var(--c); color: var(--c-night); box-shadow: 0 0 0 5px color-mix(in srgb, var(--c) 20%, transparent), 0 0 30px color-mix(in srgb, var(--c) 45%, transparent); z-index: 4; }
+.rev-chip.on { background: var(--c); border-color: var(--c); color: var(--c-night); box-shadow: 0 0 26px color-mix(in srgb, var(--c) 45%, transparent); z-index: 4; }
 .rev-chip.empty { background: transparent; border-style: dashed; border-color: var(--c-text-4); }
 .rev-chip.empty.on { background: color-mix(in srgb, var(--c) 8%, transparent); border-style: solid; border-color: var(--c); color: var(--c); }
 .rev-gap { width: 14px; height: 2px; border-radius: 1px; background: currentColor; opacity: .5; }
