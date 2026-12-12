@@ -210,6 +210,8 @@ export interface Routine {
   prompt: string;
   schedule: { kind: 'daily'; time: string; days?: number[] } | { kind: 'interval'; minutes: number } | { kind: 'once'; at: number };
   enabled: boolean;
+  /** só aparece em Hoje (e avisa) quando há algo a dizer */
+  quiet?: boolean;
   lastRunAt: number | null;
   createdAt: number;
 }

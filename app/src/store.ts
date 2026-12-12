@@ -214,6 +214,7 @@ function onEvent(e: ServerEvent) {
       const isNew = !list?.some((x) => x.id === e.item.id);
       if (list) setState((s) => ({ items: { ...s.items, [e.threadId]: upsertConversationItem(s.items[e.threadId] || [], e.item) } }));
       if (isNew) flowFor(e.threadId, e.item);
+      if (isNew && e.item.kind === 'turn') routineDone(e.threadId);
       speakItem(e.threadId, e.item);
       break;
     }
@@ -252,11 +253,27 @@ function notifyLive(agentId: string, l: Live) {
   if (document.hasFocus() || !state.settings.notifications || typeof Notification === 'undefined') return;
   const a = state.agents.find((x) => x.id === agentId);
   if (!a) return;
+  // o fim de uma rotina avisa à parte (routineDone), e só se houver novidades
+  const latest = state.threads.filter((t) => t.agentId === agentId).sort((x, y) => y.updatedAt - x.updatedAt)[0];
+  if (l.state !== 'ask' && l.state !== 'stalled' && latest?.origin?.kind === 'routine') return;
   const body = l.state === 'ask' ? `${a.name} needs you.` : l.state === 'happy' && before === 'work' || before === 'talk' && l.state === 'happy' ? `${a.name} is done.` : l.state === 'stalled' ? `${a.name} stopped with an error.` : null;
   if (!body) return;
   const show = () => { const n = new Notification('Clipy', { body, silent: l.state !== 'ask' }); n.onclick = () => { window.focus(); openAgent(agentId); }; };
   if (Notification.permission === 'granted') show();
   else if (Notification.permission !== 'denied') void Notification.requestPermission().then((p) => p === 'granted' && show());
+}
+
+/** Uma rotina acabou: se não foi arquivada (rotina silenciosa sem nada a dizer), avisa com o título. */
+function routineDone(threadId: string) {
+  setTimeout(() => {
+    const t = state.threads.find((x) => x.id === threadId);
+    if (!t || t.archived || t.origin?.kind !== 'routine') return;
+    const r = state.routines.find((x) => x.id === (t.origin as { routineId: string }).routineId);
+    const a = state.agents.find((x) => x.id === t.agentId);
+    if (!a || document.hasFocus() || !state.settings.notifications || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    const n = new Notification('Clipy', { body: `${a.name} · ${r?.title || t.title}: ready to read`, silent: true });
+    n.onclick = () => { window.focus(); openAgent(a.id); setThread(a.id, threadId); };
+  }, 2000);
 }
 
 /** O agente pede que vejas algo: abre logo se estás com ele, senão avisa. */

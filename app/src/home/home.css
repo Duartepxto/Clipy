@@ -122,3 +122,15 @@
 .td-row.link span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .td-row.link time { width: auto; }
 .sb-ghost { color: var(--c-text-3); }
+
+/* ── Rotinas ── */
+.rt-head { margin-bottom: 28px; }
+.rt-head h1 { font: 700 clamp(30px, 3.6vw, 42px)/1 var(--f-display); letter-spacing: -.035em; }
+.rt-head p { margin-top: 10px; font-size: 15px; color: var(--c-text-2); max-width: 62ch; }
+.rt-form { display: grid; gap: 12px; margin-top: 6px; padding: 16px; border-radius: var(--r-lg); background: var(--c-surface-1); border: 1px solid var(--c-line-strong); animation: pop var(--dur-med) var(--ease-out); }
+.rt-form label { display: grid; gap: 6px; font-size: 12.5px; color: var(--c-text-3); }
+.rt-form select, .rt-form input { height: 38px; padding: 0 12px; border-radius: 10px; background: var(--c-surface-2); border: 1px solid var(--c-line); color: var(--c-text); font-size: 14px; outline: none; }
+.rt-form select:focus, .rt-form input:focus { border-color: var(--c-clip); }
+.rt-form-a { display: flex; align-items: center; gap: 8px; }
+.rt-who { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--c-text-3); }
+.page-wrap > .page-col { margin-top: 28px; }

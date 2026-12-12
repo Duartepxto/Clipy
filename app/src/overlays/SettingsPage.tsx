@@ -55,7 +55,7 @@ export function Rotinas() {
   return (
     <P icon="clock" kicker="Routines" title={routines.length ? `${on.length} of ${routines.length} on` : 'No routines'}
       desc={soon ? `Next up: ${soon.r.title}, ${new Date(soon.at!).toLocaleString('en-GB', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}.` : 'Work your agents do on their own, on a schedule. It keeps going with the window closed.'}>
-      {!routines.length && <Empty icon="clock">Ask an agent “every morning, summarise my email”, or open an agent → Routines.</Empty>}
+      {!routines.length && <Empty icon="clock">No routines yet. Pick an idea above, or ask an agent “every morning, summarise my email”.</Empty>}
       {owners.map((a) => (
         <Sec key={a.id} label={a.name} aside={<button className="btn sm ghost" onClick={() => openAgent(a.id, 'routines')}>New</button>}>
           <Rows>{routines.filter((r) => r.agentId === a.id).map((r) => {
@@ -63,6 +63,7 @@ export function Rotinas() {
             return (
               <Row key={r.id} label={<span className="rt-name"><Face shape={a.shape} color={a.color} size={22} state="idle" paused />{r.title}</span>} hint={`${schedText(r)}${next ? ` · next ${new Date(next).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}${r.lastRunAt ? ` · ran ${new Date(r.lastRunAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}`}>
                 <button className="btn sm ghost" onClick={() => void api('POST', `/api/routines/${r.id}/run`)}>Run</button>
+                <button className={`btn sm ${r.quiet ? '' : 'ghost'}`} title={r.quiet ? 'Only shows up when there is something to tell you' : 'Every run shows up in Today'} onClick={() => void api('PATCH', `/api/routines/${r.id}`, { quiet: !r.quiet })}>{r.quiet ? 'Only news' : 'Always'}</button>
                 <Switch on={r.enabled} onChange={(v) => void api('PATCH', `/api/routines/${r.id}`, { enabled: v })} label="On" />
               </Row>
             );

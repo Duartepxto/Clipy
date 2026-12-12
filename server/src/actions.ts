@@ -124,10 +124,10 @@ export function cleanSchedule(s: any): Routine['schedule'] {
   const days = Array.isArray(s?.days) ? [...new Set(s.days.map(Number).filter((d: number) => d >= 0 && d <= 6))] as number[] : undefined;
   return { kind: 'daily', time: /^([01]\d|2[0-3]):[0-5]\d$/.test(s?.time) ? s.time : '09:00', days: days?.length ? days : undefined };
 }
-export function createRoutine(b: { agentId: string; title?: string; prompt?: string; schedule?: unknown; enabled?: boolean }): Routine {
+export function createRoutine(b: { agentId: string; title?: string; prompt?: string; schedule?: unknown; enabled?: boolean; quiet?: boolean }): Routine {
   const r: Routine = {
     id: id('r_'), agentId: b.agentId, title: String(b.title || 'Routine').slice(0, 60), prompt: String(b.prompt || ''),
-    schedule: cleanSchedule(b.schedule), enabled: b.enabled !== false, lastRunAt: null, createdAt: now(),
+    schedule: cleanSchedule(b.schedule), enabled: b.enabled !== false, ...(b.quiet ? { quiet: true } : {}), lastRunAt: null, createdAt: now(),
   };
   db.routines.push(r);
   save();
@@ -136,7 +136,7 @@ export function createRoutine(b: { agentId: string; title?: string; prompt?: str
 }
 export function updateRoutine(r: Routine, b: any) {
   if (b.schedule) b.schedule = cleanSchedule(b.schedule);
-  Object.assign(r, pick<Routine>(b, ['title', 'prompt', 'schedule', 'enabled']));
+  Object.assign(r, pick<Routine>(b, ['title', 'prompt', 'schedule', 'enabled', 'quiet']));
   if (r.schedule.kind === 'once' && b.schedule) r.lastRunAt = null;
   rescheduled(r.id);
   save();
