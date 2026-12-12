@@ -1102,3 +1102,20 @@ button:not(:disabled):active, .btn:not(:disabled):active, .send:not(:disabled):a
 .cat-presets button { padding: 6px 12px; border-radius: var(--r-loop, 999px); border: 1px solid var(--c-line); color: var(--c-text-2); font-size: 12.5px; }
 .cat-presets button:hover { color: var(--c-text); background: var(--c-surface-2); }
 .cat-presets button.on { color: var(--c-text); border-color: transparent; box-shadow: 0 0 0 var(--wire, 1.5px) var(--c-clip, #d9dde2); }
+
+/* Primeiro arranque, passo 2: motor e como começar */
+.wel-engines { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 6px; }
+.wel-eng, .wel-start button { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--c-line); background: var(--c-surface-1); text-align: left; color: var(--c-text-2); transition: border-color .15s, background .15s, box-shadow .15s; }
+.wel-eng b, .wel-start b { font-size: 14.5px; color: var(--c-text); font-weight: 600; }
+.wel-eng span, .wel-start span { font-size: 12.5px; color: var(--c-text-3); }
+.wel-eng.ready span { color: var(--c-mint); }
+.wel-eng.signin span { color: var(--c-amber); }
+.wel-eng:disabled { opacity: .5; cursor: default; }
+.wel-eng:hover:not(:disabled), .wel-start button:hover { background: var(--c-surface-2); }
+.wel-eng.on, .wel-start button.on { border-color: transparent; box-shadow: 0 0 0 var(--wire, 1.5px) var(--c-clip, #d9dde2); background: var(--c-surface-2); }
+.wel-recheck { align-self: flex-start; justify-self: start; gap: 6px; }
+.wel-start { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.wel-actions { display: flex; gap: 8px; margin-top: 8px; }
+.wel-actions .wel-go { flex: 1; }
+.wel-note.warn { color: var(--c-amber); }
+@media (max-width: 560px) { .wel-start { grid-template-columns: 1fr; } }
