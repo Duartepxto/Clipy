@@ -303,6 +303,6 @@ export function lastOf(s: State, key: string): string {
   }
   // ainda não carregada: o título da conversa diz do que se falou
   const th = t ? s.threads.find((x) => x.id === t) : s.threads.filter((x) => x.agentId === key && !x.archived).sort((a, b) => b.updatedAt - a.updatedAt)[0];
-  if (th) return th.origin?.kind === 'agent' ? `${agentOf(s, th.origin.agentId)?.name || 'Colega'}: ${th.title}` : th.title;
-  return 'Ainda sem mensagens';
+  if (th) return th.origin?.kind === 'agent' && agentOf(s, th.origin.agentId) ? `${agentOf(s, th.origin.agentId)!.name}: ${th.title}` : th.title;
+  return 'No messages yet';
 }

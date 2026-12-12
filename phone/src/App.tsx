@@ -15,7 +15,7 @@ import {
 
 function greeting(name: string) {
   const h = new Date().getHours();
-  const g = h < 6 ? 'Boa noite' : h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
+  const g = h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   return name ? `${g}, ${name}` : g;
 }
 
@@ -184,7 +184,7 @@ function Settings() {
         {!sure
           ? <button className="btn danger" onClick={() => setSure(true)}>Forget this computer</button>
           : <div className="confirm"><p>You’ll have to pair again with a new code.</p><div><button className="btn" onClick={() => setSure(false)}>Cancel</button><button className="btn danger" onClick={forget}>Forget</button></div></div>}
-        <p className="note dim">Clipy · {s.agents.length} agents · v0.7.2</p>
+        <p className="note dim">Clipy · {s.agents.length} agents</p>
       </div>
     </div>
   );

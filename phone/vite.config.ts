@@ -10,7 +10,8 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5278,
     strictPort: true,
-    proxy: { '/api': phone, '/p': phone, '/ws': { target: phone.replace('http', 'ws'), ws: true } },
+    // em desenvolvimento o pedido chega pelo proxy: tira-se a Origin do Vite (o servidor só aceita a sua)
+    proxy: Object.fromEntries(['/api', '/p'].map((k) => [k, { target: phone, configure: (p: { on: (e: 'proxyReq', f: (r: { removeHeader: (h: string) => void }) => void) => void }) => p.on('proxyReq', (r) => r.removeHeader('origin')) }]).concat([['/ws', { target: phone.replace('http', 'ws'), ws: true }]] as never)),
     fs: { allow: ['..'] },
   },
   build: { outDir: 'dist', emptyOutDir: true, chunkSizeWarningLimit: 1500 },
