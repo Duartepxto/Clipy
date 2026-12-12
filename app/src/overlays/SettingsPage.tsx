@@ -314,7 +314,7 @@ function Aparencia() {
         ))}
       </div>
       <Rows>
-        <Row label="Typeface"><Pills value={s.font} options={[{ id: 'geist', label: 'Geist' }, { id: 'system', label: 'System' }, { id: 'mono', label: 'Mono' }]} onChange={(v) => void patch({ font: v })} /></Row>
+        <Row label="Typeface"><Pills value={s.font} options={[{ id: 'geist', label: 'Clipy' }, { id: 'system', label: 'System' }, { id: 'mono', label: 'Mono' }]} onChange={(v) => void patch({ font: v })} /></Row>
         <Row label="Text size"><div className="kp-range"><input type="range" min={12} max={18} value={s.fontSize} onChange={(e) => void patch({ fontSize: Number(e.target.value) })} /><b className="kp-mono">{s.fontSize}px</b></div></Row>
         <Toggle label="Reduce motion" hint="Stops the sky, the particles and animations." on={s.reduceMotion} onChange={(v) => void patch({ reduceMotion: v })} />
       </Rows>

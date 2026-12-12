@@ -371,8 +371,8 @@ export function drawAgent(self, ctx, W, props, t, now) {
   if (slp && sz > 40) {
     const u = (t * 0.35 + seed * 0.1) % 1;
     ctx.globalAlpha = 0.7 * (1 - u); ctx.fillStyle = `rgb(${C.join(',')})`;
-    ctx.font = `600 ${(R * 0.3) | 0}px Geist, sans-serif`; ctx.fillText('z', cx0 + R * (0.75 + u * 0.4), cy0 - R * (0.8 + u * 0.7));
-    ctx.font = `600 ${(R * 0.2) | 0}px Geist, sans-serif`; ctx.fillText('z', cx0 + R * (1 + u * 0.3), cy0 - R * (1.15 + u * 0.5));
+    ctx.font = `600 ${(R * 0.3) | 0}px "Instrument Sans", sans-serif`; ctx.fillText('z', cx0 + R * (0.75 + u * 0.4), cy0 - R * (0.8 + u * 0.7));
+    ctx.font = `600 ${(R * 0.2) | 0}px "Instrument Sans", sans-serif`; ctx.fillText('z', cx0 + R * (1 + u * 0.3), cy0 - R * (1.15 + u * 0.5));
     ctx.globalAlpha = 1;
   }
   if (hap && sz > 40) for (let k = 0; k < 6; k++) {

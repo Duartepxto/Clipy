@@ -3,155 +3,282 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Clipy — Marca</title>
+<title>Clipy — Guia da marca</title>
 <link rel="icon" href="icons/favicon.svg">
 <link rel="stylesheet" href="tokens.css">
 <style>
-  * { box-sizing: border-box; margin: 0; }
-  body { background: var(--c-night); color: var(--c-text); font: 15px/1.55 var(--f-sans); -webkit-font-smoothing: antialiased; }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-  header.hero { min-height: 92vh; display: grid; place-items: center; text-align: center; position: relative; overflow: hidden; }
-  header.hero::before { content: ""; position: absolute; inset: 0; background: radial-gradient(60% 50% at 50% 55%, rgba(255,176,77,.12), transparent 70%); }
-  .hero-inner { position: relative; display: grid; justify-items: center; gap: 8px; }
-  .hero h1 { font: 700 clamp(64px, 12vw, 148px)/.9 var(--f-display); letter-spacing: -.04em; }
-  .hero p { color: var(--c-text-2); font-size: 18px; max-width: 30ch; }
-  .kicker { font: 500 11px/1 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--c-amber); }
-  section { padding: 96px 0; border-top: 1px solid var(--c-line); }
-  h2 { font: 700 40px/1.05 var(--f-display); letter-spacing: -.03em; margin: 10px 0 14px; }
-  .lead { color: var(--c-text-2); max-width: 62ch; margin-bottom: 40px; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body { background: var(--c-night); color: var(--c-text); font: 16px/1.55 var(--f-sans); -webkit-font-smoothing: antialiased; }
+  img { display: block; }
+  .page { min-height: 100vh; padding: 56px clamp(24px, 6vw, 96px); display: grid; align-content: center; gap: 40px; position: relative; border-top: 1px solid var(--c-line); }
+  .page.paper { background: var(--c-paper); color: var(--c-ink); border-color: transparent; }
+  .page.amber { background: var(--c-amber); color: var(--c-ink); border-color: transparent; }
+  .folio { position: absolute; top: 28px; left: clamp(24px, 6vw, 96px); right: clamp(24px, 6vw, 96px); display: flex; justify-content: space-between; font: 500 12px var(--f-mono); color: var(--c-text-3); }
+  .paper .folio, .amber .folio { color: #6b6455; }
+  .folio b { display: flex; align-items: center; gap: 8px; color: inherit; font-weight: 600; }
+  .folio img { height: 16px; }
+  h1, h2 { font-family: var(--f-display); font-weight: 700; letter-spacing: -.035em; text-wrap: balance; }
+  h2 { font-size: clamp(44px, 6vw, 84px); line-height: .95; }
+  h2 em, .serif { font-family: var(--f-serif); font-style: italic; font-weight: 400; letter-spacing: -.01em; }
+  .lead { font-size: 19px; color: var(--c-text-2); max-width: 54ch; text-wrap: pretty; }
+  .paper .lead, .amber .lead { color: #4d473b; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(24px, 5vw, 80px); align-items: center; }
   .grid { display: grid; gap: 16px; }
-  .g2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
-  .g4 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-  .card { background: var(--c-surface-1); border: 1px solid var(--c-line); border-radius: var(--r-lg); padding: 28px; }
-  .card.light { background: var(--c-text); border-color: transparent; color: var(--c-night); }
-  .tile { display: grid; place-items: center; min-height: 220px; }
-  .cap { font: 500 12px/1.4 var(--f-mono); color: var(--c-text-3); margin-top: 14px; }
-  .light .cap { color: #6b655a; }
+  .cap { font: 500 12px/1.5 var(--f-mono); color: var(--c-text-3); margin-top: 12px; }
+  .paper .cap { color: #6b6455; }
+  .tile { border-radius: var(--r-lg); border: 1px solid var(--c-line); background: var(--c-surface-1); padding: 28px; display: grid; place-items: center; min-height: 240px; }
+  .paper .tile { background: #fffaf0; border-color: #e3dccd; }
+
+  /* o arame: o motivo gráfico da marca */
+  .wire { height: 28px; width: 100%; color: var(--c-clip); }
+  .paper .wire { color: var(--c-ink); }
+
+  /* 01 capa */
+  .cover { min-height: 100vh; display: grid; place-items: center; text-align: center; overflow: hidden; border: 0; }
+  .cover::before { content: ""; position: absolute; inset: 0; background: radial-gradient(55% 45% at 50% 52%, rgba(255,176,77,.14), transparent 70%); }
+  .cover canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .cover .t { position: absolute; bottom: 9vh; left: 0; right: 0; display: grid; gap: 10px; justify-items: center; opacity: 0; transition: opacity 1s var(--ease-out); }
+  .cover.formed .t { opacity: 1; }
+  .cover h1 { font-size: clamp(64px, 11vw, 140px); line-height: .9; }
+  .cover p { font-size: 20px; color: var(--c-text-2); }
+
+  /* 04 cor */
+  .palette { display: grid; grid-template-columns: 3fr 2fr 2fr 1fr; grid-template-rows: 260px 120px; gap: 10px; }
+  .sw { border-radius: var(--r-md); padding: 18px; display: flex; flex-direction: column; justify-content: space-between; font: 500 12px/1.5 var(--f-mono); }
+  .sw b { font: 600 18px var(--f-sans); }
+  .agents-sw { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+
+  /* 05 tipografia */
+  .scale > div { display: grid; grid-template-columns: 200px 1fr; gap: 24px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid #e3dccd; }
+  .scale .m { font: 500 12px/1.5 var(--f-mono); color: #6b6455; }
+
+  /* 06 personagens */
   .agents { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-  .agent { display: grid; justify-items: center; gap: 6px; padding: 18px 8px 16px; cursor: pointer; transition: border-color .2s; }
-  .agent:hover { border-color: var(--c-line-strong); }
-  .agent b { font: 600 14px var(--f-sans); }
-  .agent span { font: 500 11px var(--f-mono); color: var(--c-text-3); text-transform: uppercase; letter-spacing: .08em; }
-  .swatch { border-radius: var(--r-md); overflow: hidden; border: 1px solid var(--c-line); }
-  .swatch div:first-child { height: 96px; }
-  .swatch div:last-child { padding: 12px 14px; background: var(--c-surface-1); }
-  .swatch b { display: block; font-size: 14px; }
-  .swatch code { font: 12px var(--f-mono); color: var(--c-text-3); }
-  .type-row { display: grid; grid-template-columns: 180px 1fr; gap: 24px; align-items: baseline; padding: 22px 0; border-bottom: 1px solid var(--c-line); }
-  .type-row:last-child { border: 0; }
-  .type-row .meta { font: 12px/1.5 var(--f-mono); color: var(--c-text-3); }
+  .agent { display: grid; justify-items: center; gap: 4px; padding: 18px 8px; border-radius: var(--r-lg); border: 1px solid var(--c-line); background: var(--c-surface-1); cursor: pointer; }
+  .agent b { font-weight: 600; } .agent span { font-size: 12px; color: var(--c-text-3); }
+
+  /* 07 interface */
+  .ui { display: grid; grid-template-columns: 200px 1fr; border-radius: var(--r-xl); border: 1px solid var(--c-line-strong); background: #15140f; overflow: hidden; min-height: 420px; box-shadow: 0 40px 80px -30px #000; }
+  .ui nav { padding: 18px 12px; border-right: 1px solid var(--c-line); display: grid; align-content: start; gap: 2px; }
+  .ui nav .brand { display: flex; gap: 8px; align-items: center; font: 700 16px var(--f-display); padding: 4px 10px 18px; }
+  .ui nav a { padding: 8px 12px; border-radius: var(--r-loop); color: var(--c-text-2); font-size: 14px; display: flex; justify-content: space-between; border: var(--wire) solid transparent; }
+  .ui nav a.on { color: var(--c-text); border-color: var(--c-clip); }
+  .ui nav a em { font: 600 11px var(--f-mono); font-style: normal; color: var(--c-ink); background: var(--c-amber); border-radius: 99px; padding: 1px 7px; }
+  .ui main { padding: 28px; display: grid; gap: 14px; align-content: start; }
+  .ui h3 { font: 700 30px var(--f-display); letter-spacing: -.03em; }
+  .card { border-radius: var(--r-lg); background: var(--c-surface-1); border: 1px solid var(--c-line); padding: 16px 18px; display: flex; gap: 14px; align-items: center; }
+  .card.ask { border-color: color-mix(in srgb, var(--c-amber) 45%, transparent); }
+  .dot { width: 34px; height: 34px; border-radius: 50%; flex: none; }
+  .card p { font-size: 14px; color: var(--c-text-2); } .card b { color: var(--c-text); font-weight: 600; }
+  .btn { margin-left: auto; height: 34px; padding: 0 16px; border-radius: var(--r-loop); border: var(--wire) solid var(--c-line-strong); background: none; color: var(--c-text); font: 600 13px var(--f-sans); white-space: nowrap; }
+  .btn.primary { background: var(--c-amber); color: var(--c-ink); border-color: transparent; }
+
+  /* 08 aplicações */
+  .mock { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
+  .mock > * { border-radius: var(--r-lg); overflow: hidden; position: relative; }
+  .bill { grid-column: span 4; min-height: 340px; background: linear-gradient(180deg, #8fb7d9 0%, #c9dcea 62%, #d9cbb4 62%, #b9a789 100%); display: grid; place-items: center; }
+  .bill .board { width: 74%; aspect-ratio: 2.6; background: var(--c-night); border: 10px solid #2a2722; box-shadow: 0 30px 40px -20px #0008; display: grid; grid-template-columns: 1.3fr 1fr; align-items: center; padding: 0 5%; position: relative; }
+  .bill .board::after { content: ""; position: absolute; left: 20%; right: 20%; bottom: -60px; height: 50px; border-left: 6px solid #2a2722; border-right: 6px solid #2a2722; }
+  .bill h4 { font: 700 clamp(18px, 2.6vw, 34px)/1 var(--f-display); letter-spacing: -.03em; color: var(--c-text); }
+  .bill h4 em { color: var(--c-amber); font-family: var(--f-serif); font-weight: 400; }
+  .cards { grid-column: span 2; background: #d8d1c2; display: grid; place-items: center; min-height: 340px; }
+  .bc { width: 78%; aspect-ratio: 1.75; border-radius: 6px; padding: 14px 16px; box-shadow: 0 14px 24px -12px #0007; position: absolute; }
+  .bc.back { background: var(--c-night); transform: rotate(-8deg) translate(-8%, -22%); display: grid; place-items: center; }
+  .bc.front { background: var(--c-paper); color: var(--c-ink); transform: rotate(4deg) translate(6%, 26%); font-size: 11px; display: grid; align-content: space-between; }
+  .bc.front b { font: 700 15px var(--f-display); display: block; }
+  .badge { grid-column: span 2; background: #2a2722; min-height: 340px; display: grid; place-items: center; }
+  .badge .id { width: 58%; aspect-ratio: .68; background: var(--c-paper); border-radius: 12px; color: var(--c-ink); padding: 16px 14px; display: grid; grid-template-rows: auto 1fr auto; justify-items: start; position: relative; box-shadow: 0 20px 30px -14px #000; }
+  .badge .id::before { content: ""; position: absolute; top: -70px; left: 50%; width: 22px; height: 80px; transform: translateX(-50%); background: var(--c-amber); border-radius: 4px; z-index: -1; }
+  .badge canvas { justify-self: center; }
+  .badge .id b { font: 700 18px var(--f-display); } .badge .id span { font: 500 10px var(--f-mono); color: #6b6455; }
+  .phone { grid-column: span 2; background: radial-gradient(circle at 50% 30%, #3a2d18, #14120d); min-height: 340px; display: grid; place-items: center; }
+  .phone .scr { width: 46%; aspect-ratio: .48; border-radius: 26px; border: 6px solid #0c0b09; background: linear-gradient(160deg, #2b2116, #0f0e0b); display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 34px 12px; align-content: start; }
+  .phone .scr i { aspect-ratio: 1; border-radius: 22%; background: #ffffff14; }
+  .phone .scr img { width: 100%; border-radius: 22%; }
+  .social { grid-column: span 2; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--c-paper); padding: 4px; min-height: 340px; }
+  .social > div { aspect-ratio: 1; display: grid; place-items: center; text-align: center; font: 700 14px/1.05 var(--f-display); letter-spacing: -.02em; padding: 8px; }
+
+  /* 09 voz */
   .voice { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .voice .card p { margin-top: 10px; font-size: 16px; }
-  .yes { color: var(--c-mint); } .no { color: var(--c-coral); }
-  .pill { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border-radius: 999px; font: 600 14px var(--f-sans); border: 1px solid var(--c-line); background: var(--c-surface-2); color: var(--c-text); }
-  .pill.primary { background: var(--c-amber); color: #1a0f00; border: 0; }
-  .ui-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .composer { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 18px; background: var(--c-surface-2); border: 1px solid var(--c-line); max-width: 520px; }
-  .composer .to { font: 600 12px var(--f-mono); color: var(--c-coral); background: rgba(255,138,92,.12); padding: 4px 8px; border-radius: 8px; }
-  .composer input { flex: 1; background: none; border: 0; color: var(--c-text); font: 15px var(--f-sans); outline: none; }
-  .composer button { width: 32px; height: 32px; border-radius: 10px; border: 0; background: var(--c-text); color: var(--c-night); font-weight: 700; cursor: pointer; }
-  .states-ctl { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 24px; }
-  .states-ctl button { font: 500 12px var(--f-mono); padding: 6px 12px; border-radius: 999px; background: var(--c-surface-2); color: var(--c-text-2); border: 1px solid var(--c-line); cursor: pointer; }
-  .states-ctl button[aria-pressed="true"] { background: var(--c-text); color: var(--c-night); }
-  footer { padding: 48px 0 64px; color: var(--c-text-3); font: 12px var(--f-mono); border-top: 1px solid var(--c-line); }
-  @media (max-width: 640px) { .type-row, .voice { grid-template-columns: 1fr; } section { padding: 64px 0; } }
+  .voice > div { border-radius: var(--r-lg); padding: 26px; background: #fffaf0; border: 1px solid #e3dccd; display: grid; gap: 12px; align-content: start; }
+  .voice p { font-size: 17px; }
+  .yes { color: #0f7a55; } .no { color: #b3402a; }
+  footer { padding: 40px clamp(24px, 6vw, 96px); font: 12px var(--f-mono); color: var(--c-text-3); border-top: 1px solid var(--c-line); }
+
+  @media (max-width: 860px) {
+    .split, .voice, .ui { grid-template-columns: 1fr; } .ui nav { display: none; }
+    .palette { grid-template-columns: 1fr 1fr; grid-template-rows: auto; } .palette .sw { min-height: 120px; }
+    .mock > * { grid-column: 1 / -1 !important; } .scale > div { grid-template-columns: 1fr; gap: 4px; }
+  }
 </style>
 </head>
 <body>
 
-<header class="hero">
-  <div class="hero-inner">
-    <canvas id="hero-clip"></canvas>
+<!-- 01 · capa: o clipe forma-se em arame -->
+<header class="page cover" id="cover">
+  <canvas id="intro"></canvas>
+  <div class="t">
     <h1>clipy</h1>
-    <p>Agents that stick with you.</p>
+    <p>Agents that <span class="serif">stick</span> with you.</p>
   </div>
 </header>
 
-<main class="wrap">
-
-  <section>
-    <div class="kicker">01 · Ideia</div>
-    <h2>Uma equipa de agentes, à tua volta.</h2>
-    <p class="lead">Clipy é um clipe: segura as coisas juntas. Os teus agentes (Claude Code, OpenCode e outros) vivem num mapa à tua volta, agrupados em equipas. Vês o que estão a fazer, falas com eles, aprovas o que importa — no computador e no telemóvel. O Clipy é ao mesmo tempo a marca e o primeiro agente: o que está no centro e organiza o resto.</p>
-    <div class="grid g4">
-      <div class="card"><b>Presente</b><p class="cap">Os agentes têm cara e estado. Nunca se finge progresso.</p></div>
-      <div class="card"><b>Calmo</b><p class="cap">Escuro, quente, pouco ruído. A cor só aparece quando significa algo.</p></div>
-      <div class="card"><b>Teu</b><p class="cap">Corre no teu computador, com as tuas contas. Sem nuvem obrigatória.</p></div>
-      <div class="card"><b>Brincalhão</b><p class="cap">Personagens de partículas, pequenos gestos — sem perder seriedade.</p></div>
+<!-- 02 · ideia -->
+<section class="page paper">
+  <div class="folio"><b><img src="logo/clipy-mark-ink.svg" alt="">Clipy</b><span>Guia da marca · 02 Ideia</span></div>
+  <div class="split">
+    <h2>Um clipe <em>segura</em> as coisas juntas.</h2>
+    <div class="grid" style="gap:22px">
+      <p class="lead">O Clipy junta os teus agentes, os teus projetos e o teu dia num só sítio que corre no teu computador. Não é mais uma janela de chat: é a tua equipa, com caras, que trabalha enquanto fazes outra coisa e te chama quando precisa de ti.</p>
+      <div class="grid" style="grid-template-columns:1fr 1fr;gap:18px 28px">
+        <div><b>Presente</b><p class="cap">Cada agente tem cara e estado reais. Nunca se finge progresso.</p></div>
+        <div><b>Calmo</b><p class="cap">Pouco ruído. A cor só aparece quando significa algo.</p></div>
+        <div><b>Teu</b><p class="cap">Corre no teu PC, com as tuas contas. Sem nuvem obrigatória.</p></div>
+        <div><b>Brincalhão</b><p class="cap">Personagens de partículas e gestos pequenos, sem perder seriedade.</p></div>
+      </div>
     </div>
-  </section>
+  </div>
+</section>
 
-  <section>
-    <div class="kicker">02 · Logótipo</div>
-    <h2>O clipe com olhos.</h2>
-    <p class="lead">Três curvas em U de traço contínuo, com dois olhos a espreitar pela curva interior. A wordmark é Bricolage Grotesque em minúsculas, com espaçamento apertado. O símbolo funciona sozinho a partir de 24 px; abaixo disso usa-se o favicon sem olhos.</p>
-    <div class="grid g2">
-      <div class="card tile"><img src="logo/clipy-lockup.svg" alt="Clipy" height="96"><div class="cap">Lockup · fundo escuro (principal)</div></div>
-      <div class="card light tile"><img src="logo/clipy-lockup-ink.svg" alt="Clipy" height="96"><div class="cap">Lockup · fundo claro</div></div>
-      <div class="card tile"><img src="logo/clipy-mark.svg" alt="" height="150"><div class="cap">Símbolo real</div></div><div class="card tile"><img src="logo/clipy-construction.svg" alt="Construção do símbolo" height="260"><div class="cap">Construção</div></div>
-      <div class="card tile"><div class="ui-row" style="gap:28px;align-items:end"><img src="icons/clipy-icon-mac.svg" alt="" height="160"><img src="icons/clipy-icon.svg" alt="" height="64"><img src="icons/favicon.svg" alt="" height="32"><img src="icons/favicon.svg" alt="" height="16"></div><div class="cap">Ícone de app · 1024 → 16 px</div></div>
+<!-- 03 · símbolo -->
+<section class="page">
+  <div class="folio"><b><img src="logo/clipy-mark-flat.svg" alt="">Clipy</b><span>03 Símbolo</span></div>
+  <div class="split">
+    <div class="grid" style="gap:18px">
+      <h2>Um arame, <em>duas</em> voltas, dois olhos.</h2>
+      <p class="lead">O símbolo é um clipe a sério, desenhado com um só traço. O arame é também o motivo de toda a marca: linhas finas com voltas redondas que seguram o que importa — a seleção na app, os separadores, as ligações do mapa.</p>
+      <svg class="wire" viewBox="0 0 600 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 14 H540 a12 12 0 0 1 0 -0.01 M540 14 a10 10 0 1 1 20 0 a10 10 0 1 1 -20 0 M560 14 H600" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
     </div>
-  </section>
-
-  <section>
-    <div class="kicker">03 · Mascote vivo</div>
-    <h2>Personagens de partículas.</h2>
-    <p class="lead">Cada agente é uma forma 3D feita de partículas, com cara. A cara diz o que o agente está a fazer — nunca é decorativa. O Clipy (o clipe) é o agente central; os outros escolhem a sua forma e cor. Clica num agente para mudar o estado.</p>
-    <div class="states-ctl" id="states"></div>
-    <div class="grid agents" id="agents"></div>
-  </section>
-
-  <section>
-    <div class="kicker">04 · Cor</div>
-    <h2>Noite quente, cor com significado.</h2>
-    <p class="lead">A base é quase preta e quente, com texto creme. O âmbar é a única cor de ação e de "precisa de ti". As cores de agente identificam pessoas, não estados.</p>
-    <div class="grid g4" id="swatches"></div>
-  </section>
-
-  <section>
-    <div class="kicker">05 · Tipografia</div>
-    <h2>Três vozes.</h2>
-    <p class="lead">Bricolage Grotesque para títulos e marca. Geist para interface e texto. Geist Mono para dados, etiquetas de estado e código. Todas sob licença SIL OFL.</p>
-    <div class="card">
-      <div class="type-row"><div class="meta">Display<br>Bricolage Grotesque 700<br>-0.03em</div><div style="font:700 56px/1 var(--f-display);letter-spacing:-.03em">Max quer mostrar-te algo.</div></div>
-      <div class="type-row"><div class="meta">Título<br>Geist 600 · 20</div><div style="font:600 20px var(--f-sans)">Engenharia · 3 agentes a trabalhar</div></div>
-      <div class="type-row"><div class="meta">Texto<br>Geist 400 · 15/1.55</div><div style="max-width:60ch">Corri os testes: 48 de 118 passaram até agora. O módulo de pagamentos falha na validação do IBAN — queres que corrija ou só que te mostre o diff?</div></div>
-      <div class="type-row"><div class="meta">Dados<br>Geist Mono 500 · 11<br>+0.14em maiúsculas</div><div style="font:500 11px var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--c-amber)">Chief · Engineering · testing 48/118</div></div>
+    <div class="grid" style="grid-template-columns:1fr 1fr">
+      <div class="tile"><img src="logo/clipy-mark.svg" alt="Símbolo do Clipy" height="170"><div class="cap">Símbolo · ≥ 40 px</div></div>
+      <div class="tile"><img src="logo/clipy-construction.svg" alt="Construção do símbolo" height="170"><div class="cap">Construção</div></div>
+      <div class="tile" style="background:var(--c-paper)"><img src="logo/clipy-lockup-ink.svg" alt="Clipy" height="64"><div class="cap" style="color:#6b6455">Fundo claro</div></div>
+      <div class="tile"><img src="icons/clipy-icon.svg" alt="Ícone da app" height="120"><div class="cap">Ícone da app</div></div>
     </div>
-  </section>
+  </div>
+</section>
 
-  <section>
-    <div class="kicker">06 · Interface</div>
-    <h2>Peças base.</h2>
-    <p class="lead">Vidro escuro, cantos generosos, bordas de 1 px subtis. Um único botão primário por vista, em âmbar.</p>
-    <div class="card" style="display:grid;gap:22px">
-      <div class="ui-row"><button class="pill primary">Aprovar</button><button class="pill">Recusar</button><button class="pill">＋ Novo agente</button><span class="pill" style="font-family:var(--f-mono);font-size:12px">⌘K Procurar</span></div>
-      <div class="composer"><span class="to">Max</span><input placeholder="Pede ao Max qualquer coisa…"><button aria-label="Enviar">↑</button></div>
+<!-- 04 · cor -->
+<section class="page">
+  <div class="folio"><b><img src="logo/clipy-mark-flat.svg" alt="">Clipy</b><span>04 Cor</span></div>
+  <div class="split" style="align-items:end">
+    <h2>Papel, aço <em>e âmbar.</em></h2>
+    <p class="lead">Preto quente para a noite de trabalho, papel para a marca, aço para o clipe. O âmbar é a cor do Clipy: só aparece para "faz isto" e "precisa de ti". As cores dos agentes dizem <i>quem</i>, nunca <i>como está</i>.</p>
+  </div>
+  <div class="palette" id="palette"></div>
+</section>
+
+<!-- 05 · tipografia -->
+<section class="page paper">
+  <div class="folio"><b><img src="logo/clipy-mark-ink.svg" alt="">Clipy</b><span>05 Tipografia</span></div>
+  <div class="split" style="align-items:start">
+    <div class="grid" style="gap:18px">
+      <h2>Três letras, <em>uma</em> voz.</h2>
+      <p class="lead">Bricolage Grotesque para a marca e os títulos — tem personalidade sem gritar. Instrument Sans para tudo o que se lê na app. JetBrains Mono só para código e dados. Instrument Serif em itálico é o tempero: uma palavra de cada vez, só em marketing.</p>
     </div>
-  </section>
+    <div class="scale">
+      <div><span class="m">Display · Bricolage 700 · 72</span><span style="font:700 72px/1 var(--f-display);letter-spacing:-.04em">A Nova acabou.</span></div>
+      <div><span class="m">H1 · Bricolage 700 · 40</span><span style="font:700 40px/1.05 var(--f-display);letter-spacing:-.03em">Hoje</span></div>
+      <div><span class="m">H2 · Instrument Sans 600 · 22</span><span style="font:600 22px var(--f-sans)">Engenharia · 3 a trabalhar</span></div>
+      <div><span class="m">Texto · Instrument Sans 400 · 15/1.55</span><span style="font-size:15px">Corri os testes: 118 de 118 passaram. O módulo de pagamentos está pronto para rever.</span></div>
+      <div><span class="m">Código · JetBrains Mono 500 · 13</span><span style="font:500 13px var(--f-mono)">pnpm test  ✓ 82 passed</span></div>
+      <div><span class="m">Acento · Instrument Serif itálico</span><span style="font:italic 400 40px var(--f-serif)">stick with you</span></div>
+    </div>
+  </div>
+</section>
 
-  <section>
-    <div class="kicker">07 · Voz</div>
-    <h2>Fala como uma pessoa da equipa.</h2>
-    <p class="lead">Curto, direto, na primeira pessoa quando é o agente a falar. Diz o que aconteceu e o que precisa de ti. Sem jargão de sistema, sem exclamações a mais.</p>
+<!-- 06 · personagens -->
+<section class="page">
+  <div class="folio"><b><img src="logo/clipy-mark-flat.svg" alt="">Clipy</b><span>06 Personagens</span></div>
+  <div class="split" style="align-items:end">
+    <h2>Cada agente <em>tem</em> cara.</h2>
+    <p class="lead">Formas de partículas com olhos. A cara diz o que o agente está a fazer — à espera, a trabalhar, precisa de ti, concluído — e vem sempre da atividade real. Toca num para mudar o estado.</p>
+  </div>
+  <div class="grid agents" id="agents"></div>
+</section>
+
+<!-- 07 · interface -->
+<section class="page">
+  <div class="folio"><b><img src="logo/clipy-mark-flat.svg" alt="">Clipy</b><span>07 Interface</span></div>
+  <div class="split" style="align-items:end">
+    <h2>O teu dia, <em>numa</em> página.</h2>
+    <p class="lead">A app abre em "Hoje": o que precisa de ti primeiro, depois o que a equipa está a fazer e o que ficou pronto. A seleção é uma volta de arame; o único botão cheio é âmbar.</p>
+  </div>
+  <div class="ui">
+    <nav>
+      <div class="brand"><img src="logo/clipy-mark-flat.svg" alt="" height="20">clipy</div>
+      <a class="on">Hoje <em>2</em></a><a>Equipa</a><a>Rotinas</a><a>Definições</a>
+    </nav>
+    <main>
+      <h3>Bom dia, Ana.</h3>
+      <div class="card ask"><span class="dot" style="background:var(--c-coral)"></span><p><b>Max</b> quer apagar a pasta <code>dist/</code> antes de compilar.</p><button class="btn">Recusar</button><button class="btn primary">Permitir</button></div>
+      <div class="card ask"><span class="dot" style="background:var(--c-lime)"></span><p><b>Mila</b> pergunta: respondo à Ana a confirmar a reunião de sexta?</p><button class="btn">Responder</button></div>
+      <div class="card"><span class="dot" style="background:var(--c-sky)"></span><p><b>Nova</b> está a pesquisar preços de concorrentes · 12 fontes até agora</p></div>
+      <div class="card"><span class="dot" style="background:var(--c-mint)"></span><p><b>Atlas</b> terminou o resumo das notícias da manhã</p><button class="btn">Ver</button></div>
+    </main>
+  </div>
+</section>
+
+<!-- 08 · aplicações -->
+<section class="page paper">
+  <div class="folio"><b><img src="logo/clipy-mark-ink.svg" alt="">Clipy</b><span>08 Aplicações</span></div>
+  <h2>A marca <em>no</em> mundo.</h2>
+  <div class="mock">
+    <div class="bill"><div class="board"><h4>A tua equipa trabalha. <em>Tu decides.</em></h4><img src="logo/clipy-lockup.svg" alt="" style="width:80%;justify-self:end"></div></div>
+    <div class="cards"><div class="bc back"><img src="logo/clipy-lockup.svg" alt="" style="width:62%"></div><div class="bc front"><div><b>Ana Costa</b><span>Product lead</span></div><span style="font-family:var(--f-mono);font-size:9px">clipy.app · agents that stick with you</span></div></div>
+    <div class="badge"><div class="id"><img src="logo/clipy-mark-ink.svg" alt="" height="22"><canvas id="badge-face"></canvas><div><b>Max</b><br><span>CHIEF · ENGENHARIA</span></div></div></div>
+    <div class="phone"><div class="scr"><i></i><i></i><i></i><i></i><img src="icons/clipy-icon.svg" alt="Clipy"><i></i><i></i><i></i><i></i></div></div>
+    <div class="social">
+      <div style="background:var(--c-night);color:var(--c-text)">Agents that <span class="serif" style="font-weight:400">stick</span></div>
+      <div style="background:var(--c-amber)"><img src="logo/clipy-mark-ink.svg" alt="" height="56"></div>
+      <div style="background:#fffaf0;color:var(--c-ink)">Tu aprovas o que importa.</div>
+      <div style="background:#fffaf0"><img src="logo/clipy-mark-ink.svg" alt="" height="56"></div>
+      <div style="background:var(--c-night);color:var(--c-amber)">2 precisam de ti</div>
+      <div style="background:var(--c-coral);color:var(--c-ink)">O Max acabou.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 09 · voz -->
+<section class="page paper">
+  <div class="folio"><b><img src="logo/clipy-mark-ink.svg" alt="">Clipy</b><span>09 Voz</span></div>
+  <div class="split" style="align-items:start">
+    <div class="grid" style="gap:18px">
+      <h2>Fala como <em>alguém</em> da equipa.</h2>
+      <p class="lead">Curto e direto, na primeira pessoa quando é o agente a falar. Diz o que aconteceu e o que precisa de ti. Sem jargão de sistema, sem pontos de exclamação a mais.</p>
+    </div>
     <div class="voice">
-      <div class="card"><b class="yes">Assim</b><p>“A Nova terminou a pesquisa. 12 fontes, resumo pronto.”</p><p>“O Max precisa de ti: pode apagar a pasta <code>dist/</code>?”</p><p>“Perdi a ligação ao teu PC. Tento outra vez em 10 s.”</p></div>
-      <div class="card"><b class="no">Assim não</b><p>“Tarefa #4821 concluída com sucesso!!”</p><p>“Pedido de permissão pendente: FS_DELETE”</p><p>“Erro: ECONNREFUSED 127.0.0.1:8899”</p></div>
+      <div><b class="yes">Assim</b><p>“A Nova terminou a pesquisa. 12 fontes, resumo pronto.”</p><p>“O Max precisa de ti: pode apagar a pasta <code>dist/</code>?”</p><p>“Perdi a ligação ao teu PC. Volto a tentar.”</p></div>
+      <div><b class="no">Assim não</b><p>“Tarefa #4821 concluída com sucesso!!”</p><p>“Pedido de permissão pendente: FS_DELETE”</p><p>“Erro: ECONNREFUSED 127.0.0.1:8899”</p></div>
     </div>
-  </section>
+  </div>
+</section>
 
-</main>
-
-<footer class="wrap">Clipy · livro de marca v0.1 · Bricolage Grotesque, Geist e Geist Mono sob SIL OFL 1.1</footer>
+<footer>Clipy · guia da marca v1.0 · Bricolage Grotesque, Instrument Sans, Instrument Serif e JetBrains Mono sob SIL OFL 1.1</footer>
 
 <script type="module">
+  import { createIntro } from './mascot/clip-wire.js';
   import { mountAgent, STATES } from './mascot/clipy-particles.js';
-  mountAgent(document.getElementById('hero-clip'), { color: '#e6e8eb', shape: 'clip', state: 'idle', size: 260, assemble: true });
+
+  const cover = document.getElementById('cover');
+  createIntro(document.getElementById('intro'), { frac: 0.46, cy: 0.42, onFormed: () => cover.classList.add('formed') });
+  setTimeout(() => cover.classList.add('formed'), 4000);
+
+  const cs = getComputedStyle(document.documentElement);
+  const v = (n) => cs.getPropertyValue(n).trim();
+  const SW = [
+    ['Noite', '--c-night', v('--c-text')], ['Papel', '--c-paper', v('--c-ink')], ['Aço', '--c-clip', v('--c-ink')], ['Âmbar', '--c-amber', v('--c-ink')],
+  ];
+  const pal = document.getElementById('palette');
+  pal.innerHTML = SW.map(([n, k, ink]) => `<div class="sw" style="background:${v(k)};color:${ink};${k === '--c-night' ? 'border:1px solid ' + v('--c-line-strong') : ''}"><b>${n}</b><span>${v(k)}<br>${k}</span></div>`).join('')
+    + `<div class="agents-sw">${[['Menta', '--c-mint'], ['Céu', '--c-sky'], ['Coral', '--c-coral'], ['Lima', '--c-lime'], ['Rosa', '--c-rose']]
+      .map(([n, k]) => `<div class="sw" style="background:${v(k)};color:${v('--c-ink')};min-height:110px"><b style="font-size:14px">${n}</b><span>${v(k)}</span></div>`).join('')}</div>`;
 
   const AGENTS = [
-    { name: 'Clipy', role: 'Tu · centro', shape: 'clip', color: '#e6e8eb', state: 'idle' },
-    { name: 'Max', role: 'Chief · Eng', shape: 'laptop', color: '#ff8a5c', state: 'work', chief: true },
-    { name: 'Nova', role: 'Chief · Research', shape: 'lens', color: '#7db4ff', state: 'talk', chief: true },
+    { name: 'Clipy', role: 'Central', shape: 'clip', color: '#d9dde2', state: 'idle' },
+    { name: 'Max', role: 'Engenharia', shape: 'laptop', color: '#ff8a5c', state: 'work' },
+    { name: 'Nova', role: 'Pesquisa', shape: 'lens', color: '#7db4ff', state: 'talk' },
     { name: 'Iris', role: 'Testes', shape: 'braces', color: '#ff8a94', state: 'ask' },
     { name: 'Mila', role: 'Pessoal', shape: 'mail', color: '#c6e86b', state: 'happy' },
     { name: 'Memo', role: 'Notas', shape: 'doc', color: '#7db4ff', state: 'sleep' },
@@ -160,40 +287,18 @@
   ];
   const LABEL = { idle: 'à espera', work: 'a trabalhar', talk: 'a falar', ask: 'precisa de ti', sleep: 'a dormir', happy: 'concluído', stalled: 'parado' };
   const grid = document.getElementById('agents');
-  const handles = AGENTS.map((a) => {
+  for (const a of AGENTS) {
     const el = document.createElement('div');
-    el.className = 'card agent';
-    el.innerHTML = `<canvas></canvas><b style="color:${a.color}">${a.name}</b><span>${a.role}</span><span class="st">${LABEL[a.state]}</span>`;
+    el.className = 'agent';
+    el.innerHTML = `<canvas></canvas><b style="color:${a.color}">${a.name}</b><span>${a.role} · <i class="st">${LABEL[a.state]}</i></span>`;
     grid.append(el);
-    const h = mountAgent(el.querySelector('canvas'), { ...a, size: 120 });
+    const h = mountAgent(el.querySelector('canvas'), { ...a, size: 116 });
     el.addEventListener('click', () => {
       const next = STATES[(STATES.indexOf(h.props.state) + 1) % STATES.length];
       h.set({ state: next }); el.querySelector('.st').textContent = LABEL[next];
     });
-    return { h, el };
-  });
-  const ctl = document.getElementById('states');
-  ['todos', ...STATES].forEach((s) => {
-    const b = document.createElement('button');
-    b.textContent = s === 'todos' ? 'misturado' : LABEL[s];
-    b.setAttribute('aria-pressed', s === 'todos');
-    b.onclick = () => {
-      ctl.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
-      handles.forEach(({ h, el }, i) => { const st = s === 'todos' ? AGENTS[i].state : s; h.set({ state: st }); el.querySelector('.st').textContent = LABEL[st]; });
-    };
-    ctl.append(b);
-  });
-
-  const SW = [
-    ['Noite', '--c-night'], ['Superfície', '--c-surface-1'], ['Linha', '--c-line-strong'], ['Creme', '--c-text'],
-    ['Clipe', '--c-clip'], ['Âmbar · ação', '--c-amber'], ['Parado', '--c-red'], ['Texto 2', '--c-text-2'],
-    ['Menta', '--c-mint'], ['Céu', '--c-sky'], ['Coral', '--c-coral'], ['Lima', '--c-lime'], ['Rosa', '--c-rose'],
-  ];
-  const cs = getComputedStyle(document.documentElement);
-  document.getElementById('swatches').innerHTML = SW.map(([n, v]) => {
-    const hex = cs.getPropertyValue(v).trim();
-    return `<div class="swatch"><div style="background:${hex}"></div><div><b>${n}</b><code>${hex} · ${v}</code></div></div>`;
-  }).join('');
+  }
+  mountAgent(document.getElementById('badge-face'), { shape: 'laptop', color: '#ff8a5c', state: 'idle', size: 96 });
 </script>
 </body>
 </html>
