@@ -1119,3 +1119,24 @@ button:not(:disabled):active, .btn:not(:disabled):active, .send:not(:disabled):a
 .wel-actions .wel-go { flex: 1; }
 .wel-note.warn { color: var(--c-amber); }
 @media (max-width: 560px) { .wel-start { grid-template-columns: 1fr; } }
+
+/* Órbita à volta do agente (ou do Clipy nas definições) */
+.hub-wires circle { fill: none; stroke: var(--c-line); stroke-width: 1; }
+.hub-wires line { stroke: var(--hc, var(--c-clip, #d9dde2)); stroke-width: var(--wire, 1.5px); stroke-linecap: round; opacity: .9; }
+.orb-it { position: absolute; pointer-events: auto; width: 40px; height: 40px; transform: translate(-50%, -50%); padding: 0; border: 0; background: none; cursor: pointer; animation: orb-in .4s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes orb-in { from { opacity: 0; transform: translate(-50%, -50%) scale(.6); } }
+.orb-ic { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; background: var(--c-surface-1); border: 1px solid var(--c-line-strong, var(--c-line)); color: var(--c-text-2); transition: background .15s, color .15s, box-shadow .15s, border-color .15s; }
+.orb-it:hover .orb-ic { color: var(--c-text); background: var(--c-surface-2); }
+.orb-it.on .orb-ic { background: var(--hc, var(--c-paper, #f4efe4)); border-color: transparent; color: var(--c-ink, #17150f); box-shadow: 0 0 0 4px var(--c-night, #11100d), 0 0 0 calc(4px + var(--wire, 1.5px)) var(--hc, var(--c-clip, #d9dde2)); }
+.orb-it:focus-visible { outline: none; }
+.orb-it:focus-visible .orb-ic { box-shadow: 0 0 0 2px var(--c-clip, #d9dde2); }
+.orb-tx { position: absolute; display: grid; line-height: 1.25; white-space: nowrap; pointer-events: none; }
+.orb-tx b { font: 600 13px var(--f-sans, inherit); color: var(--c-text-2); transition: color .15s; }
+.orb-tx i { font-style: normal; font-size: 11.5px; color: var(--c-text-3); }
+.orb-it:hover .orb-tx b, .orb-it.on .orb-tx b { color: var(--c-text); }
+.orb-it.side-r .orb-tx { left: calc(100% + 10px); top: 50%; transform: translateY(-50%); text-align: left; }
+.orb-it.side-l .orb-tx { right: calc(100% + 10px); top: 50%; transform: translateY(-50%); text-align: right; }
+.orb-it.side-t .orb-tx { bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); text-align: center; }
+.orb-it.side-b .orb-tx { top: calc(100% + 8px); left: 50%; transform: translateX(-50%); text-align: center; }
+.orb-it em { position: absolute; top: -1px; right: -1px; width: 9px; height: 9px; border-radius: 50%; background: var(--c-amber); box-shadow: 0 0 0 2px var(--c-night, #11100d); }
+@media (prefers-reduced-motion: reduce) { .orb-it { animation: none; } }
