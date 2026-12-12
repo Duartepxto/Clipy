@@ -1,11 +1,9 @@
-// Páginas simples da barra lateral: Rotinas (com modelos do assistente) e Definições.
+// Ideias de rotina para o assistente pessoal (aparecem em Definições → Rotinas).
 import { useState } from 'react';
 import type { Routine } from '../../../shared/types.ts';
-import { settingsSystems } from '../agent/systems.ts';
-import { Rotinas, SettingsColumn } from '../overlays/SettingsPage.tsx';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
-import { api, openSettings, useStore } from '../store.ts';
+import { api, useStore } from '../store.ts';
 
 interface Template {
   id: string; icon: IconName; title: string; what: string;
@@ -39,7 +37,7 @@ const TEMPLATES: Template[] = [
     schedule: { kind: 'daily', time: '09:00', days: WEEKDAYS } },
 ];
 
-export function RoutinesPage() {
+export function RoutineIdeas() {
   const agents = useStore((s) => s.agents);
   const [open, setOpen] = useState<Template | null>(null);
   const [agentId, setAgentId] = useState('');
@@ -59,11 +57,7 @@ export function RoutinesPage() {
   };
   const who = agents.find((a) => a.id === agentId);
   return (
-    <div className="page-wrap">
-      <div className="rt-head">
-        <h1>Routines</h1>
-        <p>Work your agents do on their own, on a schedule, while the app runs on this computer. Quiet routines only show up when there is something to tell you.</p>
-      </div>
+    <>
       <section className="td-sec">
         <h2>Start from an idea</h2>
         <div className="td-grid">
@@ -93,28 +87,6 @@ export function RoutinesPage() {
           </div>
         )}
       </section>
-      <div className="page-col"><Rotinas /></div>
-    </div>
-  );
-}
-
-/** Definições: a lista de secções à esquerda, a secção escolhida à direita. */
-export function SettingsPageView() {
-  const state = useStore((s) => s);
-  const tab = useStore((s) => s.ui.settingsTab);
-  const items = settingsSystems(state).filter((i) => i.key !== 'rotinas');
-  const current = items.some((i) => i.key === tab) ? tab : 'agentes';
-  return (
-    <div className="page-wrap set-page">
-      <nav className="set-nav" aria-label="Settings">
-        <h1>Settings</h1>
-        {items.map((i) => (
-          <button key={i.key} className={current === i.key ? 'on' : ''} aria-current={current === i.key ? 'page' : undefined} onClick={() => openSettings(i.key)}>
-            <Icon name={i.icon} size={15} /><span>{i.label}</span>{i.tone === 'warn' && <em aria-label="needs attention" />}
-          </button>
-        ))}
-      </nav>
-      <div className="page-col"><SettingsColumn tab={current} /></div>
-    </div>
+    </>
   );
 }

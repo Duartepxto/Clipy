@@ -5,7 +5,7 @@ import type { Agent, Project } from '../../../shared/types.ts';
 import { isDesktop, pickFolder, revealPath } from '../bridge.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon } from '../ui/Icon.tsx';
-import { api, goTo, openAgent, openProject, sendMessage, setThread, setUi, useStore } from '../store.ts';
+import { api, closeFocus, openAgent, openProject, openProjects, sendMessage, setThread, setUi, useStore } from '../store.ts';
 
 const norm = (p: string) => p.replace(/[\\/]+$/, '').replace(/\\/g, '/').toLowerCase();
 export const inProject = (p: Project, folder?: string) => !!folder && (norm(folder) === norm(p.path) || norm(folder).startsWith(norm(p.path) + '/'));
@@ -51,7 +51,7 @@ export function ProjectPage({ project }: { project: Project }) {
   };
 
   return (
-    <div className="page-wrap proj">
+    <div className="proj">
       <header className="proj-head">
         <div className="proj-ttl">
           {renaming ? (
@@ -71,7 +71,7 @@ export function ProjectPage({ project }: { project: Project }) {
         <div className="proj-confirm" role="alert">
           <span>Remove “{project.name}” from Clipy? The folder, its files and the agents stay as they are.</span>
           <button className="btn sm" onClick={() => setConfirmDel(false)}>Keep it</button>
-          <button className="btn sm danger" onClick={() => { void api('DELETE', `/api/projects/${project.id}`); goTo('today'); }}>Remove</button>
+          <button className="btn sm danger" onClick={() => { void api('DELETE', `/api/projects/${project.id}`); openProjects(); }}>Remove</button>
         </div>
       )}
 
@@ -249,5 +249,36 @@ function TaskRow({ threadId, title, branch, into, agent, running, updatedAt }: {
         ))}</pre>
       )}
     </div>
+  );
+}
+
+/** A coluna de projetos, por cima do mapa: a lista, ou um projeto aberto. */
+export function ProjectsColumn() {
+  const projects = useStore((s) => s.projects);
+  const openId = useStore((s) => s.ui.project);
+  const open = projects.find((p) => p.id === openId);
+  return (
+    <aside className="column proj-col" aria-label="Projects">
+      <header className="proj-bar">
+        {open ? <button className="kp-back" onClick={() => openProjects()}><Icon name="back" size={13} />Projects</button> : <b>Projects</b>}
+        <span className="grow" />
+        {!open && <button className="btn sm" onClick={() => void newProject()}><Icon name="plus" size={13} />Add a folder</button>}
+        <button className="icon-btn" aria-label="Close" title="Close (Esc)" onClick={closeFocus}><Icon name="x" size={15} /></button>
+      </header>
+      <div className="col-body proj-body">
+        {open ? <ProjectPage project={open} /> : (
+          <div className="proj-list">
+            {projects.map((p) => (
+              <button key={p.id} className="td-card link" onClick={() => openProject(p.id)}>
+                <span className="proj-ic"><Icon name="folder" size={16} /></span>
+                <p><b>{p.name}</b><br /><span>{p.path}</span></p>
+                <Icon name="chevron" size={14} />
+              </button>
+            ))}
+            {!projects.length && <p className="td-empty">A project is a folder (or Git repo) your agents work in. Add one to see its branch, who works there, and to give tasks their own branch.</p>}
+          </div>
+        )}
+      </div>
+    </aside>
   );
 }

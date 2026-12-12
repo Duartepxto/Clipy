@@ -1,8 +1,6 @@
 import { AgentTabs } from './agent/Revolver.tsx';
-import { Sidebar } from './home/Sidebar.tsx';
-import { Today } from './home/Today.tsx';
-import { RoutinesPage, SettingsPageView } from './home/Pages.tsx';
-import { ProjectPage } from './home/Project.tsx';
+import { ProjectsColumn } from './home/Project.tsx';
+import './home/home.css';
 import { useEffect, useRef, useState } from 'react';
 import { FilesPanel } from './agent/Panels.tsx';
 import { EditorPanel, PhonePanel, TermPanel } from './agent/Tools.tsx';
@@ -15,6 +13,7 @@ import { NewAgent } from './overlays/NewAgent.tsx';
 import { Onboarding } from './overlays/Onboarding.tsx';
 import { Inbox, Palette } from './overlays/Overlays.tsx';
 import { WorkspaceConnection } from './overlays/WorkspaceLink.tsx';
+import { SettingsColumn } from './overlays/SettingsPage.tsx';
 import { Tour, tourDone } from './overlays/Tour.tsx';
 import { endCall } from './call.ts';
 import { useCallClock } from './chat/Call.tsx';
@@ -24,7 +23,7 @@ import { Opening } from './overlays/Opening.tsx';
 import { Icon } from './ui/Icon.tsx';
 import { ChangesPanel } from './agent/Changes.tsx';
 import { ActiveWork } from './overlays/ActiveWork.tsx';
-import { api, closeFocus, closeSettings, colMax, getState, LIVE_PANELS, openAgent, openSettings, sendMessage, setColW, setUi, showArtifact, useStore } from './store.ts';
+import { api, closeFocus, closeSettings, openProjects, colMax, getState, LIVE_PANELS, openAgent, openSettings, sendMessage, setColW, setUi, showArtifact, useStore } from './store.ts';
 import type { Agent } from '../../shared/types.ts';
 
 type PanelC = (p: { agent: Agent }) => React.ReactElement;
@@ -43,7 +42,6 @@ export function App() {
   const artifacts = useStore((s) => s.artifacts);
   const live = useStore((s) => s.live);
   const channels = useStore((s) => s.channels);
-  const projects = useStore((s) => s.projects);
   const focus = agents.find((a) => a.id === ui.focus) || null;
   const [win, setWin] = useState({ w: window.innerWidth, h: window.innerHeight });
   const narrow = win.w < 900;
@@ -107,7 +105,8 @@ export function App() {
         else if (u.newChannel) setUi({ newChannel: false });
         else if (u.newAgent) setUi({ newAgent: null });
         else if (u.channel) setUi({ channel: null });
-        else if (u.view === 'settings' && !u.focus) closeSettings();
+        else if (u.projects) closeFocus();
+        else if (u.settings) closeFocus();
         else if (u.stage) setUi({ stage: null });
         else if (u.panel) setUi({ panel: null });
         else if (u.focus) closeFocus();
@@ -129,7 +128,9 @@ export function App() {
   // definições do agente abrem no sítio do chat; ferramentas vivas (browser, telemóvel…) abrem ao lado
   const P = focus && ui.panel ? PANELS[ui.panel as string] : undefined;
   const inColumn = !!(P && !LIVE_PANELS.has(ui.panel as string) && !ui.stage);
-  const column = ui.newChannel ? <NewChannel />
+  const column = ui.settings ? <SettingsColumn tab={ui.settingsTab} />
+    : ui.projects ? <ProjectsColumn />
+    : ui.newChannel ? <NewChannel />
     : ui.newAgent ? <NewAgent teamId={ui.newAgent.teamId} />
     : channel ? <ChannelColumn channel={channel} />
     : focus && inColumn && P ? <div className="col-sys" key={ui.panel} style={{ ['--c' as string]: focus.color }}><P agent={focus} /></div>
@@ -139,10 +140,7 @@ export function App() {
   const art = ui.stage ? artifacts.find((a) => a.id === ui.stage!.artifactId) : null;
   const artAgent = art ? agents.find((a) => a.id === art.agentId) : null;
   const pending = Object.values(live).reduce((n, l) => n + (l.pending || 0), 0);
-  // páginas da barra lateral; o mapa só aparece na Equipa (ou com um agente aberto)
-  const openProj = ui.project ? projects.find((p) => p.id === ui.project) : undefined;
-  const page = !focus && !channel ? (ui.view === 'project' && !openProj ? 'today' : ui.view) : 'team';
-  const title = focus ? focus.name : ui.newAgent ? 'New agent' : ui.newChannel ? 'New channel' : channel ? `#${channel.name}` : (page === 'project' ? openProj?.name || 'Project' : ({ today: 'Today', team: 'Team', routines: 'Routines', settings: 'Settings' } as const)[page]);
+  const title = ui.settings ? 'Settings' : ui.projects ? 'Projects' : focus ? focus.name : ui.newAgent ? 'New agent' : ui.newChannel ? 'New channel' : channel ? `#${channel.name}` : 'Team map';
 
   // uma ferramenta viva (browser, ficheiros, telemóvel…) ocupa o lugar do agente; o chat fica
   const livePanel = !!(focus && P && !inColumn && !art && !ui.settings);
@@ -154,27 +152,20 @@ export function App() {
   return (
     <div className="app">
       <TitleBar title={title} pending={pending} />
-      <div className="shell">
-      <Sidebar />
       <main className="main">
-        {page === 'team' && <MapView rightInset={narrow ? 0 : colW} />}
-        {page === 'today' && <div className="page-scroll" style={{ paddingRight: narrow ? 0 : colW }}><Today /></div>}
-        {page === 'routines' && <div className="page-scroll" style={{ paddingRight: narrow ? 0 : colW }}><RoutinesPage /></div>}
-        {page === 'project' && openProj && <div className="page-scroll" style={{ paddingRight: narrow ? 0 : colW }}><ProjectPage project={openProj} /></div>}
-        {page === 'settings' && <div className="page-scroll" style={{ paddingRight: narrow ? 0 : colW }}><SettingsPageView /></div>}
+        <MapView rightInset={narrow ? 0 : colW} />
         {stage && <div className={`stage-slot ${livePanel ? 'live' : ''}${browserStage ? ' browser-stage' : ''}`} style={{ right: narrow ? 0 : colW, ['--c' as string]: focus?.color }}>{stage}</div>}
-        {page === 'team' && !focus && !ui.newAgent && !ui.newChannel && <>{!isLinkedWorkspace && <PhoneNudge />}<MapComposer /></>}
+        {!focus && !ui.newAgent && !ui.newChannel && !ui.settings && !ui.projects && <>{!isLinkedWorkspace && <PhoneNudge />}<MapComposer /></>}
         {column && (
           <div className="column-slot" data-tour="column" style={{ width: colW, visibility: narrow && browserStage ? 'hidden' : undefined }}>
             {!narrow && <ColResize />}
-            {focus && !ui.newAgent && !ui.newChannel && !channel
+            {focus && !ui.settings && !ui.projects && !ui.newAgent && !ui.newChannel && !channel
               ? <div className="agent-col"><AgentTabs agent={focus} />{column}</div>
               : column}
           </div>
         )}
         {!connected && (isLinkedWorkspace ? <WorkspaceConnection /> : <div className="offline">Lost connection to Clipy — retrying…</div>)}
       </main>
-      </div>
       <LookBanner />
       {ui.palette && <Palette />}
       {ui.inbox && <Inbox />}
@@ -198,9 +189,12 @@ function TitleBar({ title, pending = 0 }: { title: string; pending?: number }) {
         <div className="tb-right">
           {isLinkedWorkspace && <button title="Return to this computer" onClick={() => void desktop?.localWorkspace()}><Icon name="screen" size={14} /><span className="lbl">Linked workspace</span></button>}
           <ActiveWork />
+          <button title="New agent" onClick={() => setUi({ newAgent: { teamId: null }, settings: false, newChannel: false })}><Icon name="plus" size={13} stroke={2} /><span className="lbl">New</span></button>
+          <button className={ui.projects ? 'on' : ''} title="Projects" onClick={() => (ui.projects ? closeFocus() : openProjects())}><Icon name="folder" size={13} /><span className="lbl">Projects</span></button>
           <button data-tour="search" title="Search" onClick={() => setUi({ palette: true })}><Icon name="search" size={13} stroke={2} /><span className="lbl">Search</span><kbd>{isMac ? '⌘K' : 'Ctrl K'}</kbd></button>
           <i className="tb-sep" />
           <button data-tour="bell" className={`icon bell ${ui.inbox ? 'on' : ''}`} title="Needs you" onClick={() => setUi((u) => ({ inbox: !u.inbox }))}><Icon name="bell" size={15} />{pending > 0 && <em>{pending}</em>}</button>
+          <button className={`icon ${ui.settings ? 'on' : ''}`} title="Settings" onClick={() => (ui.settings ? closeSettings() : openSettings())}><Icon name="gear" size={15} /></button>
         </div>
       )}
     </header>

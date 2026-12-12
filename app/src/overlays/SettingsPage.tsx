@@ -7,15 +7,16 @@ import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { Empty, Field, Item, Panel, Pills, Row, Rows, Sec, Switch, Tiles, Toggle } from '../ui/kit.tsx';
 import { AppsList, DAYS, nextRunAt } from '../agent/SystemPanels.tsx';
-import { api, openAgent, useStore } from '../store.ts';
+import { api, closeFocus, openAgent, useStore } from '../store.ts';
+import { RoutineIdeas } from '../home/Pages.tsx';
 import { Updates } from './Updates.tsx';
 import { InviteDesktop, WorkspaceLink } from './WorkspaceLink.tsx';
 import { WorkspaceSync } from './WorkspaceSync.tsx';
 import { startTour } from './Tour.tsx';
 
 const patch = (p: Partial<Settings>) => api('PATCH', '/api/settings', p);
-// as definições são uma página da barra lateral: sem voltar nem fechar
-const P = (props: Omit<Parameters<typeof Panel>[0], 'back' | 'onClose'>) => <Panel {...props} />;
+const back = { label: 'Team map', onClick: closeFocus };
+const P = (props: Omit<Parameters<typeof Panel>[0], 'back' | 'onClose'>) => <Panel {...props} back={back} onClose={closeFocus} />;
 
 /** A página certa para o sistema escolhido à volta do Clipy. */
 export function SettingsColumn({ tab }: { tab: string }) {
@@ -55,6 +56,7 @@ export function Rotinas() {
   return (
     <P icon="clock" kicker="Routines" title={routines.length ? `${on.length} of ${routines.length} on` : 'No routines'}
       desc={soon ? `Next up: ${soon.r.title}, ${new Date(soon.at!).toLocaleString('en-GB', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}.` : 'Work your agents do on their own, on a schedule. It keeps going with the window closed.'}>
+      <RoutineIdeas />
       {!routines.length && <Empty icon="clock">No routines yet. Pick an idea above, or ask an agent “every morning, summarise my email”.</Empty>}
       {owners.map((a) => (
         <Sec key={a.id} label={a.name} aside={<button className="btn sm ghost" onClick={() => openAgent(a.id, 'routines')}>New</button>}>
@@ -63,7 +65,7 @@ export function Rotinas() {
             return (
               <Row key={r.id} label={<span className="rt-name"><Face shape={a.shape} color={a.color} size={22} state="idle" paused />{r.title}</span>} hint={`${schedText(r)}${next ? ` · next ${new Date(next).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}${r.lastRunAt ? ` · ran ${new Date(r.lastRunAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}`}>
                 <button className="btn sm ghost" onClick={() => void api('POST', `/api/routines/${r.id}/run`)}>Run</button>
-                <button className={`btn sm ${r.quiet ? '' : 'ghost'}`} title={r.quiet ? 'Only shows up when there is something to tell you' : 'Every run shows up in Today'} onClick={() => void api('PATCH', `/api/routines/${r.id}`, { quiet: !r.quiet })}>{r.quiet ? 'Only news' : 'Always'}</button>
+                <button className={`btn sm ${r.quiet ? '' : 'ghost'}`} title={r.quiet ? 'Only tells you when there is something to tell' : 'Every run tells you'} onClick={() => void api('PATCH', `/api/routines/${r.id}`, { quiet: !r.quiet })}>{r.quiet ? 'Only news' : 'Always'}</button>
                 <Switch on={r.enabled} onChange={(v) => void api('PATCH', `/api/routines/${r.id}`, { enabled: v })} label="On" />
               </Row>
             );

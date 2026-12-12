@@ -316,6 +316,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
         />
       )}
 
+      {focus && <button className="back-link map-back" onPointerDown={(e) => e.stopPropagation()} onClick={closeFocus}><Icon name="back" size={14} /><span className="lbl">Team map</span> <kbd>esc</kbd></button>}
       <div className={`map-ctl ${focus ? "hide" : ""}`} onPointerDown={(e) => e.stopPropagation()}>
         <button onClick={() => setLegend((v) => !v)} className={legend ? 'on' : ''}><Icon name="info" size={14} /><span className="lbl">Legend</span></button>
         <i />
