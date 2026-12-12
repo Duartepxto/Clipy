@@ -14,7 +14,8 @@ import { createDesktopInvite, createPairing, phoneAccess, phoneDir, startPhone, 
 import { removeDevice } from './devices.ts';
 import { rescheduled, runRoutine } from './routines.ts';
 import { createProject, deleteProject, projectGit, updateProject } from './projects.ts';
-import { allLive, answer, answerQuestion, cancelQueued, deleteThread, editItem, interruptAndSend, isRunning, pendingItems, resetAgent, resumeQueue, send, sendQueuedNow, stop } from './runtime.ts';
+import { closeTask, createWorktree, mergeWorktree, removeWorktree, worktreeDiff, worktreeStatus } from './worktrees.ts';
+import { allLive, answer, answerQuestion, cancelQueued, createThread, deleteThread, editItem, interruptAndSend, isRunning, pendingItems, resetAgent, resumeQueue, send, sendQueuedNow, stop } from './runtime.ts';
 import { restore } from './checkpoints.ts';
 import { words } from './recall.ts';
 import { ensureCentral, newAgent, newTeam, seedStarter } from './seed.ts';
@@ -389,7 +390,19 @@ on('POST', '/api/send', async (req, res) => {
   const text = String(b.text || '').trim();
   if (!text) throw new HttpError(400, 'empty message');
   const files = Array.isArray(b.files) ? b.files.filter((f: unknown) => typeof f === 'string' && isAbsolute(f as string) && existsSync(f as string)) : [];
-  const t = send(b.agentId, text, { threadId: b.threadId || null, files, voice: b.voice === true, interrupt: b.interrupt === true });
+  let threadId: string | null = b.threadId || null;
+  // tarefa num ramo próprio: cria a conversa com a sua worktree antes da primeira mensagem
+  if (!threadId && typeof b.task === 'string') {
+    const project = db.projects.find((p) => p.id === b.task);
+    if (!project) throw new HttpError(404, 'project not found');
+    const wt = await createWorktree(project, text);
+    const thread = createThread(b.agentId, text);
+    thread.worktree = wt;
+    save();
+    bus.emit({ type: 'thread', thread });
+    threadId = thread.id;
+  }
+  const t = send(b.agentId, text, { threadId, files, voice: b.voice === true, interrupt: b.interrupt === true });
   json(res, { threadId: t.id });
 });
 on('POST', '/api/threads/:id/interrupt-send', async (req, res, [tid]) => {
@@ -578,6 +591,30 @@ on('GET', '/api/projects/:id/git', async (_q, res, [pid]) => {
   const p = db.projects.find((x) => x.id === pid);
   if (!p) throw new HttpError(404, 'project not found');
   json(res, await projectGit(p));
+});
+
+const taskOf = (tid: string) => {
+  const t = findThread(tid);
+  if (!t?.worktree) throw new HttpError(404, 'this conversation has no branch of its own');
+  return { t, wt: t.worktree };
+};
+on('GET', '/api/threads/:id/task', async (_q, res, [tid]) => { const { wt } = taskOf(tid); json(res, wt.closed ? { files: [], commits: 0, exists: false } : await worktreeStatus(wt)); });
+on('GET', '/api/threads/:id/task/diff', async (_q, res, [tid]) => { const { wt } = taskOf(tid); json(res, { diff: wt.closed ? '' : await worktreeDiff(wt) }); });
+on('POST', '/api/threads/:id/task/merge', async (_q, res, [tid]) => {
+  const { t, wt } = taskOf(tid);
+  if (wt.closed) throw new HttpError(409, 'this task is already closed');
+  if (isRunning(tid)) throw new HttpError(409, 'wait for the agent to finish, or stop it, before merging');
+  const r = await mergeWorktree(wt, t.title);
+  if (r.merged) closeTask(tid, 'merged');
+  json(res, r);
+});
+on('POST', '/api/threads/:id/task/discard', async (_q, res, [tid]) => {
+  const { wt } = taskOf(tid);
+  if (wt.closed) throw new HttpError(409, 'this task is already closed');
+  if (isRunning(tid)) throw new HttpError(409, 'stop the agent first');
+  await removeWorktree(wt, true);
+  closeTask(tid, 'discarded');
+  json(res, { ok: true });
 });
 
 on('POST', '/api/routines', async (req, res) => {

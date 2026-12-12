@@ -134,3 +134,15 @@
 .rt-form-a { display: flex; align-items: center; gap: 8px; }
 .rt-who { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--c-text-3); }
 .page-wrap > .page-col { margin-top: 28px; }
+.proj-askwrap { display: grid; gap: 8px; }
+.proj-own { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; color: var(--c-text-3); cursor: pointer; padding: 0 6px; }
+.proj-own input { margin-top: 3px; accent-color: var(--c-amber); }
+.proj-own b { color: var(--c-text-2); font-weight: 600; }
+.task { display: grid; gap: 8px; padding: 12px 14px; border-radius: var(--r-lg); background: var(--c-surface-1); border: 1px solid var(--c-line); }
+.task-top { display: flex; align-items: center; gap: 10px; }
+.task-t { flex: 1; min-width: 0; display: grid; gap: 2px; text-align: left; }
+.task-t b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-t span { font-size: 12.5px; color: var(--c-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-t code { font-size: 11.5px; }
+.task-diff { max-height: 420px; overflow: auto; margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--c-code); border: 1px solid var(--c-line-soft); font: 12px/1.5 var(--f-mono); color: var(--c-text-2); user-select: text; }
+.task-diff .add { color: var(--c-mint); } .task-diff .del { color: var(--c-red); } .task-diff .hunk { color: var(--c-sky); } .task-diff .file, .task-diff .h { color: var(--c-text); font-weight: 600; }

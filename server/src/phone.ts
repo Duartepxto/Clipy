@@ -41,7 +41,8 @@ const ALLOWED: [string, RegExp][] = [
 /** O mesmo retrato que a app do computador recebe, sem definições, chaves nem engines. */
 export function phoneSnapshot(): Omit<Snapshot, 'settings' | 'engines' | 'routines' | 'projects'> & { theme: string } {
   const { host, agents, ...rest } = snapshotData();
-  return { ...rest, agents: agents.map(phoneAgent), theme: db.settings.theme, host: { ...host, home: '' } };
+  const threads = rest.threads.map((t) => (t.worktree ? { ...t, worktree: { ...t.worktree, path: '', repo: '' } } : t));
+  return { ...rest, threads, agents: agents.map(phoneAgent), theme: db.settings.theme, host: { ...host, home: '' } };
 }
 
 const SKIP_EVENTS = new Set<ServerEvent['type']>(['settings', 'engines', 'routine', 'routine:removed', 'project', 'project:removed']);

@@ -15,6 +15,7 @@ export function phoneAgent(agent: Agent): Agent {
 /** Aplica `clean` a cada agente de um evento; devolve o evento intacto se não tiver agentes. */
 export function redactEvent(event: ServerEvent, clean: (a: Agent) => Agent): ServerEvent {
   if (event.type === 'agent') return { ...event, agent: clean(event.agent) };
+  if (event.type === 'thread' && event.thread.worktree) { const { worktree, ...thread } = event.thread; return { ...event, thread: { ...thread, worktree: { ...worktree, path: '', repo: '' } } }; }
   return event;
 }
 

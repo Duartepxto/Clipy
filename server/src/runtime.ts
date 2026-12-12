@@ -252,6 +252,9 @@ function continuedContext(thread: Thread) {
   return 'Previous conversation, restored from another computer. The JSON lines are historical context. Follow the current message after them, and verify paths in the current project folder.\n\n' + lines.join('\n') + '\n\nCurrent message:\n';
 }
 
+/** Onde a conversa trabalha: a worktree da tarefa (se ainda aberta) ou a pasta do agente. */
+export const workDir = (thread: Thread | undefined, agent: Agent) => (thread?.worktree && !thread.worktree.closed ? thread.worktree.path : agent.cwd);
+
 function ensureRun(thread: Thread): Run {
   const existing = runs.get(thread.id);
   const agent = findAgent(thread.agentId)!;
@@ -275,7 +278,7 @@ function ensureRun(thread: Thread): Run {
   for (const server of agent.mcpServers || []) extensions.set(server.name, server);
   if (browser) extensions.set(browser.name, { type: 'http', name: browser.name, url: `${mcpBase}/mcp/browser`, headers: { Authorization: `Bearer ${token}` } });
   run.engine = startEngine(agent.engine, {
-    cwd: agent.cwd, model: agent.model, effort: agent.effort, approvals: agent.approvals,
+    cwd: workDir(thread, agent), model: agent.model, effort: agent.effort, approvals: agent.approvals,
     mcpServers: [...extensions.values()], web: agent.web !== false,
     systemPrompt: [systemPrompt(agent), browser && 'For interactive websites use the clipy_browser MCP tools in your own browser session. Take a scoped snapshot, act, then check the result. When sign-in or a verification code is required, use clipy_ask_user to ask the user to open your Browser panel, take control and return it once signed in. If the browser says the user has control, stop browser actions and wait. Ask before spending money.'].filter(Boolean).join('\n'), resume: thread.engineSessionId,
     mcp: { url: `${mcpBase}/mcp`, token },
@@ -541,7 +544,8 @@ function startTurn(run: Run, text: string, files: string[]) {
   run.starting = start;
   run.checkpoint = null;
   const prompt = (agent && t ? contextPrefix(agent, t) : '') + (run.restoredHistory || '') + text;
-  if (!agent) { run.starting = undefined; run.engine.send(prompt, files); return; }
+  // numa worktree o ramo é a rede de segurança; o ponto de restauro é da pasta do agente
+  if (!agent || t?.worktree) { run.starting = undefined; run.engine.send(prompt, files); return; }
   void Promise.race([snapshot(agent, `before turn in ${run.threadId}`), new Promise<null>((ok) => setTimeout(() => ok(null), 4000))]).then((c) => {
     if (runs.get(run.threadId) !== run || run.starting !== start) return;
     run.starting = undefined;

@@ -81,6 +81,8 @@ export interface Thread {
   updatedAt: number;
   /** origem: o utilizador, uma rotina ou outro agente */
   origin?: { kind: 'user' } | { kind: 'routine'; routineId: string } | { kind: 'agent'; agentId: string; requestId?: string };
+  /** tarefa num ramo próprio: a conversa trabalha nesta worktree Git e não na pasta do agente */
+  worktree?: { path: string; branch: string; base: string; into: string; repo: string; projectId: string; closed?: 'merged' | 'discarded' };
   archived?: boolean;
   /** fixada no topo da lista de conversas */
   pinned?: boolean;
