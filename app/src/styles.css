@@ -1123,11 +1123,14 @@ button:not(:disabled):active, .btn:not(:disabled):active, .send:not(:disabled):a
 /* Órbita à volta do agente (ou do Clipy nas definições) */
 .hub-wires circle { fill: none; stroke: var(--c-line); stroke-width: 1; }
 .hub-wires line { stroke: var(--hc, var(--c-clip, #d9dde2)); stroke-width: var(--wire, 1.5px); stroke-linecap: round; opacity: .9; }
-.orb-it { position: absolute; pointer-events: auto; width: 40px; height: 40px; transform: translate(-50%, -50%); padding: 0; border: 0; background: none; cursor: pointer; animation: orb-in .4s cubic-bezier(.2,.8,.2,1) both; }
-@keyframes orb-in { from { opacity: 0; transform: translate(-50%, -50%) scale(.6); } }
-.orb-ic { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; background: var(--c-surface-1); border: 1px solid var(--c-line-strong, var(--c-line)); color: var(--c-text-2); transition: background .15s, color .15s, box-shadow .15s, border-color .15s; }
+.orb-it { position: absolute; pointer-events: auto; width: 40px; height: 40px; margin: -20px 0 0 -20px; padding: 0; border: 0; background: none; cursor: pointer; animation: orb-in .4s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes orb-in { from { opacity: 0; transform: scale(.6); } }
+/* premir encolhe o círculo, não o botão inteiro (o transform do botão é a animação de entrada) */
+.orb-it:not(:disabled):active { transform: none; }
+.orb-it:active .orb-ic { transform: scale(.92); }
+.orb-ic { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; background: var(--c-surface-1); border: 1px solid var(--c-line-strong, var(--c-line)); color: var(--c-text-2); transition: background .15s, color .15s, box-shadow .15s, border-color .15s, transform .08s ease-out; }
 .orb-it:hover .orb-ic { color: var(--c-text); background: var(--c-surface-2); }
-.orb-it.on .orb-ic { background: var(--hc, var(--c-paper, #f4efe4)); border-color: transparent; color: var(--c-ink, #17150f); box-shadow: 0 0 0 4px var(--c-night, #11100d), 0 0 0 calc(4px + var(--wire, 1.5px)) var(--hc, var(--c-clip, #d9dde2)); }
+.orb-it.on .orb-ic { background: var(--hc, var(--c-paper, #f4efe4)); border-color: transparent; color: var(--c-ink, #17150f); }
 .orb-it:focus-visible { outline: none; }
 .orb-it:focus-visible .orb-ic { box-shadow: 0 0 0 2px var(--c-clip, #d9dde2); }
 .orb-tx { position: absolute; display: grid; line-height: 1.25; white-space: nowrap; pointer-events: none; }
@@ -1155,3 +1158,8 @@ button:not(:disabled):active, .btn:not(:disabled):active, .send:not(:disabled):a
 /* janela estreita: voltar da secção para a bola à volta do agente */
 .col-back { flex: none; display: flex; align-items: center; gap: 6px; width: 100%; padding: 11px 16px; border: 0; border-bottom: 1px solid var(--c-line); background: none; color: var(--c-text-2); font: 600 13px var(--f-sans, inherit); text-align: left; cursor: pointer; }
 .col-back:hover { color: var(--c-text); }
+
+.hub.orbit { z-index: auto; }
+.hub.orbit nav { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.hub.orbit .hub-wires { z-index: -1; }
+.map { isolation: isolate; }

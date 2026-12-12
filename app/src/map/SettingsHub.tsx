@@ -25,7 +25,7 @@ export function Hub({ items, sel, onPick, at, w, h, label, color }: { items: Pic
   // órbita larga (nome e estado ao lado de cada círculo) ou compacta (só o nome, por baixo)
   const roomWide = Math.min(at.x - 150, w - at.x - 150, at.y - 64, h - at.y - 64);
   const wideOrbit = roomWide >= 128;
-  const R = wideOrbit ? Math.min(230, roomWide) : Math.max(0, Math.min(170, at.x - 48, w - at.x - 48, at.y - 44, h - at.y - 56));
+  const R = wideOrbit ? Math.min(h > 900 ? 270 : 230, roomWide) : Math.max(0, Math.min(170, at.x - 48, w - at.x - 48, at.y - 44, h - at.y - 56));
   const orbit = R >= 84;
   const compact = orbit && !wideOrbit;
   const n = items.length;
@@ -53,7 +53,7 @@ export function Hub({ items, sel, onPick, at, w, h, label, color }: { items: Pic
           {cur && (() => {
             const d = Math.hypot(cur.x - at.x, cur.y - at.y) || 1;
             const ux = (cur.x - at.x) / d, uy = (cur.y - at.y) / d;
-            return <line className="on" x1={at.x + ux * 74} y1={at.y + uy * 74} x2={cur.x - ux * 22} y2={cur.y - uy * 22} />;
+            return <line className="on" x1={at.x} y1={at.y} x2={cur.x - ux * 22} y2={cur.y - uy * 22} />;
           })()}
         </svg>
       )}
