@@ -402,3 +402,16 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .waiting-messages button:disabled { opacity: .55; }
 .chat .msgs { min-width: 0; overflow-x: hidden; }
 .chat .msgs pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* avisos com a app fechada */
+.card.alerts { display: grid; gap: 8px; margin: 10px 0 14px; }
+.alerts-row { display: flex; align-items: center; gap: 12px; }
+.alerts-row > div { flex: 1; display: grid; gap: 2px; }
+.alerts-row b { font-size: 15px; }
+.alerts-row span { font-size: 13px; color: var(--c-text-3, #989183); }
+.switch { flex: none; width: 46px; height: 28px; border-radius: 999px; border: 0; background: var(--c-surface-3, #2c2a22); position: relative; transition: background .2s; }
+.switch i { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--c-text-2, #b8b1a3); transition: transform .2s, background .2s; }
+.switch.on { background: var(--c-amber, #ffb04d); }
+.switch.on i { transform: translateX(18px); background: var(--c-ink, #17150f); }
+.switch:disabled { opacity: .5; }
+.note.warn { color: var(--c-amber, #ffb04d); }

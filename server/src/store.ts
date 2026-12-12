@@ -17,7 +17,7 @@ interface State {
   routines: Routine[];
   channels: Channel[];
   /** telemóveis emparelhados: guarda-se só o hash da chave */
-  devices: (PairedDevice & { tokenHash: string; access?: { audience: string; subject: string } })[];
+  devices: (PairedDevice & { tokenHash: string; access?: { audience: string; subject: string }; push?: { endpoint: string; keys: { p256dh: string; auth: string } } })[];
   /** pedidos entre agentes (duráveis) */
   requests: AgentRequest[];
   projects: Project[];

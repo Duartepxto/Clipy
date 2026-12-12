@@ -19,9 +19,10 @@ import { authenticate, claimPairing, createPairingCode, formatCode, listDevices,
 import { isShareablePath, safeJoin, sendFile } from './files.ts';
 import { accessVerifier, phoneTunnelConfig, runPhoneTunnel } from './phone-tunnel.ts';
 import { pendingItems, send } from './runtime.ts';
-import { db, findAgent, findThread } from './store.ts';
+import { db, findAgent, findThread, save } from './store.ts';
 import { HttpError } from './util.ts';
 import { phoneAgent, redactEvent } from './redact.ts';
+import { pushAll, vapidPublicKey } from './push.ts';
 import { hasTranscriptionKey, transcribe } from './voice.ts';
 
 export const PHONE_PORT = Number(process.env.CLIPY_PHONE_PORT) || 8878;
@@ -211,6 +212,23 @@ function mobileListener(config: ReturnType<typeof phoneTunnelConfig> = null) {
           if (desktop && b.threadId && findThread(String(b.threadId))?.agentId !== b.agentId) return json(res, { error: 'Conversation not found.' }, 404);
           const t = send(b.agentId, text, { threadId: typeof b.threadId === 'string' ? b.threadId : null, files: [], voice: b.voice === true, interrupt: desktop && b.interrupt === true });
           return json(res, { threadId: t.id });
+        }
+        // avisos com a app fechada: este telemóvel liga/desliga a sua subscrição de push
+        if (!desktop && url.pathname === '/p/push') {
+          const rec = db.devices.find((d) => d.id === device.id);
+          if (!rec) return json(res, { error: 'no session' }, 401);
+          if (req.method === 'GET') return json(res, { key: vapidPublicKey(), on: !!rec.push });
+          if (req.method === 'POST') {
+            const b = await readBody(req);
+            const sub = b.subscription as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | null;
+            if (!sub) { delete rec.push; save(); return json(res, { on: false }); }
+            const ok = typeof sub.endpoint === 'string' && /^https:\/\//.test(sub.endpoint) && sub.endpoint.length < 2000 && typeof sub.keys?.p256dh === 'string' && typeof sub.keys?.auth === 'string';
+            if (!ok) return json(res, { error: 'invalid subscription' }, 400);
+            rec.push = { endpoint: sub.endpoint as string, keys: { p256dh: sub.keys!.p256dh as string, auth: sub.keys!.auth as string } };
+            save();
+            void pushAll({ title: 'Clipy', body: 'Alerts are on. You’ll hear from your agents here.', tag: 'push-on' });
+            return json(res, { on: true });
+          }
         }
         if (desktop) { await desktopApi(req, res, url); return; }
         if (!ALLOWED.some(([m, re]) => m === req.method && re.test(url.pathname))) return json(res, { error: 'not allowed' }, 404);
