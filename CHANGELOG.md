@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.1
+
+- The orbit around each agent, and around Clipy in settings, is livelier. When you pick a system, a trail of particles grows from the agent to it, and the system lights up as the trail arrives. Picking another first draws the old trail back into the agent. A few sparks circle the open system.
+- Clicking a system on the orbit always opens it; before, a click could only make it twitch.
+- The open system no longer has a second ring, and the trail runs behind the character to its centre. The orbit is larger on tall screens.
+- Adding an app no longer turns the window blank, and the **Add app** button is no longer cut off.
+- The memory editor uses normal-size text again.
+- New recordings on the site and in the README.
+
 ## 0.8.0
 
 - The team map stays the main screen. Open **Projects** from the title bar to see each project's folder, agents, Git status and recent work.

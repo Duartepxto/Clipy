@@ -41,11 +41,12 @@ up and the answer travels back the same way. A caption shows under whoever is ta
 
 Click an agent and the camera flies to it. Its systems sit on an orbit around it: chat,
 profile, engine, computer, apps, approvals, routines, memory and activity. Pick one and it opens
-where the chat was, joined to the agent by a line of light. Settings work the same way, around
+where the chat was. A trail of particles grows from the agent to the system and lights it up
+when it arrives; pick another and the old trail draws back first. Settings work the same way, around
 Clipy. In a small window the orbit gets compact, and each system opens over it with a back
 button.
 
-<p align="center"><img src="docs/media/revolver.gif" alt="The systems revolver spinning around Max, each panel opening in place of the chat" width="780"></p>
+<p align="center"><img src="docs/media/orbit.gif" alt="The systems orbit around Max: a trail of particles reaches each system as it opens beside the map" width="780"></p>
 
 ### Apps they find themselves
 
@@ -53,7 +54,9 @@ When a task needs a service an agent can’t reach yet, such as email, a calenda
 Notion, the agent searches Clipy’s picks and the official MCP registry and asks you to connect
 the best match. A card appears in the chat, where you enter the account details and connect it.
 The agent never sees your passwords or keys, and carries on with the new tools as soon as the
-app is connected. You can also add apps yourself under **Apps → Add**.
+app is connected. You can also add apps yourself under **Apps → Add app**.
+
+<p align="center"><img src="docs/media/apps.gif" alt="Adding an email app to Max from the Apps system" width="780"></p>
 
 ### What they do, in plain sight
 
@@ -91,7 +94,7 @@ The wheel in the corner takes you to Clipy, and settings spin around it just lik
 systems: about you, engines, keys, phone, appearance, chat and alerts, agents, usage, data and
 about. Every page opens in the side column; nothing covers the map.
 
-<p align="center"><img src="docs/media/settings.gif" alt="Settings spinning around Clipy, each opening in the column" width="780"></p>
+<p align="center"><img src="docs/media/settings.gif" alt="Settings around Clipy, each opening in the column" width="780"></p>
 
 ### Talk to them
 

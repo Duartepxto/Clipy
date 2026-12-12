@@ -242,7 +242,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
           const step = 360 / Math.max(1, cols.length);
           const busy = c.memberIds.some((m) => running(m));
           return (
-            <button key={c.id} className={`chan ${busy ? 'busy' : ''} ${ui.channel === c.id ? 'on' : ''}`} style={{ left: p.x, top: p.y, opacity: focus ? 0.08 : 1, pointerEvents: focus ? 'none' : undefined }}
+            <button key={c.id} className={`chan ${busy ? 'busy' : ''} ${ui.channel === c.id ? 'on' : ''}`} style={{ left: p.x, top: p.y, opacity: focus ? 0 : 1, pointerEvents: focus ? 'none' : undefined }}
               onPointerDown={(e) => e.stopPropagation()} onClick={() => openChannel(c.id)} aria-label={`Canal ${c.name}`}>
               <span className="chan-ring" style={{ background: `conic-gradient(${cols.map((col, i) => `${col} ${i * step}deg ${(i + 1) * step - 6}deg, transparent ${(i + 1) * step - 6}deg ${(i + 1) * step}deg`).join(',')})` }} />
               <span className="chan-core">#</span>
