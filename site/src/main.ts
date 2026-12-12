@@ -760,97 +760,64 @@ const SYSTEMS: Sys[] = [
 ];
 const revStage = $('#rev-stage'), rev = $('#rev'), revPanel = $('#rev-panel');
 mountSky($<HTMLCanvasElement>('#rev-sky'), 'brasa', reduce);
-const slots: (Sys | null)[] = [null, ...SYSTEMS];
-const nS = slots.length, step = 360 / nS;
-let R = 160, sel = 0, rot = 0, settled = true, dragging = false, touched = false, settleT = 0;
+// a órbita da app (map/SettingsHub.tsx): fixa, com uma abertura por baixo para o nome do agente
+const slots = SYSTEMS;
+const nS = slots.length, gap = 60, stepA = (360 - gap) / (nS - 1);
+const raw = slots.map((_, k) => 90 + gap / 2 + k * stepA);
+const top = raw.reduce((b, x, k) => (Math.abs(x - 270) < Math.abs(raw[b] - 270) ? k : b), 0);
+const ang = slots.map((_, i) => raw[(top + i) % nS]);
+let R = 160, sel = 0, touched = false;
 rev.style.setProperty('--c', MAX.color);
 rev.innerHTML = `<svg class="rev-track" aria-hidden="true"></svg><div class="rev-in"><div class="rev-wheel"></div></div><canvas class="rev-face"></canvas>
   <div class="rev-name"><h2>Max</h2><div class="rev-role" style="color:${MAX.color}">CHIEF · ENGINEERING</div><div class="rev-state" style="color:var(--c-text-3)"><i style="background:var(--c-text-3)"></i>free</div></div>`;
 const wheel = $('.rev-wheel', rev), track = $('.rev-track', rev) as unknown as SVGSVGElement;
 face($<HTMLCanvasElement>('.rev-face', rev), { shape: MAX.shape, color: MAX.color, size: 120, state: 'idle', chief: true, assemble: true });
 const chips = slots.map((s, i) => {
-  const slot = document.createElement('div'); slot.className = 'rev-slot'; slot.style.transform = `rotate(${i * step}deg)`;
-  slot.innerHTML = `<i class="rev-spoke"></i><button type="button" class="rev-chip ${s ? '' : 'empty'}" aria-label="${s ? `${s.label}: ${s.value} · ${s.status}` : 'Nothing open'}">${s ? svg(s.icon, 20) : '<span class="rev-gap"></span>'}<span class="rev-label"><b>${s ? s.label : 'Nothing open'}</b><i>${esc(s ? s.value : 'spin to open a system')}</i>${s ? `<u>${esc(s.status)}</u>` : ''}</span></button>`;
+  const slot = document.createElement('div'); slot.className = 'rev-slot'; slot.style.transform = `rotate(${ang[i]}deg)`;
+  slot.innerHTML = `<i class="rev-spoke"></i><button type="button" class="rev-chip" aria-label="${s.label}: ${s.value} · ${s.status}">${svg(s.icon, 20)}<span class="rev-label"><b>${s.label}</b><i>${esc(s.value)}</i></span></button>`;
   wheel.appendChild(slot);
   const b = $<HTMLButtonElement>('button', slot);
-  b.addEventListener('click', () => { if (dragMoved) return; touched = true; open(i === sel ? 0 : i); });
+  b.addEventListener('click', () => { touched = true; open(i); });
   return { slot, b, spoke: $('.rev-spoke', slot), label: $('.rev-label', slot) };
 });
 function sideOf(deg: number) {
   const a = (deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
-  if (Math.abs(s) > 0.92) return s < 0 ? 't' : 'b';
+  if (Math.abs(c) < 0.08) return s < 0 ? 't' : 'b';
   return c >= 0 ? 'r' : 'l';
 }
 function drawRev() {
-  wheel.style.transform = `rotate(${rot}deg)`;
-  const showText = sel === 0 && settled && !dragging && revStage.clientWidth >= 560;
+  const showText = revStage.clientWidth >= 560;
   chips.forEach((c, i) => {
-    const a = i * step, on = i === sel;
+    const on = i === sel;
     c.spoke.style.width = `${R - 28}px`; c.spoke.classList.toggle('on', on);
     c.b.classList.toggle('on', on);
     c.b.style.left = `${R}px`;
-    c.b.style.transform = `translate(-50%, -50%) rotate(${-(a + rot)}deg) scale(${on ? 1.18 : 1})`;
-    c.label.className = `rev-label side-${sideOf(a + rot)} ${showText ? 'show' : ''}`;
+    c.b.style.transform = `translate(-50%, -50%) rotate(${-ang[i]}deg) scale(${on ? 1.12 : 1})`;
+    c.label.className = `rev-label side-${sideOf(ang[i])} ${showText ? 'show' : ''}`;
   });
 }
 function sizeRev() {
   R = clamp(revStage.clientWidth * 0.32, 112, 180);
   const S = 2 * R + 150;
   track.setAttribute('width', String(S)); track.setAttribute('height', String(S)); track.setAttribute('viewBox', `${-R - 75} ${-R - 75} ${S} ${S}`);
-  track.innerHTML = `<g class="rev-dashring"><circle r="${R}" fill="none" stroke="var(--c-line-strong)" stroke-opacity=".6" stroke-width="1" stroke-dasharray="2 9"/></g><path d="M${R + 34} -7 L${R + 42} 0 L${R + 34} 7" fill="none" stroke="var(--c-text-3)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+  track.innerHTML = `<circle r="${R}" fill="none" stroke="var(--c-line-strong)" stroke-opacity=".6" stroke-width="1"/>`;
   drawRev();
 }
-function renderPanel() {
-  const s = slots[sel];
-  revPanel.innerHTML = s ? s.panel() : `<div class="kp-empty">${svg('sparkle', 26)}<p><b>Nothing open.</b> Spin the wheel, drag it, or click a system: it opens here, where the chat was.</p></div>`;
-}
 function open(i: number) {
-  i = ((i % nS) + nS) % nS;
-  const target = -i * step;
-  const k = Math.round((rot - target) / 360);
-  let next = target + 360 * k;
-  const steps = Math.round(Math.abs(next - rot) / step);
-  if (steps >= 2) next += Math.sign(next - rot) * 360;
-  wheel.style.setProperty('--spin', `${steps === 0 ? 0.5 : Math.min(1.9, 0.75 + steps * 0.2 + (steps >= 2 ? 0.35 : 0))}s`);
-  sel = i; rot = next; settled = false;
-  drawRev(); renderPanel();
-  clearTimeout(settleT); settleT = window.setTimeout(() => { settled = true; drawRev(); }, 900 + steps * 150);
+  sel = ((i % nS) + nS) % nS;
+  drawRev();
+  revPanel.innerHTML = slots[sel].panel();
 }
-// the wheel and the arrows skip the empty slot (only a click on it closes)
-const spin = (d: number) => { let i = (((sel + d) % nS) + nS) % nS; if (i === 0) i = (((i + d) % nS) + nS) % nS; open(i); };
-let lastWheel = 0;
-revStage.addEventListener('wheel', (e) => {
-  if (Math.abs(e.deltaY + e.deltaX) < 4) return;
-  e.preventDefault(); touched = true;
-  const t = Date.now(); if (t - lastWheel < 260) return; lastWheel = t;
-  spin(e.deltaY + e.deltaX > 0 ? 1 : -1);
-}, { passive: false });
+const step = (d: number) => open(sel + d);
 revStage.addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { touched = true; spin(1); e.preventDefault(); }
-  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { touched = true; spin(-1); e.preventDefault(); }
-  else if (e.key === 'Escape') { touched = true; open(0); }
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { touched = true; step(1); e.preventDefault(); }
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { touched = true; step(-1); e.preventDefault(); }
 });
-// drag round the agent
-let drag: { a0: number; r0: number } | null = null, dragMoved = false;
-const angleAt = (e: PointerEvent) => { const r = rev.getBoundingClientRect(); return (Math.atan2(e.clientY - r.top, e.clientX - r.left) * 180) / Math.PI; };
-revStage.addEventListener('pointerdown', (e) => { drag = { a0: angleAt(e), r0: rot }; dragMoved = false; });
-revStage.addEventListener('pointermove', (e) => {
-  if (!drag) return;
-  let d = angleAt(e) - drag.a0; while (d > 180) d -= 360; while (d < -180) d += 360;
-  if (!dragMoved && Math.abs(d) < 6) return;
-  if (!dragMoved) { dragMoved = true; dragging = true; rev.classList.add('dragging'); try { revStage.setPointerCapture(e.pointerId); } catch { /* no pointer */ } }
-  rot = drag.r0 + d; drawRev();
-});
-const endDrag = () => {
-  if (!drag) return; drag = null;
-  if (dragMoved) { touched = true; dragging = false; rev.classList.remove('dragging'); open(Math.round(-rot / step)); setTimeout(() => { dragMoved = false; }, 0); }
-};
-revStage.addEventListener('pointerup', endDrag); revStage.addEventListener('pointercancel', endDrag);
 let revOn = false;
 new IntersectionObserver((es) => { revOn = es[0].isIntersecting; }).observe(revStage);
-setInterval(() => { if (revOn && !touched && !document.hidden && !reduce) spin(1); }, 4200);
+setInterval(() => { if (revOn && !touched && !document.hidden && !reduce) step(1); }, 4200);
 revStage.addEventListener('pointerleave', () => setTimeout(() => { touched = false; }, 9000));
-sizeRev(); renderPanel();
+sizeRev(); open(0);
 
 // ════════════════ phone ════════════════
 const phone = $('#phone');

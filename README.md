@@ -39,11 +39,21 @@ up and the answer travels back the same way. A caption shows under whoever is ta
 
 ### Every agent, its own systems
 
-Click an agent and the camera flies to it. Around it spins the revolver: profile, engine,
-computer, apps, approvals, routines, memory and activity. Spin it with the mouse wheel or the
-arrow keys; the chosen system opens where the chat was, all with the same design.
+Click an agent and the camera flies to it. Its systems sit on an orbit around it: chat,
+profile, engine, computer, apps, approvals, routines, memory and activity. Pick one and it opens
+where the chat was, joined to the agent by a line of light. Settings work the same way, around
+Clipy. In a small window the orbit gets compact, and each system opens over it with a back
+button.
 
 <p align="center"><img src="docs/media/revolver.gif" alt="The systems revolver spinning around Max, each panel opening in place of the chat" width="780"></p>
+
+### Apps they find themselves
+
+When a task needs a service an agent can’t reach yet, such as email, a calendar, GitHub or
+Notion, the agent searches Clipy’s picks and the official MCP registry and asks you to connect
+the best match. A card appears in the chat, where you enter the account details and connect it.
+The agent never sees your passwords or keys, and carries on with the new tools as soon as the
+app is connected. You can also add apps yourself under **Apps → Add**.
 
 ### What they do, in plain sight
 
@@ -244,7 +254,8 @@ serves the app, the APK and a small slice of the API, always with the device’s
 | v0.3 · tidy | One design for every panel, settings around Clipy, tools in the agent’s place, particle hand-offs, Android app, new icons, new website |
 | v0.4 · voice and emulator | Voice calls with agents, Android emulator in the app, Android app that scans the QR, invite to pair your phone |
 | **v0.5 · conversations** | Conversations (search, pin, rename, delete, export, … menu), Changes, “working” in the top bar, Shown and live screen on the phone, custom installer, everything in English, new website |
-| next | Push notifications, Live Activities, Codex and more engines |
+| **v0.8 · the whole app** | Systems on an orbit around each agent, agents that find and connect apps (MCP registry), email and calendar, task branches (worktrees), phone alerts with the app closed, model picker like Claude Code, faster browser and emulator, cheaper routines |
+| next | Live Activities and more engines |
 
 Details for every version are in the [CHANGELOG](CHANGELOG.md).
 
