@@ -1,3 +1,4 @@
+import type { AppOffer } from './apps.ts';
 // Tipos partilhados entre o servidor e a app.
 // Só sintaxe "apagável" (sem enums) para correr direto no Node 24.
 
@@ -116,6 +117,8 @@ export type Item =
   | { id: string; ts: number; kind: 'question'; reqId: string; title: string; options: string[]; status: 'pending' | 'answered' | 'expired'; answer?: string }
   | { id: string; ts: number; kind: 'artifact'; artifactId: string }
   | { id: string; ts: number; kind: 'proposal'; proposalId: string }
+  /** um agente pediu uma app: tu preenches as credenciais no cartão e ligas */
+  | { id: string; ts: number; kind: 'app'; agentId: string; offer: AppOffer; why?: string; status: 'pending' | 'added' | 'declined'; appName?: string }
   | {
       id: string; ts: number; kind: 'handoff'; toAgentId: string; fromAgentId: string; text: string; threadId?: string;
       /** pedido durável por trás (ver AgentRequest) e o seu estado */

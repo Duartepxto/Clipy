@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import type { Agent, Item, ToolCategory } from '../../../shared/types.ts';
+import type { Agent, Item, McpServer, ToolCategory } from '../../../shared/types.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { api, openAgent, setThread, showArtifact, useStore } from '../store.ts';
 import { Markdown } from './Markdown.tsx';
+import { OfferForm } from '../agent/AppCatalog.tsx';
 
 type ToolItem = Extract<Item, { kind: 'tool' }>;
 
@@ -288,4 +289,32 @@ export function TurnMeta({ item }: { item: Extract<Item, { kind: 'turn' }> }) {
   const t = s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
   if (item.stop && /interrupt|cancel/i.test(item.stop)) return <div className="turn-meta">Stopped by you · {t}</div>;
   return <div className="turn-meta">{t}{item.costUsd ? ` · $${item.costUsd.toFixed(3)}` : ''}</div>;
+}
+
+/** Um agente pediu uma app: preenches os dados da conta aqui e ligas (o agente nunca os vê). */
+export function AppCard({ item, threadId }: { item: Extract<Item, { kind: 'app' }>; threadId: string }) {
+  const agent = useStore((s) => s.agents.find((a) => a.id === item.agentId));
+  const [err, setErr] = useState('');
+  const o = item.offer;
+  const where = o.run.type === 'http' ? new URL(o.run.url).host : o.run.pkg;
+  const act = async (accept: boolean, server?: McpServer) => {
+    setErr('');
+    try { await api('POST', `/api/threads/${threadId}/apps/${item.id}`, { accept, server }); return true; } catch (e) { setErr((e as Error).message); return false; }
+  };
+  return (
+    <div className="card app-offer">
+      <div className="card-k">{agent ? `${agent.name.toUpperCase()} WANTS AN APP` : 'APP REQUEST'}</div>
+      <div className="card-t">{o.name}{o.blurb && <span className="app-offer-b"> · {o.blurb}</span>}</div>
+      {item.why && <p className="app-offer-why">“{item.why}”</p>}
+      <p className="app-offer-src">{o.source === 'catalog' ? 'From Clipy’s picks' : 'From the MCP registry'} · <code>{where}</code>{o.website && <> · <a href={o.website} target="_blank" rel="noreferrer">website</a></>}</p>
+      {item.status === 'pending' ? (
+        <>
+          <OfferForm offer={o} addLabel={`Connect ${o.name}`} onAdd={(srv) => act(true, srv)} />
+          <div className="card-actions"><button className="btn ghost sm" onClick={() => void act(false)}>Not now</button></div>
+          {o.source !== 'catalog' && <p className="kp-note">Runs on your computer with the details you enter. Only connect apps you trust.</p>}
+          {err && <p className="err">{err}</p>}
+        </>
+      ) : <div className="card-st">{item.status === 'added' ? `✓ Connected${agent ? ` to ${agent.name}` : ''}` : 'Not connected'}</div>}
+    </div>
+  );
 }

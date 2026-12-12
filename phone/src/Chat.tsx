@@ -185,7 +185,7 @@ export function Chat({ cid }: { cid: string }) {
       else if (it.kind === 'tool') {
         const last = out[out.length - 1];
         if (last && last.k === 'tools') last.items.push(it); else out.push({ k: 'tools', id: it.id, who, ts: it.ts, items: [it] });
-      } else if (['approval', 'question', 'artifact', 'proposal', 'handoff', 'notice'].includes(it.kind)) out.push({ k: 'item', id: it.id, who, ts: it.ts, item: it });
+      } else if (['approval', 'question', 'artifact', 'proposal', 'handoff', 'notice', 'app'].includes(it.kind)) out.push({ k: 'item', id: it.id, who, ts: it.ts, item: it });
     }
     const last = items[items.length - 1];
     const streaming = last && last.kind === 'text' && last.streaming;
@@ -278,6 +278,7 @@ export function Chat({ cid }: { cid: string }) {
                 {r.k === 'item' && r.item.kind === 'proposal' && <ProposalCard id={r.item.proposalId} />}
                 {r.k === 'item' && r.item.kind === 'handoff' && <details className="note-row"><summary>↗ Asked {r.item.agentName || name(r.item.toAgentId)}: {r.item.text.slice(0, 90)} · {r.item.status === 'done' ? 'replied' : r.item.status === 'failed' ? 'couldn’t finish' : 'working…'}</summary>{r.item.result && <Markdown>{r.item.result}</Markdown>}</details>}
                 {r.k === 'item' && r.item.kind === 'notice' && <div className={`notice ${r.item.tone}`}>{r.item.text}</div>}
+                {r.k === 'item' && r.item.kind === 'app' && <div className="notice info">{r.item.status === 'pending' ? `Wants to connect ${r.item.offer.name}. Open Clipy on your computer to fill in the account details.` : r.item.status === 'added' ? `✓ ${r.item.offer.name} connected` : `${r.item.offer.name}: not connected`}</div>}
               </div>
             </div>
           );

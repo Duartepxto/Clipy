@@ -14,6 +14,8 @@ import { recallBlock, recentWork } from './recall.ts';
 import { addSpend, nextDay, overBudget, spentToday, turnCost } from './budget.ts';
 
 interface Run {
+  /** a configuração do agente mudou (apps, pasta…) enquanto trabalhava: a próxima volta arranca um processo novo */
+  stale?: boolean;
   threadId: string;
   agentId: string;
   engine: EngineSession;
@@ -121,7 +123,7 @@ export function setLabel(agentId: string, label: string | null) {
 }
 
 // ── Itens ────────────────────────────────────────────────────────────────
-function emitItem(threadId: string, item: Item) {
+export function emitItem(threadId: string, item: Item) {
   putItem(threadId, item);
   bus.emit({ type: 'item', threadId, item });
   const t = findThread(threadId);
@@ -161,6 +163,7 @@ export function systemPrompt(agent: Agent): string {
     '- clipy_show: when you produce something worth seeing (HTML page, image, PDF, document, report, diff) or want to show the screen, show it to the user. They see it on the map, next to you.',
     '- clipy_status: update the short label under you on the map (e.g. "testing · 48/118"). Use it on long jobs.',
     '- clipy_ask_agent: ask a teammate for work by name when the task clearly belongs to someone else. It doesn’t block: their answer comes back to you here by itself.',
+    '- clipy_find_apps / clipy_add_app: when a task needs a service you have no tool for (email, calendar, GitHub, Notion…), find an app and ask the user to connect it; you never handle their passwords.',
     '- clipy_list_agents: see the team. Use the available MCP tools when they can finish the task. Pick one tool for each step, verify the result, and continue without asking for routine actions. A local commit within the assigned repository is routine.',
     '- Use clipy_open_work before duplicating a job. For a job that takes time, do independent work while it runs. Read focused output when its state changes. Report the result and any concrete blocker in one update.',
     '- clipy_ask_user: ask the user a question with options, when you really need a decision.',
@@ -533,7 +536,7 @@ function scheduleIdle(run: Run) {
 }
 
 function matchesAgent(run: Run, agent: Agent) {
-  return run.approvalMode === agent.approvals && run.engineId === agent.engine && run.model === agent.model && run.effort === agent.effort;
+  return !run.stale && run.approvalMode === agent.approvals && run.engineId === agent.engine && run.model === agent.model && run.effort === agent.effort;
 }
 
 function startTurn(run: Run, text: string, files: string[]) {
@@ -906,7 +909,9 @@ export function answer(threadId: string, itemId: string, decision: 'allow' | 'de
 /** Fecha as sessões de um agente (ex.: mudou de engine ou modelo). */
 export function resetAgent(agentId: string) {
   for (const [tid, run] of runs) {
-    if (run.agentId === agentId && !run.running && !run.queue.length) { run.engine.close(); runs.delete(tid); tokens.delete(run.token); }
+    if (run.agentId !== agentId) continue;
+    if (!run.running && !run.queue.length) { run.engine.close(); runs.delete(tid); tokens.delete(run.token); }
+    else run.stale = true;
   }
 }
 

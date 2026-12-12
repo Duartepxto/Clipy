@@ -3,7 +3,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dirname, isAbsolute, join } from 'node:path';
 import { homedir, platform } from 'node:os';
 import { execFile } from 'node:child_process';
-import type { Agent, Channel, Item, Routine, Settings, Snapshot, Team } from '../../shared/types.ts';
+import type { Agent, Channel, Item, McpServer, Routine, Settings, Snapshot, Team } from '../../shared/types.ts';
+import { appSlug } from '../../shared/apps.ts';
 import { createChannel, postToChannel, removeChannel } from './channels.ts';
 import { bus } from './bus.ts';
 import { detectEngines } from './engines/index.ts';
@@ -15,11 +16,11 @@ import { removeDevice } from './devices.ts';
 import { rescheduled, runRoutine } from './routines.ts';
 import { createProject, deleteProject, projectGit, updateProject } from './projects.ts';
 import { closeTask, createWorktree, mergeWorktree, removeWorktree, worktreeDiff, worktreeStatus } from './worktrees.ts';
-import { allLive, answer, answerQuestion, cancelQueued, createThread, deleteThread, editItem, interruptAndSend, isRunning, pendingItems, resetAgent, resumeQueue, send, sendQueuedNow, stop } from './runtime.ts';
+import { allLive, answer, emitItem, answerQuestion, cancelQueued, createThread, deleteThread, editItem, interruptAndSend, isRunning, pendingItems, resetAgent, resumeQueue, send, sendQueuedNow, stop } from './runtime.ts';
 import { restore } from './checkpoints.ts';
 import { words } from './recall.ts';
 import { ensureCentral, newAgent, newTeam, seedStarter } from './seed.ts';
-import { db, DEFAULT_SETTINGS, findAgent, findTeam, findThread, HOME, logActivity, readActivity, readItems, readKeys, save, writeKeys } from './store.ts';
+import { db, DEFAULT_SETTINGS, findAgent, findTeam, findThread, getItem, HOME, logActivity, readActivity, readItems, readKeys, save, writeKeys } from './store.ts';
 import { HttpError, id, now, writeAtomic } from './util.ts';
 import { transcribe } from './voice.ts';
 import { codexPlan } from './engines/codex.ts';
@@ -544,6 +545,33 @@ on('DELETE', '/api/phone-access/devices/:id', (_q, res, [did]) => {
 });
 
 // ── Propostas do Clipy ──
+// cartão de app pedida por um agente: ligar (com os campos que preencheste) ou recusar
+on('POST', '/api/threads/:tid/apps/:iid', async (req, res, [tid, iid]) => {
+  const it = getItem(tid, iid);
+  if (!it || it.kind !== 'app' || it.status !== 'pending') throw new HttpError(404, 'app card not found');
+  const agent = findAgent(it.agentId);
+  if (!agent) throw new HttpError(404, 'agent not found');
+  const b = await body(req);
+  if (!b.accept) {
+    emitItem(tid, { ...it, status: 'declined' });
+    send(findThread(tid)?.agentId || agent.id, `(I decided not to connect ${it.offer.name} for now. Carry on without it, or tell me another way.)`, { threadId: tid });
+    return json(res, { ok: true });
+  }
+  const srv = b.server as McpServer | undefined;
+  if (!srv || (srv.type !== 'stdio' && srv.type !== 'http')) throw new HttpError(400, 'missing app settings');
+  const list = agent.mcpServers || [];
+  const base = appSlug(it.offer.source === 'catalog' ? it.offer.id : it.offer.name);
+  let name = base; for (let i = 2; list.some((x) => x.name === name); i++) name = `${base}-${i}`;
+  applyAgentPatch(agent, { mcpServers: [...list, { ...srv, name }] }, 'Connected', 'You');
+  logActivity({ kind: 'settings', agentId: agent.id, text: `You connected ${it.offer.name} to ${agent.name}` });
+  emitItem(tid, { ...it, status: 'added', appName: name });
+  const owner = findThread(tid)?.agentId;
+  const msg = owner === agent.id
+    ? `(${it.offer.name} is connected now: its tools start with "${name}". Carry on with what you were doing.)`
+    : `(${it.offer.name} is connected to ${agent.name} now.)`;
+  if (owner) send(owner, msg, { threadId: tid });
+  json(res, { ok: true, name });
+});
 on('POST', '/api/proposals/:id', async (req, res, [pid]) => {
   const p = db.proposals.find((x) => x.id === pid);
   if (!p || p.status !== 'pending') throw new HttpError(404, 'proposal not found');

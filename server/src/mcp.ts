@@ -11,6 +11,7 @@ import { addItem, allLive, askQuestion, askUser, resolveToken, setLabel } from '
 import { requestPermission } from './babyseat.ts';
 import { createRequest, retryThread, whenDone } from './requests.ts';
 import { manageTools } from './manage.ts';
+import { describeOffer, findApps, offerById } from './app-library.ts';
 import { memoryTools } from './memory.ts';
 import { db, findAgent, save } from './store.ts';
 import { id, now } from './util.ts';
@@ -26,6 +27,48 @@ export interface Tool {
 }
 
 const tools: Tool[] = [
+  {
+    name: 'clipy_find_apps',
+    description: [
+      'Search for apps (MCP servers) that would give you new tools: email, calendar, GitHub, Notion, Slack, databases, maps, and many more.',
+      'Searches Clipy’s own picks first, then the official MCP registry. Use it when a task needs a service you have no tool for, then call clipy_add_app with the best id.',
+      'Prefer Clipy picks and well-known publishers. Search with one or two plain words (e.g. "gmail", "postgres").',
+    ].join(' '),
+    inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'What the app should connect to, in one or two words' } }, required: ['query'] },
+    async run(a) {
+      const { offers, registryError } = await findApps(String(a.query || '').slice(0, 80));
+      if (!offers.length) return `No apps found for “${a.query}”.${registryError ? ` (The MCP registry did not answer: ${registryError}.)` : ' Try another word.'}`;
+      return [`Apps for “${a.query}” (${offers.length}):`, ...offers.slice(0, 12).map(describeOffer), registryError ? `(Only Clipy picks: the MCP registry did not answer: ${registryError}.)` : ''].filter(Boolean).join('\n');
+    },
+  },
+  {
+    name: 'clipy_add_app',
+    description: [
+      'Ask the user to connect an app (from clipy_find_apps) to you. A card appears in this conversation where the user fills in the account details or keys and confirms; you never see passwords or keys.',
+      'Once they add it you get a message and its tools are available from your next turn: end this turn with one short line saying what they need to fill in.',
+      'The central agent can pass agent to add it to another agent.',
+    ].join(' '),
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string', description: 'The app id from clipy_find_apps' }, why: { type: 'string', description: 'One sentence for the user: what you will do with it' }, agent: { type: 'string', description: 'Only for the central agent: the agent who gets the app' } },
+      required: ['id', 'why'],
+    },
+    async run(a, ctx) {
+      const me = findAgent(ctx.agentId)!;
+      let target = me;
+      if (a.agent && String(a.agent).toLowerCase() !== me.name.toLowerCase()) {
+        if (!me.central) throw new Error('Only the central agent can add apps to other agents.');
+        const other = db.agents.find((x) => x.name.toLowerCase() === String(a.agent).toLowerCase());
+        if (!other) throw new Error(`No agent called ${a.agent}.`);
+        target = other;
+      }
+      const offer = await offerById(String(a.id || ''));
+      const taken = (target.mcpServers || []).some((s) => s.name === offer.id || s.name === offer.name.toLowerCase());
+      if (taken) return `${target.name} already has ${offer.name}. Its tools load in a new turn; if they are missing, ask the user to check Apps.`;
+      addItem(ctx.threadId, { kind: 'app', agentId: target.id, offer, why: String(a.why || '').slice(0, 300), status: 'pending' });
+      return `A card to connect ${offer.name}${target.id !== me.id ? ` to ${target.name}` : ''} is shown to the user${offer.fields.length ? `; they will fill in: ${offer.fields.filter((f) => !f.optional).map((f) => f.label).join(', ') || 'nothing required'}` : ''}. End your turn now with one short line; you will get a message when it is connected.`;
+    },
+  },
   {
     name: 'clipy_show',
     description: 'Show the user something on the Clipy map, next to you: a file you made (HTML, image, PDF, Markdown, code), a URL, or the computer screen (screen: true). Use it when there is something worth seeing.',
