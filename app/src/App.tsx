@@ -159,7 +159,7 @@ export function App() {
         {column && (
           <div className="column-slot" data-tour="column" style={{ width: colW, visibility: narrow && browserStage ? 'hidden' : undefined }}>
             {!narrow && <ColResize />}
-            {focus && !ui.settings && !ui.projects && !ui.newAgent && !ui.newChannel && !channel
+            {focus && !ui.settings && !ui.projects && !ui.newAgent && !ui.newChannel && !channel && (narrow || livePanel)
               ? <div className="agent-col"><AgentTabs agent={focus} />{column}</div>
               : column}
           </div>

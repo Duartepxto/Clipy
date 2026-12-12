@@ -2,16 +2,24 @@
 // por um fio (o motivo da marca). Em mapas estreitos ficam numa grelha por baixo dele.
 // A página escolhida abre na coluna da direita, como sempre.
 import { useMemo } from 'react';
-import { settingsSystems } from '../agent/systems.ts';
+import { settingsSystems, type AgentSystem } from '../agent/systems.ts';
 import { setUi, useStore } from '../store.ts';
 import { Icon } from '../ui/Icon.tsx';
 
 export const HUB_WIDE = 700; // a partir desta largura do mapa, colunas dos dois lados do Clipy
 
-export function SettingsHub({ at, w, h }: { at: { x: number; y: number }; w: number; h: number }) {
+type Pt = { x: number; y: number };
+
+export function SettingsHub({ at, w, h }: { at: Pt; w: number; h: number }) {
   const state = useStore((s) => s);
   const tab = useStore((s) => s.ui.settingsTab);
   const items = useMemo(() => settingsSystems(state), [state]);
+  return <Hub items={items} sel={tab} onPick={(k) => setUi({ settingsTab: k })} at={at} w={w} h={h} label="Settings" />;
+}
+
+/** Secções à volta de um ponto do mapa: duas colunas com fios, ou grelha por baixo. */
+export function Hub({ items, sel, onPick, at, w, h, label, color }: { items: Pick<AgentSystem, 'key' | 'icon' | 'label' | 'value' | 'status' | 'tone'>[]; sel: string | null; onPick: (key: string) => void; at: Pt; w: number; h: number; label: string; color?: string }) {
+  const tab = sel;
   const wide = w >= HUB_WIDE;
 
   const half = Math.ceil(items.length / 2);
@@ -34,7 +42,7 @@ export function SettingsHub({ at, w, h }: { at: { x: number; y: number }; w: num
   });
 
   return (
-    <div className={`hub ${wide ? 'wide' : 'grid'}`} onPointerDown={(e) => e.stopPropagation()}>
+    <div className={`hub ${wide ? 'wide' : 'grid'}`} onPointerDown={(e) => e.stopPropagation()} style={color ? { ['--hc' as string]: color } : undefined}>
       {wide && (
         <svg className="hub-wires" width={w} height={h} aria-hidden>
           {boxes.map(({ it, ax, ay, from }) => {
@@ -44,10 +52,10 @@ export function SettingsHub({ at, w, h }: { at: { x: number; y: number }; w: num
           })}
         </svg>
       )}
-      <nav aria-label="Settings" role="tablist">
+      <nav aria-label={label} role="tablist">
         {boxes.map(({ it, x, y, bw, bh }) => (
           <button key={it.key} role="tab" aria-selected={it.key === tab} className={`hub-it ${it.key === tab ? 'on' : ''} ${it.tone || ''}`}
-            style={{ left: x, top: y, width: bw, height: bh }} title={it.status} onClick={() => setUi({ settingsTab: it.key })}>
+            style={{ left: x, top: y, width: bw, height: bh }} title={it.status} onClick={() => onPick(it.key)}>
             <span className="hub-ic"><Icon name={it.icon} size={15} /></span>
             <span className="hub-tx"><b>{it.label}</b>{wide && <i>{it.value}</i>}</span>
             {it.tone === 'warn' && <em aria-label="needs attention" />}

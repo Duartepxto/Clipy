@@ -3,7 +3,7 @@ import type { Agent, FaceState } from '../../../shared/types.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { api, closeFocus, getState, LIVE_PANELS, openAgent, openChannel, setUi, showArtifact, useStore } from '../store.ts';
-import { focusLayout, Revolver } from '../agent/Revolver.tsx';
+import { AgentHub, focusLayout, Revolver } from '../agent/Revolver.tsx';
 import { HUB_WIDE, SettingsHub } from './SettingsHub.tsx';
 import { Sky } from '../ui/Sky.tsx';
 import { FlowsCanvas } from './FlowsCanvas.tsx';
@@ -96,7 +96,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
       const k = portrait ? 0.9 : fl.compact ? 0.7 : 1;
       // o agente (com o revólver) fica no meio do mapa, ou à esquerda quando há um painel aberto
       // nas definições num mapa estreito, o Clipy sobe para as secções caberem por baixo
-      const up = ui.settings && !portrait && mapW < HUB_WIDE ? size.h * 0.27 : size.h * 0.02;
+      const up = !portrait && mapW < HUB_WIDE ? size.h * 0.3 : size.h * 0.02;
       setCam({ k, x: (portrait ? 0 : fl.x - size.w / 2) - p.x * k, y: -p.y * k - up });
     } else fit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -319,9 +319,9 @@ export function MapView({ rightInset }: { rightInset: number }) {
         />
       )}
 
-      {focus && ui.settings && !portrait && arrived && (
-        <SettingsHub at={{ x: size.w / 2 + cam.x + pos(focus.id).x * cam.k, y: size.h / 2 + cam.y + pos(focus.id).y * cam.k }} w={mapW} h={size.h} />
-      )}
+      {focus && !portrait && arrived && !livePanel && (ui.settings
+        ? <SettingsHub at={{ x: size.w / 2 + cam.x + pos(focus.id).x * cam.k, y: size.h / 2 + cam.y + pos(focus.id).y * cam.k }} w={mapW} h={size.h} />
+        : <AgentHub agent={focus} at={{ x: size.w / 2 + cam.x + pos(focus.id).x * cam.k, y: size.h / 2 + cam.y + pos(focus.id).y * cam.k }} w={mapW} h={size.h} />)}
       {focus && <button className="back-link map-back" onPointerDown={(e) => e.stopPropagation()} onClick={closeFocus}><Icon name="back" size={14} /><span className="lbl">Team map</span> <kbd>esc</kbd></button>}
       <div className={`map-ctl ${focus ? "hide" : ""}`} onPointerDown={(e) => e.stopPropagation()}>
         <button onClick={() => setLegend((v) => !v)} className={legend ? 'on' : ''}><Icon name="info" size={14} /><span className="lbl">Legend</span></button>

@@ -237,7 +237,7 @@ export interface EngineInfo {
   name: string;
   installed: boolean;
   version: string | null;
-  models: { id: string; name: string; efforts?: Effort[]; defaultEffort?: Effort; isDefault?: boolean }[];
+  models: { id: string; name: string; desc?: string; efforts?: Effort[]; defaultEffort?: Effort; isDefault?: boolean }[];
   defaultModel: string;
   signInHint: string;
   /** a CLI tem sessão iniciada (null = não dá para saber) */

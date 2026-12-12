@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Agent, FaceState } from '../../../shared/types.ts';
 import { Icon } from '../ui/Icon.tsx';
+import { Hub } from '../map/SettingsHub.tsx';
 import { api, closeFocus, LIVE_PANELS, openSettings, setUi, useStore } from '../store.ts';
 import { agentSystems, settingsSystems, type AgentSystem, type Facts } from './systems.ts';
 
@@ -276,4 +277,20 @@ export function SettingsTabs() {
       </nav>
     </div>
   );
+}
+
+/** Os sistemas do agente à volta dele no mapa (Chat primeiro); a página abre na coluna. */
+export function AgentHub({ agent, at, w, h }: { agent: Agent; at: { x: number; y: number }; w: number; h: number }) {
+  const state = useStore((s) => s);
+  const facts = useFacts(agent);
+  const panel = useStore((s) => s.ui.panel);
+  const threads = useStore((s) => s.threads);
+  const items = useMemo(() => {
+    const n = threads.filter((t) => t.agentId === agent.id && !t.archived).length;
+    const chat = { key: 'chat', icon: 'chat' as const, label: 'Chat', value: n ? `${n} ${n === 1 ? 'conversation' : 'conversations'}` : 'Say hello', status: 'talk and give work' };
+    return [chat, ...agentSystems(agent, state, facts).filter((it) => it.key !== 'settings')];
+  }, [agent, state, facts, threads]);
+  const onChat = !panel || LIVE_PANELS.has(panel as string);
+  return <Hub items={items} sel={onChat ? 'chat' : (panel as string)} at={at} w={w} h={h} label={agent.name} color={agent.color}
+    onPick={(k) => setUi({ panel: k === 'chat' ? null : (k as never), stage: null, chatOpen: true })} />;
 }

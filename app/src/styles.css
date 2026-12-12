@@ -1063,3 +1063,25 @@ button:not(:disabled):active, .btn:not(:disabled):active, .send:not(:disabled):a
 .hub-tx i { font-style: normal; font-size: 12px; color: var(--c-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hub-it em { position: absolute; top: 8px; right: 10px; width: 7px; height: 7px; border-radius: 50%; background: var(--c-amber); }
 .hub.grid .hub-tx b { font-size: 12.5px; }
+
+/* Seletor de modelo (como no Claude Code): lista com descrição + esforço em degraus */
+.cpop.model-pop { width: min(330px, calc(100cqw - 4px)); max-height: min(70dvh, 560px); padding: 6px; }
+.mp-h { display: flex; align-items: baseline; justify-content: space-between; padding: 8px 10px 6px; font: 600 11px var(--f-mono, monospace); letter-spacing: .08em; text-transform: uppercase; color: var(--c-text-3); }
+.mp-h small { font: 500 12px var(--f-sans, inherit); letter-spacing: 0; text-transform: none; color: var(--c-text-2); }
+.mp-models { display: grid; gap: 2px; }
+.mp-model { position: relative; display: grid; grid-template-columns: 1fr 16px; column-gap: 8px; width: 100%; padding: 8px 10px; border-radius: 10px; text-align: left; color: var(--c-text-2); }
+.mp-model:hover { background: var(--c-surface-2); color: var(--c-text); }
+.mp-model.on { background: var(--c-surface-1); color: var(--c-text); box-shadow: inset 0 0 0 1px var(--c-line); }
+.mp-name { font-size: 13.5px; font-weight: 600; color: var(--c-text); }
+.mp-desc { grid-column: 1; font-size: 12px; color: var(--c-text-3); }
+.mp-model > svg { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--c-text); }
+.mp-effort { padding: 2px 6px 6px; }
+.mp-track { position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr); padding: 3px; border-radius: var(--r-loop, 999px); background: var(--c-surface-1); border: 1px solid var(--c-line); }
+.mp-fill { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--n)); transform: translateX(calc(100% * var(--i))); border-radius: var(--r-loop, 999px); background: var(--c-surface-3, var(--c-surface-2)); box-shadow: 0 0 0 var(--wire, 1.5px) var(--c-clip, #d9dde2); transition: transform .22s cubic-bezier(.3,.7,.2,1); }
+.mp-track button { position: relative; z-index: 1; min-width: 0; height: 30px; border-radius: var(--r-loop, 999px); font-size: 11.5px; font-weight: 500; color: var(--c-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+.mp-track button:hover { color: var(--c-text); }
+.mp-track button.on { color: var(--c-text); font-weight: 600; }
+.mp-hint { margin: 8px 4px 0; font-size: 12px; color: var(--c-text-3); }
+@media (prefers-reduced-motion: reduce) { .mp-fill { transition: none; } }
+.hub-it.on .hub-ic { background: var(--hc, var(--c-paper, #f4efe4)); color: var(--c-ink, #17150f); }
+.hub-wires path.on { stroke: var(--hc, var(--c-clip, #d9dde2)); }
