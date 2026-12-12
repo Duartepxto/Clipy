@@ -48,13 +48,18 @@ export function Hub({ items, sel, onPick, at, w, h, label, color }: { items: Pic
   // ao mudar de secção, o traço antigo recolhe para o agente e o novo cresce do agente até ao ícone
   const last = useRef<{ key: string; x: number; y: number } | null>(null);
   const [leaving, setLeaving] = useState<{ key: string; x: number; y: number } | null>(null);
+  // o círculo só acende quando o traço lá chega
+  const [lit, setLit] = useState<string | null>(sel);
   useEffect(() => {
     const was = last.current;
     last.current = cur ? { key: cur.it.key, x: cur.x, y: cur.y } : null;
-    if (!was || was.key === cur?.it.key) return;
-    setLeaving(was);
-    const t = setTimeout(() => setLeaving(null), 420);
-    return () => clearTimeout(t);
+    const changed = !!was && was.key !== cur?.it.key;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (changed) setLeaving(was);
+    setLit(changed && !reduce ? null : cur?.it.key ?? null);
+    const t1 = changed && !reduce ? setTimeout(() => setLit(cur?.it.key ?? null), (0.2 + 0.42) * 1000) : undefined;
+    const t2 = changed ? setTimeout(() => setLeaving(null), 420) : undefined;
+    return () => { clearTimeout(t1); clearTimeout(t2); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cur?.it.key]);
   return (
@@ -68,9 +73,9 @@ export function Hub({ items, sel, onPick, at, w, h, label, color }: { items: Pic
       )}
       <nav aria-label={label} role="tablist">
         {pos.map(({ it, x, y, side, bw }, i) => orbit ? (
-          <button key={it.key} role="tab" aria-selected={it.key === sel} className={`orb-it side-${side} ${it.key === sel ? 'on' : ''} ${it.tone || ''}`}
+          <button key={it.key} role="tab" aria-selected={it.key === sel} className={`orb-it side-${side} ${it.key === lit ? 'on' : ''} ${it.key === sel ? 'picked' : ''} ${it.tone || ''}`}
             style={{ left: x, top: y, animationDelay: `${i * 22}ms` }} title={it.status} onClick={() => onPick(it.key)}>
-            {it.key === sel && <span className="orb-sparks" aria-hidden>{[0, 1, 2, 3, 4].map((k) => <i key={k} style={{ ['--k' as string]: k }} />)}</span>}
+            {it.key === lit && <span className="orb-sparks" aria-hidden>{[0, 1, 2, 3, 4].map((k) => <i key={k} style={{ ['--k' as string]: k }} />)}</span>}
             <span className="orb-ic"><Icon name={it.icon} size={16} /></span>
             <span className="orb-tx"><b>{it.label}</b><i>{it.value}</i></span>
             {it.tone === 'warn' && <em aria-label="needs attention" />}
