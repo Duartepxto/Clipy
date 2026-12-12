@@ -197,7 +197,7 @@ button.kp-qr:hover { transform: scale(1.03); box-shadow: 0 10px 30px -10px #000a
 .kp-pair-t { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .kp-pair-t p { font-size: 12.5px; line-height: 1.5; color: var(--c-text-3); margin-top: 6px; }
 .kp-pair-t p b { color: var(--c-text-2); }
-.kp-code { font: 600 24px var(--f-mono); letter-spacing: .08em; color: var(--c-text); font-variant-numeric: tabular-nums; }
+.kp-paircode { font: 600 24px var(--f-mono); letter-spacing: .08em; color: var(--c-text); font-variant-numeric: tabular-nums; }
 @container (max-width: 360px) { .kp-pair { flex-direction: column; align-items: flex-start; } }
 
 .kp-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }

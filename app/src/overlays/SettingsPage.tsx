@@ -270,7 +270,7 @@ function Telemovel() {
                     {(
                       <>
                         <span className="kp-kick">Code</span>
-                        <b className="kp-code">{pair.display}</b>
+                        <b className="kp-paircode">{pair.display}</b>
                         <span className="kp-mono" style={{ color: 'var(--c-text-3)' }}>expires in {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
                         <p>{via === 'app' && link.kind === 'cloudflare' ? <>In the updated Android app, tap <b>Scan the QR</b>, then sign in with the email allowed in Cloudflare Access.</> : via === 'app' ? <>In the app, tap <b>Scan the QR</b>: it connects to this computer, with the same agents. Or type <b className="kp-mono">{link.url.replace('http://', '')}</b> and the code in the app.</> : <>Scan the QR, or open <b className="kp-mono">{link.url}</b> in a browser, then type the code.</>}</p>
                         {link.kind === 'cloudflare' && via === 'web' && <p>Sign in to Cloudflare Access. Type the code shown here after signing in.</p>}
