@@ -167,8 +167,10 @@ function Chaves() {
       <Sec label="Providers">
         <div className="kp-keys">{KEYS.map((k) => <KeyRow key={k.name} k={k} />)}</div>
       </Sec>
-      <AppsList />
-      <p className="kp-note">Shared tools are available to all agents in new conversations. Add agent-specific tools in the agent’s Apps panel.</p>
+      <Sec label="Apps for every agent">
+        <AppsList />
+        <p className="kp-note">Every agent gets these in new conversations. For one agent only, use that agent’s Apps.</p>
+      </Sec>
     </P>
   );
 }
@@ -352,7 +354,7 @@ function Agentes() {
     <P icon="sliders" kicker="Agents" title={`${s.parallelThreads} working at once`} desc="How your agents work, and what new ones start with.">
       <Sec label="New agents">
         <Tiles value={s.defaultEngine} onChange={(v) => void patch({ defaultEngine: v })} options={engines.map((e) => ({ id: e.id, label: e.name, icon: 'cpu' as IconName, sub: e.installed ? 'installed' : 'not installed' }))} />
-        <Pills value={s.defaultEffort} options={[{ id: 'low', label: 'Low effort' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }, { id: 'max', label: 'Max' }]} onChange={(v) => void patch({ defaultEffort: v })} />
+        <Pills value={s.defaultEffort} options={[{ id: 'low', label: 'Low effort' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }, { id: 'xhigh', label: 'Extra high' }, { id: 'max', label: 'Max' }]} onChange={(v) => void patch({ defaultEffort: v })} />
       </Sec>
       <Rows>
         <Row label="Parallel conversations" hint="The rest wait their turn."><div className="kp-range"><input type="range" min={1} max={12} value={s.parallelThreads} onChange={(e) => void patch({ parallelThreads: Number(e.target.value) })} /><b className="kp-mono">{s.parallelThreads}</b></div></Row>
@@ -374,6 +376,7 @@ const LIMIT_PRESETS = [2_000_000, 5_000_000, 10_000_000, 20_000_000];
 
 function Uso() {
   const agents = useStore((s) => s.agents);
+  const usesCodex = agents.some((a) => a.engine === 'codex');
   const s = useStore((s) => s.settings);
   const [u, setU] = useState<UsageReport | null>(null);
   useEffect(() => { void api<UsageReport>('GET', '/api/usage').then(setU); }, [s.weeklyTokenLimit]);
@@ -409,6 +412,7 @@ function Uso() {
           ))}</div>
         )}
       </Sec>
+      {usesCodex && <>
       <Sec label={`Codex plan ${u?.codexPlan?.plan || ''}`.trim()}>
         {u?.codexPlan?.windows.length ? u.codexPlan.windows.map((w, i) => (
           <Row key={i} label={w.minutes === 300 ? '5-hour window' : w.minutes === 10080 ? 'Weekly window' : w.minutes ? `${w.minutes}-minute window` : 'Window duration unavailable'}
@@ -422,6 +426,7 @@ function Uso() {
         <Row label="Estimated credits at Standard speed" hint="Based on recorded input, cached input and output.">{u?.codex.measuredTurns && u.codex.credits != null ? u.codex.credits.toLocaleString(undefined, { maximumSignificantDigits: 4 }) : 'Unavailable'}</Row>
         {!!u?.codex.missingTurns && <p>Usage unavailable for {u.codex.missingTurns} additional replies.</p>}
       </Sec>
+      </>}
       {!!u?.plan.length && (
         <Sec label="Claude plan · as Claude Code reports it">
           <Rows>{u.plan.map((l) => (

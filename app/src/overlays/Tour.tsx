@@ -18,20 +18,12 @@ const markDone = () => { try { localStorage.setItem(KEY, 'done'); } catch { /* s
 function steps(name: string): Step[] {
   const firstChief = () => getState().agents.find((a) => getState().teams.some((t) => t.chiefId === a.id));
   return [
-    { target: null, title: 'Let me show you around', text: 'It takes less than a minute.', before: closeFocus },
-    { target: '[data-tour="central"]', title: 'This is me', text: 'I sit in the middle. Ask me for teams and new agents, ask what’s going on, or give me work and I’ll route it.', pad: 18 },
-    { target: '[data-tour="team"]', title: 'Your teams', text: 'Agents work in teams. The one with the crown is the Chief: it takes requests and hands them to the right teammate.', pad: 14 },
-    { target: '[data-tour="agent"]', title: 'Real agents', text: 'Each one is Claude Code, OpenCode or Codex running on your computer. Their face shows what they’re doing: working, waiting, or needing you (it turns amber).', pad: 16 },
-    { target: '[data-tour="composer"]', title: 'Ask here', text: 'Write what you want and pick who. If you’re not sure who, ask me.', pad: 8 },
-    {
-      target: '[data-tour="ring"]', title: 'The ring', text: 'Around each agent are its systems: profile, engine, computer, apps, approvals, routines, memory and activity. Spin it with the mouse wheel, by dragging or with the arrow keys; whatever sits on the right opens. The empty slot closes everything. When the agent uses a system, a streak of light runs down the line.',
-      before: () => { const c = firstChief(); if (c) openAgent(c.id); }, pad: 4,
-    },
-    { target: '[data-tour="tools"]', title: 'Tools', text: 'Computer screen, files, text editor, commands, browser and an Android phone: everything the agent uses, right next to the chat.', pad: 6 },
-    { target: '[data-tour="column"]', title: 'The chat', text: 'You see every step of the work, approve what’s needed right here, and when the agent makes something for you to see, a “wants to show you” card appears.', pad: 0 },
-    { target: '[data-tour="bell"]', title: 'When they need you', text: 'Approval requests and things to look at gather here. You get a notification too.', before: closeFocus, pad: 8 },
-    { target: '[data-tour="search"]', title: 'Find anything', text: 'Ctrl/⌘ K searches agents, conversations and everything you’ve been shown.', pad: 6 },
-    { target: null, title: 'All set!', text: 'Try asking me: “build me a team to launch a website”. You can take this tour again from Settings.' },
+    { target: '[data-tour="central"]', title: 'This is me', text: 'I sit in the middle of your team. Ask me for new agents, ask what’s going on, or give me work and I’ll hand it to the right one.', pad: 18, before: closeFocus },
+    { target: '[data-tour="team"]', title: 'Your team', text: 'Each agent is Claude Code, Codex or OpenCode running on your computer. The crown marks a team’s Chief; faces show who’s working and who needs you.', pad: 14 },
+    { target: '[data-tour="composer"]', title: 'Ask here', text: 'Write what you want and pick who. Not sure who? Ask me.', pad: 8 },
+    { target: '[data-tour="column"]', title: 'Inside an agent', text: 'The chat shows every step and asks you right here when it needs a yes. Around the agent: its profile, engine, apps, routines and memory.', pad: 0, before: () => { const c = firstChief(); if (c) openAgent(c.id); } },
+    { target: '[data-tour="bell"]', title: 'When they need you', text: 'Questions and approvals gather here, and you get a notification. Ctrl/⌘ K finds anything.', before: closeFocus, pad: 8 },
+    { target: null, title: 'All set, ' + (name || 'friend') + '!', text: 'Try: “build me a team to launch a website”. This tour lives in Settings → About.' },
   ];
 }
 

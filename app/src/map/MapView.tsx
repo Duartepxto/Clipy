@@ -261,7 +261,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
           return (
             <div key={s.id} className="team-label" data-tour={si === 0 ? 'team' : undefined} style={{ left: at.x + (right ? 72 : -72), top: at.y - 34, transform: right ? 'none' : 'translateX(-100%)', textAlign: right ? 'left' : 'right', opacity: focus ? 0 : dim ? 0.15 : 1, pointerEvents: focus ? 'none' : undefined }}>
               <div className="team-name" style={{ color: t.color }}>{t.name.toUpperCase()}</div>
-              <div className="team-sub">{chief ? `Chief · ${chief.name}` : 'sem Chief'} · {count}</div>
+              <div className="team-sub">{count} {count === 1 ? 'agent' : 'agents'}{chief ? '' : ' · no chief'}</div>
               <button className="team-add" title={`New agent in ${t.name}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => setUi({ newAgent: { teamId: t.id } })}><Icon name="plus" size={11} stroke={2} /></button>
             </div>
           );
@@ -287,7 +287,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
               {!isFocus && (
                 <div className="node-label">
                   <b style={{ color: a.central ? 'var(--c-text)' : a.color }}>{a.name}</b>
-                  <span style={{ color: STATE_COLOR[st] || 'var(--c-text-3)' }}>{l?.label || (a.central && !l?.runningThreads.length ? (agents.length > 1 ? 'you · centre' : 'hi!') : STATE_TEXT[st])}</span>
+                  <span style={{ color: STATE_COLOR[st] || 'var(--c-text-3)' }}>{l?.label || (a.central && agents.length === 1 && !l?.runningThreads.length ? 'say hi' : STATE_TEXT[st])}</span>
                 </div>
               )}
               {!!l?.pending && <span className="node-badge" title="Needs you">{l.pending}</span>}

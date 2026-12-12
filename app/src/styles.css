@@ -78,8 +78,8 @@ code, .mono { font-family: var(--f-mono); font-size: .92em; }
 .node-hit { position: absolute; transform: translate(-50%, -50%); cursor: pointer; border-radius: 50%; }
 .node-hit canvas { display: block; pointer-events: none; }
 .node-label { position: absolute; top: 56px; left: 0; transform: translateX(-50%); text-align: center; white-space: nowrap; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 1px; }
-.node-label b { font-size: 12.5px; font-weight: 600; }
-.node-label span { font: 400 10px var(--f-mono); letter-spacing: .02em; }
+.node-label b { font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; }
+.node-label span { font: 400 10.5px var(--f-mono); letter-spacing: .02em; }
 .node-badge { position: absolute; left: 26px; top: -52px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--c-amber); color: #1a0f00; font: 700 10.5px/18px var(--f-sans); text-align: center; box-shadow: 0 0 0 3px var(--c-night), 0 0 14px #ffb04d88; animation: pop .3s; }
 /* legenda: o que o agente está a dizer ou a fazer, por baixo do nome, como numa legenda de filme */
 .node-caption { position: absolute; top: 92px; left: 0; transform: translateX(-50%); display: flex; align-items: flex-start; gap: 8px; width: max-content; max-width: 250px; padding: 6px 11px 7px 9px; border-radius: 10px;
@@ -728,7 +728,7 @@ code, .mono { font-family: var(--f-mono); font-size: .92em; }
 .wdots i:nth-child(2) { animation-delay: .15s; } .wdots i:nth-child(3) { animation-delay: .3s; }
 @keyframes wdot { 0%, 60%, 100% { opacity: .25; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-2px); } }
 .ch-bar { padding: 4px 8px 8px 10px; }
-.thread-chip { flex: 0 1 auto; min-width: 0; max-width: 150px; }
+.thread-chip { flex: 0 1 auto; min-width: 0; max-width: 240px; }
 .ch-bar .icon-btn { flex: none; }
 .col-body { gap: 10px; padding: 16px 18px 8px; }
 .user-msg .bubble { background: color-mix(in srgb, var(--c-text) 8%, transparent); color: var(--c-text); padding: 9px 14px; }

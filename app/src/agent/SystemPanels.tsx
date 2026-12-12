@@ -101,7 +101,7 @@ export const ProfileTabsPanel = ({ agent }: { agent: Agent }) => (
 );
 
 // ── Engine ──
-const EFFORT: { id: Effort; label: string }[] = [{ id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }, { id: 'max', label: 'Max' }];
+const EFFORT = [{ id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }, { id: 'xhigh', label: 'Extra high' }, { id: 'max', label: 'Max' }] as { id: Effort; label: string }[];
 export function EnginePanel({ agent }: { agent: Agent }) {
   const engines = useStore((s) => s.engines);
   const eng = engines.find((e) => e.id === agent.engine);
@@ -111,7 +111,7 @@ export function EnginePanel({ agent }: { agent: Agent }) {
   const sessionWindow = useStore(s => s.threads.filter(t => t.agentId === agent.id && t.codexContext?.model === selected?.id && t.codexContext)
     .sort((a, b) => b.updatedAt - a.updatedAt)[0]?.codexContext?.size);
   const rates = creditRates(selected?.id || '');
-  const efforts = agent.engine === 'codex' ? (selected?.efforts || []).map(id => ({ id, label: id })) : EFFORT;
+  const efforts = agent.engine === 'codex' ? (selected?.efforts || []).map(id => ({ id, label: id === 'xhigh' ? 'Extra high' : id[0].toUpperCase() + id.slice(1) })) : EFFORT;
   const model = eng?.models.find((m) => m.id === agent.model)?.name || agent.model;
   return (
     <Panel icon="cpu" kicker="Engine" title={`${eng?.name || agent.engine} · ${model}`} desc="New conversations use this; a reply already under way finishes with the model it started with.">
@@ -123,7 +123,7 @@ export function EnginePanel({ agent }: { agent: Agent }) {
       <Sec label="Model">
         {(eng?.models.length || 0) > 8 && <input className="kp-input" placeholder="Search models…" value={q} onChange={(e) => setQ(e.target.value)} />}
         <div className="kp-list">
-          {models.map((m) => <Item key={m.id} title={m.name} meta={m.id !== m.name ? m.id : undefined} right={agent.model === m.id ? <Icon name="check" size={14} /> : undefined} onClick={() => void patch(agent, { model: m.id })} />)}
+          {models.map((m) => <Item key={m.id} title={m.name} meta={m.desc || (m.id !== m.name ? m.id : undefined)} right={agent.model === m.id ? <Icon name="check" size={14} /> : undefined} onClick={() => void patch(agent, { model: m.id })} />)}
           {!models.length && <Empty icon="search">No model with that name.</Empty>}
         </div>
       </Sec>
@@ -228,7 +228,7 @@ export function AppsList({ agent }: { agent?: Agent }) {
     if (await save([...list.filter((x) => x.name !== name), s])) setForm(null);
   };
   return (
-    <Panel icon="sliders" kicker="" title={agent ? "" : "Shared tools"} actions={!form && !adding && <button className="btn sm" onClick={() => setAdding(true)}><Icon name="plus" size={13} />Add app</button>}>
+    <Panel icon="sliders" kicker="" title={agent ? "" : ""} actions={!form && !adding && <button className="btn sm" onClick={() => setAdding(true)}><Icon name="plus" size={13} />Add app</button>}>
       {adding && !form && (
         <Sec label="Add an app" aside={<button className="btn sm ghost" onClick={() => setAdding(false)}>Cancel</button>}>
           <AppCatalog taken={list.map((x) => x.name)} onAdd={async (srv) => { const ok = await save([...list.filter((x) => x.name !== srv.name), srv]); if (ok) setAdding(false); return ok; }}
@@ -299,7 +299,7 @@ export function ApprovalsPanel({ agent }: { agent: Agent }) {
       </Sec>
       <Rows>
         <Toggle label="Ask before talking to teammates" on={!!agent.askPeers} onChange={(v) => void patch(agent, { askPeers: v })} />
-        <Row label="Always allowed">{allow.length ? `${allow.length} ${allow.length === 1 ? 'tool' : 'tools'}` : 'nothing'}</Row>
+        <Row label="Tools you said “always” to">{allow.length ? `${allow.length}` : 'None yet'}</Row>
       </Rows>
       {!!allow.length && (
         <Sec label="Tap to revoke">
