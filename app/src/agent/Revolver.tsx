@@ -7,7 +7,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Agent, FaceState } from '../../../shared/types.ts';
 import { Icon } from '../ui/Icon.tsx';
-import { api, openSettings, setUi, useStore } from '../store.ts';
+import { Hub } from '../map/SettingsHub.tsx';
+import { api, closeFocus, LIVE_PANELS, openSettings, setUi, useStore } from '../store.ts';
 import { agentSystems, settingsSystems, type AgentSystem, type Facts } from './systems.ts';
 
 const STATE_TEXT: Record<FaceState, string> = {
@@ -57,7 +58,7 @@ function sideOf(deg: number): Side {
   return c >= 0 ? 'r' : 'l';
 }
 
-export function Revolver({ agent, at, R, labels, compact = false, hub = false }: { agent: Agent; at: { x: number; y: number }; R: number; labels: boolean; compact?: boolean; hub?: boolean }) {
+export function Revolver({ agent, at, R, labels, compact = false, hub = false, ringless = false }: { agent: Agent; at: { x: number; y: number }; R: number; labels: boolean; compact?: boolean; hub?: boolean; ringless?: boolean }) {
   const state = useStore((s) => s);
   const facts = useFacts(agent);
   const panel = useStore((s) => (s.ui.settings ? s.ui.settingsTab : s.ui.panel));
@@ -118,6 +119,7 @@ export function Revolver({ agent, at, R, labels, compact = false, hub = false }:
   };
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      if (ringless) return;
       if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { spin(1); e.preventDefault(); }
       else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { spin(-1); e.preventDefault(); }
@@ -161,7 +163,8 @@ export function Revolver({ agent, at, R, labels, compact = false, hub = false }:
   const showText = labels && settled && !dragging;
 
   return (
-    <div ref={root} className={`rev ${dragging ? 'dragging' : ''} ${compact ? 'compact' : ''}`} data-tour="ring" style={{ left: at.x, top: at.y, ["--spin" as string]: `${spinS}s` }} onWheel={onWheel}>
+    <div ref={root} className={`rev ${dragging ? 'dragging' : ''} ${compact ? 'compact' : ''} ${ringless ? 'ringless' : ''}`} data-tour="ring" style={{ left: at.x, top: at.y, ["--spin" as string]: `${spinS}s` }} onWheel={ringless ? undefined : onWheel}>
+      {!ringless && <>
       <svg className="rev-track" width={2 * R + 150} height={2 * R + 150} viewBox={`${-R - 75} ${-R - 75} ${2 * R + 150} ${2 * R + 150}`}>
         <g className="rev-dashring"><circle r={R} fill="none" stroke="var(--c-line-strong)" strokeOpacity=".6" strokeWidth="1" strokeDasharray="2 9" /></g>
         <circle r={R} fill="none" stroke="transparent" strokeWidth="100" pointerEvents="stroke" style={{ cursor: dragging ? 'grabbing' : 'grab' }}
@@ -177,6 +180,9 @@ export function Revolver({ agent, at, R, labels, compact = false, hub = false }:
             const hot = !!s && live?.system === s.key;
             const on = i === sel;
             const side = sideOf(a + rot);
+            // dois rótulos lado a lado em cima/em baixo: o da esquerda cresce para a esquerda e o da direita para a direita
+            const cx = Math.cos(((a + rot) * Math.PI) / 180);
+            const lean = side === 't' || side === 'b' ? (cx < -0.05 ? 'lean-l' : cx > 0.05 ? 'lean-r' : '') : '';
             return (
               <div key={s ? s.key : 'empty'} className="rev-slot" style={{ transform: `rotate(${a}deg)`, ['--c' as string]: agent.color }}>
                 <i className={`rev-spoke ${hot ? 'hot' : ''} ${on ? 'on' : ''}`} style={{ width: R - 28 }}>{hot && <b />}</i>
@@ -188,7 +194,7 @@ export function Revolver({ agent, at, R, labels, compact = false, hub = false }:
                 >
                   {s ? <Icon name={s.icon} size={20} stroke={1.7} /> : <span className="rev-gap" />}
                   {s?.tone === 'warn' && <em className="rev-badge" />}
-                  <span className={`rev-label side-${side} ${showText ? 'show' : ''}`}>
+                  <span className={`rev-label side-${side} ${lean} ${showText ? 'show' : ''}`}>
                     <b>{s ? s.label : 'Nothing open'}</b>
                     <i>{s ? s.value : 'spin to open a system'}</i>
                     {s && <u>{s.status}</u>}
@@ -199,13 +205,14 @@ export function Revolver({ agent, at, R, labels, compact = false, hub = false }:
           })}
         </div>
       </div>
+      </>}
 
       {live?.system && <div className="receive" style={{ ['--c' as string]: agent.color }}><i /><i /></div>}
 
       <div className="rev-name">
-        <h2>{hub ? 'You' : agent.name}</h2>
+        <h2>{agent.name}</h2>
         <div className="rev-role" style={{ color: agent.color }}>{hub ? 'SETTINGS' : agent.central ? 'CENTRAL AGENT' : `${team && team.chiefId === agent.id ? 'CHIEF · ' : ''}${(team?.name || agent.role).toUpperCase()}`}</div>
-        <div className="rev-state" style={{ color: STATE_COLOR[st] || 'var(--c-text-3)' }}><i style={{ background: STATE_COLOR[st] || 'var(--c-text-3)' }} />{live?.label || STATE_TEXT[st]}</div>
+        {!hub && <div className="rev-state" style={{ color: STATE_COLOR[st] || 'var(--c-text-3)' }}><i style={{ background: STATE_COLOR[st] || 'var(--c-text-3)' }} />{live?.label || STATE_TEXT[st]}</div>}
       </div>
     </div>
   );
@@ -228,4 +235,62 @@ export function SystemStrip({ agent }: { agent: Agent }) {
       ))}
     </div>
   );
+}
+
+/** Os sistemas do agente como abas com texto, por cima da coluna: Chat primeiro, depois cada sistema. */
+export function AgentTabs({ agent }: { agent: Agent }) {
+  const state = useStore((s) => s);
+  const facts = useFacts(agent);
+  const panel = useStore((s) => s.ui.panel);
+  const items = useMemo(() => agentSystems(agent, state, facts).filter((it) => it.key !== 'settings'), [agent, state, facts]);
+  const onChat = !panel || LIVE_PANELS.has(panel as string);
+  return (
+    <nav className="agent-tabs" role="tablist" aria-label={`${agent.name}`} style={{ ['--c' as string]: agent.color }}>
+      <button role="tab" aria-selected={onChat} className={onChat ? 'on' : ''} onClick={() => setUi({ panel: null, stage: null, chatOpen: true })}>Chat</button>
+      {items.map((it) => (
+        <button key={it.key} role="tab" aria-selected={it.key === panel} className={`${it.key === panel ? 'on' : ''} ${it.tone || ''}`} title={`${it.label}: ${it.value}`}
+          onClick={() => setUi({ panel: it.key as never, stage: null, chatOpen: true })}>
+          {it.label}{it.tone === 'warn' && <em aria-label="needs attention" />}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+/** As definições, na coluna: o título e uma fila de separadores (a mesma ideia das abas do agente). */
+export function SettingsTabs() {
+  const state = useStore((s) => s);
+  const tab = useStore((s) => s.ui.settingsTab);
+  const items = useMemo(() => settingsSystems(state), [state]);
+  return (
+    <div className="set-top">
+      <div className="set-ttl">
+        <h2>Settings</h2>
+        <button className="icon-btn" onClick={closeFocus} aria-label="Close settings" title="Close (Esc)"><Icon name="x" size={15} /></button>
+      </div>
+      <nav className="set-tabs" role="tablist" aria-label="Settings">
+        {items.map((it) => (
+          <button key={it.key} role="tab" aria-selected={it.key === tab} className={`${it.key === tab ? 'on' : ''} ${it.tone || ''}`} title={`${it.label}: ${it.value}`} onClick={() => setUi({ settingsTab: it.key })}>
+            <Icon name={it.icon} size={14} />{it.label}{it.tone === 'warn' && <em aria-label="needs attention" />}
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+/** Os sistemas do agente à volta dele no mapa (Chat primeiro); a página abre na coluna. */
+export function AgentHub({ agent, at, w, h }: { agent: Agent; at: { x: number; y: number }; w: number; h: number }) {
+  const state = useStore((s) => s);
+  const facts = useFacts(agent);
+  const panel = useStore((s) => s.ui.panel);
+  const threads = useStore((s) => s.threads);
+  const items = useMemo(() => {
+    const n = threads.filter((t) => t.agentId === agent.id && !t.archived).length;
+    const chat = { key: 'chat', icon: 'chat' as const, label: 'Chat', value: n ? `${n} ${n === 1 ? 'conversation' : 'conversations'}` : 'Say hello', status: 'talk and give work' };
+    return [chat, ...agentSystems(agent, state, facts).filter((it) => it.key !== 'settings')];
+  }, [agent, state, facts, threads]);
+  const onChat = !panel || LIVE_PANELS.has(panel as string);
+  return <Hub items={items} sel={onChat ? 'chat' : (panel as string)} at={at} w={w} h={h} label={agent.name} color={agent.color}
+    onPick={(k) => setUi({ panel: k === 'chat' ? null : (k as never), stage: null, chatOpen: true })} />;
 }

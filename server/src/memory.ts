@@ -8,8 +8,8 @@
 //
 // O Clipy (agente central) pode ainda procurar e ler as conversas antigas de toda
 // a equipa (~/.clipy/threads/*.jsonl) com clipy_search_history / clipy_read_thread.
+import { askSmallModel } from './small-model.ts';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Agent, Item, Thread } from '../../shared/types.ts';
 import type { Tool } from './mcp.ts';
@@ -18,7 +18,7 @@ import { appendArchive, applyUpdate, loadForPrompt, MemoryConflict, redact, swee
 import { bus } from './bus.ts';
 import { publicSettings } from './actions.ts';
 import { db, findAgent, findThread, HOME, logActivity, readItems, save } from './store.ts';
-import { spawnCli, truncate, writeAtomic } from './util.ts';
+import { truncate, writeAtomic } from './util.ts';
 
 const INDEX = 'MEMORY.md';
 /** caracteres novos de conversa até se fazer um resumo */
@@ -190,20 +190,9 @@ export function maybeSummarize(threadId: string) {
   if (chars - done < SUMMARY_EVERY) return;
   summarizing.add(threadId);
   const text = transcriptText(t, 0, 80_000);
-  let out = '', err = '';
-  let p;
-  try {
-    p = spawnCli('claude', ['-p', '--model', 'haiku', '--strict-mcp-config', '--tools', '', '--output-format', 'text', '--system-prompt', SUMMARY_PROMPT], { cwd: tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] });
-  } catch { summarizing.delete(threadId); return; }
-  const timer = setTimeout(() => p.kill(), 3 * 60_000);
-  p.stdout?.on('data', (d) => { out += d; });
-  p.stderr?.on('data', (d) => { err += d; });
-  p.on('error', () => { clearTimeout(timer); summarizing.delete(threadId); });
-  p.on('close', (code) => {
-    clearTimeout(timer);
+  void askSmallModel(a.engine, SUMMARY_PROMPT, `Conversation “${t.title}” with ${a.name} (${a.role}):\n\n${text}`).then((summary) => {
     summarizing.delete(threadId);
-    const summary = out.trim();
-    if (code !== 0 || !summary) { if (err) logActivity({ kind: 'memory', agentId: a.id, text: `Couldn’t summarise “${t.title}”: ${truncate(err.trim(), 160)}` }); return; }
+    if (!summary) return;
     try {
       ensureMemory(a);
       const file = join(memoryDir(a), 'conversations', `${t.id}.md`);
@@ -220,7 +209,6 @@ export function maybeSummarize(threadId: string) {
       logActivity({ kind: 'memory', agentId: a.id, text: `Summarised “${t.title}” into ${a.name}’s memory` });
     } catch (e) { logActivity({ kind: 'memory', agentId: a.id, text: `Couldn’t save the summary: ${(e as Error).message}` }); }
   });
-  p.stdin?.end(`Conversation “${t.title}” with ${a.name} (${a.role}):\n\n${text}`);
 }
 
 // ── Captura de factos em segundo plano ───────────────────────────────────
@@ -242,19 +230,6 @@ const CAPTURE_PROMPT = [
   '- If nothing is worth keeping, return [].',
 ].join('\n');
 
-function runHaiku(system: string, input: string, timeoutMs = 3 * 60_000): Promise<string | null> {
-  return new Promise((done) => {
-    let out = '';
-    let p;
-    try { p = spawnCli('claude', ['-p', '--model', 'haiku', '--strict-mcp-config', '--tools', '', '--output-format', 'text', '--system-prompt', system], { cwd: tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] }); }
-    catch { done(null); return; }
-    const timer = setTimeout(() => p.kill(), timeoutMs);
-    p.stdout?.on('data', (d) => { out += d; });
-    p.on('error', () => { clearTimeout(timer); done(null); });
-    p.on('close', (code) => { clearTimeout(timer); done(code === 0 ? out.trim() : null); });
-    p.stdin?.end(input);
-  });
-}
 
 /** Conversas que valem a pena ler: tuas, com pelo menos uma mensagem com conteúdo. */
 function worthCapturing(items: Item[]): boolean {
@@ -304,13 +279,14 @@ async function capture(threadId: string) {
   const from = captured.get(threadId) ?? (t.createdAt - 1);
   const fresh = readItems(threadId).filter((i) => i.ts > from).sort((x, y) => x.ts - y.ts);
   if (!fresh.length) return;
-  captured.set(threadId, fresh[fresh.length - 1].ts);
-  if (!worthCapturing(fresh)) return;
+  const upTo = fresh[fresh.length - 1].ts;
+  if (!worthCapturing(fresh)) { captured.set(threadId, upTo); return; }
   const convo = fresh.map((i) => itemLine(i, a.name)).filter(Boolean).join('\n\n').slice(-24_000);
   let notebook = '';
   try { notebook = readFileSync(memoryIndex(a), 'utf8').slice(-6000); } catch { /* vazio */ }
-  const raw = await runHaiku(CAPTURE_PROMPT, `The agent: ${a.name} (${a.role}).\nWhat it already knows about the person:\n${(db.settings.aboutMe || '(nothing)').slice(-3000)}\n\nIts notebook (MEMORY.md):\n${notebook || '(empty)'}\n\nThe conversation since last time:\n${convo}`);
-  if (!raw) return;
+  const raw = await askSmallModel(a.engine, CAPTURE_PROMPT, `The agent: ${a.name} (${a.role}).\nWhat it already knows about the person:\n${(db.settings.aboutMe || '(nothing)').slice(-3000)}\n\nIts notebook (MEMORY.md):\n${notebook || '(empty)'}\n\nThe conversation since last time:\n${convo}`);
+  if (!raw) return; // falhou: da próxima vez volta a ler a partir do mesmo ponto
+  captured.set(threadId, upTo);
   let user = 0, agent = 0;
   for (const f of parseFacts(raw)) {
     if (f.scope === 'user') { if (learnAboutUser(a, f.text)) user++; continue; }

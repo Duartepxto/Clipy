@@ -159,7 +159,7 @@ export const manageTools: Tool[] = [
     description: [
       'Create, change, run or delete a routine (scheduled work an agent does on its own).',
       'schedule: {kind:"daily", time:"09:00", days?:[0-6]} · {kind:"interval", minutes} · {kind:"once", at: epoch ms}.',
-      'Creating or deleting asks the user on a card first, because routines run without anyone watching.',
+      'Creating, deleting, turning on or changing what or when a routine runs asks the user on a card first, because routines run without anyone watching.',
     ].join(' '),
     inputSchema: {
       type: 'object',
@@ -184,6 +184,16 @@ export const manageTools: Tool[] = [
         if (!(await confirmAppChange(ctx, `Clipy wants to delete the routine ${r.title}`, describe({ agent: findAgent(r.agentId)?.name || '?', schedule: r.schedule })))) return `The user kept ${r.title}.`;
         deleteRoutine(r.id);
         return `Deleted ${r.title}.`;
+      }
+      // Mudar o trabalho, o horário ou voltar a ligar uma rotina é uma nova autorização:
+      // o que foi aprovado antes não cobre o que ela passa a fazer sozinha. Renomear ou desligar não pergunta.
+      const newPrompt = typeof a.prompt === 'string' && a.prompt.trim() !== r.prompt.trim();
+      const newSchedule = a.schedule !== undefined && JSON.stringify(a.schedule) !== JSON.stringify(r.schedule);
+      const turnsOn = a.enabled === true && !r.enabled;
+      if (newPrompt || newSchedule || turnsOn) {
+        const agent = findAgent(r.agentId);
+        const what = turnsOn && !newPrompt && !newSchedule ? 'turn on' : 'change';
+        if (!(await confirmAppChange(ctx, `Clipy wants to ${what} the routine ${r.title}`, describe({ agent: agent?.name || '?', prompt: newPrompt ? a.prompt : r.prompt, schedule: newSchedule ? a.schedule : r.schedule, approvals: agent?.approvals || '?' })))) return `The user kept ${r.title} as it was.`;
       }
       updateRoutine(r, { title: a.title, prompt: a.prompt, schedule: a.schedule, enabled: a.enabled });
       return `Updated ${r.title}.`;

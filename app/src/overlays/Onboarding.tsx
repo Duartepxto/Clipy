@@ -35,11 +35,11 @@ export function Onboarding() {
     <div className={`welcome ${awake ? 'awake' : ''}`}>
       <div className="wel-art"><IntroCanvas frac={0.7} cy={0.5} maxH={430} still={reduce} onFormed={() => setAwake(true)} /></div>
       <form className="wel-copy" onSubmit={(e) => { e.preventDefault(); go(); }}>
-        <span className="wel-kick">BEM-VINDO</span>
+        <span className="wel-kick">WELCOME</span>
         <h1>Hi. I’m Clipy.</h1>
         <p>I’ll gather a team of agents around you. They work on your computer, with your accounts, and show you what they’re doing.</p>
         <label className="wel-field">
-          <span>Como te chamas?</span>
+          <span>What should I call you?</span>
           <input autoFocus={awake} value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" maxLength={40} />
         </label>
         <button className="btn primary wel-go" disabled={!name.trim()}>Start</button>

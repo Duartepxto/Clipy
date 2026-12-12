@@ -8,14 +8,15 @@ import { Icon, type IconName } from '../ui/Icon.tsx';
 import { Empty, Field, Item, Panel, Pills, Row, Rows, Sec, Switch, Tiles, Toggle } from '../ui/kit.tsx';
 import { AppsList, DAYS, nextRunAt } from '../agent/SystemPanels.tsx';
 import { api, closeFocus, openAgent, useStore } from '../store.ts';
+import { RoutineIdeas } from '../home/Pages.tsx';
 import { Updates } from './Updates.tsx';
 import { InviteDesktop, WorkspaceLink } from './WorkspaceLink.tsx';
 import { WorkspaceSync } from './WorkspaceSync.tsx';
 import { startTour } from './Tour.tsx';
 
 const patch = (p: Partial<Settings>) => api('PATCH', '/api/settings', p);
-const back = { label: 'Team map', onClick: closeFocus };
-const P = (props: Omit<Parameters<typeof Panel>[0], 'back' | 'onClose'>) => <Panel {...props} back={back} onClose={closeFocus} />;
+// as secções estão à volta do Clipy no mapa (ou em separadores, numa janela estreita)
+const P = (props: Omit<Parameters<typeof Panel>[0], 'back' | 'onClose'>) => <Panel {...props} onClose={closeFocus} />;
 
 /** A página certa para o sistema escolhido à volta do Clipy. */
 export function SettingsColumn({ tab }: { tab: string }) {
@@ -46,7 +47,7 @@ function SobreTi() {
 // ── Rotinas: o trabalho agendado de todos os agentes ──
 const schedText = (r: Routine) => (r.schedule.kind === 'once' ? `once · ${new Date(r.schedule.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
   : r.schedule.kind === 'daily' ? `${r.schedule.days && r.schedule.days.length < 7 ? r.schedule.days.map((d) => DAYS[d]).join(' ') : 'every day'} at ${r.schedule.time}` : `every ${r.schedule.minutes} min`);
-function Rotinas() {
+export function Rotinas() {
   const routines = useStore((s) => s.routines);
   const agents = useStore((s) => s.agents);
   const on = routines.filter((r) => r.enabled);
@@ -55,7 +56,8 @@ function Rotinas() {
   return (
     <P icon="clock" kicker="Routines" title={routines.length ? `${on.length} of ${routines.length} on` : 'No routines'}
       desc={soon ? `Next up: ${soon.r.title}, ${new Date(soon.at!).toLocaleString('en-GB', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}.` : 'Work your agents do on their own, on a schedule. It keeps going with the window closed.'}>
-      {!routines.length && <Empty icon="clock">Ask an agent “every morning, summarise my email”, or open an agent → Routines.</Empty>}
+      <RoutineIdeas />
+      {!routines.length && <Empty icon="clock">No routines yet. Pick an idea above, or ask an agent “every morning, summarise my email”.</Empty>}
       {owners.map((a) => (
         <Sec key={a.id} label={a.name} aside={<button className="btn sm ghost" onClick={() => openAgent(a.id, 'routines')}>New</button>}>
           <Rows>{routines.filter((r) => r.agentId === a.id).map((r) => {
@@ -63,6 +65,7 @@ function Rotinas() {
             return (
               <Row key={r.id} label={<span className="rt-name"><Face shape={a.shape} color={a.color} size={22} state="idle" paused />{r.title}</span>} hint={`${schedText(r)}${next ? ` · next ${new Date(next).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}${r.lastRunAt ? ` · ran ${new Date(r.lastRunAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}`}>
                 <button className="btn sm ghost" onClick={() => void api('POST', `/api/routines/${r.id}/run`)}>Run</button>
+                <button className={`btn sm ${r.quiet ? '' : 'ghost'}`} title={r.quiet ? 'Only tells you when there is something to tell' : 'Every run tells you'} onClick={() => void api('PATCH', `/api/routines/${r.id}`, { quiet: !r.quiet })}>{r.quiet ? 'Only news' : 'Always'}</button>
                 <Switch on={r.enabled} onChange={(v) => void api('PATCH', `/api/routines/${r.id}`, { enabled: v })} label="On" />
               </Row>
             );
@@ -314,7 +317,7 @@ function Aparencia() {
         ))}
       </div>
       <Rows>
-        <Row label="Typeface"><Pills value={s.font} options={[{ id: 'geist', label: 'Geist' }, { id: 'system', label: 'System' }, { id: 'mono', label: 'Mono' }]} onChange={(v) => void patch({ font: v })} /></Row>
+        <Row label="Typeface"><Pills value={s.font} options={[{ id: 'geist', label: 'Clipy' }, { id: 'system', label: 'System' }, { id: 'mono', label: 'Mono' }]} onChange={(v) => void patch({ font: v })} /></Row>
         <Row label="Text size"><div className="kp-range"><input type="range" min={12} max={18} value={s.fontSize} onChange={(e) => void patch({ fontSize: Number(e.target.value) })} /><b className="kp-mono">{s.fontSize}px</b></div></Row>
         <Toggle label="Reduce motion" hint="Stops the sky, the particles and animations." on={s.reduceMotion} onChange={(v) => void patch({ reduceMotion: v })} />
       </Rows>
@@ -375,6 +378,9 @@ function Uso() {
   useEffect(() => { void api<UsageReport>('GET', '/api/usage').then(setU); }, [s.weeklyTokenLimit]);
   const rows = agents.map((a) => ({ a, ...(u?.agents[a.id] || { turns: 0, tokens: 0, costUsd: 0, estimated: false }) })).filter((r) => r.turns).sort((x, y) => y.tokens - x.tokens);
   const models = Object.entries(u?.models || {}).sort((x, y) => y[1].costUsd - x[1].costUsd);
+  // quanto da entrada veio da cache: é o número que mostra se os prompts estão estáveis
+  const inTotals = models.reduce((t, [, x]) => ({ read: t.read + x.cacheRead, all: t.all + x.input + x.cacheRead + x.cacheWrite }), { read: 0, all: 0 });
+  const cacheShare = inTotals.all ? Math.round((inTotals.read / inTotals.all) * 100) : null;
   const max = Math.max(1, ...rows.map((r) => r.tokens));
   const w = u?.week;
   const pct = Math.round((w?.pct || 0) * 100);
@@ -429,6 +435,7 @@ function Uso() {
         <div><b>{u?.totals.turns ?? 0}</b><span>replies · 7 d</span></div>
         <div><b>{fmtTok(u?.totals.tokens || 0)}</b><span>tokens excluding cache reads</span></div>
         <div><b>{u?.totals.costUsd ? fmtUsd(u.totals.costUsd) : '—'}</b><span>{estimated ? 'est. cost' : 'cost'}</span></div>
+        <div title="Share of input read from the provider’s prompt cache. Cached input costs about a tenth of fresh input."><b>{cacheShare === null ? '—' : `${cacheShare}%`}</b><span>input from cache</span></div>
       </div>
       {!!models.length && (
         <Sec label="By model · 7 days">
@@ -471,7 +478,7 @@ function Dados() {
     <P icon="folder" kicker="Data" title="On your computer" desc="Agents, conversations, routines and settings stay right here.">
       <Rows>
         <Row label="Data folder" hint={<span className="kp-mono">{dir}</span>}>{isDesktop && dir && <button className="btn sm ghost" onClick={() => openPath(dir)}>Open</button>}</Row>
-        <Row label="Export everything" hint="A JSON file in your Downloads folder, without API keys."><button className="btn sm" onClick={async () => { const r = await api<{ file: string }>('POST', '/api/backup'); setMsg(r.file); }}>Export</button></Row>
+        <Row label="Export everything" hint="A JSON file in your Downloads folder. API keys, app connection secrets and paired devices are left out; known key formats in chats are removed."><button className="btn sm" onClick={async () => { const r = await api<{ file: string }>('POST', '/api/backup'); setMsg(r.file); }}>Export</button></Row>
       </Rows>
       {msg && <p className="kp-note">Saved to <span className="kp-mono">{msg}</span></p>}
       <Sec label="Log">

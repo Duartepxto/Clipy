@@ -271,19 +271,32 @@ function menu() {
 }
 
 // ── ponte para a interface (preload) ──
-ipcMain.handle('clipy:pickFolder', async (_e, defaultPath) => {
+// Só a janela principal (o seu frame de topo) fala com o sistema; iframes, páginas mostradas
+// pelos agentes e janelas de outras origens não. Abrir/mostrar ficheiros e o arranque com o
+// sistema exigem ainda a origem do próprio Clipy (ver fromLocalWindow).
+const fromMainFrame = (event) => !!win && !win.isDestroyed() && event.sender === win.webContents && event.senderFrame === win.webContents.mainFrame;
+// Programas e scripts não se abrem com um clique: mostra-se a pasta em vez disso.
+const RUNNABLE = /\.(exe|com|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|msi|msp|scr|pif|cpl|hta|lnk|url|reg|jar|app|command|sh|scpt)$/i;
+
+ipcMain.handle('clipy:pickFolder', async (event, defaultPath) => {
+  if (!fromMainFrame(event)) return null;
   const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'], defaultPath: typeof defaultPath === 'string' ? defaultPath : undefined });
   return r.canceled ? null : r.filePaths[0];
 });
-ipcMain.handle('clipy:pickFiles', async () => {
+ipcMain.handle('clipy:pickFiles', async (event) => {
+  if (!fromMainFrame(event)) return [];
   const r = await dialog.showOpenDialog(win, { properties: ['openFile', 'multiSelections'] });
   return r.canceled ? [] : r.filePaths;
 });
-ipcMain.handle('clipy:openPath', (_e, p) => (typeof p === 'string' ? shell.openPath(p) : null));
-ipcMain.handle('clipy:revealPath', (_e, p) => { if (typeof p === 'string') shell.showItemInFolder(p); });
-ipcMain.handle('clipy:openExternal', (_e, u) => { if (typeof u === 'string' && /^https?:\/\//.test(u)) return shell.openExternal(u); });
+ipcMain.handle('clipy:openPath', (event, p) => {
+  if (typeof p !== 'string' || !fromLocalWindow(event)) return null;
+  if (RUNNABLE.test(p)) { shell.showItemInFolder(p); return ''; }
+  return shell.openPath(p);
+});
+ipcMain.handle('clipy:revealPath', (event, p) => { if (typeof p === 'string' && fromLocalWindow(event)) shell.showItemInFolder(p); });
+ipcMain.handle('clipy:openExternal', (event, u) => { if (typeof u === 'string' && /^https?:\/\//.test(u) && fromMainFrame(event)) return shell.openExternal(u); });
 
-ipcMain.handle('clipy:launchAtLogin', (_e, on) => { app.setLoginItemSettings({ openAtLogin: !!on }); });
+ipcMain.handle('clipy:launchAtLogin', (event, on) => { if (fromLocalWindow(event)) app.setLoginItemSettings({ openAtLogin: !!on }); });
 
 app.on('second-instance', (_event, args) => {
   const invite = inviteIn(args);
@@ -390,7 +403,13 @@ app.whenReady().then(async () => {
   session.defaultSession.setDisplayMediaRequestHandler((_req, cb) => {
     desktopCapturer.getSources({ types: ['screen'] }).then((s) => cb({ video: s[0] })).catch(() => cb({}));
   }, { useSystemPicker: true });
-  session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(['notifications', 'clipboard-sanitized-write', 'media', 'display-capture'].includes(permission)));
+  // Microfone, ecrã e notificações só para o frame de topo da janela do Clipy: nunca para iframes
+  // (páginas que os agentes mostram) nem para outras janelas.
+  const ALLOWED_PERMISSIONS = new Set(['notifications', 'clipboard-sanitized-write', 'media', 'display-capture']);
+  session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
+    const topFrame = !!win && !win.isDestroyed() && wc === win.webContents && details?.isMainFrame !== false;
+    cb(topFrame && ALLOWED_PERMISSIONS.has(permission));
+  });
 
   server = await startLocalServer(syncPaths);
   if (!isMac) {

@@ -135,7 +135,8 @@ export async function requestPermission(ctx: { agentId: string; threadId: string
   // o pedido viaja até ao Clipy no mapa (só o desenho; não é uma mensagem)
   if (central && central.id !== agent.id) bus.emit({ type: 'handoff', from: agent.id, to: central.id, text: `permission: ${r.action.slice(0, 60)}` });
 
-  const escalate = needsUser(agent, r, ctx.threadId);
+  const wt = findThread(ctx.threadId)?.worktree;
+  const escalate = needsUser(wt && !wt.closed ? { ...agent, cwd: wt.path } : agent, r, ctx.threadId);
   let d: PermissionDecision = { approved: true, by: 'clipy', reason: 'local, reversible and within verified task scope' };
   if (escalate) {
     const detail = [

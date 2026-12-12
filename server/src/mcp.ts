@@ -6,7 +6,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isAbsolute, resolve } from 'node:path';
 import type { Artifact, Proposal, ProposedAgent, Shape } from '../../shared/types.ts';
 import { bus } from './bus.ts';
-import { mimeOf } from './files.ts';
+import { isShareablePath, mimeOf } from './files.ts';
 import { addItem, allLive, askQuestion, askUser, resolveToken, setLabel } from './runtime.ts';
 import { requestPermission } from './babyseat.ts';
 import { createRequest, retryThread, whenDone } from './requests.ts';
@@ -52,6 +52,7 @@ const tools: Tool[] = [
       } else if (a.path) {
         const p = isAbsolute(a.path) ? a.path : resolve(agent.cwd, a.path);
         if (!existsSync(p) || !statSync(p).isFile()) throw new Error(`File not found: ${p}`);
+        if (!isShareablePath(p)) throw new Error('That file holds credentials or private app data; it can’t be shown.');
         art.path = p; art.mime = mimeOf(p);
       } else throw new Error('Give path, url or screen.');
       db.artifacts.push(art);
@@ -109,6 +110,7 @@ const tools: Tool[] = [
       properties: {
         agent: { type: 'string', description: 'Agent name' },
         message: { type: 'string', description: 'Self-contained brief' },
+        done_when: { type: 'string', description: 'What counts as done (e.g. "tests pass and the PR is open"). They report Done: yes | partly | no against it.' },
         rework: { type: 'boolean', description: 'More work on something this agent already finished for this request' },
         wait: { type: 'boolean', description: 'Block until the answer (only for quick facts)' },
       },
@@ -121,7 +123,7 @@ const tools: Tool[] = [
       const brief = String(a.message || '').trim();
       if (!brief) throw new Error('The message is empty.');
       if (from.askPeers && !(await askUser(ctx.threadId, `Talk to ${target.name}`, brief))) return `${db.profile.name || 'The user'} declined letting you contact ${target.name}.`;
-      const { request } = createRequest(from, ctx.threadId, target, brief, { rework: a.rework === true });
+      const { request } = createRequest(from, ctx.threadId, target, brief, { rework: a.rework === true, doneWhen: typeof a.done_when === 'string' ? a.done_when : undefined });
       if (a.wait === true) {
         const done = await whenDone(request.id);
         if (!done) return `${target.name} is still working (${request.id}). Their answer will come back to you here automatically — end your turn.`;

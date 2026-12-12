@@ -371,8 +371,8 @@ export function drawAgent(self, ctx, W, props, t, now) {
   if (slp && sz > 40) {
     const u = (t * 0.35 + seed * 0.1) % 1;
     ctx.globalAlpha = 0.7 * (1 - u); ctx.fillStyle = `rgb(${C.join(',')})`;
-    ctx.font = `600 ${(R * 0.3) | 0}px Geist, sans-serif`; ctx.fillText('z', cx0 + R * (0.75 + u * 0.4), cy0 - R * (0.8 + u * 0.7));
-    ctx.font = `600 ${(R * 0.2) | 0}px Geist, sans-serif`; ctx.fillText('z', cx0 + R * (1 + u * 0.3), cy0 - R * (1.15 + u * 0.5));
+    ctx.font = `600 ${(R * 0.3) | 0}px "Instrument Sans", sans-serif`; ctx.fillText('z', cx0 + R * (0.75 + u * 0.4), cy0 - R * (0.8 + u * 0.7));
+    ctx.font = `600 ${(R * 0.2) | 0}px "Instrument Sans", sans-serif`; ctx.fillText('z', cx0 + R * (1 + u * 0.3), cy0 - R * (1.15 + u * 0.5));
     ctx.globalAlpha = 1;
   }
   if (hap && sz > 40) for (let k = 0; k < 6; k++) {
@@ -406,10 +406,16 @@ export function mountAgent(canvas, initial = {}) {
     canvas.style.width = canvas.style.height = props.size + 'px';
   };
   size();
-  const io = 'IntersectionObserver' in window ? new IntersectionObserver((e) => { visible = e[0].isIntersecting; }) : null;
+  // O ciclo só corre enquanto o agente está à vista e a janela visível; parado, não gasta nada.
+  const shown = () => visible && !document.hidden;
+  const wake = () => { if (!raf && shown()) raf = requestAnimationFrame(frame); };
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver((e) => { visible = e[0].isIntersecting; wake(); }) : null;
   io && io.observe(canvas);
+  document.addEventListener('visibilitychange', wake);
   const frame = (ms) => {
-    if (visible) {
+    raf = 0;
+    if (!shown()) return;
+    {
       // alvo: direção do cursor em relação ao centro do agente; sem rato há 6 s volta a olhar em frente
       let tx = 0, ty = 0;
       if (MOUSE.on && !reduce && !props.aimOff && ms - MOUSE.last < 6000) {
@@ -424,15 +430,16 @@ export function mountAgent(canvas, initial = {}) {
     }
     raf = requestAnimationFrame(frame);
   };
-  raf = requestAnimationFrame(frame);
+  wake();
   return {
     set(next) {
       const resized = next.size && next.size !== props.size;
       if (next.assemble) self.t0 = performance.now();
       props = { ...props, ...next };
       if (resized) size();
+      wake();
     },
     get props() { return props; },
-    destroy() { cancelAnimationFrame(raf); io && io.disconnect(); },
+    destroy() { cancelAnimationFrame(raf); raf = -1; io && io.disconnect(); document.removeEventListener('visibilitychange', wake); },
   };
 }

@@ -1,4 +1,4 @@
-// Separadores em baixo (como na Revolut): Início, Mostrado, Aprovar, Definições.
+// Separadores em baixo: Hoje, Mostrado, Aprovar, Definições (os mesmos nomes do computador).
 import { Icon } from './ui.tsx';
 import { back, open, pendingOf, useStore } from './store.ts';
 
@@ -13,7 +13,7 @@ export function TabBar() {
   const view = useStore((s) => s.view.kind);
   const pend = useStore((s) => pendingOf(s).length);
   const tabs: { k: 'nav' | 'shown' | 'approvals' | 'settings'; label: string; d: string; n?: number }[] = [
-    { k: 'nav', label: 'Home', d: IC.home },
+    { k: 'nav', label: 'Today', d: IC.home },
     { k: 'shown', label: 'Shown', d: IC.shown },
     { k: 'approvals', label: 'Approve', d: IC.check, n: pend },
     { k: 'settings', label: 'Settings', d: IC.gear },

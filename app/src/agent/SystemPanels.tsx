@@ -137,6 +137,15 @@ export function EnginePanel({ agent }: { agent: Agent }) {
         {!efforts.length && <p>Effort information unavailable.</p>}
         <p>More effort thinks longer before answering and uses more of your plan.</p>
       </Sec>
+      <Sec label="Daily budget">
+        <Rows>
+          <Row label="Limit per day (US$)" hint="When reached, new messages wait in the queue until tomorrow. Empty: no limit.">
+            <input className="kp-input" style={{ width: 90 }} type="number" min={0} step={0.5} inputMode="decimal" aria-label="Daily budget in US dollars"
+              defaultValue={agent.dailyBudgetUsd ?? ''} key={agent.id + (agent.dailyBudgetUsd ?? '')}
+              onBlur={(e) => { const v = e.currentTarget.value.trim(); if (String(agent.dailyBudgetUsd ?? '') !== v) void patch(agent, { dailyBudgetUsd: v ? Number(v) : 0 }); }} />
+          </Row>
+        </Rows>
+      </Sec>
     </Panel>
   );
 }
@@ -267,7 +276,7 @@ export const AppsTabsPanel = ({ agent }: { agent: Agent }) => {
 const LEVELS: { id: ApprovalLevel; label: string; icon: IconName; long: string; tone?: 'danger' }[] = [
   { id: 'ask', label: 'Asks first', icon: 'shieldCheck', long: 'Asks you before editing files or running commands.' },
   { id: 'edits', label: 'Edits alone', icon: 'shieldPen', long: 'Edits in their folder without asking; asks before running commands.' },
-  { id: 'auto', label: 'Autonomous', icon: 'wand', long: 'Does everything alone. Only in folders with nothing to lose.', tone: 'danger' },
+  { id: 'auto', label: 'Autonomous', icon: 'wand', long: 'Runs commands, edits anywhere it can reach and uses the network without asking: the engine’s own safety checks are off. Only for folders with nothing to lose.', tone: 'danger' },
 ];
 export function ApprovalsPanel({ agent }: { agent: Agent }) {
   const act = useActivity(agent);

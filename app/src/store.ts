@@ -3,7 +3,7 @@ import { upsertConversationItem } from '../../shared/conversationItems.ts';
 // Estado da app: espelho do servidor (via WebSocket) + estado de interface.
 import { useRef, useSyncExternalStore } from 'react';
 import type { CallInfo } from '../../shared/call-controller.ts';
-import type { Agent, Artifact, Channel, EngineInfo, Item, Live, Profile, Proposal, Routine, ServerEvent, Settings, SystemKey, Team, Thread } from '../../shared/types.ts';
+import type { Agent, Artifact, Channel, EngineInfo, Item, Live, Profile, Project, Proposal, Routine, ServerEvent, Settings, SystemKey, Team, Thread } from '../../shared/types.ts';
 
 export type Panel = SystemKey;
 
@@ -14,6 +14,8 @@ export interface Flow { id: number; path: string[]; color: string; at: number; k
 export const LIVE_PANELS = new Set<string>(['files', 'editor', 'term', 'browser', 'phone', 'changes']);
 
 export interface UiState {
+  projects: boolean;             // lista de projetos aberta na coluna
+  project: string | null;        // projeto aberto na coluna
   colW: number;                 // largura da coluna do chat
   look: string | null;          // artefacto que um agente pediu para veres
   newChannel: boolean;
@@ -42,6 +44,7 @@ export interface State {
   artifacts: Artifact[];
   proposals: Proposal[];
   routines: Routine[];
+  projects: Project[];
   channels: Channel[];
   settings: Settings;
   live: Record<string, Live>;
@@ -62,10 +65,10 @@ const DEFAULT_CLIENT_SETTINGS: Settings = {
 let state: State = {
   connected: false, loaded: false,
   profile: { name: '', onboarded: false, createdAt: 0 },
-  teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [], channels: [], settings: DEFAULT_CLIENT_SETTINGS, live: {}, engines: [],
+  teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [], projects: [], channels: [], settings: DEFAULT_CLIENT_SETTINGS, live: {}, engines: [],
   host: { platform: '', home: '', version: '' },
   items: {}, flows: [], call: null,
-  ui: { colW: loadColW(), look: null, newChannel: false, channel: null, settingsTab: 'perfil', focus: null, panel: null, chatOpen: false, thread: {}, stage: null, palette: false, inbox: false, settings: false, newAgent: null, recipient: null, seen: loadSeen() },
+  ui: { projects: false, project: null, colW: loadColW(), look: null, newChannel: false, channel: null, settingsTab: 'perfil', focus: null, panel: null, chatOpen: false, thread: {}, stage: null, palette: false, inbox: false, settings: false, newAgent: null, recipient: null, seen: loadSeen() },
 };
 
 const COL_MIN = 340;
@@ -211,6 +214,7 @@ function onEvent(e: ServerEvent) {
       const isNew = !list?.some((x) => x.id === e.item.id);
       if (list) setState((s) => ({ items: { ...s.items, [e.threadId]: upsertConversationItem(s.items[e.threadId] || [], e.item) } }));
       if (isNew) flowFor(e.threadId, e.item);
+      if (isNew && e.item.kind === 'turn') routineDone(e.threadId);
       speakItem(e.threadId, e.item);
       break;
     }
@@ -224,6 +228,8 @@ function onEvent(e: ServerEvent) {
     case 'proposal': setState((s) => ({ proposals: upsert(s.proposals, e.proposal) })); break;
     case 'routine': setState((s) => ({ routines: upsert(s.routines, e.routine) })); break;
     case 'routine:removed': setState((s) => ({ routines: s.routines.filter((r) => r.id !== e.id) })); break;
+    case 'project': setState((s) => ({ projects: upsert(s.projects, e.project) })); break;
+    case 'project:removed': setState((s) => ({ projects: s.projects.filter((p) => p.id !== e.id), ui: s.ui.project === e.id ? { ...s.ui, project: null } : s.ui })); break;
     case 'profile': setState(() => ({ profile: e.profile })); break;
     case 'settings': setState(() => ({ settings: e.settings })); break;
     case 'channel': setState((s) => ({ channels: upsert(s.channels, e.channel) })); break;
@@ -247,11 +253,27 @@ function notifyLive(agentId: string, l: Live) {
   if (document.hasFocus() || !state.settings.notifications || typeof Notification === 'undefined') return;
   const a = state.agents.find((x) => x.id === agentId);
   if (!a) return;
+  // o fim de uma rotina avisa à parte (routineDone), e só se houver novidades
+  const latest = state.threads.filter((t) => t.agentId === agentId).sort((x, y) => y.updatedAt - x.updatedAt)[0];
+  if (l.state !== 'ask' && l.state !== 'stalled' && latest?.origin?.kind === 'routine') return;
   const body = l.state === 'ask' ? `${a.name} needs you.` : l.state === 'happy' && before === 'work' || before === 'talk' && l.state === 'happy' ? `${a.name} is done.` : l.state === 'stalled' ? `${a.name} stopped with an error.` : null;
   if (!body) return;
   const show = () => { const n = new Notification('Clipy', { body, silent: l.state !== 'ask' }); n.onclick = () => { window.focus(); openAgent(agentId); }; };
   if (Notification.permission === 'granted') show();
   else if (Notification.permission !== 'denied') void Notification.requestPermission().then((p) => p === 'granted' && show());
+}
+
+/** Uma rotina acabou: se não foi arquivada (rotina silenciosa sem nada a dizer), avisa com o título. */
+function routineDone(threadId: string) {
+  setTimeout(() => {
+    const t = state.threads.find((x) => x.id === threadId);
+    if (!t || t.archived || t.origin?.kind !== 'routine') return;
+    const r = state.routines.find((x) => x.id === (t.origin as { routineId: string }).routineId);
+    const a = state.agents.find((x) => x.id === t.agentId);
+    if (!a || document.hasFocus() || !state.settings.notifications || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    const n = new Notification('Clipy', { body: `${a.name} · ${r?.title || t.title}: ready to read`, silent: true });
+    n.onclick = () => { window.focus(); openAgent(a.id); setThread(a.id, threadId); };
+  }, 2000);
 }
 
 /** O agente pede que vejas algo: abre logo se estás com ele, senão avisa. */
@@ -308,17 +330,23 @@ export function openAgent(agentId: string, panel: Panel | null = null) {
   const threads = state.threads.filter((t) => t.agentId === agentId).sort((a, b) => b.updatedAt - a.updatedAt);
   const current = state.ui.thread[agentId] !== undefined ? state.ui.thread[agentId] : threads.find((t) => !t.origin || t.origin.kind === 'user')?.id ?? null;
   if (current) void loadThread(current);
-  setUi((u) => ({ channel: null, settings: false, focus: agentId, chatOpen: true, panel, stage: null, recipient: agentId, thread: { ...u.thread, [agentId]: current }, palette: false, inbox: false }));
+  setUi((u) => ({ projects: false, project: null, channel: null, settings: false, focus: agentId, chatOpen: true, panel, stage: null, recipient: agentId, thread: { ...u.thread, [agentId]: current }, palette: false, inbox: false }));
 }
 
+/** Projetos abrem na coluna, por cima do mapa: a lista, ou um projeto. */
+export function openProjects(projectId: string | null = null) {
+  setUi({ projects: true, project: projectId, focus: null, panel: null, stage: null, chatOpen: false, channel: null, newChannel: false, newAgent: null, settings: false, palette: false, inbox: false });
+}
+export const openProject = (projectId: string) => openProjects(projectId);
+
 export function closeFocus() {
-  setUi({ focus: null, panel: null, stage: null, chatOpen: false, channel: null, newChannel: false, settings: false });
+  setUi({ projects: false, project: null, focus: null, panel: null, stage: null, chatOpen: false, channel: null, newChannel: false, settings: false });
 }
 
 /** As definições vivem à volta do Clipy: a câmara voa até ele e a página abre na coluna. */
 export function openSettings(tab?: string) {
   const central = state.agents.find((a) => a.central);
-  setUi((u) => ({ settings: true, settingsTab: tab || (u.settingsTab && u.settingsTab !== 'perfil' && u.settingsTab !== 'conta' ? u.settingsTab : 'telemovel'), focus: central?.id ?? u.focus, panel: null, stage: null, channel: null, newAgent: null, newChannel: false, palette: false, inbox: false }));
+  setUi((u) => ({ projects: false, project: null, settings: true, settingsTab: tab || (u.settingsTab && u.settingsTab !== 'perfil' && u.settingsTab !== 'conta' ? u.settingsTab : 'telemovel'), focus: central?.id ?? u.focus, panel: null, stage: null, chatOpen: false, channel: null, newChannel: false, newAgent: null, palette: false, inbox: false }));
 }
 export function closeSettings() {
   setUi((u) => ({ settings: false, chatOpen: !!u.focus }));
@@ -327,7 +355,7 @@ export function closeSettings() {
 export function openChannel(channelId: string) {
   const ch = state.channels.find((c) => c.id === channelId);
   if (ch) void loadThread(ch.threadId);
-  setUi({ channel: channelId, focus: null, panel: null, stage: null, chatOpen: false, settings: false, newAgent: null, palette: false, inbox: false });
+  setUi({ projects: false, project: null, channel: channelId, focus: null, panel: null, stage: null, chatOpen: false, settings: false, newAgent: null, palette: false, inbox: false });
 }
 
 export function setThread(agentId: string, threadId: string | null) {

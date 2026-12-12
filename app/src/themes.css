@@ -1,7 +1,7 @@
 /* Temas do Clipy. Todas as cores da interface vêm destes tokens. */
 :root, [data-theme="brasa"] {
-  --c-panel: #12110e; --c-card: #14130f; --c-pop: #181712; --c-code: #0c0b09; --c-night-hi: #16140f;
-  --c-line-soft: #211f1a; --c-bubble: #24221c; --c-text-soft: #cfc8b9; --c-text-4: #7d776b; --c-warm: #f6d9b0;
+  --c-panel: #15140f; --c-card: #1a1914; --c-pop: #1e1c16; --c-code: #0d0c0a; --c-night-hi: #18160f;
+  --c-line-soft: #24221c; --c-bubble: #29261f; --c-text-soft: #d6cfc0; --c-text-4: #8a8376; --c-warm: #f6d9b0;
   --sky: none;
 }
 

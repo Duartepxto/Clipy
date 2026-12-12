@@ -11,12 +11,13 @@ export function startEngine(engine: EngineId, o: EngineOptions): EngineSession {
 }
 
 const CLAUDE_MODELS = [
-  { id: 'default', name: 'Account default' },
-  { id: 'opus', name: 'Opus (most capable)' },
-  { id: 'sonnet', name: 'Sonnet (balanced)' },
-  { id: 'haiku', name: 'Haiku (fast)' },
-  { id: 'opus[1m]', name: 'Opus · 1M context' },
-];
+  { id: 'default', name: 'Default', desc: 'Whatever your Claude plan picks' },
+  { id: 'opus', name: 'Opus 5.5', desc: 'Most capable, for hard and long work' },
+  { id: 'claude-fable-5-2', name: 'Fable 5.2', desc: 'Writing, ideas and design' },
+  { id: 'sonnet', name: 'Sonnet 5.5', desc: 'Best for everyday tasks' },
+  { id: 'haiku', name: 'Haiku 5.5', desc: 'Fastest, for quick answers' },
+  { id: 'opus[1m]', name: 'Opus 5.5 · 1M', desc: 'Opus with a million-token memory' },
+]
 
 let cache: EngineInfo[] | null = null;
 

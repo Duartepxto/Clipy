@@ -73,3 +73,11 @@ test('reinício: aprovações penduradas expiram e conversas cortadas ficam avis
   recoverAfterRestart();
   assert.equal(readItems('t_ok').length, 2);
 });
+
+test('a linha "Done:" da resposta diz se o pedido ficou feito', async () => {
+  const { parseOutcome } = await import('../src/requests.ts');
+  assert.equal(parseOutcome('Built it.\nDone: yes\nFiles: a.ts\nMissing: nothing'), 'yes');
+  assert.equal(parseOutcome('Half way.\n**Done:** partly\nMissing: tests'), 'partly');
+  assert.equal(parseOutcome('done: No\nMissing: access'), 'no');
+  assert.equal(parseOutcome('Just some text without the lines'), undefined);
+});

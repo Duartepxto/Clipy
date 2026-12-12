@@ -57,6 +57,8 @@ export interface Agent {
   /** pode usar a web (pesquisa e abrir páginas) */
   web?: boolean;
   mcpServers?: McpServer[];
+  /** limite de gasto por dia, em dólares (sem valor ou 0: sem limite) */
+  dailyBudgetUsd?: number;
   memory: boolean;
   createdAt: number;
   /** posição no mapa definida pelo utilizador (coordenadas do mundo) */
@@ -70,6 +72,8 @@ export interface Thread {
   agentId: string;
   title: string;
   engineSessionId: string | null;
+  /** Que contexto vivo (memória, notas) esta conversa já recebeu, e em que sessão da engine. */
+  contextSent?: { hash: string; session: string | null };
   /** This machine starts a fresh engine session with context from a synced transcript. */
   portableContext?: boolean;
   codexContext?: { model: string; used: number; size: number };
@@ -77,6 +81,8 @@ export interface Thread {
   updatedAt: number;
   /** origem: o utilizador, uma rotina ou outro agente */
   origin?: { kind: 'user' } | { kind: 'routine'; routineId: string } | { kind: 'agent'; agentId: string; requestId?: string };
+  /** tarefa num ramo próprio: a conversa trabalha nesta worktree Git e não na pasta do agente */
+  worktree?: { path: string; branch: string; base: string; into: string; repo: string; projectId: string; closed?: 'merged' | 'discarded' };
   archived?: boolean;
   /** fixada no topo da lista de conversas */
   pinned?: boolean;
@@ -190,6 +196,15 @@ export interface Proposal {
   createdAt: number;
 }
 
+/** Um projeto: uma pasta (ou repositório) e os agentes cuja pasta fica dentro dela. */
+export interface Project {
+  id: string;
+  name: string;
+  path: string;
+  notes?: string;
+  createdAt: number;
+}
+
 export interface Routine {
   id: string;
   agentId: string;
@@ -197,6 +212,8 @@ export interface Routine {
   prompt: string;
   schedule: { kind: 'daily'; time: string; days?: number[] } | { kind: 'interval'; minutes: number } | { kind: 'once'; at: number };
   enabled: boolean;
+  /** só aparece em Hoje (e avisa) quando há algo a dizer */
+  quiet?: boolean;
   lastRunAt: number | null;
   createdAt: number;
 }
@@ -220,7 +237,7 @@ export interface EngineInfo {
   name: string;
   installed: boolean;
   version: string | null;
-  models: { id: string; name: string; efforts?: Effort[]; defaultEffort?: Effort; isDefault?: boolean }[];
+  models: { id: string; name: string; desc?: string; efforts?: Effort[]; defaultEffort?: Effort; isDefault?: boolean }[];
   defaultModel: string;
   signInHint: string;
   /** a CLI tem sessão iniciada (null = não dá para saber) */
@@ -315,8 +332,12 @@ export interface AgentRequest {
   rootId: string;
   depth: number;
   brief: string;
+  /** o que conta como feito, dito por quem pediu */
+  doneWhen?: string;
   status: 'running' | 'done' | 'failed';
   result?: string;
+  /** o que o agente declarou na linha "Done:" da resposta (o contrato de resposta) */
+  outcome?: 'yes' | 'partly' | 'no';
   /** o que o servidor viu o agente fazer (não o que ele diz) */
   evidence?: { tools: number; commands: string[]; files: string[] };
   /** a resposta já chegou a quem pediu */
@@ -337,6 +358,7 @@ export interface Snapshot {
   artifacts: Artifact[];
   proposals: Proposal[];
   routines: Routine[];
+  projects: Project[];
   channels: Channel[];
   settings: Settings;
   live: Record<string, Live>;
@@ -358,6 +380,8 @@ export type ServerEvent =
   | { type: 'proposal'; proposal: Proposal }
   | { type: 'routine'; routine: Routine }
   | { type: 'routine:removed'; id: string }
+  | { type: 'project'; project: Project }
+  | { type: 'project:removed'; id: string }
   | { type: 'profile'; profile: Profile }
   | { type: 'settings'; settings: Settings }
   | { type: 'channel'; channel: Channel }

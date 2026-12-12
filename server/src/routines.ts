@@ -2,7 +2,7 @@
 import type { Routine } from '../../shared/types.ts';
 import { bus } from './bus.ts';
 import { send } from './runtime.ts';
-import { db, findAgent, save } from './store.ts';
+import { db, findAgent, findThread, readItems, save } from './store.ts';
 import { now } from './util.ts';
 
 export function nextRun(r: Routine, from = now()): number | null {
@@ -23,6 +23,23 @@ export function nextRun(r: Routine, from = now()): number | null {
   return null;
 }
 
+/** Rotinas "só avisa se houver algo": o agente responde com esta frase quando não há nada. */
+export const NOTHING = 'NOTHING TO REPORT';
+const QUIET_ASK = `\n\nIf there is nothing that needs my attention, reply with exactly "${NOTHING}" and nothing else.`;
+export const saidNothing = (text: string) => new RegExp(`^\\W*${NOTHING}\\W*$`, 'i').test(text.trim());
+
+/** No fim de um turno de uma rotina silenciosa sem novidades, a conversa é arquivada (não aparece em Hoje). */
+export function settleQuiet(threadId: string) {
+  const t = findThread(threadId);
+  const r = t?.origin?.kind === 'routine' ? db.routines.find((x) => x.id === (t.origin as { routineId: string }).routineId) : undefined;
+  if (!t || !r?.quiet || t.archived) return;
+  const last = [...readItems(t.id)].reverse().find((i) => i.kind === 'text');
+  if (last?.kind !== 'text' || !saidNothing(last.text)) return;
+  t.archived = true;
+  save();
+  bus.emit({ type: 'thread', thread: t });
+}
+
 export function runRoutine(r: Routine) {
   if (!findAgent(r.agentId)) return;
   rescheduled(r.id);
@@ -30,7 +47,7 @@ export function runRoutine(r: Routine) {
   if (r.schedule.kind === 'once') r.enabled = false;
   save();
   bus.emit({ type: 'routine', routine: r });
-  send(r.agentId, r.prompt, { origin: { kind: 'routine', routineId: r.id } });
+  send(r.agentId, r.quiet ? r.prompt + QUIET_ASK : r.prompt, { origin: { kind: 'routine', routineId: r.id } });
 }
 
 let timer: NodeJS.Timeout | null = null;
@@ -46,6 +63,7 @@ export function startRoutines() {
       if (at <= t) { runRoutine(r); due.set(r.id, nextRun(r, t + 1000) ?? Infinity); }
     }
   };
+  bus.on((e) => { if (e.type === 'item' && e.item.kind === 'turn') settleQuiet(e.threadId); });
   timer = setInterval(tick, 20_000);
   tick();
 }

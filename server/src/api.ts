@@ -7,12 +7,15 @@ import type { Agent, Channel, Item, Routine, Settings, Snapshot, Team } from '..
 import { createChannel, postToChannel, removeChannel } from './channels.ts';
 import { bus } from './bus.ts';
 import { detectEngines } from './engines/index.ts';
-import { isSecretName, listDir, readText, safeJoin, sendFile } from './files.ts';
+import { backupState, redactSecrets } from './redact.ts';
+import { isSecretName, isShareablePath, listDir, readText, safeJoin, sendFile } from './files.ts';
 import * as android from './android.ts';
 import { createDesktopInvite, createPairing, phoneAccess, phoneDir, startPhone, stopPhone } from './phone.ts';
 import { removeDevice } from './devices.ts';
 import { rescheduled, runRoutine } from './routines.ts';
-import { allLive, answer, answerQuestion, cancelQueued, deleteThread, editItem, interruptAndSend, isRunning, pendingItems, resetAgent, resumeQueue, send, sendQueuedNow, stop } from './runtime.ts';
+import { createProject, deleteProject, projectGit, updateProject } from './projects.ts';
+import { closeTask, createWorktree, mergeWorktree, removeWorktree, worktreeDiff, worktreeStatus } from './worktrees.ts';
+import { allLive, answer, answerQuestion, cancelQueued, createThread, deleteThread, editItem, interruptAndSend, isRunning, pendingItems, resetAgent, resumeQueue, send, sendQueuedNow, stop } from './runtime.ts';
 import { restore } from './checkpoints.ts';
 import { words } from './recall.ts';
 import { ensureCentral, newAgent, newTeam, seedStarter } from './seed.ts';
@@ -30,7 +33,7 @@ export const VERSION = '0.7.16';
 
 export { publicSettings };
 
-export function snapshotData(): Omit<Snapshot, 'settings' | 'engines' | 'routines'> {
+export function snapshotData(): Omit<Snapshot, 'settings' | 'engines' | 'routines' | 'projects'> {
   return {
     profile: db.profile, teams: db.teams, agents: db.agents, threads: db.threads.filter((t) => !t.archived),
     artifacts: db.artifacts, proposals: db.proposals, channels: db.channels, live: allLive(),
@@ -39,7 +42,7 @@ export function snapshotData(): Omit<Snapshot, 'settings' | 'engines' | 'routine
 }
 
 export function appSnapshot(engines: Snapshot['engines']): Snapshot {
-  return { ...snapshotData(), routines: db.routines, settings: publicSettings(), engines };
+  return { ...snapshotData(), routines: db.routines, projects: db.projects, settings: publicSettings(), engines };
 }
 
 export async function snapshot(): Promise<Snapshot> {
@@ -120,7 +123,7 @@ on('POST', '/api/backup', (_q, res) => {
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `clipy-backup-${new Date().toISOString().slice(0, 10)}.json`);
   const threads = Object.fromEntries(db.threads.map((t) => [t.id, readItems(t.id)]));
-  writeAtomic(file, JSON.stringify({ version: VERSION, at: Date.now(), state: db, threads }, null, 1));
+  writeAtomic(file, redactSecrets(JSON.stringify({ version: VERSION, at: Date.now(), state: backupState(db), threads }, null, 1)));
   logActivity({ kind: 'backup', text: `Backup saved to ${file}` });
   json(res, { file });
 });
@@ -280,8 +283,10 @@ on('POST', '/api/phone/create', (_q, res) => json(res, android.createEmulator())
 
 on('GET', '/api/agents/:id/raw/*', (_q, res, [aid, rel]) => {
   const a = needAgent(aid);
-  const f = safeJoin(a.cwd, decodeURIComponent(rel));
+  const want = decodeURIComponent(rel);
+  const f = safeJoin(a.cwd, want);
   if (!f) throw new HttpError(403, 'outside the agent’s folder');
+  if (!isShareablePath(want)) throw new HttpError(403, 'credentials file hidden');
   sendFile(res, f);
 });
 
@@ -385,7 +390,19 @@ on('POST', '/api/send', async (req, res) => {
   const text = String(b.text || '').trim();
   if (!text) throw new HttpError(400, 'empty message');
   const files = Array.isArray(b.files) ? b.files.filter((f: unknown) => typeof f === 'string' && isAbsolute(f as string) && existsSync(f as string)) : [];
-  const t = send(b.agentId, text, { threadId: b.threadId || null, files, voice: b.voice === true, interrupt: b.interrupt === true });
+  let threadId: string | null = b.threadId || null;
+  // tarefa num ramo próprio: cria a conversa com a sua worktree antes da primeira mensagem
+  if (!threadId && typeof b.task === 'string') {
+    const project = db.projects.find((p) => p.id === b.task);
+    if (!project) throw new HttpError(404, 'project not found');
+    const wt = await createWorktree(project, text);
+    const thread = createThread(b.agentId, text);
+    thread.worktree = wt;
+    save();
+    bus.emit({ type: 'thread', thread });
+    threadId = thread.id;
+  }
+  const t = send(b.agentId, text, { threadId, files, voice: b.voice === true, interrupt: b.interrupt === true });
   json(res, { threadId: t.id });
 });
 on('POST', '/api/threads/:id/interrupt-send', async (req, res, [tid]) => {
@@ -557,10 +574,49 @@ on('GET', '/api/artifacts/:id/raw/*', (_q, res, [aid, rel]) => {
   const base = art.path.split(/[\\/]/).pop();
   const f = !want || want === base ? art.path : safeJoin(dirname(art.path), want);
   if (!f) throw new HttpError(403, 'outside the artifact’s folder');
+  if (!isShareablePath(f)) throw new HttpError(403, 'credentials file hidden');
   sendFile(res, f);
 });
 
 // ── Rotinas ──
+on('POST', '/api/projects', async (req, res) => json(res, createProject(await body(req))));
+on('PATCH', '/api/projects/:id', async (req, res, [pid]) => {
+  const p = db.projects.find((x) => x.id === pid);
+  if (!p) throw new HttpError(404, 'project not found');
+  updateProject(p, await body(req));
+  json(res, p);
+});
+on('DELETE', '/api/projects/:id', (_q, res, [pid]) => { deleteProject(pid); json(res, { ok: true }); });
+on('GET', '/api/projects/:id/git', async (_q, res, [pid]) => {
+  const p = db.projects.find((x) => x.id === pid);
+  if (!p) throw new HttpError(404, 'project not found');
+  json(res, await projectGit(p));
+});
+
+const taskOf = (tid: string) => {
+  const t = findThread(tid);
+  if (!t?.worktree) throw new HttpError(404, 'this conversation has no branch of its own');
+  return { t, wt: t.worktree };
+};
+on('GET', '/api/threads/:id/task', async (_q, res, [tid]) => { const { wt } = taskOf(tid); json(res, wt.closed ? { files: [], commits: 0, exists: false } : await worktreeStatus(wt)); });
+on('GET', '/api/threads/:id/task/diff', async (_q, res, [tid]) => { const { wt } = taskOf(tid); json(res, { diff: wt.closed ? '' : await worktreeDiff(wt) }); });
+on('POST', '/api/threads/:id/task/merge', async (_q, res, [tid]) => {
+  const { t, wt } = taskOf(tid);
+  if (wt.closed) throw new HttpError(409, 'this task is already closed');
+  if (isRunning(tid)) throw new HttpError(409, 'wait for the agent to finish, or stop it, before merging');
+  const r = await mergeWorktree(wt, t.title);
+  if (r.merged) closeTask(tid, 'merged');
+  json(res, r);
+});
+on('POST', '/api/threads/:id/task/discard', async (_q, res, [tid]) => {
+  const { wt } = taskOf(tid);
+  if (wt.closed) throw new HttpError(409, 'this task is already closed');
+  if (isRunning(tid)) throw new HttpError(409, 'stop the agent first');
+  await removeWorktree(wt, true);
+  closeTask(tid, 'discarded');
+  json(res, { ok: true });
+});
+
 on('POST', '/api/routines', async (req, res) => {
   const b = await body(req);
   needAgent(b.agentId);

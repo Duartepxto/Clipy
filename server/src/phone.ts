@@ -16,11 +16,12 @@ import { attachBrowser } from './browser.ts';
 import { desktopApi, desktopEvent, desktopSnapshot, workspaceEngines } from './desktop-access.ts';
 import { captureScreen } from './screen.ts';
 import { authenticate, claimPairing, createPairingCode, formatCode, listDevices, PairError, clearPairingCodes } from './devices.ts';
-import { safeJoin, sendFile } from './files.ts';
+import { isShareablePath, safeJoin, sendFile } from './files.ts';
 import { accessVerifier, phoneTunnelConfig, runPhoneTunnel } from './phone-tunnel.ts';
 import { pendingItems, send } from './runtime.ts';
 import { db, findAgent, findThread } from './store.ts';
 import { HttpError } from './util.ts';
+import { phoneAgent, redactEvent } from './redact.ts';
 import { hasTranscriptionKey, transcribe } from './voice.ts';
 
 export const PHONE_PORT = Number(process.env.CLIPY_PHONE_PORT) || 8878;
@@ -38,12 +39,13 @@ const ALLOWED: [string, RegExp][] = [
 ];
 
 /** O mesmo retrato que a app do computador recebe, sem definições, chaves nem engines. */
-export function phoneSnapshot(): Omit<Snapshot, 'settings' | 'engines' | 'routines'> & { theme: string } {
-  const { host, ...rest } = snapshotData();
-  return { ...rest, theme: db.settings.theme, host: { ...host, home: '' } };
+export function phoneSnapshot(): Omit<Snapshot, 'settings' | 'engines' | 'routines' | 'projects'> & { theme: string } {
+  const { host, agents, ...rest } = snapshotData();
+  const threads = rest.threads.map((t) => (t.worktree ? { ...t, worktree: { ...t.worktree, path: '', repo: '' } } : t));
+  return { ...rest, threads, agents: agents.map(phoneAgent), theme: db.settings.theme, host: { ...host, home: '' } };
 }
 
-const SKIP_EVENTS = new Set<ServerEvent['type']>(['settings', 'engines', 'routine', 'routine:removed']);
+const SKIP_EVENTS = new Set<ServerEvent['type']>(['settings', 'engines', 'routine', 'routine:removed', 'project', 'project:removed']);
 
 /** Placas que não chegam a um telemóvel (máquinas virtuais, contentores, Bluetooth, loopback). */
 const VIRTUAL = /virtual|vbox|vmware|vethernet|hyper-v|docker|wsl|bluetooth|loopback|pseudo|utun|awdl|llw|br-|veth/i;
@@ -215,7 +217,7 @@ function mobileListener(config: ReturnType<typeof phoneTunnelConfig> = null) {
         if (remote && url.pathname.startsWith('/api/artifacts/')) {
           const [, id, file] = /^\/api\/artifacts\/([\w-]+)\/raw\/([^/]+)$/.exec(url.pathname) || [];
           const path = db.artifacts.find((artifact) => artifact.id === id)?.path;
-          if (!path || decodeURIComponent(file) !== path.split(/[\\/]/).pop()) return json(res, { error: 'artifact not found' }, 404);
+          if (!path || !isShareablePath(path) || decodeURIComponent(file) !== path.split(/[\\/]/).pop()) return json(res, { error: 'artifact not found' }, 404);
           res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'");
           return sendFile(res, path);
         }
@@ -277,7 +279,7 @@ function mobileListener(config: ReturnType<typeof phoneTunnelConfig> = null) {
     if (e.type === 'snapshot') return;
     const event = desktopEvent(e);
     const desktopMessage = event && JSON.stringify(event);
-    const phoneMessage = SKIP_EVENTS.has(e.type) ? null : JSON.stringify(e);
+    const phoneMessage = SKIP_EVENTS.has(e.type) ? null : JSON.stringify(redactEvent(e, phoneAgent));
     for (const [ws, session] of connectedDevices) {
       if (session.browser) continue;
       const message = session.desktop ? desktopMessage : phoneMessage;
