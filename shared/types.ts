@@ -214,6 +214,8 @@ export interface Routine {
   enabled: boolean;
   /** só aparece em Hoje (e avisa) quando há algo a dizer */
   quiet?: boolean;
+  /** leve: corre com o modelo rápido e pouco esforço (mais barato) */
+  light?: boolean;
   lastRunAt: number | null;
   createdAt: number;
 }

@@ -255,9 +255,23 @@ function continuedContext(thread: Thread) {
 /** Onde a conversa trabalha: a worktree da tarefa (se ainda aberta) ou a pasta do agente. */
 export const workDir = (thread: Thread | undefined, agent: Agent) => (thread?.worktree && !thread.worktree.closed ? thread.worktree.path : agent.cwd);
 
+/**
+ * O agente como corre nesta conversa: uma rotina leve usa o modelo rápido e pouco esforço
+ * (é trabalho repetido e sem supervisão; não precisa do modelo mais caro).
+ */
+export function effectiveAgent(thread: Thread | undefined, agent: Agent): Agent {
+  const origin = thread?.origin;
+  if (origin?.kind !== 'routine') return agent;
+  const r = db.routines.find((x) => x.id === origin.routineId);
+  if (!r?.light) return agent;
+  if (agent.engine === 'claude') return { ...agent, model: 'haiku', effort: 'low' };
+  if (agent.engine === 'codex') return { ...agent, effort: 'low' };
+  return agent;
+}
+
 function ensureRun(thread: Thread): Run {
   const existing = runs.get(thread.id);
-  const agent = findAgent(thread.agentId)!;
+  const agent = effectiveAgent(thread, findAgent(thread.agentId)!);
   if (existing && (existing.running || (existing.engine.alive && matchesAgent(existing, agent)))) return existing;
   if (existing) {
     if (existing.idleTimer) clearTimeout(existing.idleTimer);
@@ -519,7 +533,7 @@ function matchesAgent(run: Run, agent: Agent) {
 
 function startTurn(run: Run, text: string, files: string[]) {
   const thread = findThread(run.threadId);
-  const currentAgent = findAgent(run.agentId);
+  const currentAgent = thread ? effectiveAgent(thread, findAgent(run.agentId)!) : findAgent(run.agentId);
   if (thread && currentAgent && (!matchesAgent(run, currentAgent) || (run.lastPrompt && !run.engine.alive))) {
     run.running = false;
     const next = ensureRun(thread);
@@ -665,7 +679,7 @@ export function sweepArchive() {
   if (n) save();
 }
 
-export interface SendOpts { agentReply?: Extract<Item, { kind: 'user' }>['agentReply']; threadId?: string | null; files?: string[]; from?: string; origin?: Thread['origin']; voice?: boolean; interrupt?: boolean }
+export interface SendOpts { agentReply?: Extract<Item, { kind: 'user' }>['agentReply']; threadId?: string | null; files?: string[]; from?: string; origin?: Thread['origin']; voice?: boolean; interrupt?: boolean; /** texto que o agente lê antes da mensagem, sem aparecer na conversa */ before?: string }
 
 function unmarkQueued(threadId: string, itemId?: string) {
   if (!itemId) return;
@@ -691,7 +705,7 @@ export function send(agentId: string, text: string, o: SendOpts = {}): Thread {
   // lembrança automática: só para mensagens tuas (não de rotinas nem de outros agentes)
   const mine = !o.from && (!thread.origin || thread.origin.kind === 'user');
   const recalled = mine ? recallBlock(agent, thread.id, text) : '';
-  const prompt = (o.voice ? VOICE_HINT : '') + recalled + text;
+  const prompt = (o.voice ? VOICE_HINT : '') + recalled + (o.before || '') + text;
   if (busy) {
     const entry = { text: prompt, files: o.files || [], itemId: item.id };
     if (o.interrupt) {

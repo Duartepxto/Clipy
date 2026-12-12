@@ -12,6 +12,7 @@ interface Template {
   prompt: (v: string) => string;
   schedule: Routine['schedule'];
   quiet?: boolean;
+  light?: boolean;
   needs?: string;
   central?: boolean;
 }
@@ -23,7 +24,7 @@ const TEMPLATES: Template[] = [
     schedule: { kind: 'daily', time: '08:30', days: WEEKDAYS }, needs: 'Calendar and email need a connector on the agent (Apps tab).' },
   { id: 'inbox', icon: 'bell', title: 'Watch my inbox', what: 'Every hour, only tells you when an email needs you.',
     prompt: () => 'Check my email for anything urgent or that needs a reply from me today. List only those, one line each: who, what, and a suggested reply. Never send anything.',
-    schedule: { kind: 'interval', minutes: 60 }, quiet: true, needs: 'Needs an email connector on the agent (Apps tab).' },
+    schedule: { kind: 'interval', minutes: 60 }, quiet: true, light: true, needs: 'Needs an email connector on the agent (Apps tab).' },
   { id: 'news', icon: 'globe', title: 'News digest', what: 'Every evening, the day’s most important news on a topic.',
     ask: { label: 'Topic', placeholder: 'AI agents, F1, Portuguese startups…' },
     prompt: (v) => `Search the web and summarise today’s most important news about ${v || 'technology'}. 5 items at most, one or two lines each, with the source link.`,
@@ -31,7 +32,7 @@ const TEMPLATES: Template[] = [
   { id: 'site', icon: 'activity', title: 'Keep an eye on a site', what: 'Every 30 minutes, only tells you if it is down or broken.',
     ask: { label: 'Address', placeholder: 'https://example.com' },
     prompt: (v) => `Check that ${v || 'the site'} loads and works (status, obvious errors, main page content). Report only if something is wrong, with what you saw.`,
-    schedule: { kind: 'interval', minutes: 30 }, quiet: true },
+    schedule: { kind: 'interval', minutes: 30 }, quiet: true, light: true },
   { id: 'standup', icon: 'users', title: 'Team stand-up', what: 'Weekdays at 9:00: what each agent did yesterday and what is blocked.', central: true,
     prompt: () => 'Write a short stand-up for my team: for each agent, what they finished yesterday, what they are doing, and anything blocked or waiting on me. Ask teammates if you need to.',
     schedule: { kind: 'daily', time: '09:00', days: WEEKDAYS } },
@@ -51,7 +52,7 @@ export function RoutineIdeas() {
     if (!open || !agentId || (open.ask && !value.trim())) return;
     setBusy(true);
     try {
-      await api('POST', '/api/routines', { agentId, title: open.title + (value.trim() ? ` · ${value.trim().slice(0, 30)}` : ''), prompt: open.prompt(value.trim()), schedule: open.schedule, quiet: !!open.quiet });
+      await api('POST', '/api/routines', { agentId, title: open.title + (value.trim() ? ` · ${value.trim().slice(0, 30)}` : ''), prompt: open.prompt(value.trim()), schedule: open.schedule, quiet: !!open.quiet, light: !!open.light });
       setOpen(null);
     } finally { setBusy(false); }
   };

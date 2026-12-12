@@ -160,19 +160,20 @@ export const manageTools: Tool[] = [
       'Create, change, run or delete a routine (scheduled work an agent does on its own).',
       'schedule: {kind:"daily", time:"09:00", days?:[0-6]} · {kind:"interval", minutes} · {kind:"once", at: epoch ms}.',
       'Creating, deleting, turning on or changing what or when a routine runs asks the user on a card first, because routines run without anyone watching.',
+      'Keep routines cheap: light:true runs a fast small model at low effort (checks, digests, watching an inbox or a site); quiet:true hides runs with nothing to report.',
     ].join(' '),
     inputSchema: {
       type: 'object',
       properties: {
         action: { type: 'string', enum: ['create', 'update', 'delete', 'run'] }, agent: { type: 'string' }, routine: { type: 'string', description: 'Routine id or title' },
-        title: { type: 'string' }, prompt: { type: 'string' }, schedule: { type: 'object' }, enabled: { type: 'boolean' },
+        title: { type: 'string' }, prompt: { type: 'string' }, schedule: { type: 'object' }, enabled: { type: 'boolean' }, light: { type: 'boolean' }, quiet: { type: 'boolean' },
       },
       required: ['action'],
     },
     async run(a, ctx) {
       if (a.action === 'create') {
         const agent = agentByName(a.agent);
-        const draft = { agentId: agent.id, title: a.title, prompt: a.prompt, schedule: a.schedule, enabled: a.enabled };
+        const draft = { agentId: agent.id, title: a.title, prompt: a.prompt, schedule: a.schedule, enabled: a.enabled, light: a.light === true, quiet: a.quiet === true };
         if (!(await confirmAppChange(ctx, `Clipy wants ${agent.name} to run a routine: ${a.title || 'Routine'}`, describe({ prompt: a.prompt || '', schedule: a.schedule || 'daily 09:00', approvals: agent.approvals })))) return 'The user declined the routine.';
         const r = createRoutine(draft);
         return `Created routine ${r.title} (${r.id}) for ${agent.name}.`;
@@ -195,7 +196,7 @@ export const manageTools: Tool[] = [
         const what = turnsOn && !newPrompt && !newSchedule ? 'turn on' : 'change';
         if (!(await confirmAppChange(ctx, `Clipy wants to ${what} the routine ${r.title}`, describe({ agent: agent?.name || '?', prompt: newPrompt ? a.prompt : r.prompt, schedule: newSchedule ? a.schedule : r.schedule, approvals: agent?.approvals || '?' })))) return `The user kept ${r.title} as it was.`;
       }
-      updateRoutine(r, { title: a.title, prompt: a.prompt, schedule: a.schedule, enabled: a.enabled });
+      updateRoutine(r, { title: a.title, prompt: a.prompt, schedule: a.schedule, enabled: a.enabled, light: a.light, quiet: a.quiet });
       return `Updated ${r.title}.`;
     },
   },

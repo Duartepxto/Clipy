@@ -136,20 +136,34 @@ export function parseOutcome(text: string): 'yes' | 'partly' | 'no' | undefined 
   return v === 'yes' ? 'yes' : v === 'no' ? 'no' : 'partly';
 }
 
-/** Entrega a resposta na conversa de quem pediu (acorda-o: entra na fila se estiver ocupado). */
-export function deliver(req: AgentRequest) {
+/**
+ * Entrega a resposta na conversa de quem pediu. Se quem pediu ainda espera por outros colegas,
+ * a resposta fica guardada e todas chegam juntas num só turno (no máximo HOLD_MAX depois),
+ * em vez de o acordar uma vez por resposta.
+ */
+export const HOLD_MAX = 10 * 60_000;
+const holds = new Map<string, NodeJS.Timeout>();
+export function deliver(req: AgentRequest, force = false) {
   if (req.reported || req.status === 'running') return;
-  req.reported = true;
-  req.updatedAt = now();
-  save();
-  const from = findAgent(req.fromAgentId), to = findAgent(req.toAgentId);
-  if (!from || !findThread(req.fromThreadId)) return;
-  const others = db.requests.filter((r) => r.fromThreadId === req.fromThreadId && r.status === 'running').map((r) => findAgent(r.toAgentId)?.name).filter(Boolean);
+  const waiting = db.requests.some((r) => r.fromThreadId === req.fromThreadId && r.status === 'running');
+  if (waiting && !force) {
+    if (!holds.has(req.fromThreadId)) {
+      const t = setTimeout(() => flushReplies(req.fromThreadId), HOLD_MAX);
+      t.unref();
+      holds.set(req.fromThreadId, t);
+    }
+    return;
+  }
+  flushReplies(req.fromThreadId);
+}
+
+function replyText(req: AgentRequest, others: string[]): string {
+  const to = findAgent(req.toAgentId);
   const head = req.status !== 'done' ? `[${to?.name || 'A teammate'} couldn’t finish · ${req.id}]`
     : req.outcome === 'partly' ? `[Reply from ${to?.name || 'a teammate'} · partly done · ${req.id}]`
     : req.outcome === 'no' ? `[Reply from ${to?.name || 'a teammate'} · not done · ${req.id}]`
     : `[Reply from ${to?.name || 'a teammate'} · ${req.id}]`;
-  const text = [
+  return [
     head,
     req.result || '(no text)',
     '',
@@ -157,11 +171,30 @@ export function deliver(req: AgentRequest) {
     `That is ${to?.name || 'their'} own account, not a check: verify what matters before you rely on it.`,
     others.length ? `Still working on your other requests: ${others.join(', ')}.` : '',
   ].filter((l) => l !== '').join('\n');
-  bus.emit({ type: 'handoff', from: req.toAgentId, to: req.fromAgentId, text: (req.result || '').replace(/\s+/g, ' ').slice(0, 80) });
-  send(from.id, text, { threadId: req.fromThreadId, from: to?.name || 'teammate',
-    agentReply: { requestId: req.id, agentId: req.toAgentId, threadId: req.toThreadId, brief: req.brief,
-      status: req.status, result: req.result || '(no text)' },
-  });
+}
+
+/** Entrega de uma vez todas as respostas prontas para esta conversa. */
+export function flushReplies(fromThreadId: string) {
+  const t = holds.get(fromThreadId);
+  if (t) { clearTimeout(t); holds.delete(fromThreadId); }
+  const ready = db.requests.filter((r) => r.fromThreadId === fromThreadId && r.status !== 'running' && !r.reported).sort((a, b) => a.updatedAt - b.updatedAt);
+  if (!ready.length) return;
+  for (const r of ready) { r.reported = true; r.updatedAt = now(); }
+  save();
+  const from = findAgent(ready[0].fromAgentId);
+  if (!from || !findThread(fromThreadId)) return;
+  const others = db.requests.filter((r) => r.fromThreadId === fromThreadId && r.status === 'running').map((r) => findAgent(r.toAgentId)?.name || '').filter(Boolean);
+  const card = (r: AgentRequest) => ({ requestId: r.id, agentId: r.toAgentId, threadId: r.toThreadId, brief: r.brief, status: r.status === 'done' ? 'done' as const : 'failed' as const, result: r.result || '(no text)' });
+  const earlier: string[] = [];
+  for (const r of ready) bus.emit({ type: 'handoff', from: r.toAgentId, to: r.fromAgentId, text: (r.result || '').replace(/\s+/g, ' ').slice(0, 80) });
+  // as anteriores só aparecem na conversa; o texto delas vai à frente da última, num só turno
+  for (const r of ready.slice(0, -1)) {
+    const text = replyText(r, []);
+    earlier.push(text);
+    addItem(fromThreadId, { kind: 'user', text, from: findAgent(r.toAgentId)?.name || 'teammate', agentReply: card(r) });
+  }
+  const last = ready[ready.length - 1];
+  send(from.id, replyText(last, others), { threadId: fromThreadId, from: findAgent(last.toAgentId)?.name || 'teammate', agentReply: card(last), before: earlier.length ? earlier.join('\n\n') + '\n\n' : undefined });
 }
 
 function finish(req: AgentRequest, info: { text: string; ok: boolean; error?: string; evidence: Evidence }) {
