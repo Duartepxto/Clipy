@@ -194,6 +194,15 @@ export interface Proposal {
   createdAt: number;
 }
 
+/** Um projeto: uma pasta (ou repositório) e os agentes cuja pasta fica dentro dela. */
+export interface Project {
+  id: string;
+  name: string;
+  path: string;
+  notes?: string;
+  createdAt: number;
+}
+
 export interface Routine {
   id: string;
   agentId: string;
@@ -345,6 +354,7 @@ export interface Snapshot {
   artifacts: Artifact[];
   proposals: Proposal[];
   routines: Routine[];
+  projects: Project[];
   channels: Channel[];
   settings: Settings;
   live: Record<string, Live>;
@@ -366,6 +376,8 @@ export type ServerEvent =
   | { type: 'proposal'; proposal: Proposal }
   | { type: 'routine'; routine: Routine }
   | { type: 'routine:removed'; id: string }
+  | { type: 'project'; project: Project }
+  | { type: 'project:removed'; id: string }
   | { type: 'profile'; profile: Profile }
   | { type: 'settings'; settings: Settings }
   | { type: 'channel'; channel: Channel }

@@ -2,7 +2,7 @@ import { justDelivered } from '../../shared/conversationItems.ts';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { ActivityEntry, Agent, AgentRequest, Artifact, Channel, Item, PairedDevice, Profile, Proposal, Routine, Settings, Team, Thread } from '../../shared/types.ts';
+import type { ActivityEntry, Agent, AgentRequest, Artifact, Channel, Item, PairedDevice, Profile, Project, Proposal, Routine, Settings, Team, Thread } from '../../shared/types.ts';
 import { now, writeAtomic } from './util.ts';
 
 export const HOME = process.env.CLIPY_HOME || join(homedir(), '.clipy');
@@ -20,6 +20,7 @@ interface State {
   devices: (PairedDevice & { tokenHash: string; access?: { audience: string; subject: string } })[];
   /** pedidos entre agentes (duráveis) */
   requests: AgentRequest[];
+  projects: Project[];
   settings: Omit<Settings, 'keys'>;
 }
 
@@ -38,7 +39,7 @@ const threadFile = (threadId: string) => join(HOME, 'threads', `${threadId}.json
 function empty(): State {
   return {
     profile: { name: '', onboarded: false, createdAt: now() },
-    teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [], channels: [], devices: [], requests: [], settings: { ...DEFAULT_SETTINGS },
+    teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [], channels: [], devices: [], requests: [], projects: [], settings: { ...DEFAULT_SETTINGS },
   };
 }
 

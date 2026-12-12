@@ -4,7 +4,8 @@ import './home.css';
 import type { Agent } from '../../../shared/types.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
-import { goTo, openAgent, openChannel, openSettings, setUi, useStore, type UiState } from '../store.ts';
+import { goTo, openAgent, openChannel, openProject, openSettings, setUi, useStore, type UiState } from '../store.ts';
+import { newProject } from './Project.tsx';
 
 const STATE_DOT: Record<string, string> = { work: 'var(--c-mint)', talk: 'var(--c-mint)', ask: 'var(--c-amber)', stalled: 'var(--c-red)' };
 
@@ -13,6 +14,7 @@ export function Sidebar() {
   const agents = useStore((s) => s.agents);
   const teams = useStore((s) => s.teams);
   const channels = useStore((s) => s.channels);
+  const projects = useStore((s) => s.projects);
   const live = useStore((s) => s.live);
   const pending = Object.values(live).reduce((n, l) => n + (l.pending || 0), 0);
   const routinesOn = useStore((s) => s.routines.filter((r) => r.enabled).length);
@@ -51,6 +53,13 @@ export function Sidebar() {
       </div>
 
       <div className="sb-scroll">
+        <div className="sb-h"><span>Projects</span><button className="icon-btn" title="New project from a folder" onClick={() => void newProject()}><Icon name="plus" size={13} /></button></div>
+        {projects.map((p) => (
+          <button key={p.id} className={`sb-agent ${ui.view === 'project' && ui.project === p.id && !ui.focus && !ui.channel ? 'on' : ''}`} onClick={() => openProject(p.id)} title={p.path}>
+            <span className="sb-hash"><Icon name="folder" size={14} /></span><span>{p.name}</span>
+          </button>
+        ))}
+        {!projects.length && <button className="sb-agent sb-ghost" onClick={() => void newProject()}><span className="sb-hash"><Icon name="plus" size={13} /></span><span>Add a project folder</span></button>}
         <div className="sb-h"><span>Agents</span><button className="icon-btn" title="New agent" onClick={() => setUi({ newAgent: { teamId: null }, settings: false, newChannel: false })}><Icon name="plus" size={13} /></button></div>
         {central.map(agentRow)}
         {byTeam.map(({ t, list }) => (

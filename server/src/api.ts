@@ -13,6 +13,7 @@ import * as android from './android.ts';
 import { createDesktopInvite, createPairing, phoneAccess, phoneDir, startPhone, stopPhone } from './phone.ts';
 import { removeDevice } from './devices.ts';
 import { rescheduled, runRoutine } from './routines.ts';
+import { createProject, deleteProject, projectGit, updateProject } from './projects.ts';
 import { allLive, answer, answerQuestion, cancelQueued, deleteThread, editItem, interruptAndSend, isRunning, pendingItems, resetAgent, resumeQueue, send, sendQueuedNow, stop } from './runtime.ts';
 import { restore } from './checkpoints.ts';
 import { words } from './recall.ts';
@@ -31,7 +32,7 @@ export const VERSION = '0.7.16';
 
 export { publicSettings };
 
-export function snapshotData(): Omit<Snapshot, 'settings' | 'engines' | 'routines'> {
+export function snapshotData(): Omit<Snapshot, 'settings' | 'engines' | 'routines' | 'projects'> {
   return {
     profile: db.profile, teams: db.teams, agents: db.agents, threads: db.threads.filter((t) => !t.archived),
     artifacts: db.artifacts, proposals: db.proposals, channels: db.channels, live: allLive(),
@@ -40,7 +41,7 @@ export function snapshotData(): Omit<Snapshot, 'settings' | 'engines' | 'routine
 }
 
 export function appSnapshot(engines: Snapshot['engines']): Snapshot {
-  return { ...snapshotData(), routines: db.routines, settings: publicSettings(), engines };
+  return { ...snapshotData(), routines: db.routines, projects: db.projects, settings: publicSettings(), engines };
 }
 
 export async function snapshot(): Promise<Snapshot> {
@@ -565,6 +566,20 @@ on('GET', '/api/artifacts/:id/raw/*', (_q, res, [aid, rel]) => {
 });
 
 // ── Rotinas ──
+on('POST', '/api/projects', async (req, res) => json(res, createProject(await body(req))));
+on('PATCH', '/api/projects/:id', async (req, res, [pid]) => {
+  const p = db.projects.find((x) => x.id === pid);
+  if (!p) throw new HttpError(404, 'project not found');
+  updateProject(p, await body(req));
+  json(res, p);
+});
+on('DELETE', '/api/projects/:id', (_q, res, [pid]) => { deleteProject(pid); json(res, { ok: true }); });
+on('GET', '/api/projects/:id/git', async (_q, res, [pid]) => {
+  const p = db.projects.find((x) => x.id === pid);
+  if (!p) throw new HttpError(404, 'project not found');
+  json(res, await projectGit(p));
+});
+
 on('POST', '/api/routines', async (req, res) => {
   const b = await body(req);
   needAgent(b.agentId);

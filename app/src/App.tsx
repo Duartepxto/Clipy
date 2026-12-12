@@ -2,6 +2,7 @@ import { AgentTabs } from './agent/Revolver.tsx';
 import { Sidebar } from './home/Sidebar.tsx';
 import { Today } from './home/Today.tsx';
 import { RoutinesPage, SettingsPageView } from './home/Pages.tsx';
+import { ProjectPage } from './home/Project.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { FilesPanel } from './agent/Panels.tsx';
 import { EditorPanel, PhonePanel, TermPanel } from './agent/Tools.tsx';
@@ -42,6 +43,7 @@ export function App() {
   const artifacts = useStore((s) => s.artifacts);
   const live = useStore((s) => s.live);
   const channels = useStore((s) => s.channels);
+  const projects = useStore((s) => s.projects);
   const focus = agents.find((a) => a.id === ui.focus) || null;
   const [win, setWin] = useState({ w: window.innerWidth, h: window.innerHeight });
   const narrow = win.w < 900;
@@ -138,8 +140,9 @@ export function App() {
   const artAgent = art ? agents.find((a) => a.id === art.agentId) : null;
   const pending = Object.values(live).reduce((n, l) => n + (l.pending || 0), 0);
   // páginas da barra lateral; o mapa só aparece na Equipa (ou com um agente aberto)
-  const page = !focus && !channel ? ui.view : 'team';
-  const title = focus ? focus.name : ui.newAgent ? 'New agent' : ui.newChannel ? 'New channel' : channel ? `#${channel.name}` : ({ today: 'Today', team: 'Team', routines: 'Routines', settings: 'Settings' } as const)[page];
+  const openProj = ui.project ? projects.find((p) => p.id === ui.project) : undefined;
+  const page = !focus && !channel ? (ui.view === 'project' && !openProj ? 'today' : ui.view) : 'team';
+  const title = focus ? focus.name : ui.newAgent ? 'New agent' : ui.newChannel ? 'New channel' : channel ? `#${channel.name}` : (page === 'project' ? openProj?.name || 'Project' : ({ today: 'Today', team: 'Team', routines: 'Routines', settings: 'Settings' } as const)[page]);
 
   // uma ferramenta viva (browser, ficheiros, telemóvel…) ocupa o lugar do agente; o chat fica
   const livePanel = !!(focus && P && !inColumn && !art && !ui.settings);
@@ -157,6 +160,7 @@ export function App() {
         {page === 'team' && <MapView rightInset={narrow ? 0 : colW} />}
         {page === 'today' && <div className="page-scroll" style={{ paddingRight: narrow ? 0 : colW }}><Today /></div>}
         {page === 'routines' && <div className="page-scroll" style={{ paddingRight: narrow ? 0 : colW }}><RoutinesPage /></div>}
+        {page === 'project' && openProj && <div className="page-scroll" style={{ paddingRight: narrow ? 0 : colW }}><ProjectPage project={openProj} /></div>}
         {page === 'settings' && <div className="page-scroll" style={{ paddingRight: narrow ? 0 : colW }}><SettingsPageView /></div>}
         {stage && <div className={`stage-slot ${livePanel ? 'live' : ''}${browserStage ? ' browser-stage' : ''}`} style={{ right: narrow ? 0 : colW, ['--c' as string]: focus?.color }}>{stage}</div>}
         {page === 'team' && !focus && !ui.newAgent && !ui.newChannel && <>{!isLinkedWorkspace && <PhoneNudge />}<MapComposer /></>}

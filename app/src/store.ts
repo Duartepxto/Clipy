@@ -3,7 +3,7 @@ import { upsertConversationItem } from '../../shared/conversationItems.ts';
 // Estado da app: espelho do servidor (via WebSocket) + estado de interface.
 import { useRef, useSyncExternalStore } from 'react';
 import type { CallInfo } from '../../shared/call-controller.ts';
-import type { Agent, Artifact, Channel, EngineInfo, Item, Live, Profile, Proposal, Routine, ServerEvent, Settings, SystemKey, Team, Thread } from '../../shared/types.ts';
+import type { Agent, Artifact, Channel, EngineInfo, Item, Live, Profile, Project, Proposal, Routine, ServerEvent, Settings, SystemKey, Team, Thread } from '../../shared/types.ts';
 
 export type Panel = SystemKey;
 
@@ -14,7 +14,8 @@ export interface Flow { id: number; path: string[]; color: string; at: number; k
 export const LIVE_PANELS = new Set<string>(['files', 'editor', 'term', 'browser', 'phone', 'changes']);
 
 export interface UiState {
-  view: 'today' | 'team' | 'routines' | 'settings'; // página principal (barra lateral)
+  view: 'today' | 'team' | 'routines' | 'settings' | 'project'; // página principal (barra lateral)
+  project: string | null;        // projeto aberto (view 'project')
   colW: number;                 // largura da coluna do chat
   look: string | null;          // artefacto que um agente pediu para veres
   newChannel: boolean;
@@ -43,6 +44,7 @@ export interface State {
   artifacts: Artifact[];
   proposals: Proposal[];
   routines: Routine[];
+  projects: Project[];
   channels: Channel[];
   settings: Settings;
   live: Record<string, Live>;
@@ -63,10 +65,10 @@ const DEFAULT_CLIENT_SETTINGS: Settings = {
 let state: State = {
   connected: false, loaded: false,
   profile: { name: '', onboarded: false, createdAt: 0 },
-  teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [], channels: [], settings: DEFAULT_CLIENT_SETTINGS, live: {}, engines: [],
+  teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [], projects: [], channels: [], settings: DEFAULT_CLIENT_SETTINGS, live: {}, engines: [],
   host: { platform: '', home: '', version: '' },
   items: {}, flows: [], call: null,
-  ui: { view: 'today', colW: loadColW(), look: null, newChannel: false, channel: null, settingsTab: 'perfil', focus: null, panel: null, chatOpen: false, thread: {}, stage: null, palette: false, inbox: false, settings: false, newAgent: null, recipient: null, seen: loadSeen() },
+  ui: { view: 'today', project: null, colW: loadColW(), look: null, newChannel: false, channel: null, settingsTab: 'perfil', focus: null, panel: null, chatOpen: false, thread: {}, stage: null, palette: false, inbox: false, settings: false, newAgent: null, recipient: null, seen: loadSeen() },
 };
 
 const COL_MIN = 340;
@@ -225,6 +227,8 @@ function onEvent(e: ServerEvent) {
     case 'proposal': setState((s) => ({ proposals: upsert(s.proposals, e.proposal) })); break;
     case 'routine': setState((s) => ({ routines: upsert(s.routines, e.routine) })); break;
     case 'routine:removed': setState((s) => ({ routines: s.routines.filter((r) => r.id !== e.id) })); break;
+    case 'project': setState((s) => ({ projects: upsert(s.projects, e.project) })); break;
+    case 'project:removed': setState((s) => ({ projects: s.projects.filter((p) => p.id !== e.id), ui: s.ui.project === e.id ? { ...s.ui, project: null } : s.ui })); break;
     case 'profile': setState(() => ({ profile: e.profile })); break;
     case 'settings': setState(() => ({ settings: e.settings })); break;
     case 'channel': setState((s) => ({ channels: upsert(s.channels, e.channel) })); break;
@@ -310,6 +314,12 @@ export function openAgent(agentId: string, panel: Panel | null = null) {
   const current = state.ui.thread[agentId] !== undefined ? state.ui.thread[agentId] : threads.find((t) => !t.origin || t.origin.kind === 'user')?.id ?? null;
   if (current) void loadThread(current);
   setUi((u) => ({ view: 'team', channel: null, settings: false, focus: agentId, chatOpen: true, panel, stage: null, recipient: agentId, thread: { ...u.thread, [agentId]: current }, palette: false, inbox: false }));
+}
+
+/** Abre a página de um projeto. */
+export function openProject(projectId: string) {
+  goTo('project');
+  setUi({ project: projectId });
 }
 
 /** Barra lateral: muda de página e fecha o que estava aberto ao lado. */
