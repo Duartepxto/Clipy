@@ -416,8 +416,13 @@ function onEngine(run: Run, e: EngineEvent) {
       }
       run.keys.clear(); run.tools.clear();
       if (e.error && !/interrupt|cancel/i.test(e.stop)) {
-        const known = readItems(tid).some((i) => i.kind === 'notice' && i.ts > run.turnStart);
-        if (!known) addItem(tid, { kind: 'notice', tone: 'error', text: truncate(e.error, 600) });
+        const err = e.error;
+        const turnItems = readItems(tid).filter((i) => i.ts >= run.turnStart);
+        const known = turnItems.some((i) => i.kind === 'notice');
+        // o motor às vezes escreve o próprio erro como resposta: passa a ser o aviso, em vez de aparecer duas vezes
+        const echo = turnItems.find((i) => i.kind === 'text' && i.text.trim() && err.includes(i.text.trim().slice(0, 80)));
+        if (echo) emitItem(tid, { id: echo.id, ts: echo.ts, kind: 'notice', tone: 'error', text: truncate(err, 600) } as Item);
+        else if (!known) addItem(tid, { kind: 'notice', tone: 'error', text: truncate(err, 600) });
       }
       noteChanges(run);
       const turnItem = addItem(tid, { kind: 'turn', durationMs: now() - run.turnStart, costUsd: e.costUsd, tokens: e.countedTokens === undefined ? run.tokens || undefined : e.countedTokens ?? undefined, stop: e.stop, estimated: e.estimated || undefined, models: e.models?.length ? e.models : undefined });
