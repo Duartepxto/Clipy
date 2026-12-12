@@ -273,7 +273,7 @@ function SkillsList({ agent }: { agent: Agent }) {
 export const AppsTabsPanel = ({ agent }: { agent: Agent }) => {
   const n = (agent.mcpServers || []).length;
   return (
-    <Panel icon="sliders" kicker="Apps" title={n ? `${n} ${n === 1 ? 'app' : 'apps'} connected` : 'No apps yet'} desc="Give the agent your email, calendar or any other tool." tabs={[
+    <Panel icon="sliders" kicker="Apps" title={n ? `${n} ${n === 1 ? 'app' : 'apps'} connected` : 'Only Clipy’s tools'} desc="Give the agent your email, calendar or any other tool." tabs={[
       { id: 'apps', label: 'Apps', render: () => <AppsList agent={agent} /> },
       { id: 'skills', label: 'Skills', render: () => <SkillsList agent={agent} /> },
     ]} />

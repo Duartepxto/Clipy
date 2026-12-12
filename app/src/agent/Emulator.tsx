@@ -168,7 +168,7 @@ export function PhonePanel({ agent }: { agent: Agent }) {
                   <Sec label="Creating the emulator">
                     <div className="emu-job">
                       <div className="emu-step"><b>{job.error ? 'Failed' : job.done ? 'Ready' : job.step}</b>{job.pct != null && !job.done && <span className="kp-mono">{job.pct}%</span>}</div>
-                      {job.pct != null && !job.done && <div className="kp-bar"><i style={{ width: `${job.pct}%`, background: 'var(--c-text-2)' }} /></div>}
+                      {job.pct != null && !job.done && <div className="kp-meter"><i style={{ width: `${job.pct}%`, background: 'var(--c-text-2)' }} /></div>}
                       {job.error && <p className="kp-note warn">{job.error}</p>}
                       {job.done && !job.error && <p className="kp-note">It’s in the list now. Press “Start”.</p>}
                       {!job.done && <pre className="emu-log">{job.log.slice(-6).join('\n')}</pre>}

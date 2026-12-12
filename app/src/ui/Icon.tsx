@@ -72,7 +72,7 @@ export type IconName = keyof typeof P;
 export function Icon({ name, size = 16, stroke = 1.7, className }: { name: IconName; size?: number; stroke?: number; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-      {P[name].map((d, i) => <path key={i} d={d} />)}
+      {(P[name] || P.grid).map((d, i) => <path key={i} d={d} />)}
     </svg>
   );
 }

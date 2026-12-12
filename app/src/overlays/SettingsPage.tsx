@@ -460,7 +460,7 @@ function Uso() {
           <div key={a.id} className="kp-use">
             <Face shape={a.shape} color={a.color} size={28} paused />
             <b>{a.name}</b>
-            <span className="kp-bar"><i style={{ width: `${(tokens / max) * 100}%`, background: a.color }} /></span>
+            <span className="kp-meter"><i style={{ width: `${(tokens / max) * 100}%`, background: a.color }} /></span>
             <em className="kp-mono">{turns} · {fmtTok(tokens)} · {costUsd ? fmtUsd(costUsd) : 'cost unavailable'}</em>
           </div>
         ))}</div>

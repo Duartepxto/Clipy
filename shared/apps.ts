@@ -63,7 +63,7 @@ export const CATALOG: AppOffer[] = [
     fields: [{ key: 'token', label: 'Personal access token', secret: true, hint: 'github.com → Settings → Developer settings → Personal access tokens. Give it only the repositories and permissions the agent needs.' }],
   },
   {
-    source: 'catalog', id: 'notion', name: 'Notion', icon: 'book', website: 'https://github.com/makenotion/notion-mcp-server',
+    source: 'catalog', id: 'notion', name: 'Notion', icon: 'file', website: 'https://github.com/makenotion/notion-mcp-server',
     blurb: 'Search, read and edit pages and databases (Notion’s official server).',
     run: { type: 'npx', pkg: '@notionhq/notion-mcp-server', env: { NOTION_TOKEN: '{token}' } },
     fields: [{ key: 'token', label: 'Integration secret', secret: true, hint: 'notion.so/profile/integrations → New integration, then share the pages it may use with that integration.' }],

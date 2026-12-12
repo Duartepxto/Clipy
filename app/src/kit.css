@@ -217,8 +217,8 @@ button.kp-qr:hover { transform: scale(1.03); box-shadow: 0 10px 30px -10px #000a
 .kp-use { display: grid; grid-template-columns: 28px 90px 1fr auto; align-items: center; gap: 10px; min-height: 40px; }
 .kp-use b { font-size: 13px; font-weight: 500; color: var(--c-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kp-use em { font-style: normal; color: var(--c-text-3); }
-.kp-bar { height: 6px; border-radius: 3px; background: var(--c-surface-1); overflow: hidden; }
-.kp-bar i { display: block; height: 100%; border-radius: 3px; transition: width .4s cubic-bezier(.2,.8,.2,1); }
+.kp-meter { height: 6px; border-radius: 3px; background: var(--c-surface-1); overflow: hidden; }
+.kp-meter i { display: block; height: 100%; border-radius: 3px; transition: width .4s cubic-bezier(.2,.8,.2,1); }
 .kp-use.kp-model { grid-template-columns: 70px 1fr auto; }
 .kp-plan { font: 500 12px var(--f-mono); color: var(--c-mint); }
 .kp-plan.allowed_warning { color: var(--c-amber); }
