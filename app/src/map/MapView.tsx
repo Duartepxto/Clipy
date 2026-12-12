@@ -307,7 +307,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
       {focus && !portrait && arrived && !livePanel && (
         <Revolver
           hub={!!ui.settings}
-          ringless={!ui.settings}
+          ringless
           agent={focus}
           at={{ x: size.w / 2 + cam.x + pos(focus.id).x * cam.k, y: size.h / 2 + cam.y + pos(focus.id).y * cam.k }}
           R={fl.R}

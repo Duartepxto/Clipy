@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Agent, FaceState } from '../../../shared/types.ts';
 import { Icon } from '../ui/Icon.tsx';
-import { api, LIVE_PANELS, openSettings, setUi, useStore } from '../store.ts';
+import { api, closeFocus, LIVE_PANELS, openSettings, setUi, useStore } from '../store.ts';
 import { agentSystems, settingsSystems, type AgentSystem, type Facts } from './systems.ts';
 
 const STATE_TEXT: Record<FaceState, string> = {
@@ -209,9 +209,9 @@ export function Revolver({ agent, at, R, labels, compact = false, hub = false, r
       {live?.system && <div className="receive" style={{ ['--c' as string]: agent.color }}><i /><i /></div>}
 
       <div className="rev-name">
-        <h2>{hub ? 'You' : agent.name}</h2>
+        <h2>{agent.name}</h2>
         <div className="rev-role" style={{ color: agent.color }}>{hub ? 'SETTINGS' : agent.central ? 'CENTRAL AGENT' : `${team && team.chiefId === agent.id ? 'CHIEF · ' : ''}${(team?.name || agent.role).toUpperCase()}`}</div>
-        <div className="rev-state" style={{ color: STATE_COLOR[st] || 'var(--c-text-3)' }}><i style={{ background: STATE_COLOR[st] || 'var(--c-text-3)' }} />{live?.label || STATE_TEXT[st]}</div>
+        {!hub && <div className="rev-state" style={{ color: STATE_COLOR[st] || 'var(--c-text-3)' }}><i style={{ background: STATE_COLOR[st] || 'var(--c-text-3)' }} />{live?.label || STATE_TEXT[st]}</div>}
       </div>
     </div>
   );
@@ -253,5 +253,27 @@ export function AgentTabs({ agent }: { agent: Agent }) {
         </button>
       ))}
     </nav>
+  );
+}
+
+/** As definições, na coluna: o título e uma fila de separadores (a mesma ideia das abas do agente). */
+export function SettingsTabs() {
+  const state = useStore((s) => s);
+  const tab = useStore((s) => s.ui.settingsTab);
+  const items = useMemo(() => settingsSystems(state), [state]);
+  return (
+    <div className="set-top">
+      <div className="set-ttl">
+        <h2>Settings</h2>
+        <button className="icon-btn" onClick={closeFocus} aria-label="Close settings" title="Close (Esc)"><Icon name="x" size={15} /></button>
+      </div>
+      <nav className="set-tabs" role="tablist" aria-label="Settings">
+        {items.map((it) => (
+          <button key={it.key} role="tab" aria-selected={it.key === tab} className={`${it.key === tab ? 'on' : ''} ${it.tone || ''}`} title={`${it.label}: ${it.value}`} onClick={() => setUi({ settingsTab: it.key })}>
+            <Icon name={it.icon} size={14} />{it.label}{it.tone === 'warn' && <em aria-label="needs attention" />}
+          </button>
+        ))}
+      </nav>
+    </div>
   );
 }

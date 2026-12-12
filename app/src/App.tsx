@@ -1,4 +1,4 @@
-import { AgentTabs } from './agent/Revolver.tsx';
+import { AgentTabs, SettingsTabs } from './agent/Revolver.tsx';
 import { ProjectsColumn } from './home/Project.tsx';
 import './home/home.css';
 import { useEffect, useRef, useState } from 'react';
@@ -128,7 +128,7 @@ export function App() {
   // definições do agente abrem no sítio do chat; ferramentas vivas (browser, telemóvel…) abrem ao lado
   const P = focus && ui.panel ? PANELS[ui.panel as string] : undefined;
   const inColumn = !!(P && !LIVE_PANELS.has(ui.panel as string) && !ui.stage);
-  const column = ui.settings ? <SettingsColumn tab={ui.settingsTab} />
+  const column = ui.settings ? <div className="agent-col set-col"><SettingsTabs /><SettingsColumn tab={ui.settingsTab} /></div>
     : ui.projects ? <ProjectsColumn />
     : ui.newChannel ? <NewChannel />
     : ui.newAgent ? <NewAgent teamId={ui.newAgent.teamId} />
