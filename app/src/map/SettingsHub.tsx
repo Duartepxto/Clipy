@@ -1,7 +1,7 @@
 // As definições à volta do Clipy, no espaço do mapa: as secções em duas colunas ligadas a ele
 // por um fio (o motivo da marca). Em mapas estreitos ficam numa grelha por baixo dele.
 // A página escolhida abre na coluna da direita, como sempre.
-import { useMemo } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { settingsSystems, type AgentSystem } from '../agent/systems.ts';
 import { setUi, useStore } from '../store.ts';
 import { Icon } from '../ui/Icon.tsx';
@@ -45,22 +45,32 @@ export function Hub({ items, sel, onPick, at, w, h, label, color }: { items: Pic
     return { it, x: at.x + (col ? 4 : -4 - bw), y: at.y + 138 + row * 50, side: 'g', bw };
   });
   const cur = pos.find((p) => p.it.key === sel);
+  // ao mudar de secção, o traço antigo recolhe para o agente e o novo cresce do agente até ao ícone
+  const last = useRef<{ key: string; x: number; y: number } | null>(null);
+  const [leaving, setLeaving] = useState<{ key: string; x: number; y: number } | null>(null);
+  useEffect(() => {
+    const was = last.current;
+    last.current = cur ? { key: cur.it.key, x: cur.x, y: cur.y } : null;
+    if (!was || was.key === cur?.it.key) return;
+    setLeaving(was);
+    const t = setTimeout(() => setLeaving(null), 420);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cur?.it.key]);
   return (
     <div className={`hub ${orbit ? 'orbit' : 'grid'}${compact ? ' compact' : ''}`} onPointerDown={(e) => e.stopPropagation()} style={color ? { ['--hc' as string]: color } : undefined}>
       {orbit && (
         <svg className="hub-wires" width={w} height={h} aria-hidden>
           <circle cx={at.x} cy={at.y} r={R} />
-          {cur && (() => {
-            const d = Math.hypot(cur.x - at.x, cur.y - at.y) || 1;
-            const ux = (cur.x - at.x) / d, uy = (cur.y - at.y) / d;
-            return <line className="on" x1={at.x} y1={at.y} x2={cur.x - ux * 22} y2={cur.y - uy * 22} />;
-          })()}
+          {leaving && <Spoke key={`out-${leaving.key}`} from={at} to={leaving} out />}
+          {cur && <Spoke key={`in-${cur.it.key}`} from={at} to={cur} delay={leaving ? 0.2 : 0} />}
         </svg>
       )}
       <nav aria-label={label} role="tablist">
         {pos.map(({ it, x, y, side, bw }, i) => orbit ? (
           <button key={it.key} role="tab" aria-selected={it.key === sel} className={`orb-it side-${side} ${it.key === sel ? 'on' : ''} ${it.tone || ''}`}
             style={{ left: x, top: y, animationDelay: `${i * 22}ms` }} title={it.status} onClick={() => onPick(it.key)}>
+            {it.key === sel && <span className="orb-sparks" aria-hidden>{[0, 1, 2, 3, 4].map((k) => <i key={k} style={{ ['--k' as string]: k }} />)}</span>}
             <span className="orb-ic"><Icon name={it.icon} size={16} /></span>
             <span className="orb-tx"><b>{it.label}</b><i>{it.value}</i></span>
             {it.tone === 'warn' && <em aria-label="needs attention" />}
@@ -75,5 +85,37 @@ export function Hub({ items, sel, onPick, at, w, h, label, color }: { items: Pic
         ))}
       </nav>
     </div>
+  );
+}
+
+/**
+ * O traço até à secção aberta, feito de partículas como os personagens: pontos ao longo do
+ * caminho e umas poucas faíscas a correr do agente para o ícone. Cresce do agente para fora;
+ * com `out`, recolhe do ícone para o agente.
+ */
+function Spoke({ from, to, out, delay = 0 }: { from: Pt; to: Pt; out?: boolean; delay?: number }) {
+  const mid = useId().replace(/:/g, '');
+  const d = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+  const ux = (to.x - from.x) / d, uy = (to.y - from.y) / d;
+  const end = { x: to.x - ux * 24, y: to.y - uy * 24 };
+  const path = `M${from.x},${from.y} L${end.x},${end.y}`;
+  return (
+    <g className={`spoke ${out ? 'out' : 'in'}`} style={{ ['--delay' as string]: `${delay}s` }}>
+      <defs>
+        <mask id={`m${mid}`} maskUnits="userSpaceOnUse">
+          <path className="spoke-mask" d={path} pathLength={1} stroke="#fff" strokeWidth={12} fill="none" />
+        </mask>
+      </defs>
+      <g mask={`url(#m${mid})`}>
+        <path className="spoke-glow" d={path} />
+        <path className="spoke-dots" d={path} />
+      </g>
+      {!out && [0, 1, 2, 3].map((k) => (
+        <circle key={k} className="spoke-spark" r={k % 2 ? 1.6 : 2.2}>
+          <animateMotion dur={`${1.5 + k * 0.35}s`} begin={`${delay + 0.35 + k * 0.42}s`} repeatCount="indefinite" path={path} />
+          <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.75;1" dur={`${1.5 + k * 0.35}s`} begin={`${delay + 0.35 + k * 0.42}s`} repeatCount="indefinite" />
+        </circle>
+      ))}
+    </g>
   );
 }
