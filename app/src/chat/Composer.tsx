@@ -68,7 +68,7 @@ const COMMANDS = [
 const LANGS = [{ id: 'en-US', name: 'English' }, { id: 'pt-PT', name: 'Português' }, { id: 'es-ES', name: 'Español' }, { id: 'fr-FR', name: 'Français' }];
 
 const modelLabel = (name: string) => name.replace(/\s*\(.*\)/, '').replace(/^(GPT-[\d.]+)-(Sol|Astra|Terra|Luna)\b/i, '$1 $2');
-const fmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n));
+const fmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(".0", "")}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1).replace(".0", "")}k` : String(n));
 const readLang = () => { try { return localStorage.getItem('clipy.dictation') || 'en-US'; } catch { return 'en-US'; } };
 
 interface Rec { start(): void; stop(): void; abort(): void; lang: string; continuous: boolean; interimResults: boolean; onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null; onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null }
@@ -386,16 +386,21 @@ export function Composer({ agent, threadId, running, queued, paused }: {
               </svg>
             </button>
             <Pop open={menu === 'ctx'} onClose={close} align="right" className="ctx-pop">
-              <div className="ctx-row"><span>Context window</span><b>{ctx?.size ? `${fmt(ctx.used)} / ${fmt(ctx.size)} (${Math.round(frac * 100)}%)` : 'Unavailable'}</b></div>
-              <div className="ctx-bar"><i style={{ width: `${Math.max(frac * 100, ctx ? 1.5 : 0)}%` }} /></div>
-              <div className="pop-sep" />
-              <div className="ctx-title">{agent.name}’s usage · this week</div>
-              <div className="ctx-row"><span>Replies</span><b>{facts.weekTurns ?? '—'}</b></div>
-              <div className="ctx-row"><span>Tokens</span><b>{facts.weekTokens !== undefined ? fmt(facts.weekTokens) : '—'}</b></div>
-              {!!facts.weekCost && <div className="ctx-row"><span>Estimated cost</span><b>${facts.weekCost.toFixed(2)}</b></div>}
+              <div className="ctx-top">
+                {ctx?.size ? <><b>{Math.round(frac * 100)}%</b><span>{fmt(ctx.used)} of {fmt(ctx.size)}<small>context used</small></span></> : <span>No reading yet<small>It shows up after the next reply</small></span>}
+              </div>
+              <div className={`ctx-beads ${frac > 0.85 ? 'hot' : ''}`} role="img" aria-label={ctx?.size ? `${Math.round(frac * 100)}% of the context used` : 'No reading yet'}>
+                {Array.from({ length: 28 }, (_, i) => <i key={i} className={ctx?.size && i < Math.max(1, Math.round(frac * 28)) ? 'on' : ''} style={{ ['--i' as string]: i }} />)}
+              </div>
+              {!!ctx?.size && frac > 0.7 && <p className="ctx-hint">{frac > 0.85 ? 'Almost full. A new conversation keeps answers sharp.' : 'Filling up. Start a new conversation for the next task.'}</p>}
+              <div className="ctx-title">{agent.name}, last 7 days</div>
+              <div className="ctx-stats">
+                <div><b>{facts.weekTurns ?? '—'}</b><span>replies</span></div>
+                <div><b>{facts.weekTokens !== undefined ? fmt(facts.weekTokens) : '—'}</b><span>tokens</span></div>
+                <div><b>{facts.weekCost ? `$${facts.weekCost.toFixed(2)}` : '—'}</b><span>est. cost</span></div>
+              </div>
               {latest?.costUsd ? <div className="ctx-row"><span>This conversation</span><b>${latest.costUsd.toFixed(3)}</b></div> : null}
-              <div className="pop-sep" />
-              <button className="btn sm" onClick={() => { close(); setUi({ panel: 'activity', stage: null }); }}>See details</button>
+              <button className="ctx-more" onClick={() => { close(); setUi({ panel: 'activity', stage: null }); }}>See all activity<Icon name="chevron" size={13} /></button>
             </Pop>
           </div>
 

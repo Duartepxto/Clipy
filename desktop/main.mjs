@@ -1,6 +1,6 @@
 // Clipy — processo principal do Electron.
 // Arranca o servidor local dentro da app e abre a janela do mapa.
-import { app, BrowserWindow, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, session, shell, Tray } from 'electron';
+import { app, BrowserWindow, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, screen, session, shell, Tray } from 'electron';
 import { existsSync } from 'node:fs';
 import { linkedWorkspace, workspaceInvite } from './workspace.mjs';
 import { syncedWorkspace } from './sync-workspace.mjs';
@@ -22,6 +22,10 @@ if (!app.requestSingleInstanceLock()) app.quit();
 app.setAppUserModelId('com.clipy.app');
 
 let win = null;
+let quick = null;       // a barra rápida: uma janela pequena, por cima de tudo
+let quickUrl = '';
+let quickTimer;
+let pendingOpen = null; // o que a barra pediu para abrir enquanto a janela principal carregava
 let server = null;
 let tray = null;
 let workspace = null;
@@ -101,12 +105,12 @@ function createWindow(url) {
     minWidth: process.env.CLIPY_SIZE ? 320 : 960,
     minHeight: process.env.CLIPY_SIZE ? 320 : 620,
     show: false,
-    backgroundColor: '#0f0e0c',
+    backgroundColor: '#0a0908',
     title: 'Clipy',
     icon: join(here, 'assets', isMac ? 'icon.png' : 'icon.ico'),
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
-    trafficLightPosition: { x: 16, y: 14 },
-    titleBarOverlay: isMac ? undefined : { color: '#0f0e0c', symbolColor: '#a09a8d', height: 42 },
+    trafficLightPosition: { x: 16, y: 16 },
+    titleBarOverlay: isMac ? undefined : { color: '#0a0908', symbolColor: '#a09a8d', height: 45 },
     webPreferences: {
       preload: join(here, 'preload.cjs'),
       contextIsolation: true,
@@ -115,7 +119,8 @@ function createWindow(url) {
       backgroundThrottling: !(process.env.CLIPY_RECORD || process.env.CLIPY_CAPTURE),
     },
   });
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => win?.show());
+  win.on('closed', () => { win = null; });
   // fechar a janela não pára os agentes nem as rotinas: o Clipy fica na bandeja (Windows/Linux)
   win.on('close', (e) => {
     if (quitting || isMac || process.env.CLIPY_CAPTURE || process.env.CLIPY_RECORD) return;
@@ -174,6 +179,84 @@ function createWindow(url) {
   }
   void win.loadURL(process.env.CLIPY_LOAD || url + (process.env.CLIPY_OPEN || ''));
 }
+
+// ── barra rápida ──
+// A mesma app com #quick, numa janela sem moldura. Nasce na primeira vez que a chamas e depois só
+// se esconde, para abrir logo. Quem anima a entrada e a saída é a página.
+function createQuick(url) {
+  const origin = new URL(url).origin;
+  quick = new BrowserWindow({
+    width: 760, height: 600, show: false, frame: false, transparent: true, hasShadow: false, resizable: false,
+    minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true,
+    title: 'Clipy', icon: join(here, 'assets', isMac ? 'icon.png' : 'icon.ico'),
+    ...(isMac ? { type: 'panel' } : {}),
+    webPreferences: { preload: join(here, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
+  });
+  quick.setAlwaysOnTop(true, 'pop-up-menu');
+  if (isMac) quick.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+  quick.webContents.setWindowOpenHandler(({ url: target }) => {
+    if (/^https?:\/\//.test(target) && URL.parse(target)?.origin !== origin) void shell.openExternal(target);
+    return { action: 'deny' };
+  });
+  quick.webContents.on('will-navigate', (e) => e.preventDefault());
+  quick.on('blur', leaveQuick);
+  quick.on('closed', () => { clearTimeout(quickTimer); quick = null; });
+}
+function leaveQuick() {
+  if (!quick || quick.isDestroyed() || !quick.isVisible()) return;
+  quick.webContents.send('clipy:quickLeave');
+  clearTimeout(quickTimer);
+  quickTimer = setTimeout(hideQuick, 400); // se a página não responder, fecha na mesma
+}
+function hideQuick() {
+  clearTimeout(quickTimer);
+  if (quick && !quick.isDestroyed()) quick.hide();
+}
+async function toggleQuick() {
+  if (!server || !workspace) return;
+  if (quick?.isVisible()) { leaveQuick(); return; }
+  const url = new URL(workspaceUrl(!!workspace.transport()));
+  url.hash = 'quick&noopen&notour';
+  if (!quick) createQuick(url.href);
+  if (quickUrl !== url.href || quick.webContents.getURL() !== url.href) {
+    quickUrl = url.href;
+    try { await quick.loadURL(url.href); } catch { quickUrl = ''; showWindow(); return; }
+  }
+  if (!quick) return;
+  // no ecrã onde está o rato
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const height = Math.min(600, area.height);
+  quick.setBounds({ x: Math.round(area.x + (area.width - 760) / 2), y: Math.round(area.y + Math.min(area.height * 0.16, area.height - height)), width: 760, height });
+  quick.show();
+  quick.focus();
+  quick.webContents.send('clipy:quickEnter');
+}
+const fromQuick = (event) => !!quick && !quick.isDestroyed() && event.sender === quick.webContents && event.senderFrame === quick.webContents.mainFrame;
+ipcMain.handle('clipy:quickHide', (event) => { if (fromQuick(event)) hideQuick(); });
+// abre na janela principal o que se escolheu na barra
+ipcMain.handle('clipy:quickOpen', (event, target) => {
+  if (!fromQuick(event)) return;
+  pendingOpen = target && typeof target.agentId === 'string'
+    ? { agentId: target.agentId, threadId: typeof target.threadId === 'string' ? target.threadId : null, call: target.call === true } : null;
+  hideQuick();
+  if (!win) createWindow(workspaceUrl(!!workspace.transport()));
+  else {
+    showWindow();
+    if (pendingOpen && !win.webContents.isLoadingMainFrame()) win.webContents.send('clipy:open');
+  }
+});
+ipcMain.handle('clipy:takeOpen', (event) => {
+  if (!fromMainFrame(event)) return null;
+  const target = pendingOpen;
+  pendingOpen = null;
+  return target;
+});
+// a barra de título do Windows acompanha o tema
+ipcMain.handle('clipy:chrome', (event, color, symbolColor) => {
+  if (!fromMainFrame(event) || ![color, symbolColor].every((c) => /^#[0-9a-f]{6}$/i.test(c))) return;
+  win.setBackgroundColor(color);
+  if (!isMac) win.setTitleBarOverlay?.({ color, symbolColor, height: 45 });
+});
 
 function workspaceUrl(linked) {
   const url = new URL(linked ? server.url : devUrl || server.url);
@@ -416,13 +499,13 @@ app.whenReady().then(async () => {
     // tray.png e tray@2x.png: o Electron escolhe o tamanho certo para o ecrã
     tray = new Tray(nativeImage.createFromPath(join(here, 'assets', 'tray.png')));
     tray.setToolTip('Clipy');
-    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Clipy', click: openWorkspaceWindow }, { type: 'separator' }, { label: 'Quit', click: () => app.quit() }]));
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Clipy', click: openWorkspaceWindow }, { label: 'Quick bar', accelerator: 'Ctrl+Shift+Space', click: () => void toggleQuick() }, { type: 'separator' }, { label: 'Quit', click: () => app.quit() }]));
     tray.on('click', () => void openWorkspaceWindow());
   }
   const restore = !syncPaths && !process.env.CLIPY_CAPTURE && !process.env.CLIPY_RECORD && workspace.restore();
   createWindow(workspaceUrl(restore));
-  // atalho global para trazer o Clipy para a frente
-  globalShortcut.register('CommandOrControl+Shift+Space', () => { if (win) { win.show(); win.focus(); } });
+  // atalho global: a barra rápida, por cima da app onde estiveres
+  globalShortcut.register('CommandOrControl+Shift+Space', () => void toggleQuick());
 });
 
 app.on('before-quit', (event) => {
@@ -436,7 +519,7 @@ app.on('before-quit', (event) => {
 });
 app.on('window-all-closed', () => { if (!isMac && quitting) app.quit(); });
 app.on('activate', () => {
-  if (!BrowserWindow.getAllWindows().length && server) createWindow(workspaceUrl(!syncWorkspace.status().active && workspace.restore()));
+  if (!win && server) createWindow(workspaceUrl(!syncWorkspace.status().active && workspace.restore()));
 });
 app.on('will-quit', () => {
   clearInterval(syncTimer);

@@ -96,6 +96,14 @@ export function ensureTeamFolder(team: { name: string; id: string }): string {
   return dir;
 }
 
+/** O caderno da equipa, para a página da equipa. */
+export function readTeamNotes(team: { name: string; id: string }): string {
+  try { return readFileSync(join(ensureTeamFolder(team), 'TEAM.md'), 'utf8'); } catch { return ''; }
+}
+export function writeTeamNotes(team: { name: string; id: string }, text: string): void {
+  writeAtomic(join(ensureTeamFolder(team), 'TEAM.md'), text);
+}
+
 /** O bloco da equipa no prompt de cada membro. */
 export function teamPrompt(a: Agent): string {
   const team = a.teamId ? db.teams.find((t) => t.id === a.teamId) : null;

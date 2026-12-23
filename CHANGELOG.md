@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **Work** shows what needs you, who is working, what comes next and what is done. **Week** shows your routines day by day. Both open from the title bar, next to Map and Projects.
+- Click a team's name on the map to open its page: members, chief, recent work and notes that every member reads.
+- Quick bar: press Ctrl+Shift+Space (⌘⇧Space on a Mac) in any app to ask an agent, read the reply and answer requests. The shortcut used to bring Clipy to the front.
+- Answer requests from the bell without opening the conversation.
+- Fewer boxes, and five darker themes that share the same tones: near-black Ember, dark blue, plum, green and petrol. Lines on the map and around each agent are beaded, with sparks where someone is working.
+- Pages, columns and search animate when they close as well as when they open. **Reduce motion** in settings now stops every animation.
+- On Windows, the window buttons follow the theme.
+- Phone: a floating bar with icons, glass surfaces, and the theme you chose on the computer.
+- The context panel shows how full the conversation is, tells you when to start a new one, and sums up the week.
+- Tidier small windows: page names no longer sit under the status, and labels around the orbit are no longer cut.
+- Characters no longer disappear when you switch panels.
+
 ## 0.8.1
 
 - The orbit around each agent, and around Clipy in settings, is livelier. When you pick a system, a trail of particles grows from the agent to it, and the system lights up as the trail arrives. Picking another first draws the old trail back into the agent. A few sparks circle the open system.

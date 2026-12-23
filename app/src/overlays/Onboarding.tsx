@@ -43,7 +43,7 @@ export function Onboarding() {
       <div className="wel-art"><IntroCanvas frac={0.7} cy={0.5} maxH={430} still={reduce} onFormed={() => setAwake(true)} /></div>
       <form className="wel-copy" onSubmit={(e) => { e.preventDefault(); go(); }}>
         {step === 'name' ? <>
-          <span className="wel-kick">WELCOME</span>
+          <span className="wel-kick">Welcome</span>
           <h1>Hi. I’m Clipy.</h1>
           <p>I’ll gather a team of agents around you. They work on your computer, with your accounts, and show you what they’re doing.</p>
           <label className="wel-field">

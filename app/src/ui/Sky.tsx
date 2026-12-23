@@ -27,7 +27,7 @@ export function Sky({ theme, still }: { theme: ThemeId; still: boolean }) {
     ro.observe(cv);
 
     const stars = make(theme === 'noite' ? 150 : theme === 'aurora' ? 70 : theme === 'por-do-sol' ? 40 : 0, () => ({ r: rnd(0.4, 1.5), a: rnd(0.3, 1), s: rnd(0.4, 1.6) }));
-    const rising = make(theme === 'brasa' ? 34 : theme === 'por-do-sol' ? 30 : theme === 'oceano' ? 36 : 0, () => ({ r: rnd(1, theme === 'oceano' ? 5 : 2.2), a: rnd(0.15, 0.6), s: rnd(0.012, 0.05) }));
+    const rising = make(theme === 'brasa' ? 14 : theme === 'por-do-sol' ? 30 : theme === 'oceano' ? 36 : 0, () => ({ r: rnd(1, theme === 'oceano' ? 5 : 2.2), a: rnd(0.15, 0.6), s: rnd(0.012, 0.05) }));
     const COLOR: Partial<Record<ThemeId, string>> = { brasa: '255,176,77', 'por-do-sol': '255,160,100', oceano: '170,225,255' };
 
     const frame = (ms: number) => {
@@ -56,7 +56,7 @@ export function Sky({ theme, still }: { theme: ThemeId; still: boolean }) {
         cols.forEach((c, i) => {
           const base = H * (0.16 + i * 0.07);
           const g = ctx.createLinearGradient(0, base - 90, 0, base + 150);
-          g.addColorStop(0, `rgba(${c},0)`); g.addColorStop(0.35, `rgba(${c},${0.16 - i * 0.03})`); g.addColorStop(1, `rgba(${c},0)`);
+          g.addColorStop(0, `rgba(${c},0)`); g.addColorStop(0.35, `rgba(${c},${0.055 - i * 0.01})`); g.addColorStop(1, `rgba(${c},0)`);
           ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, H);
           for (let x = 0; x <= W; x += 16) ctx.lineTo(x, base + Math.sin(x * 0.006 + (still ? 0 : t * (0.25 + i * 0.1)) + i * 2) * 46 + Math.sin(x * 0.015 - (still ? 0 : t * 0.4)) * 14);
           ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
@@ -66,7 +66,7 @@ export function Sky({ theme, still }: { theme: ThemeId; still: boolean }) {
       if (theme === 'por-do-sol') {
         const pulse = still ? 1 : 1 + 0.04 * Math.sin(t * 0.6);
         const g = ctx.createRadialGradient(W / 2, H * 1.02, 0, W / 2, H * 1.02, H * 0.62 * pulse);
-        g.addColorStop(0, 'rgba(255,200,120,.55)'); g.addColorStop(0.25, 'rgba(255,110,70,.28)'); g.addColorStop(0.6, 'rgba(180,60,120,.12)'); g.addColorStop(1, 'rgba(120,40,160,0)');
+        g.addColorStop(0, 'rgba(255,170,100,.17)'); g.addColorStop(0.25, 'rgba(255,100,70,.1)'); g.addColorStop(0.6, 'rgba(180,60,120,.07)'); g.addColorStop(1, 'rgba(120,40,160,0)');
         ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
       }
       // partículas que sobem (brasas, faíscas, bolhas)

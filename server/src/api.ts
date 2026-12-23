@@ -20,6 +20,7 @@ import { allLive, answer, emitItem, answerQuestion, cancelQueued, createThread, 
 import { restore } from './checkpoints.ts';
 import { words } from './recall.ts';
 import { ensureCentral, newAgent, newTeam, seedStarter } from './seed.ts';
+import { readTeamNotes, writeTeamNotes } from './memory.ts';
 import { db, DEFAULT_SETTINGS, findAgent, findTeam, findThread, getItem, HOME, logActivity, readActivity, readItems, readKeys, save, writeKeys } from './store.ts';
 import { HttpError, id, now, writeAtomic } from './util.ts';
 import { transcribe } from './voice.ts';
@@ -378,6 +379,17 @@ on('PATCH', '/api/teams/:id', async (req, res, [tid]) => {
   if (!t) throw new HttpError(404, 'team not found');
   updateTeam(t, await body(req));
   json(res, t);
+});
+on('GET', '/api/teams/:id/notes', async (_q, res, [tid]) => {
+  const t = findTeam(tid);
+  if (!t) throw new HttpError(404, 'team not found');
+  json(res, { text: readTeamNotes(t) });
+});
+on('PUT', '/api/teams/:id/notes', async (req, res, [tid]) => {
+  const t = findTeam(tid);
+  if (!t) throw new HttpError(404, 'team not found');
+  writeTeamNotes(t, String((await body(req)).text ?? ''));
+  json(res, { ok: true });
 });
 on('DELETE', '/api/teams/:id', async (_q, res, [tid]) => {
   deleteTeam(tid);

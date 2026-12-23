@@ -7,6 +7,7 @@ import { Chat, ApprovalCard, QuestionCard } from './Chat.tsx';
 import { Pair } from './Pair.tsx';
 import { ScreenLive, Shown } from './Shown.tsx';
 import { TabBar } from './Tabs.tsx';
+import { Lens } from './Lens.tsx';
 import { Splash } from './Splash.tsx';
 import { BackBtn, Icon, STATE_TEXT, stateOf } from './ui.tsx';
 import {
@@ -63,15 +64,12 @@ function Home() {
   }, [s.agents, s.team, s.live, q]);
   const chans = s.channels.filter((c) => (s.team === 'home' ? true : c.memberIds.length > 0 && c.memberIds.every((m) => agentOf(s, m)?.teamId === s.team)));
   const roleOf = (a: Agent) => (a.central ? 'Central' : s.teams.find((t) => t.id === a.teamId)?.chiefId === a.id ? 'Chief' : s.teams.find((t) => t.id === a.teamId)?.name || a.role);
-  const initial = (s.profile.name || 'Tu').trim().charAt(0).toUpperCase();
 
   return (
     <div className="home">
       <div className="home-scroll">
         <header className="h-top">
-          <button className="h-avatar" onClick={() => open({ kind: 'settings' })} aria-label="Settings">{initial}</button>
           <label className="h-search"><Icon d={IC.search} size={16} /><input placeholder="Search agents" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-          <button className="h-round" onClick={() => open({ kind: 'settings' })} aria-label="Settings"><Icon d={IC.gear} size={19} /></button>
         </header>
 
         <section className="h-hero">
@@ -115,7 +113,7 @@ function Home() {
                   <b>{a.name}<em style={{ color: a.color }}>{roleOf(a)}</em></b>
                   <span className={busy ? 'live' : st === 'ask' ? 'ask' : ''}>{st === 'ask' ? 'needs you' : busy ? s.live[a.id]?.label || STATE_TEXT[st] : lastOf(s, a.id)}</span>
                 </span>
-                {u > 0 ? <Badge n={u} /> : busy ? <i className="h-dot" style={{ background: a.color }} /> : null}
+                {u > 0 ? <Badge n={u} className={st === 'ask' ? '' : 'soft'} /> : busy ? <i className="h-dot" style={{ background: a.color }} /> : null}
               </button>
             );
           })}
@@ -126,12 +124,12 @@ function Home() {
 
         {chans.length > 0 && (
           <section className="h-card">
-            <div className="h-card-h"><b>Canais</b><span>{chans.length}</span></div>
+            <div className="h-card-h"><b>Channels</b><span>{chans.length}</span></div>
             {chans.map((c) => (
               <button key={c.id} className="h-row" onClick={() => open({ kind: 'chat', key: c.id })}>
                 <span className="h-face hash">#</span>
                 <span className="h-row-t"><b>{c.name}</b><span>{lastOf(s, c.id)}</span></span>
-                <Badge n={unreadOf(s, c.id)} />
+                <Badge n={unreadOf(s, c.id)} className="soft" />
               </button>
             ))}
           </section>
@@ -177,7 +175,7 @@ function Settings() {
           <img className="set-mark" src="./logo-mark.svg" alt="Clipy" height={64} />
           <div><b>{s.computer ? `${s.computer}’s computer` : 'Your computer'}</b><span className={`conn ${s.status}`}>{s.status === 'online' ? 'connected' : s.status === 'connecting' ? 'connecting…' : 'offline, retrying'}</span></div>
         </div>
-        <div className="sect nopad">THIS PHONE</div>
+        <div className="sect nopad">This phone</div>
         <p className="note">Clipy talks to your computer over this connection. Agents keep working even with your phone locked; open the app to see what they did and approve.</p>
         <Alerts />
         <p className="note">To keep it on your home screen: in the browser menu choose <b>Add to Home screen</b> (on iPhone: Share → Add to Home Screen).</p>
@@ -268,6 +266,7 @@ export function App() {
             {view.kind === 'shown' && <Shown />}
             {view.kind === 'screen' && <ScreenLive />}
             {TAB_VIEWS.has(view.kind) && <TabBar />}
+            <Lens />
             <CallLayer />
             <Splash />
           </>

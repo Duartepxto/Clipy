@@ -210,7 +210,7 @@ export function FlowsCanvas(props: FlowsProps) {
           }
           if (last) {
             const pop = clamp(ta / 0.2, 0, 1), out = clamp((ta - 0.9) / 0.3, 0, 1);
-            pill(ctx, f.kind === 'reply' ? 'resposta' : 'recebido', pts[i].x, pts[i].y + rad + 34, c, pop * (1 - out), 0.85 + 0.15 * (1 - Math.pow(1 - pop, 3)), false, f.kind === 'reply' ? '✓' : '↓');
+            pill(ctx, f.kind === 'reply' ? 'reply' : 'received', pts[i].x, pts[i].y + rad + 34, c, pop * (1 - out), 0.85 + 0.15 * (1 - Math.pow(1 - pop, 3)), false, f.kind === 'reply' ? '✓' : '↓');
           }
         }
         // faíscas

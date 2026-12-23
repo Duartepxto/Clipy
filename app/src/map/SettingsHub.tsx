@@ -21,11 +21,11 @@ export function SettingsHub({ at, w, h }: { at: Pt; w: number; h: number }) {
  * lado de fora (a ideia do antigo anel, sem rodar nem sobrepor). Sem espaço para a órbita,
  * ficam numa grelha por baixo.
  */
-export function Hub({ items, sel, onPick, at, w, h, label, color }: { items: Pick<AgentSystem, 'key' | 'icon' | 'label' | 'value' | 'status' | 'tone'>[]; sel: string | null; onPick: (key: string) => void; at: Pt; w: number; h: number; label: string; color?: string }) {
+export function Hub({ items, sel, onPick, at, w, h, label, color, hot }: { hot?: string | null; items: Pick<AgentSystem, 'key' | 'icon' | 'label' | 'value' | 'status' | 'tone'>[]; sel: string | null; onPick: (key: string) => void; at: Pt; w: number; h: number; label: string; color?: string }) {
   // órbita larga (nome e estado ao lado de cada círculo) ou compacta (só o nome, por baixo)
   const roomWide = Math.min(at.x - 150, w - at.x - 150, at.y - 64, h - at.y - 64);
   const wideOrbit = roomWide >= 128;
-  const R = wideOrbit ? Math.min(h > 900 ? 270 : 230, roomWide) : Math.max(0, Math.min(170, at.x - 48, w - at.x - 48, at.y - 44, h - at.y - 56));
+  const R = wideOrbit ? Math.min(h > 900 ? 270 : 230, roomWide) : Math.max(0, Math.min(170, at.x - 48, w - at.x - 70, at.y - 44, h - at.y - 56));
   const orbit = R >= 84;
   const compact = orbit && !wideOrbit;
   const n = items.length;
@@ -54,7 +54,7 @@ export function Hub({ items, sel, onPick, at, w, h, label, color }: { items: Pic
     const was = last.current;
     last.current = cur ? { key: cur.it.key, x: cur.x, y: cur.y } : null;
     const changed = !!was && was.key !== cur?.it.key;
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduce = document.documentElement.dataset.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (changed) setLeaving(was);
     setLit(changed && !reduce ? null : cur?.it.key ?? null);
     const t1 = changed && !reduce ? setTimeout(() => setLit(cur?.it.key ?? null), (0.2 + 0.42) * 1000) : undefined;
@@ -66,7 +66,14 @@ export function Hub({ items, sel, onPick, at, w, h, label, color }: { items: Pic
     <div className={`hub ${orbit ? 'orbit' : 'grid'}${compact ? ' compact' : ''}`} onPointerDown={(e) => e.stopPropagation()} style={color ? { ['--hc' as string]: color } : undefined}>
       {orbit && (
         <svg className="hub-wires" width={w} height={h} aria-hidden>
-          <circle cx={at.x} cy={at.y} r={R} />
+          <defs>
+            <radialGradient id="hub-fade" gradientUnits="userSpaceOnUse" cx={at.x} cy={at.y} r={R}>
+              <stop offset=".24" stopColor="var(--hc, var(--c-clip))" stopOpacity="0" /><stop offset=".62" stopColor="var(--hc, var(--c-clip))" stopOpacity=".5" /><stop offset="1" stopColor="var(--hc, var(--c-clip))" stopOpacity=".9" />
+            </radialGradient>
+          </defs>
+          <circle className="hub-ring" cx={at.x} cy={at.y} r={R} />
+          {pos.map((p) => <path key={p.it.key} className="hub-wire" d={wire(at, p)} style={{ stroke: "url(#hub-fade)" }} />)}
+          {hot && hot !== sel && pos.filter((p) => p.it.key === hot).map((p) => <Sparks key="hot" path={wire(at, p)} back />)}
           {leaving && <Spoke key={`out-${leaving.key}`} from={at} to={leaving} out />}
           {cur && <Spoke key={`in-${cur.it.key}`} from={at} to={cur} delay={leaving ? 0.2 : 0} />}
         </svg>
@@ -77,7 +84,7 @@ export function Hub({ items, sel, onPick, at, w, h, label, color }: { items: Pic
             style={{ left: x, top: y, animationDelay: `${i * 22}ms` }} title={it.status} onClick={() => onPick(it.key)}>
             {it.key === lit && <span className="orb-sparks" aria-hidden>{[0, 1, 2, 3, 4].map((k) => <i key={k} style={{ ['--k' as string]: k }} />)}</span>}
             <span className="orb-ic"><Icon name={it.icon} size={16} /></span>
-            <span className="orb-tx"><b>{it.label}</b><i>{it.value}</i></span>
+            <span className="orb-tx" style={side === 'r' ? { maxWidth: Math.min(150, w - x - 42) } : side === 'l' ? { maxWidth: Math.min(150, x - 42) } : undefined}><b>{it.label}</b><i>{it.value}</i></span>
             {it.tone === 'warn' && <em aria-label="needs attention" />}
           </button>
         ) : (
@@ -94,16 +101,34 @@ export function Hub({ items, sel, onPick, at, w, h, label, color }: { items: Pic
 }
 
 /**
+ * O fio de contas entre o agente e uma secção: sai da figura com uma pequena volta, como o
+ * arame do clipe, e endireita antes do ícone. Por baixo da figura está o nome, por isso os
+ * fios que descem só começam depois dele.
+ */
+function wire(from: Pt, to: Pt) {
+  const d = Math.hypot(to.x - from.x, to.y - from.y) || 1, a = Math.atan2(to.y - from.y, to.x - from.x);
+  const down = Math.sin(a) > 0.55, r0 = Math.min(down ? d * 0.72 : Math.sin(a) < -0.8 ? 80 : 66, d * (down ? 0.72 : 0.4)), turn = down ? 0.05 : 0.42;
+  const at = (r: number, an: number) => `${(from.x + Math.cos(an) * r).toFixed(1)},${(from.y + Math.sin(an) * r).toFixed(1)}`;
+  return `M${at(r0, a - turn)} Q${at(r0 + (d - r0) * 0.55, a - turn * 0.12)} ${at(d - 25, a)}`;
+}
+
+function Sparks({ path, delay = 0, back }: { path: string; delay?: number; back?: boolean }) {
+  return <>{[0, 1, 2, 3].map((k) => (
+    <circle key={k} className="spoke-spark" r={k % 2 ? 1.5 : 2.1}>
+      <animateMotion dur={`${1.5 + k * 0.35}s`} begin={`${delay + 0.35 + k * 0.42}s`} repeatCount="indefinite" path={path} keyPoints={back ? '1;0' : '0;1'} keyTimes="0;1" calcMode="linear" />
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.75;1" dur={`${1.5 + k * 0.35}s`} begin={`${delay + 0.35 + k * 0.42}s`} repeatCount="indefinite" />
+    </circle>
+  ))}</>;
+}
+
+/**
  * O traço até à secção aberta, feito de partículas como os personagens: pontos ao longo do
  * caminho e umas poucas faíscas a correr do agente para o ícone. Cresce do agente para fora;
  * com `out`, recolhe do ícone para o agente.
  */
 function Spoke({ from, to, out, delay = 0 }: { from: Pt; to: Pt; out?: boolean; delay?: number }) {
   const mid = useId().replace(/:/g, '');
-  const d = Math.hypot(to.x - from.x, to.y - from.y) || 1;
-  const ux = (to.x - from.x) / d, uy = (to.y - from.y) / d;
-  const end = { x: to.x - ux * 24, y: to.y - uy * 24 };
-  const path = `M${from.x},${from.y} L${end.x},${end.y}`;
+  const path = wire(from, to);
   return (
     <g className={`spoke ${out ? 'out' : 'in'}`} style={{ ['--delay' as string]: `${delay}s` }}>
       <defs>
@@ -115,12 +140,7 @@ function Spoke({ from, to, out, delay = 0 }: { from: Pt; to: Pt; out?: boolean; 
         <path className="spoke-glow" d={path} />
         <path className="spoke-dots" d={path} />
       </g>
-      {!out && [0, 1, 2, 3].map((k) => (
-        <circle key={k} className="spoke-spark" r={k % 2 ? 1.6 : 2.2}>
-          <animateMotion dur={`${1.5 + k * 0.35}s`} begin={`${delay + 0.35 + k * 0.42}s`} repeatCount="indefinite" path={path} />
-          <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.75;1" dur={`${1.5 + k * 0.35}s`} begin={`${delay + 0.35 + k * 0.42}s`} repeatCount="indefinite" />
-        </circle>
-      ))}
+      {!out && <Sparks path={path} delay={delay} />}
     </g>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Face } from '../ui/Face.tsx';
+import { Ask, usePending } from '../work/Work.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { api, openAgent, openChannel, openProject, openProjects, openSettings, setThread, setUi, showArtifact, useStore } from '../store.ts';
 import { newProject } from '../home/Project.tsx';
@@ -103,10 +104,12 @@ export function Inbox() {
     window.addEventListener('pointerdown', off);
     return () => window.removeEventListener('pointerdown', off);
   }, []);
-  const asking = agents.filter((a) => live[a.id]?.pending);
+  const { list, decide } = usePending();
+  // o pedido responde-se aqui; a linha simples fica para quando ele ainda está a chegar
+  const asking = agents.filter((a) => live[a.id]?.pending && !list.some((p) => p.agentId === a.id));
   const stalled = agents.filter((a) => live[a.id]?.state === 'stalled');
   const unseen = artifacts.filter((a) => a.kind !== 'screen' && !seen[a.id] && Date.now() - a.createdAt < 7 * 86_400_000).sort((a, b) => b.createdAt - a.createdAt).slice(0, 6);
-  const empty = !asking.length && !proposals.length && !unseen.length && !stalled.length;
+  const empty = !asking.length && !list.length && !proposals.length && !unseen.length && !stalled.length;
   const openThread = (agentId: string) => {
     openAgent(agentId);
     const t = live[agentId]?.runningThreads[0];
@@ -116,6 +119,7 @@ export function Inbox() {
     <div className="inbox" ref={ref}>
       <div className="inbox-h">Needs you</div>
       {empty && <div className="inbox-empty"><Face shape="clip" color="#e6e8eb" size={60} state="happy" /><span>All caught up.</span></div>}
+      {list.map((p) => { const a = agents.find((x) => x.id === p.agentId); return a && <Ask key={p.item.id} p={p} agent={a} decide={decide} />; })}
       {asking.map((a) => (
         <button key={a.id} onClick={() => openThread(a.id)}><Face shape={a.shape} color={a.color} size={30} state="ask" /><span><b>{a.name}</b> asks for approval{live[a.id].pending > 1 ? ` (${live[a.id].pending})` : ''}</span></button>
       ))}

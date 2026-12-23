@@ -148,7 +148,7 @@ export function Approval({ item, threadId, agent }: { item: Extract<Item, { kind
   const pending = item.status === 'pending';
   return (
     <div className={`card approval ${pending ? 'pending' : ''} ${item.status === 'allowed' ? 'confirm-pulse' : ''}`}>
-      <div className="card-k" style={{ color: pending ? 'var(--c-amber)' : 'var(--c-text-3)' }}>{pending ? `${agent.name.toUpperCase()} NEEDS YOU` : 'REQUEST'}</div>
+      <div className="card-k" style={{ color: pending ? 'var(--c-amber)' : 'var(--c-text-3)' }}>{pending ? `${agent.name} needs you` : 'Request'}</div>
       <div className="card-t">{item.title}</div>
       {item.detail && <pre className="card-pre">{detailLines(item.detail, 20).join(String.fromCharCode(10))}</pre>}
       {pending ? (
@@ -172,7 +172,7 @@ export function Question({ item, threadId, agent }: { item: Extract<Item, { kind
   const answer = (a: string) => { if (a.trim()) void api('POST', `/api/threads/${threadId}/answer`, { itemId: item.id, answer: a.trim() }); };
   return (
     <div className={`card approval ${pending ? 'pending' : ''}`}>
-      <div className="card-k" style={{ color: pending ? 'var(--c-amber)' : 'var(--c-text-3)' }}>{pending ? `${agent.name.toUpperCase()} ASKS` : 'QUESTION'}</div>
+      <div className="card-k" style={{ color: pending ? 'var(--c-amber)' : 'var(--c-text-3)' }}>{pending ? `${agent.name} asks` : 'Question'}</div>
       <div className="card-t">{item.title}</div>
       {pending ? (
         <>
@@ -209,7 +209,7 @@ export function ProposalCard({ id }: { id: string }) {
   const decide = (accept: boolean) => api('POST', `/api/proposals/${p.id}`, { accept });
   return (
     <div className="card proposal">
-      <div className="card-k">CLIPY PROPOSES</div>
+      <div className="card-k">Clipy proposes</div>
       <div className="card-t">{p.summary}</div>
       <div className="prop-agents">
         {p.agents.map((a) => (
@@ -303,7 +303,7 @@ export function AppCard({ item, threadId }: { item: Extract<Item, { kind: 'app' 
   };
   return (
     <div className="card app-offer">
-      <div className="card-k">{agent ? `${agent.name.toUpperCase()} WANTS AN APP` : 'APP REQUEST'}</div>
+      <div className="card-k">{agent ? `${agent.name} wants an app` : 'App request'}</div>
       <div className="card-t">{o.name}{o.blurb && <span className="app-offer-b"> · {o.blurb}</span>}</div>
       {item.why && <p className="app-offer-why">“{item.why}”</p>}
       <p className="app-offer-src">{o.source === 'catalog' ? 'From Clipy’s picks' : 'From the MCP registry'} · <code>{where}</code>{o.website && <> · <a href={o.website} target="_blank" rel="noreferrer">website</a></>}</p>

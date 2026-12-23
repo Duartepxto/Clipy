@@ -211,7 +211,7 @@ export function Revolver({ agent, at, R, labels, compact = false, hub = false, r
 
       <div className="rev-name">
         <h2>{agent.name}</h2>
-        <div className="rev-role" style={{ color: agent.color }}>{hub ? 'SETTINGS' : agent.central ? 'CENTRAL AGENT' : `${team && team.chiefId === agent.id ? 'CHIEF · ' : ''}${(team?.name || agent.role).toUpperCase()}`}</div>
+        <div className="rev-role" style={{ color: agent.color }}>{hub ? 'Settings' : agent.central ? 'Central agent' : `${team && team.chiefId === agent.id ? 'Chief · ' : ''}${team?.name || agent.role}`}</div>
         {!hub && <div className="rev-state" style={{ color: STATE_COLOR[st] || 'var(--c-text-3)' }}><i style={{ background: STATE_COLOR[st] || 'var(--c-text-3)' }} />{live?.label || STATE_TEXT[st]}</div>}
       </div>
     </div>
@@ -291,6 +291,9 @@ export function AgentHub({ agent, at, w, h }: { agent: Agent; at: { x: number; y
     return [chat, ...agentSystems(agent, state, facts).filter((it) => it.key !== 'settings')];
   }, [agent, state, facts, threads]);
   const onChat = !panel || LIVE_PANELS.has(panel as string);
-  return <Hub items={items} sel={onChat ? 'chat' : (panel as string)} at={at} w={w} h={h} label={agent.name} color={agent.color}
+  // a secção que o agente está a usar agora manda luz de volta para ele
+  const sys = state.live[agent.id]?.system as string | null | undefined;
+  const hot = sys ? (LIVE_PANELS.has(sys) ? 'computer' : sys) : null;
+  return <Hub items={items} sel={onChat ? 'chat' : (panel as string)} at={at} w={w} h={h} label={agent.name} color={agent.color} hot={hot}
     onPick={(k) => setUi({ panel: k === 'chat' ? null : (k as never), stage: null, chatOpen: true, colHidden: false })} />;
 }

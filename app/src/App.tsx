@@ -1,10 +1,15 @@
 import { ProjectsColumn } from './home/Project.tsx';
 import './home/home.css';
+import { WorkPage } from './work/Work.tsx';
+import { WeekPage } from './work/Week.tsx';
+import { TeamColumn } from './work/Team.tsx';
+import { QuickBar } from './work/Quick.tsx';
+import { focusView } from './work/nav.ts';
 import { useEffect, useRef, useState } from 'react';
 import { FilesPanel } from './agent/Panels.tsx';
 import { EditorPanel, PhonePanel, TermPanel } from './agent/Tools.tsx';
 import { ActivityTabsPanel, AppsTabsPanel, ApprovalsPanel, BrowserPanel, ComputerPanel, EnginePanel, MemoryPanel, ProfileTabsPanel, RoutinesPanel } from './agent/SystemPanels.tsx';
-import { desktop, isDesktop, isLinkedWorkspace, isMac } from './bridge.ts';
+import { desktop, isDesktop, isLinkedWorkspace, isMac, isQuick } from './bridge.ts';
 import { ChatColumn } from './chat/Chat.tsx';
 import { ChannelColumn, NewChannel } from './chat/Channel.tsx';
 import { MapView } from './map/MapView.tsx';
@@ -14,15 +19,16 @@ import { Inbox, Palette } from './overlays/Overlays.tsx';
 import { WorkspaceConnection } from './overlays/WorkspaceLink.tsx';
 import { SettingsColumn } from './overlays/SettingsPage.tsx';
 import { Tour, tourDone } from './overlays/Tour.tsx';
-import { endCall } from './call.ts';
+import { endCall, startCall } from './call.ts';
 import { useCallClock } from './chat/Call.tsx';
 import { Stage } from './stage/Stage.tsx';
 import { Face } from './ui/Face.tsx';
 import { Opening } from './overlays/Opening.tsx';
 import { Icon } from './ui/Icon.tsx';
+import { Linger } from './ui/Linger.tsx';
 import { ChangesPanel } from './agent/Changes.tsx';
 import { ActiveWork } from './overlays/ActiveWork.tsx';
-import { api, closeFocus, closeSettings, openProjects, colMax, getState, LIVE_PANELS, openAgent, openSettings, sendMessage, setColW, setUi, showArtifact, useStore } from './store.ts';
+import { api, closeFocus, closeSettings, openProjects, colMax, getState, LIVE_PANELS, openAgent, openSettings, openView, sendMessage, setColW, setThread, setUi, showArtifact, useStore } from './store.ts';
 import type { Agent } from '../../shared/types.ts';
 
 type PanelC = (p: { agent: Agent }) => React.ReactElement;
@@ -62,6 +68,26 @@ export function App() {
     document.documentElement.dataset.motion = settings.reduceMotion ? 'reduce' : 'full';
   }, [settings.theme, settings.font, settings.fontSize, settings.reduceMotion]);
 
+  // no Windows, os botões da janela vivem na nossa barra: ficam com as cores do tema
+  useEffect(() => {
+    if (isQuick || !desktop?.setChrome) return;
+    const css = getComputedStyle(document.documentElement), c = (v: string) => css.getPropertyValue(v).trim();
+    void desktop.setChrome(c('--c-night'), c('--c-text-2')).catch(() => undefined);
+  }, [settings.theme]);
+
+  // o que se escolheu na barra rápida abre aqui
+  useEffect(() => {
+    if (isQuick || !loaded || !desktop?.takeOpen) return;
+    const take = () => void desktop!.takeOpen().then((t) => {
+      if (!t || !getState().agents.some((a) => a.id === t.agentId)) return;
+      openAgent(t.agentId);
+      if (t.threadId) setThread(t.agentId, t.threadId);
+      if (t.call) startCall(t.agentId);
+    }).catch(() => undefined);
+    take();
+    return desktop.on('open', take);
+  }, [loaded]);
+
   // ao voltares à janela (ex.: depois de iniciares sessão numa CLI) volta a ver quais engines estão prontas
   useEffect(() => {
     let last = 0;
@@ -77,7 +103,7 @@ export function App() {
 
   // o tour começa sozinho na primeira vez que o mapa aparece
   useEffect(() => {
-    if (location.hash.includes('notour')) return;
+    if (isQuick || location.hash.includes('notour')) return;
     if (onboarded && !tourDone()) { const t = setTimeout(() => setTour(true), 1200); return () => clearTimeout(t); }
   }, [onboarded]);
   useEffect(() => {
@@ -93,6 +119,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (isQuick) return;
     const k = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setUi((u) => ({ palette: !u.palette })); }
@@ -104,7 +131,8 @@ export function App() {
         else if (u.newChannel) setUi({ newChannel: false });
         else if (u.newAgent) setUi({ newAgent: null });
         else if (u.channel) setUi({ channel: null });
-        else if (u.projects) closeFocus();
+        else if (u.projects || u.team) closeFocus();
+        else if (u.view !== 'map' && !u.focus) openView('map');
         else if (u.settings) closeFocus();
         else if (u.stage) setUi({ stage: null });
         else if (u.panel) setUi({ panel: null });
@@ -115,6 +143,8 @@ export function App() {
     return () => window.removeEventListener('keydown', k);
   }, []);
 
+  // a janela da barra rápida é a mesma app, só com a barra
+  if (isQuick) return loaded ? <QuickBar /> : null;
   if (isLinkedWorkspace && !loaded) return <WorkspaceConnection initial />;
   if (!loaded || (onboarded && !opened)) {
     return <div className="splash"><div className="splash-drag" /><Opening
@@ -135,6 +165,7 @@ export function App() {
     : ui.newChannel ? <NewChannel />
     : ui.newAgent ? <NewAgent teamId={ui.newAgent.teamId} />
     : channel ? <ChannelColumn channel={channel} />
+    : ui.team ? <TeamColumn teamId={ui.team} key={ui.team} />
     : focus && inColumn && P ? <div className="col-sys" key={ui.panel} style={{ ['--c' as string]: focus.color }}><P agent={focus} /></div>
     : focus && ui.chatOpen ? <ChatColumn agent={focus} />
     : null;
@@ -156,21 +187,22 @@ export function App() {
       <TitleBar title={title} pending={pending} />
       <main className="main">
         <MapView rightInset={narrow ? 0 : colW} />
-        {stage && <div className={`stage-slot ${livePanel ? 'live' : ''}${browserStage ? ' browser-stage' : ''}`} style={{ right: narrow ? 0 : colW, ['--c' as string]: focus?.color }}>{stage}</div>}
-        {!focus && !ui.newAgent && !ui.newChannel && !ui.settings && !ui.projects && <>{!isLinkedWorkspace && <PhoneNudge />}<MapComposer /></>}
-        {column && (
+        <Linger ms={180}>{ui.view !== 'map' && !focus && <section className="view-page" style={{ right: narrow ? 0 : colW }} key={ui.view}>{ui.view === 'work' ? <WorkPage /> : <WeekPage />}</section>}</Linger>
+        <Linger ms={180}>{stage && <div className={`stage-slot ${livePanel ? 'live' : ''}${browserStage ? ' browser-stage' : ''}`} style={{ right: narrow ? 0 : colW, ['--c' as string]: focus?.color }}>{stage}</div>}</Linger>
+        {!focus && !column && ui.view !== 'week' && <>{!isLinkedWorkspace && ui.view === 'map' && <PhoneNudge />}<MapComposer /></>}
+        <Linger ms={narrow ? 0 : 220}>{column && (
           <div className="column-slot" data-tour="column" style={{ width: colW, visibility: narrow && browserStage ? 'hidden' : undefined }}>
             {!narrow && <ColResize />}
             {backTo
               ? <div className="agent-col"><button className="col-back" onClick={() => setUi({ colHidden: true })}><Icon name="back" size={14} />{backTo}</button>{column}</div>
               : column}
           </div>
-        )}
+        )}</Linger>
         {!connected && (isLinkedWorkspace ? <WorkspaceConnection /> : <div className="offline">Lost connection to Clipy — retrying…</div>)}
       </main>
       <LookBanner />
-      {ui.palette && <Palette />}
-      {ui.inbox && <Inbox />}
+      <Linger ms={140}>{ui.palette && <div className="over"><Palette /></div>}</Linger>
+      <Linger ms={140}>{ui.inbox && <div className="over"><Inbox /></div>}</Linger>
       {tour && <Tour onEnd={() => setTour(false)} />}
     </div>
   );
@@ -185,14 +217,19 @@ function TitleBar({ title, pending = 0 }: { title: string; pending?: number }) {
   return (
     <header className={`titlebar ${isDesktop ? 'desktop' : ''} ${isMac ? 'mac' : 'win'}`}>
       <div className="tb-left">{!isMac || !isDesktop ? <span className="tb-brand"><img src="./logo-mark.svg" alt="" height={22} />clipy</span> : null}
-{call && callAgent && <button className="tb-call" onClick={() => openAgent(callAgent.id)} title="Back to the call"><i />Call with {callAgent.name} · {clock}<span role="button" tabIndex={0} aria-label="Hang up" onClick={(e) => { e.stopPropagation(); endCall(); }}>Desligar</span></button>}</div>
-      <div className="tb-crumb">clipy<span>—</span><b>{title}</b></div>
+{call && callAgent && <button className="tb-call" onClick={() => openAgent(callAgent.id)} title="Back to the call"><i />Call with {callAgent.name} · {clock}<span role="button" tabIndex={0} aria-label="Hang up" onClick={(e) => { e.stopPropagation(); endCall(); }}>Hang up</span></button>}</div>
+      {onboarded ? (
+        <nav className="tb-nav" aria-label="Pages">
+          {([['map', 'Map'], ['work', 'Work'], ['week', 'Week'], ['projects', 'Projects']] as const).map(([k, name]) => (
+            <button key={k} className={focusView(ui) === k ? 'on' : ''} aria-current={focusView(ui) === k ? 'page' : undefined} onClick={() => (k === 'projects' ? openProjects() : openView(k))}>{name}</button>
+          ))}
+        </nav>
+      ) : <div className="tb-crumb"><b>{title}</b></div>}
       {onboarded && (
         <div className="tb-right">
           {isLinkedWorkspace && <button title="Return to this computer" onClick={() => void desktop?.localWorkspace()}><Icon name="screen" size={14} /><span className="lbl">Linked workspace</span></button>}
           <ActiveWork />
           <button title="New agent" onClick={() => setUi({ newAgent: { teamId: null }, settings: false, newChannel: false })}><Icon name="plus" size={13} stroke={2} /><span className="lbl">New</span></button>
-          <button className={ui.projects ? 'on' : ''} title="Projects" onClick={() => (ui.projects ? closeFocus() : openProjects())}><Icon name="folder" size={13} /><span className="lbl">Projects</span></button>
           <button data-tour="search" title="Search" onClick={() => setUi({ palette: true })}><Icon name="search" size={13} stroke={2} /><span className="lbl">Search</span><kbd>{isMac ? '⌘K' : 'Ctrl K'}</kbd></button>
           <i className="tb-sep" />
           <button data-tour="bell" className={`icon bell ${ui.inbox ? 'on' : ''}`} title="Needs you" onClick={() => setUi((u) => ({ inbox: !u.inbox }))}><Icon name="bell" size={15} />{pending > 0 && <em>{pending}</em>}</button>

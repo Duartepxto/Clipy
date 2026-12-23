@@ -92,7 +92,7 @@
 
 
 /* ── coluna de projetos ── */
-.proj-col .proj-bar { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--c-line-soft); }
+.proj-col .proj-bar { display: flex; align-items: center; gap: 8px; padding: 12px 14px 12px 20px; border-bottom: 1px solid var(--c-line-soft); }
 .proj-col .proj-bar > b { font: 700 18px var(--f-display); letter-spacing: -.02em; }
 .proj-col .proj-bar .btn { gap: 6px; }
 .proj-body { padding: 20px 20px 40px; }

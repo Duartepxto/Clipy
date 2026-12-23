@@ -5,7 +5,7 @@ import type { PhoneAccess, Routine, Settings, ThemeId, UsageReport } from '../..
 import { desktop, isDesktop, isLinkedWorkspace, isMac, openExternal, openPath } from '../bridge.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
-import { Empty, Field, Item, Panel, Pills, Row, Rows, Sec, Switch, Tiles, Toggle } from '../ui/kit.tsx';
+import { Embedded, Empty, Field, Item, Panel, Pills, Row, Rows, Sec, Switch, Tiles, Toggle } from '../ui/kit.tsx';
 import { AppsList, DAYS, nextRunAt } from '../agent/SystemPanels.tsx';
 import { api, closeFocus, openAgent, useStore } from '../store.ts';
 import { RoutineIdeas } from '../home/Pages.tsx';
@@ -168,7 +168,7 @@ function Chaves() {
         <div className="kp-keys">{KEYS.map((k) => <KeyRow key={k.name} k={k} />)}</div>
       </Sec>
       <Sec label="Apps for every agent">
-        <AppsList />
+        <Embedded.Provider value={true}><AppsList /></Embedded.Provider>
         <p className="kp-note">Every agent gets these in new conversations. For one agent only, use that agent’s Apps.</p>
       </Sec>
     </P>
@@ -224,14 +224,14 @@ function Telemovel() {
   const link = pair?.links[pick];
   const n = acc?.devices.length || 0;
   const qr = pair && link ? ((via === 'app' && link.app) || link.svg) : '';
-  if (isLinkedWorkspace) return <P icon="screen" kicker="" title="Linked workspace"
+  if (isLinkedWorkspace) return <P icon="screen" kicker="Linked devices" title="Linked workspace"
     desc="This desktop window uses the agents and conversations on your other computer.">
     {isDesktop && <Sec label="Synced workspace"><WorkspaceSync /></Sec>}
     <WorkspaceLink />
     <div><button className="btn sm" onClick={() => void desktop?.localWorkspace()}>Open local workspace</button></div>
   </P>;
   return (
-    <P icon="phone" kicker="" title="Linked devices"
+    <P icon="phone" kicker="Linked devices" title={!acc ? 'Your phone and PCs' : n ? `${n} ${n === 1 ? 'phone' : 'phones'} linked` : acc.enabled ? 'Ready to pair' : 'Phone access off'}
       desc="Talk to your agents and approve requests from your home network or a private tunnel.">
       {isDesktop && <Sec label="Synced workspace"><WorkspaceSync /></Sec>}
       <Sec label="Invite another PC"><InviteDesktop access={acc} loading={!acc} enabled={() => toggle(true)} /></Sec>
@@ -298,11 +298,11 @@ function Telemovel() {
 
 // ── Aparência ──
 const THEMES: { id: ThemeId; name: string; sub: string; colors: [string, string, string] }[] = [
-  { id: 'brasa', name: 'Ember', sub: 'The original, warm and dark', colors: ['#0f0e0c', '#2a2823', '#ffb04d'] },
-  { id: 'noite', name: 'Starry night', sub: 'Deep blue with stars', colors: ['#070b1a', '#1e2b5e', '#ffc46b'] },
-  { id: 'por-do-sol', name: 'Sunset', sub: 'Orange, pink and purple', colors: ['#170c17', '#ff7a3d', '#ff4f7a'] },
-  { id: 'aurora', name: 'Aurora', sub: 'Greens and teals', colors: ['#05100f', '#29f2a6', '#6a5cff'] },
-  { id: 'oceano', name: 'Ocean', sub: 'Petrol blues and bubbles', colors: ['#04121c', '#16415c', '#5fd0f0'] },
+  { id: 'brasa', name: 'Ember', sub: 'Warm, almost black', colors: ['#0a0908', '#2c2a22', '#ffb04d'] },
+  { id: 'noite', name: 'Starry night', sub: 'Dark blue with stars', colors: ['#080a14', '#1d2543', '#ffc46b'] },
+  { id: 'por-do-sol', name: 'Sunset', sub: 'Dark plum, orange horizon', colors: ['#10080b', '#3a2030', '#ff7a3d'] },
+  { id: 'aurora', name: 'Aurora', sub: 'Dark green, distant lights', colors: ['#040d0a', '#17362d', '#29f2a6'] },
+  { id: 'oceano', name: 'Ocean', sub: 'Deep petrol blue', colors: ['#030c11', '#12303f', '#5fd0f0'] },
 ];
 function Aparencia() {
   const s = useStore((s) => s.settings);
@@ -514,7 +514,7 @@ function Sobre() {
       <Updates version={host.version} />
       <Sec label="Shortcuts">
         <div className="kp-keys-list">
-          {[[`${mod} K`, 'Search anything'], [`${mod} N`, 'New agent'], ['Esc', 'Back'], ['← ↑ → ↓', 'Move the map'], ['+ −', 'Zoom in and out'], ['0', 'Fit everything'], [`${mod} ⇧ Space`, 'Bring Clipy to the front']].map(([k, d]) => (
+          {[[`${mod} K`, 'Search anything'], [`${mod} N`, 'New agent'], ['Esc', 'Back'], ['← ↑ → ↓', 'Move the map'], ['+ −', 'Zoom in and out'], ['0', 'Fit everything'], [`${mod} ⇧ Space`, 'Quick bar, over any app']].map(([k, d]) => (
             <div key={k}><span>{d}</span><kbd>{k}</kbd></div>
           ))}
         </div>

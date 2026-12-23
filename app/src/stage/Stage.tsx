@@ -81,7 +81,7 @@ function ScreenView() {
   }
   return (
     <div className="screen-live">
-      <span className="live-dot">● AO VIVO</span>
+      <span className="live-dot">● LIVE</span>
       <video ref={v} autoPlay muted playsInline />
     </div>
   );

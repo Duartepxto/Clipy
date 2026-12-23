@@ -113,7 +113,7 @@ export function ChatColumn({ agent }: { agent: Agent }) {
       <div className="col-body" hidden={mine2 && !chatOn} ref={scroller} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
         {!items.length && (
           <div className="empty-chat">
-            <Face shape={agent.shape} color={agent.color} size={96} state={st} />
+            <Face shape={agent.shape} color={agent.color} size={124} state={st} />
             <h3>{agent.central ? `Hi! I’m ${agent.name}.` : `Talk to ${agent.name}`}</h3>
             <p>{agent.central ? 'I run your team. Ask me for new agents, ask what’s going on, or give me work.' : agent.tagline || agent.role}</p>
             <div className="starters">

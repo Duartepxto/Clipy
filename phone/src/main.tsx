@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import '../../brand/tokens.css';
 import '../../app/src/themes.css';
 import './styles.css';
+import './glass.css';
 import { App } from './App.tsx';
 import { connect, desktopWorkspace } from './store.ts';
 

@@ -50,7 +50,7 @@ export function ApprovalCard({ threadId, item, bare }: { threadId: string; item:
   const tone = (l: string) => (l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : '');
   return (
     <div className={bare ? 'inner' : `card appr ${item.status === 'allowed' ? 'confirm-pulse' : ''}`}>
-      {!bare && <div className="kick amber">APPROVAL</div>}
+      {!bare && <div className="kick amber">Needs your OK</div>}
       <div className="card-t">{item.title}</div>
       {lines.length > 0 && <pre className="diff">{lines.map((l, i) => <div key={i} className={tone(l)}>{l}</div>)}</pre>}
       {item.status === 'pending' ? (
@@ -71,7 +71,7 @@ export function QuestionCard({ threadId, item, bare }: { threadId: string; item:
   const pick = async (a: string) => { setBusy(true); try { await answerQuestion(threadId, item.id, a); } finally { setBusy(false); } };
   return (
     <div className={bare ? 'inner' : 'card ques'}>
-      {!bare && <div className="kick blue">PERGUNTA</div>}
+      {!bare && <div className="kick blue">Question</div>}
       <div className="card-t">{item.title}</div>
       <div className="opts">
         {item.options.map((o) => (
@@ -104,7 +104,7 @@ function ProposalCard({ id }: { id: string }) {
   const act = async (ok: boolean) => { setBusy(true); try { await decideProposal(p.id, ok); } finally { setBusy(false); } };
   return (
     <div className="card appr">
-      <div className="kick amber">PROPOSAL</div>
+      <div className="kick amber">Proposal</div>
       <div className="card-t">{p.summary}</div>
       <div className="chips">{p.agents.map((a) => <span key={a.name} style={{ color: a.color }}>{a.name}</span>)}</div>
       {p.status === 'pending'

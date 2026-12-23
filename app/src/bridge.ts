@@ -42,6 +42,11 @@ interface DesktopBridge {
   openPath(p: string): Promise<void>;
   openExternal(url: string): Promise<void>;
   revealPath(p: string): Promise<void>;
+  quickHide(): Promise<void>;
+  quickOpen(target: { agentId: string; threadId?: string | null; call?: boolean }): Promise<void>;
+  takeOpen(): Promise<{ agentId: string; threadId: string | null; call: boolean } | null>;
+  on(name: 'open' | 'quickEnter' | 'quickLeave', callback: () => void): () => void;
+  setChrome(color: string, symbol: string): Promise<void>;
   setLaunchAtLogin?(on: boolean): Promise<void>;
 }
 
@@ -50,6 +55,8 @@ declare global { interface Window { clipy?: DesktopBridge } }
 export const desktop = window.clipy;
 export const isLinkedWorkspace = new URLSearchParams(location.search).get('workspace') === 'linked';
 export const isDesktop = !!desktop;
+/** esta janela é só a barra rápida */
+export const isQuick = location.hash.slice(1).split('&').includes('quick');
 export const workspacePath = (path: string) => isLinkedWorkspace ? '/linked' + path : path;
 export const isMac = (desktop?.platform || navigator.platform).toLowerCase().startsWith('mac') || desktop?.platform === 'darwin';
 
