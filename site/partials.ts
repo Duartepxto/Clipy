@@ -23,7 +23,7 @@ const half = (cls: string, d: string, id: string, extra: string) => `<svg class=
 export const clipBack = (id: string) => half('hold-back', BACK, `${id}b`, EYES);
 export const clipFront = (id: string) => half('hold-front', FRONT, `${id}f`, '');
 
-// ── iPhone 17 Pro in CSS: same proportions (71.9 × 150 mm, 402 × 874 pt), orange aluminium. First drawn for Loumer.
+// ── iPhone 17 Pro in CSS: same proportions (71.9 × 150 mm, 402 × 874 pt), dark aluminium. First drawn for Loumer.
 export const iphone = (screen: string, alt: string, root: string) => `<div class="iphone"><i class="key action"></i><i class="key up"></i><i class="key less"></i><i class="key side"></i><i class="key cam"></i><i class="ant a"></i><i class="ant b"></i><i class="ant c"></i><i class="ant d"></i>
   <div class="ip-screen">${screen === 'video'
     ? `<video data-lazy muted loop playsinline preload="none" width="804" height="1748" poster="${root}media/ph-home.webp" aria-label="${alt}"><source data-src="${root}media/phone.mp4" type="video/mp4"></video>`
@@ -41,8 +41,8 @@ export function fill(html: string, path: string) {
   if (html.includes('<!--dock:')) html = html.replace('</title>', () => `</title>${SKIP}`);
   return html
     .replace('<!--top-->', () => `<header class="top"><a class="brand" href="${root}" aria-label="Clipy home"><img src="${root}logo-mark.svg" alt="" width="26" height="26"><span>clipy</span></a><a class="top-gh" href="${REPO}">${icon('github', 19)}GitHub</a></header>`)
-    .replace(/<!--dock:(\w+)-->/, (_, page) => `<div class="dock" id="dock">${clipBack('dk')}<div class="dock-in"><nav aria-label="Clipy site">${PAGES.map(([id, href, name]) => `<a href="${root}${href}"${id === page ? ' aria-current="page"' : ''}>${name}</a>`).join('')}</nav><a class="dock-gh" href="${REPO}" aria-label="Clipy on GitHub">${icon('github', 20)}</a><a class="btn btn-sm btn-primary" href="${page === 'home' ? '' : root}#download" aria-label="Download">${icon('down', 17)}<span>Download</span></a></div>${clipFront('dk')}</div>`)
-    .replace('<!--foot-->', () => `<footer class="foot"><a class="brand" href="${root}"><img src="${root}logo-mark.svg" alt="" width="22" height="22"><span>clipy</span></a><span>Agents that stick with you.</span><nav aria-label="Footer">${PAGES.slice(1).map(([, href, name]) => `<a href="${root}${href}">${name}</a>`).join('')}<a href="${REPO}/releases">Versions</a><a href="${REPO}">${icon('github', 16)}GitHub</a></nav></footer>`)
+    .replace(/<!--dock:(\w+)-->/, (_, page) => `<div class="dock" id="dock"><div class="dock-in">${page === 'download' ? '' : '<i class="dock-on"></i>'}<nav aria-label="Clipy site">${PAGES.map(([id, href, name]) => `<a href="${root}${href}"${id === page ? ' aria-current="page"' : ''}>${name}</a>`).join('')}</nav><a class="dock-gh" href="${REPO}" aria-label="Clipy on GitHub">${icon('github', 20)}</a><a class="btn btn-sm btn-primary" href="${root}download/"${page === 'download' ? ' aria-current="page"' : ''} aria-label="Download">${icon('down', 17)}<span>Download</span></a></div></div>`)
+    .replace('<!--foot-->', () => `<footer class="foot"><a class="brand" href="${root}"><img src="${root}logo-mark.svg" alt="" width="22" height="22"><span>clipy</span></a><span>Agents that stick with you.</span><nav aria-label="Footer">${PAGES.slice(1).map(([, href, name]) => `<a href="${root}${href}">${name}</a>`).join('')}<a href="${root}download/">Download</a><a href="${REPO}">${icon('github', 16)}GitHub</a></nav></footer>`)
     .replace(/<!--iphone:([\w-]+)\|(.*?)-->/g, (_, screen, alt) => iphone(screen, alt, root))
     .replace(/<!--ic:(\w+)-->/g, (_, n) => icon(n));
 }

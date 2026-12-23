@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Clipy holds your AI agents together</title>
+  <title>Clipy: a team of AI agents on your computer</title>
   <meta name="description" content="Clipy turns Claude Code, OpenCode and Codex into one team you can see. On your computer, with your accounts, and in your pocket.">
   <meta name="theme-color" content="#0a0908">
-  <meta property="og:title" content="Clipy holds your AI agents together">
+  <meta property="og:title" content="Clipy: a team of AI agents on your computer">
   <meta property="og:description" content="A team of AI agents on your computer, with your accounts. Watch them work, approve what matters, take them with you.">
   <meta property="og:image" content="./og.png">
   <meta property="og:type" content="website">
@@ -16,23 +16,40 @@
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Clipy","applicationCategory":"ProductivityApplication","operatingSystem":"Windows, macOS, Android, iOS","license":"https://www.apache.org/licenses/LICENSE-2.0","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 </head>
 <body>
-  <a class="skip" href="#day">Skip to content</a>
+  <a class="skip" href="#once">Skip to content</a>
 
   <!--top-->
 
-  <main id="top">
-    <!-- ───────────── Opening: the clip holds the app ───────────── -->
-    <section class="hero" aria-labelledby="hero-t">
-      <h1 id="hero-t">Holds your AI agents together.</h1>
-      <div class="hero-copy">
-        <p class="lede">Clipy turns Claude Code, OpenCode and Codex into one team you can see. Each agent gets a face, a folder and a job. You ask, watch them work and approve what matters.</p>
-        <div class="cta">
-          <a class="btn btn-primary" data-dl="win" href="https://github.com/Duartepxto/Clipy/releases/download/v0.8.1/Clipy-Setup-0.8.1.exe"><!--ic:win--><span>Download for Windows</span></a>
-          <a class="btn" data-dl="mac" href="https://github.com/Duartepxto/Clipy/releases/download/v0.8.1/Clipy-0.8.1-arm64.dmg"><!--ic:mac--><span>macOS</span></a>
-          <a class="btn" href="./phone/"><!--ic:phone--><span>Phone</span></a>
-        </div>
-        <p class="fine">Free and open source. No account.</p>
+  <main id="top" class="home">
+    <!-- ───────────── Opening: a wire that becomes Clipy ───────────── -->
+    <section class="open" id="open" aria-labelledby="hero-t">
+      <canvas id="bend" aria-hidden="true"></canvas>
+      <div class="open-copy">
+        <h1 id="hero-t">Your AI agents, held together.</h1>
+        <p class="lede">Clipy turns Claude Code, OpenCode and Codex into one team, on your own computer.</p>
+        <div class="cta"><a class="btn btn-primary" href="./download/"><!--ic:down--><span>Download</span></a></div>
       </div>
+    </section>
+
+    <!-- ───────────── One request, and the argument it takes ───────────── -->
+    <section class="once" id="once" aria-labelledby="once-t">
+      <h2 id="once-t">Ask once. Let them argue.</h2>
+      <p class="lede">One does the work, another one checks it, and you have the last word.</p>
+      <div class="argue" id="argue"></div>
+    </section>
+
+    <!-- ───────────── The office ───────────── -->
+    <section class="crew" id="crew" aria-labelledby="crew-t">
+      <h2 id="crew-t">Everyone gets a room.</h2>
+      <p class="lede">Their own memory, their own tools, and only the keys you give them.</p>
+      <div class="office" id="office"></div>
+    </section>
+
+    <!-- ───────────── The app ───────────── -->
+    <section class="see" id="app" aria-labelledby="see-t">
+      <h2 id="see-t">And you see all of it.</h2>
+      <p class="lede">Who is working, who is free, who needs you.</p>
+      <div class="grow-in" id="grow">
       <div class="held" id="team">
       <div class="map app" id="map" data-theme="brasa">
         <canvas class="sky" id="map-sky" aria-hidden="true"></canvas>
@@ -64,132 +81,25 @@
         </div>
       </div>
       </div>
-    </section>
-
-    <!-- engines strip -->
-    <section class="strip" aria-label="Works with">
-      <span>Runs on the agents you already have</span>
-      <div class="strip-logos">
-        <b><i class="mark claude">✳</i>Claude Code</b>
-        <b><i class="mark oc">◧</i>OpenCode</b>
-        <b><i class="mark codex">›_</i>Codex</b>
-        <b><i class="mark mcp">⌁</i>MCP servers</b>
-        <b><i class="mark">◎</i>Your skills</b>
       </div>
-    </section>
-
-    <!-- ───────────── The day ───────────── -->
-    <section class="sec" id="day" aria-labelledby="day-t">
-      <header class="sec-head">
-        <h2 id="day-t">What needs you comes first.</h2>
-        <p>The map shows who is where. Work, Week and the team pages show what is going on, so you can answer, plan and get back to your own things.</p>
-      </header>
-      <div class="tabs" id="day-tabs" role="tablist" aria-label="Pages">
-        <button role="tab" type="button">Work</button><button role="tab" type="button">Week</button><button role="tab" type="button">Team</button><button role="tab" type="button">Shown</button>
-      </div>
-      <div class="day-view" id="day-view">
-        <img src="./media/shot-work.webp" width="1360" height="850" alt="Work: two things need you, two agents working, what is next and what is done">
-        <img src="./media/shot-week.webp" width="1360" height="850" loading="lazy" alt="Week: each agent’s routines, day by day">
-        <img src="./media/shot-team.webp" width="1360" height="850" loading="lazy" alt="A team page: members, chief, recent work and shared notes">
-        <img src="./media/shot-show.webp" width="1360" height="850" loading="lazy" alt="A dashboard an agent made, open next to its chat">
-      </div>
-    </section>
-
-    <!-- ───────────── Work / chat ───────────── -->
-    <section class="sec" id="work" aria-labelledby="work-t">
-      <header class="sec-head">
-        <h2 id="work-t">You ask. They do. You stay in charge.</h2>
-        <p>Every step in plain sight. Before touching files or running commands, an agent asks. When it made something, it shows you instead of telling you about it.</p>
-      </header>
-
-      <div class="work">
-        <div class="tabs" role="tablist" aria-label="Examples">
-          <button role="tab" aria-selected="true" data-demo="approve">Approve what matters</button>
-          <button role="tab" aria-selected="false" data-demo="show">Show, don’t tell</button>
-          <button role="tab" aria-selected="false" data-demo="build">Build a team</button>
-        </div>
-        <div class="app-win app" data-theme="brasa">
-          <div class="win-bar" aria-hidden="true"><i></i><i></i><i></i><span class="wb-crumb">clipy <em>···</em> <b id="chat-title">Max</b></span></div>
-          <div class="focus">
-            <div class="focus-map" aria-hidden="true">
-              <canvas class="sky" id="focus-sky"></canvas>
-              <div class="map-grid"></div>
-              <span class="back-link"><span data-ic="back"></span>Team map <kbd>esc</kbd></span>
-              <div class="focus-agent">
-                <canvas id="chat-face"></canvas>
-                <div class="rev-name"><h2 id="fa-name">Max</h2><div class="rev-role" id="fa-role">Chief · Engineering</div><div class="rev-state" id="fa-state"><i></i><span>free</span></div></div>
-              </div>
-            </div>
-            <aside class="column" id="chat-col" aria-label="Conversation"></aside>
-          </div>
-        </div>
-        <p class="demo-note">A scripted replay with the app’s own cards and wording. The buttons work.</p>
-      </div>
-
-    </section>
-
-    <!-- ───────────── Two more ───────────── -->
-    <section class="sec" aria-label="Quick bar and apps">
-      <div class="duo">
-        <figure>
-          <video data-lazy muted loop playsinline preload="none" width="760" height="560" poster="./media/quick-poster.jpg" aria-label="Recording: asking the quick bar what is on Thursday and reading the answer"><source data-src="./media/quick.mp4" type="video/mp4"></video>
-          <figcaption><h3>Ask from any app.</h3><p><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd>, or <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>Space</kbd> on a Mac. Ask, read the answer, and it is gone.</p></figcaption>
-        </figure>
-        <figure>
-          <video data-lazy muted loop playsinline preload="none" width="1360" height="850" poster="./media/apps-poster.jpg" aria-label="Recording: connecting an email app to Max"><source data-src="./media/apps.mp4" type="video/mp4"></video>
-          <figcaption><h3>They find the tools they need.</h3><p>Email, calendar, GitHub, Notion and hundreds more. You connect each account yourself, and they run on your computer.</p></figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <!-- ───────────── Yours ───────────── -->
-    <section class="sec" id="private" aria-labelledby="priv-t">
-      <div class="yours">
-        <div>
-          <h2 id="priv-t">Your computer. Your accounts.</h2>
-          <p class="yours-lede">Clipy doesn’t sell you tokens. It drives the coding agents you already use, and keeps what they do in a folder on your machine.</p>
-          <ul class="facts">
-            <li><b>No account</b>No Clipy account and no Clipy server.</li>
-            <li><b>Any engine</b>Claude Code, OpenCode or Codex, a different one for each agent.</li>
-            <li><b>You set the limits</b>Each agent asks first, edits alone, or works on its own.</li>
-            <li><b>Open source</b>Apache 2.0. <a href="https://github.com/Duartepxto/Clipy">Read every line</a>.</li>
-          </ul>
-        </div>
-        <div class="sheet" id="sheet"><div class="sheet-in">
-          <b class="path">~/.clipy</b><p>The folder Clipy works from.</p>
-          <ul>
-            <li><code>state.json</code><span>your team and settings</span></li>
-            <li><code>threads/</code><span>every conversation</span></li>
-            <li><code>checkpoints/</code><span>so you can undo</span></li>
-            <li><code>worktrees/</code><span>a branch for each task</span></li>
-            <li><code>activity.jsonl</code><span>who did what, and when</span></li>
-          </ul>
-        </div></div>
-      </div>
+      <p class="fine">A working copy of the app’s map. Drag it, or ask for something.</p>
     </section>
 
     <!-- ───────────── Phone ───────────── -->
-    <section class="sec pocket" aria-labelledby="pocket-t">
-      <div class="pocket-copy">
-        <h2 id="pocket-t">Leave your desk. Not your team.</h2>
-        <p>The same agents and the same conversations on your phone, straight from your computer. Approve with one tap, or call them.</p>
-        <a class="btn btn-primary" href="./phone/"><!--ic:phone--><span>Get it on your phone</span></a>
-      </div>
-      <a class="pair-of" href="./phone/" tabindex="-1" aria-hidden="true"><!--iphone:approvals|Approvals on the phone: Mila asks to send a reply--><!--iphone:home|Clipy’s home screen on the phone--></a>
+    <section class="away" aria-labelledby="away-t">
+      <h2 id="away-t"><span>Leave your desk.</span> <span>Not your team.</span></h2>
+      <div class="away-phone" id="away-phone"><!--iphone:video|The Clipy phone app: approving a request and reading a conversation--></div>
+      <a class="btn" href="./phone/"><!--ic:phone--><span>Get it on your phone</span></a>
     </section>
 
     <!-- ───────────── Download ───────────── -->
-    <section class="dl" id="download" aria-labelledby="dl-t">
-      <div class="team" id="team-row"><p class="bubble" id="bubble" aria-live="off"></p></div>
-      <div class="dl-copy">
+    <section class="end" id="download" aria-labelledby="dl-t">
+      <canvas class="end-clip" id="dl-clip" aria-hidden="true"></canvas>
+      <div class="end-copy">
         <h2 id="dl-t">Meet your team.</h2>
-        <p>Install Clipy, say hi, and it builds your first team with you in under a minute.</p>
-        <div class="cta center">
-          <a class="btn btn-primary" data-dl="win" href="https://github.com/Duartepxto/Clipy/releases/download/v0.8.1/Clipy-Setup-0.8.1.exe"><!--ic:win--><span>Download for Windows</span></a>
-          <a class="btn" data-dl="mac" href="https://github.com/Duartepxto/Clipy/releases/download/v0.8.1/Clipy-0.8.1-arm64.dmg"><!--ic:mac--><span>macOS</span></a>
-          <a class="btn" href="./phone/"><!--ic:phone--><span>Phone</span></a>
-        </div>
-        <p class="fine"><span data-version>Version 0.8.1</span>. Older Mac with an Intel chip? <a data-dl="intel" href="https://github.com/Duartepxto/Clipy/releases/download/v0.8.1/Clipy-0.8.1-x64.dmg">Get this one</a>. <a href="https://github.com/Duartepxto/Clipy/releases">All versions</a>.</p>
+        <p class="lede">Install it, say hi, and it builds your first team with you.</p>
+        <div class="cta center"><a class="btn btn-primary" href="./download/"><!--ic:down--><span>Download Clipy</span></a></div>
+        <p class="fine">For Windows, Mac, Android and iPhone.</p>
       </div>
     </section>
   </main>

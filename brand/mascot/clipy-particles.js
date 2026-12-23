@@ -383,7 +383,7 @@ export function mountAgent(canvas, initial = {}) {
   const self = { t0: performance.now() };
   // vale o pedido do sistema e o das definições do Clipy, e pode mudar com a app aberta
   const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-  let visible = true, raf = 0;
+  let visible = true, raf = 0, drawn = 0;
   const size = () => {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = canvas.height = Math.round(props.size * dpr);
@@ -399,6 +399,9 @@ export function mountAgent(canvas, initial = {}) {
   const frame = (ms) => {
     raf = 0;
     if (!shown()) return;
+    // `fps` (opcional): personagens pequenos ou ao fundo não precisam de 60 imagens por segundo
+    if (props.fps && ms - drawn < 1000 / props.fps - 4) { raf = requestAnimationFrame(frame); return; }
+    drawn = ms;
     const reduce = !!calm?.matches || document.documentElement.dataset.motion === 'reduce';
     {
       // alvo: direção do cursor em relação ao centro do agente; sem rato há 6 s volta a olhar em frente

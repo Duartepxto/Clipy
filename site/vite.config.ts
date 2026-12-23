@@ -10,6 +10,6 @@ export default defineConfig({
   server: { host: '127.0.0.1', port: 5280, strictPort: true, fs: { allow: ['..'] } },
   build: {
     outDir: 'dist', emptyOutDir: true,
-    rollupOptions: { input: { main: page('.'), project: page('project'), identity: page('identity'), phone: page('phone'), android: page('android'), connect: page('connect') } },
+    rollupOptions: { input: { main: page('.'), project: page('project'), identity: page('identity'), phone: page('phone'), download: page('download'), android: page('android'), connect: page('connect') } },
   },
 });

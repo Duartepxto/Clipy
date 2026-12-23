@@ -14,7 +14,7 @@
 - The context panel shows how full the conversation is, tells you when to start a new one, and sums up the week.
 - Tidier small windows: page names no longer sit under the status, and labels around the orbit are no longer cut.
 - Characters no longer disappear when you switch panels.
-- The site is now four pages: a short home page, the project (why it exists, how it is made, what is missing), the identity, and the phone app with its own download. The menu at the bottom has a paperclip on the page you are in. Download buttons go straight to the file for your system.
+- A new site: a home page that shows the team and one request from start to finish, the story of the project, the identity, the phone app, and a download page that opens on your system. It is also much lighter to scroll.
 - Update checks and download links use the public Clipy repository. The old address had stopped answering.
 
 ## 0.8.1

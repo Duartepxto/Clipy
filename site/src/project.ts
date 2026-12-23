@@ -11,7 +11,16 @@ const $ = <T extends Element = HTMLElement>(s: string, r: ParentNode = document)
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-reveal('.sec-head, .grid3, .rev-wrap, .stack div, .when li, .state');
+reveal('.sec-head, .tale > div > p, .rev-wrap, .wants li, .state');
+// the name changes on paper, and the four faces an agent has most of the day
+const names = $('#names');
+new IntersectionObserver((es, o) => { if (es.some((e) => e.isIntersecting)) { o.disconnect(); hold(names); } }, { threshold: 0.6 }).observe(names);
+for (const [state, word] of [['work', 'Working'], ['ask', 'Needs you'], ['happy', 'Done'], ['stalled', 'Stuck']]) {
+  const f = document.createElement('figure');
+  f.innerHTML = `<canvas role="img" aria-label="Max, ${word.toLowerCase()}"></canvas><figcaption>${word}</figcaption>`;
+  $('#moods').append(f);
+  mountAgent(f.firstElementChild as HTMLCanvasElement, { shape: 'laptop', color: '#ff8a5c', size: 140, state, fps: 30 });
+}
 // the notes lie around for a moment, then gather and the clip comes down
 const pile = $('#pile');
 setTimeout(() => { pile.classList.add('tidy'); setTimeout(() => hold(pile), reduce ? 0 : 700); }, reduce ? 0 : 1700);

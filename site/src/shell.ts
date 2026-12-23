@@ -1,17 +1,16 @@
-// What every page of the site does: the clip on the dock, eyes that follow the pointer,
+// What every page of the site does: the menu, eyes that follow the pointer,
 // recordings that play only while you see them, things that rise once, and download links.
 import { clipBack, clipFront } from '../partials';
 
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $$ = <T extends Element = HTMLElement>(s: string) => [...document.querySelectorAll(s)] as T[];
 
-// ── dock: the clip holds the page you are on and tries on the others as you point at them
-const dock = document.querySelector<HTMLElement>('#dock');
-if (dock) {
-  const links = $$<HTMLAnchorElement>('#dock nav a'), here = links.find((a) => a.hasAttribute('aria-current')) ?? links[0];
-  const hold = (a: HTMLElement) => dock.style.setProperty('--at', `${a.offsetLeft}px`);
-  const back = () => hold(here);
-  links.forEach((a) => { a.addEventListener('pointerenter', () => hold(a)); a.addEventListener('focus', () => hold(a)); a.addEventListener('blur', back); });
+// ── dock: a soft light under the page you are on; it follows what you point at
+const dock = document.querySelector<HTMLElement>('#dock'), here = document.querySelector<HTMLAnchorElement>('#dock nav a[aria-current]');
+if (dock && here) {
+  const at = (a: HTMLElement) => { dock.style.setProperty('--at', `${a.offsetLeft}px`); dock.style.setProperty('--w', `${a.offsetWidth}px`); };
+  const back = () => at(here);
+  $$<HTMLAnchorElement>('#dock nav a').forEach((a) => { a.addEventListener('pointerenter', () => at(a)); a.addEventListener('focus', () => at(a)); a.addEventListener('blur', back); });
   dock.querySelector('nav')!.addEventListener('pointerleave', back);
   back();
   void document.fonts?.ready.then(back);
@@ -27,13 +26,18 @@ export function hold(el: HTMLElement) {
   el.insertAdjacentHTML('beforeend', clipFront(id));
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
 }
+let look = 0;
 if (!calm) addEventListener('pointermove', (e) => {
-  for (const eyes of $$('.hold-eyes')) {
-    const r = eyes.getBoundingClientRect();
-    if (r.bottom < 0 || r.top > innerHeight) continue;
-    const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 160);
-    eyes.querySelector<SVGGElement>('g')!.style.transform = `translate(${(dx / d) * 3.6 * k}px, ${(dy / d) * 5 * k}px)`;
-  }
+  if (look) return;
+  look = requestAnimationFrame(() => {
+    look = 0;
+    for (const eyes of $$('.hold-eyes')) {
+      const r = eyes.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > innerHeight) continue;
+      const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 160);
+      eyes.querySelector<SVGGElement>('g')!.style.transform = `translate(${(dx / d) * 3.6 * k}px, ${(dy / d) * 5 * k}px)`;
+    }
+  });
 }, { passive: true });
 
 // ── recordings: load when close, play while visible (never on their own with reduced motion)
@@ -51,7 +55,7 @@ for (const v of $$<HTMLVideoElement>('video[data-lazy]')) {
 /** Everything that matches rises once, when it comes in; sections draw their line. */
 export function reveal(sel: string) {
   $$(sel).forEach((el) => el.classList.add('reveal'));
-  if (!calm) $$('.sec h2, .dl h2').forEach((h) => {
+  if (!calm) $$('.sec h2, .once h2, .crew h2, .see h2, .end h2').forEach((h) => {
     let i = 0;
     h.setAttribute('aria-label', h.textContent!);
     h.innerHTML = h.textContent!.split(' ').map((w) => `<span class="w" aria-hidden="true" style="--i:${i++}">${w.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>`).join(' ');
@@ -76,11 +80,3 @@ if (document.querySelector('[data-dl]')) void (async () => {
     for (const el of $$('[data-version]')) el.textContent = `Version ${release.tag_name.replace(/^v/, '')}`;
   } catch { /* the links in the page already work */ }
 })();
-
-// on a Mac, the Mac button goes first
-if (/Mac/.test(navigator.platform) && navigator.maxTouchPoints < 2) for (const c of $$('.cta')) {
-  const m = c.querySelector('[data-dl="mac"]'), w = c.querySelector('[data-dl="win"]');
-  if (!m || !w) continue;
-  m.classList.add('btn-primary'); w.classList.remove('btn-primary'); c.prepend(m);
-  m.querySelector('span')!.textContent = 'Download for Mac'; w.querySelector('span')!.textContent = 'Windows';
-}

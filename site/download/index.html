@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Download Clipy</title>
+  <meta name="description" content="Clipy for Windows, Mac, Android and iPhone. Free and open source.">
+  <meta name="theme-color" content="#0a0908">
+  <meta property="og:title" content="Download Clipy">
+  <meta property="og:description" content="For Windows, Mac, Android and iPhone. Free and open source.">
+  <meta property="og:image" content="../og.png">
+  <link rel="icon" href="../favicon.svg">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+</head>
+<body>
+  <!--top-->
+  <main>
+    <section class="get" aria-labelledby="g-t">
+      <div class="get-copy">
+        <h1 id="g-t">Get Clipy.</h1>
+        <p class="lede">Free and open source. Start with your computer, then add your phone.</p>
+        <div class="os" role="tablist" aria-label="Your system">
+          <button type="button" role="tab" id="t-win" aria-controls="s-win" aria-selected="true"><!--ic:win-->Windows</button>
+          <button type="button" role="tab" id="t-mac" aria-controls="s-mac" aria-selected="false" tabindex="-1"><!--ic:mac-->Mac</button>
+          <button type="button" role="tab" id="t-phone" aria-controls="s-phone" aria-selected="false" tabindex="-1"><!--ic:phone-->Phone</button>
+        </div>
+        <p class="fine"><span data-version>Version 0.8.1</span>. <a href="https://github.com/Duartepxto/Clipy/blob/main/CHANGELOG.md">What’s new</a>, <a href="https://github.com/Duartepxto/Clipy/releases">older versions</a>.</p>
+      </div>
+      <div class="card" id="card"><div class="card-in">
+        <div class="slip" role="tabpanel" id="s-win" aria-labelledby="t-win">
+          <h2>For Windows</h2>
+          <a class="btn btn-ink" data-dl="win" href="https://github.com/Duartepxto/Clipy/releases/download/v0.8.1/Clipy-Setup-0.8.1.exe"><!--ic:down--><span>Download the installer</span></a><small data-size="win">124 MB</small>
+          <ol><li><b>Open the file.</b> Windows doesn’t know Clipy yet and warns you. Choose <b>More info</b>, then <b>Run anyway</b>.</li><li><b>Pick your engines.</b> Setup can install them for you.</li><li><b>Say hi.</b> Clipy asks your name and builds your first team with you.</li></ol>
+        </div>
+        <div class="slip" role="tabpanel" id="s-mac" aria-labelledby="t-mac" hidden>
+          <h2>For Mac</h2>
+          <a class="btn btn-ink" data-dl="mac" href="https://github.com/Duartepxto/Clipy/releases/download/v0.8.1/Clipy-0.8.1-arm64.dmg"><!--ic:down--><span>Apple chip (M1 or newer)</span></a>
+          <a class="btn btn-line" data-dl="intel" href="https://github.com/Duartepxto/Clipy/releases/download/v0.8.1/Clipy-0.8.1-x64.dmg"><span>Intel chip</span></a><small data-size="mac">127 MB</small>
+          <ol><li><b>Drag Clipy to Applications</b> and open it.</li><li><b>macOS blocks it the first time.</b> Go to System Settings, <b>Privacy &amp; Security</b>, and choose <b>Open Anyway</b>.</li><li><b>Say hi.</b> Clipy asks your name and builds your first team with you.</li></ol>
+        </div>
+        <div class="slip" role="tabpanel" id="s-phone" aria-labelledby="t-phone" hidden>
+          <h2>For your phone</h2>
+          <a class="btn btn-ink" data-dl="apk" href="https://github.com/Duartepxto/Clipy/releases/latest/download/Clipy-Android.apk"><!--ic:android--><span>Download for Android</span></a>
+          <a class="btn btn-line" href="../phone/#iphone"><span>Use it on iPhone</span></a>
+          <ol><li><b>Install Clipy on your computer first.</b> The phone connects to it.</li><li><b>Open Settings, Linked devices</b> on the computer and turn on phone access.</li><li><b>Scan the code</b> with your phone. <a href="../phone/#android">Every step is here.</a></li></ol>
+        </div>
+      </div></div>
+    </section>
+
+    <section class="sec" aria-labelledby="n-t">
+      <header class="sec-head"><h2 id="n-t">You also need one of these.</h2><p>Clipy is the team. The thinking is done by an engine you sign in to with your own account. One is enough, and you can add the others later.</p></header>
+      <div class="eng">
+        <article><h3>OpenCode</h3><p>The easiest start. Some models are free and need no account.</p><code>npm i -g opencode-ai</code></article>
+        <article><h3>Claude Code</h3><p>Uses your Claude plan or an API key.</p><code>npm i -g @anthropic-ai/claude-code</code></article>
+        <article><h3>Codex</h3><p>Uses your ChatGPT sign-in.</p><code>npm i -g @openai/codex</code></article>
+      </div>
+    </section>
+  </main>
+  <!--foot-->
+  <!--dock:download-->
+  <script type="module" src="../src/download.ts"></script>
+</body>
+</html>

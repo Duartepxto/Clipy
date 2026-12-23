@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>The Clipy project</title>
-  <meta name="description" content="Why Clipy exists, how it works inside, what it is made with and what is still missing.">
+  <meta name="description" content="The story of Clipy: where the idea came from, what went wrong, and where it wants to go.">
   <meta name="theme-color" content="#0a0908">
   <meta property="og:title" content="The Clipy project">
-  <meta property="og:description" content="Why it exists, how it works inside and what is still missing.">
+  <meta property="og:description" content="Where the idea came from, what went wrong, and where it wants to go.">
   <meta property="og:image" content="../og.png">
   <link rel="icon" href="../favicon.svg">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
@@ -23,17 +23,40 @@
       </div></div>
     </section>
 
-    <section class="sec" aria-labelledby="why-t">
-      <header class="sec-head"><h2 id="why-t">So they got an office, and someone to run it.</h2><p>AI agents are good at the work and bad at working together. You end up as the messenger. Clipy puts them in one place where they pass work to each other and you can see it happen.</p></header>
-      <div class="grid3">
-        <article><h3>See it</h3><p>Every agent has a face, and the face says what it is doing. You shouldn’t need to read a log to know that someone is stuck.</p></article>
-        <article><h3>Decide it</h3><p>Agents ask before they touch something that matters. What needs you is always first, and always amber.</p></article>
-        <article><h3>Keep it</h3><p>It runs on your computer with the accounts you already have. Your conversations are files in a folder.</p></article>
-      </div>
+    <section class="tale" aria-labelledby="t1">
+      <h2 id="t1">You were the messenger.</h2>
+      <div><p>AI agents had become good at real work. One could fix a project, another could search the web, another could write. But each lived in its own window and knew nothing about the others.</p>
+      <p>So the person did the boring part: copy an answer here, paste it there, explain everything again, and go back to check who had stopped. Clipy started from that. If agents can work, they should be able to work together, and you should be able to see it.</p></div>
+    </section>
+
+    <section class="tale" aria-labelledby="t2">
+      <h2 id="t2"><time datetime="2026-11-10">10 November 2026</time>First it was called Solar.</h2>
+      <div><p>The first plan was one page. A team of agents living on a map around you. Real ones, running on your own computer, each with its own instructions. You talk to them, watch what they do and approve what matters, at your desk or on your phone.</p>
+      <p>The name didn’t last the day. A paperclip holds loose things together, and that was the whole idea. It became the name, the logo and the agent in the middle, the one who organises the rest.</p>
+      <div class="names" id="names" aria-hidden="true"><span class="paper">Solar</span><span class="paper">Clipy</span></div></div>
+    </section>
+
+    <section class="tale" aria-labelledby="t3">
+      <h2 id="t3">Faces, because nobody reads logs.</h2>
+      <div><p>A program that works alone usually shows you lines of text. Clipy gives each agent a face made of small particles, and the face says what is going on.</p>
+      <div class="moods" id="moods"></div>
+      <p>It also makes them easier to tell apart. You remember that Max hates red builds. You wouldn’t remember “session 4”.</p></div>
+    </section>
+
+    <section class="tale" aria-labelledby="t4">
+      <h2 id="t4"><time datetime="2026-11-18">18 November</time>Then they had to learn to wait.</h2>
+      <div><p>At first, an agent that asked another for help just stood there until the answer came. Now it asks, ends its turn, and the reply comes back to it later, together with what Clipy saw the other one do.</p>
+      <p>The same week they got a memory, so they stop asking the same things. They got an undo, because they will make mistakes. And when one of them fails, Clipy hears about it and tries again before bothering you.</p></div>
+    </section>
+
+    <section class="tale" aria-labelledby="t5">
+      <h2 id="t5">How much should they do alone?</h2>
+      <div><p>This is the hardest question in the project. If they ask about everything, you do the work anyway. If they ask about nothing, one day something important is gone.</p>
+      <p>The rule today: what is small, local and can be undone goes ahead. What leaves your computer, costs money or can’t be undone comes to you on a card, with exactly what will happen written on it.</p></div>
     </section>
 
     <section class="sec" aria-labelledby="in-t">
-      <header class="sec-head"><h2 id="in-t">Open an agent and look inside.</h2><p>Everything Max has sits around him: his engine, his computer, his apps, what he may do alone and what he remembers. This is the app’s own screen. Pick something.</p></header>
+      <header class="sec-head"><h2 id="in-t">One agent, from the inside.</h2><p>Everything Max has sits around him: his engine, his computer, his apps, what he may do alone and what he remembers. This is the app’s own screen. Pick something.</p></header>
       <div class="rev-wrap app" data-theme="brasa">
         <div class="rev-stage" id="rev-stage" tabindex="0" aria-label="Max’s systems. Use the arrow keys to move between them.">
           <canvas class="sky" id="rev-sky" aria-hidden="true"></canvas>
@@ -43,33 +66,25 @@
       </div>
     </section>
 
-    <section class="sec" aria-labelledby="made-t">
-      <header class="sec-head"><h2 id="made-t">What it is made with.</h2><p>One open repository, almost all of it TypeScript.</p></header>
-      <dl class="stack">
-        <div><dt>A server on your computer</dt><dd>Node 24. It starts the agents, keeps the queue, checks permissions and saves everything in <code>~/.clipy</code>.</dd></div>
-        <div><dt>Three engines</dt><dd>Claude Code, OpenCode and Codex, each through its own command-line program and signed in with your account.</dd></div>
-        <div><dt>MCP</dt><dd>How agents ask each other for work, show you things and use other apps.</dd></div>
-        <div><dt>React, Vite and Electron</dt><dd>The window on Windows and Mac.</dd></div>
-        <div><dt>Canvas, drawn by hand</dt><dd>The clip, the characters, the skies and the sparks. No 3D library.</dd></div>
-        <div><dt>A web app and a small Android shell</dt><dd>The phone app. The shell adds the camera, the microphone and the icon.</dd></div>
-        <div><dt>Claude Code, again</dt><dd>Clipy was built with one of the agents it runs. Its name is on the commits.</dd></div>
-      </dl>
+    <section class="tale" aria-labelledby="t6">
+      <h2 id="t6"><time datetime="2026-12-11">11 December</time>An honest look in the mirror.</h2>
+      <div><p>A month in, the app did a lot and explained little. A full review wrote down what was wrong: too dark to read in places, seven icons with no names above the chat, two ways back on the same screen, and nothing that simply said what needed you.</p>
+      <p>That list became the next versions. Projects got a page. Tasks got their own copy of the code, so two agents never write over each other. And 0.9, the next one, adds Work and Week: what needs you, who is busy, what comes next.</p></div>
     </section>
 
-    <section class="sec" aria-labelledby="when-t">
-      <header class="sec-head"><h2 id="when-t">How it got here.</h2><p>It started out as Solar, then it became a paperclip. All of this happened in 2026.</p></header>
-      <ol class="when">
-        <li><time datetime="2026-11-10">10 Nov</time><h3>The first map</h3><p>Name, clip, characters, and real agents answering in a chat.</p></li>
-        <li><time datetime="2026-11-13">13 Nov</time><h3>It talks</h3><p>Voice calls, an Android phone inside the app, and pairing by QR.</p></li>
-        <li><time datetime="2026-11-18">18 Nov</time><h3>They work as a team</h3><p>Agents hand work on without waiting, remember things, and can undo what they changed.</p></li>
-        <li><time datetime="2026-11-27">27 Nov</time><h3>Two computers</h3><p>The same live team, opened from a second PC.</p></li>
-        <li><time datetime="2026-12-12">12 Dec</time><h3>They find their own tools</h3><p>Email, calendar and hundreds of apps. A Git branch for each task.</p></li>
-        <li class="next"><time>Next</time><h3>One place for the work</h3><p>Version 0.9: Work, Week, team pages, the quick bar and darker themes.</p></li>
-      </ol>
+    <section class="sec" aria-labelledby="next-t">
+      <header class="sec-head"><h2 id="next-t">Where it wants to go.</h2><p>Less of a tool you operate, more of an office that runs while you do something else. In no fixed order:</p></header>
+      <ul class="wants">
+        <li><h3>Tell you only what matters</h3><p>Agents that check your mail, your projects or the news now and then, and stay quiet when there is nothing.</p></li>
+        <li><h3>More than one person</h3><p>Invite someone to a project, to look, to approve or to work in it with you.</p></li>
+        <li><h3>Cheaper to run</h3><p>Do a small check first and call the big model only when it is worth it.</p></li>
+        <li><h3>A proper iPhone app</h3><p>With the agent’s progress on the lock screen, and the yes button there too.</p></li>
+        <li><h3>Installers without warnings</h3><p>Signed, so Windows and Mac trust them the first time.</p></li>
+      </ul>
     </section>
 
     <section class="sec" aria-labelledby="state-t">
-      <header class="sec-head"><h2 id="state-t">Where it stands.</h2><p>It is young and it changes every week. This is what to expect.</p></header>
+      <header class="sec-head"><h2 id="state-t">Where it stands.</h2><p>It is young and it changes every week. It is also open: the code, the plans and the mistakes are all on GitHub.</p></header>
       <div class="state">
         <div><h3>Works today</h3><ul><li>Windows, macOS and Android apps</li><li>Three engines, a different one for each agent</li><li>Teams, channels and hand-offs</li><li>Approvals, undo and a branch per task</li><li>Routines while you are away</li></ul></div>
         <div class="not"><h3>Not yet</h3><ul><li>Signed installers: Windows and macOS warn you the first time</li><li>An iPhone app: on iPhone it runs in Safari</li><li>Voice on the computer without an OpenAI or Groq key</li><li>More engines</li></ul></div>
