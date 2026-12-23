@@ -9,6 +9,7 @@
 - Fewer boxes, and five darker themes that share the same tones: near-black Ember, dark blue, plum, green and petrol. Lines on the map and around each agent are beaded, with sparks where someone is working.
 - Pages, columns and search animate when they close as well as when they open. **Reduce motion** in settings now stops every animation.
 - On Windows, the window buttons follow the theme.
+- Scroll bars are just a thin dark grey bar, without a track or arrows, also in the pages agents show you.
 - Phone: a floating bar with icons, glass surfaces, and the theme you chose on the computer. The home screen reaches the top edge and draws faster on Android.
 - The context panel shows how full the conversation is, tells you when to start a new one, and sums up the week.
 - Tidier small windows: page names no longer sit under the status, and labels around the orbit are no longer cut.

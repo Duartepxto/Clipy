@@ -12,9 +12,13 @@ code, .mono { font-family: var(--f-mono); font-size: .92em; }
 .hint.warn, .err { color: var(--c-amber); }
 .ok { color: var(--c-mint); }
 .pad { padding: 16px; }
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: var(--c-line); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
-::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+/* só a barrinha, cinzenta escura: sem calha, sem setas. `scrollbar-width: thin` traz a do sistema de volta, não usar */
+::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; }
+::-webkit-scrollbar-thumb { min-height: 44px; min-width: 44px; border: 3px solid transparent; border-radius: 12px; background: #3b3835 padding-box; }
+::-webkit-scrollbar-thumb:is(:hover, :active) { background-color: #54504b; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-track-piece, ::-webkit-scrollbar-corner, ::-webkit-resizer { background: transparent; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: #3b3835 transparent; } }
 
 /* ── botões ── */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--c-line-strong); color: var(--c-text-2); font-weight: 500; font-size: 13px; transition: background var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast); white-space: nowrap; }

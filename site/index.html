@@ -144,16 +144,28 @@
 
     <!-- ───────────── Yours ───────────── -->
     <section class="sec" id="private" aria-labelledby="priv-t">
-      <header class="sec-head">
-        <h2 id="priv-t">Your computer. Your accounts.</h2>
-        <p>Clipy doesn’t sell you tokens. It drives the coding agents you already use, and everything stays in a folder on your machine.</p>
-      </header>
-      <ul class="facts">
-        <li><b>No account</b>No Clipy account and no Clipy server.</li>
-        <li><b>Any engine</b>Claude Code, OpenCode or Codex, a different one for each agent.</li>
-        <li><b>You set the limits</b>Each agent asks first, edits alone, or works on its own.</li>
-        <li><b>Open source</b>Apache 2.0. <a href="https://github.com/Duartepxto/Clipy">Read every line on GitHub</a>.</li>
-      </ul>
+      <div class="yours">
+        <div>
+          <h2 id="priv-t">Your computer. Your accounts.</h2>
+          <p class="yours-lede">Clipy doesn’t sell you tokens. It drives the coding agents you already use, and keeps what they do in a folder on your machine.</p>
+          <ul class="facts">
+            <li><b>No account</b>No Clipy account and no Clipy server.</li>
+            <li><b>Any engine</b>Claude Code, OpenCode or Codex, a different one for each agent.</li>
+            <li><b>You set the limits</b>Each agent asks first, edits alone, or works on its own.</li>
+            <li><b>Open source</b>Apache 2.0. <a href="https://github.com/Duartepxto/Clipy">Read every line</a>.</li>
+          </ul>
+        </div>
+        <div class="sheet" id="sheet"><div class="sheet-in">
+          <b class="path">~/.clipy</b><p>The folder Clipy works from.</p>
+          <ul>
+            <li><code>state.json</code><span>your team and settings</span></li>
+            <li><code>threads/</code><span>every conversation</span></li>
+            <li><code>checkpoints/</code><span>so you can undo</span></li>
+            <li><code>worktrees/</code><span>a branch for each task</span></li>
+            <li><code>activity.jsonl</code><span>who did what, and when</span></li>
+          </ul>
+        </div></div>
+      </div>
     </section>
 
     <!-- ───────────── Phone ───────────── -->
@@ -168,7 +180,7 @@
 
     <!-- ───────────── Download ───────────── -->
     <section class="dl" id="download" aria-labelledby="dl-t">
-      <canvas class="dl-clip" id="dl-clip" aria-hidden="true"></canvas>
+      <div class="team" id="team-row"><p class="bubble" id="bubble" aria-live="off"></p></div>
       <div class="dl-copy">
         <h2 id="dl-t">Meet your team.</h2>
         <p>Install Clipy, say hi, and it builds your first team with you in under a minute.</p>

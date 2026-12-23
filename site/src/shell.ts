@@ -51,8 +51,14 @@ for (const v of $$<HTMLVideoElement>('video[data-lazy]')) {
 /** Everything that matches rises once, when it comes in; sections draw their line. */
 export function reveal(sel: string) {
   $$(sel).forEach((el) => el.classList.add('reveal'));
+  if (!calm) $$('.sec h2, .dl h2').forEach((h) => {
+    let i = 0;
+    h.setAttribute('aria-label', h.textContent!);
+    h.innerHTML = h.textContent!.split(' ').map((w) => `<span class="w" aria-hidden="true" style="--i:${i++}">${w.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>`).join(' ');
+    h.classList.add('words');
+  });
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -10% 0px' });
-  $$('.reveal, .sec').forEach((el) => io.observe(el));
+  $$('.reveal, .sec, .words').forEach((el) => io.observe(el));
 }
 
 // ── downloads: each button points straight at its file. The page ships with links to a version

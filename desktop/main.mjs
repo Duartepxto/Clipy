@@ -18,6 +18,8 @@ if (process.env.CLIPY_RECORD || process.env.CLIPY_CAPTURE) {
   app.commandLine.appendSwitch('disable-background-timer-throttling');
   app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 }
+// as páginas que os agentes mostram usam a scroll bar do sistema: assim fica só a barrinha, sem calha nem setas
+app.commandLine.appendSwitch('enable-features', 'OverlayScrollbar');
 if (!app.requestSingleInstanceLock()) app.quit();
 app.setAppUserModelId('com.clipy.app');
 

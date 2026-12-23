@@ -5,7 +5,6 @@
 import '../../brand/tokens.css';
 import './style.css';
 import './app.css';
-import { createIntro } from '../../brand/mascot/clip-wire.js';
 import { hold, reveal } from './shell';
 import { mountAgent } from '../../brand/mascot/clipy-particles.js';
 import { svg } from './icons';
@@ -63,7 +62,8 @@ const whenSeen = (el: Element, fn: () => void, threshold = 0.25) => {
 const og = new URLSearchParams(location.search).has('og');
 if (og) document.body.classList.add('og');
 hold($('.held'));
-reveal('.sec-head, .day-view, .work, .duo figure, .facts, .pocket-copy, .pair-of, .dl-copy, .strip');
+whenSeen($('#sheet'), () => hold($('#sheet')), 0.4);
+reveal('.sec-head, .day-view, .work, .duo figure, .yours-lede, .facts, .sheet-in, .pocket-copy, .pair-of, .dl-copy, .strip');
 
 // ════════════════ the map (app/src/map) ════════════════
 interface Pt { x: number; y: number }
@@ -693,9 +693,56 @@ dayTabs.forEach((b, i) => {
   b.addEventListener('keydown', (e) => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { const n = (i + d + dayTabs.length) % dayTabs.length; showDay(n); dayTabs[n].focus(); } });
 });
 showDay(0);
+// the pages turn by themselves until you choose one
+if (!reduce) {
+  let mine = false, seen = false, at = 0;
+  const box = $('#day');
+  for (const ev of ['pointerdown', 'keydown']) box.addEventListener(ev, () => { mine = true; });
+  new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; }, { threshold: 0.5 }).observe($('#day-view'));
+  setInterval(() => { if (!mine && seen && !document.hidden && !box.matches(':hover, :focus-within')) showDay(at = (at + 1) % dayTabs.length); }, 4200);
+}
 
 // ════════════════ download ════════════════
-whenSeen($('#download'), () => { createIntro($<HTMLCanvasElement>('#dl-clip'), { cy: 0.28, frac: narrow() ? 0.36 : 0.42, maxH: 360, still: reduce }); }, 0.1);
+// The starter team on the wire. They take turns to say something; point at one and it answers.
+const LINES: [string, string, string][] = [
+  ['iris', 'happy', 'All green on small phones too.'], ['max', 'work', 'Fixing the build. Two minutes.'], ['clipy', 'happy', 'Hi. Who do you need first?'],
+  ['nova', 'think', 'Six sources read. Three agree.'], ['memo', 'reply', 'I wrote that down.'], ['mila', 'wait', 'Can I send this reply?'],
+];
+whenSeen($('#team-row'), () => {
+  const row = $('#team-row'), bubble = $('#bubble'), small = narrow();
+  let over = false, turn = 0, shown = false;
+  const mates = LINES.map(([id, state, line], i) => {
+    const a = A[id], b = document.createElement('button');
+    b.type = 'button'; b.className = `mate${id === 'clipy' ? ' boss' : ''}`; b.style.setProperty('--c', id === 'clipy' ? '#d9dde2' : a.color);
+    b.innerHTML = `<canvas aria-hidden="true"></canvas><b>${a.name}</b><small>${id === 'clipy' ? 'Runs the office' : a.role}</small>`;
+    row.append(b);
+    const size = id === 'clipy' ? (small ? 118 : 196) : small ? 104 : Math.min(150, Math.round(innerWidth / 7.2)), canvas = $<HTMLCanvasElement>('canvas', b);
+    canvas.style.width = canvas.style.height = `${size}px`;
+    const start = () => face(canvas, { shape: a.shape, color: a.color, state: 'idle', size });
+    const m = { b, state, line, h: null as AgentHandle | null };
+    setTimeout(() => { m.h = start(); }, reduce ? 0 : i * 140);
+    const point = () => { over = true; say(i); };
+    b.addEventListener('pointerenter', point); b.addEventListener('focus', point); b.addEventListener('click', point);
+    b.addEventListener('pointerleave', () => { over = false; }); b.addEventListener('blur', () => { over = false; });
+    return m;
+  });
+  const say = (i: number) => {
+    turn = i;
+    mates.forEach((m, j) => { m.b.classList.toggle('says', i === j); m.h?.set({ state: i === j ? m.state : 'idle' }); });
+    const { b, line } = mates[i];
+    bubble.classList.remove('on');
+    setTimeout(() => {
+      if (turn !== i) return;
+      bubble.textContent = line;
+      const half = bubble.offsetWidth / 2, x = b.offsetLeft + b.offsetWidth / 2;
+      bubble.style.left = `${clamp(x, half, row.offsetWidth - half)}px`; bubble.style.bottom = `${row.offsetHeight - b.offsetTop + 6}px`;
+      bubble.classList.add('on');
+    }, reduce ? 0 : 160);
+  };
+  new IntersectionObserver((es) => { shown = es[es.length - 1].isIntersecting; }).observe(row);
+  setTimeout(() => say(2), reduce ? 0 : 1300);
+  if (!reduce) setInterval(() => { if (!over && shown && !document.hidden) say((turn + 1) % mates.length); }, 3200);
+}, 0.2);
 // ════════════════ loop ════════════════
 AGENTS.forEach((a) => setState(a.id, 'idle'));
 placeMap();
