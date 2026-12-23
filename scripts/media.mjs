@@ -29,6 +29,8 @@ const typing = (at, sel, text, step = 45) => [...text].map((_, i) => [at + i * s
 const key = (k) => `document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, bubbles: true }));`;
 const theme = (t) => `M.snap.settings = { ...M.snap.settings, theme: ${JSON.stringify(t)} }; M.emit({ type: 'settings', settings: M.snap.settings });`;
 
+/** --site: além do GIF do README, grava o MP4 e a capa para o site */
+const SITE = process.argv.includes('--site');
 const plan = { kind: 'approval', id: 'ap2', reqId: 'r2', title: 'Publish the launch page', detail: 'npm run deploy', status: 'pending', tool: 'Bash' };
 /** pre: antes de gravar · ms: duração do GIF · script: [ms, js] · still: fotografia */
 const SCENES = {
@@ -117,6 +119,11 @@ async function scene(name, s) {
       await sleep(Math.max(0, from + s.ms - Date.now()));
       await p.send('Page.stopScreencast');
       execFileSync(process.execPath, [join(ROOT, 'scripts', 'encode.mjs'), frames, join(OUT, name), '--gif', `--gif-width=${s.phone ? 320 : s.quick ? 640 : s.w || 960}`, `--gif-fps=${s.phone ? 12 : 14}`], { stdio: 'inherit' });
+      if (SITE) {
+        const dir = join(ROOT, 'site', 'public', 'media'), to = join(dir, name);
+        execFileSync(process.execPath, [join(ROOT, 'scripts', 'encode.mjs'), frames, to, '--mp4', `--width=${s.phone ? 540 : 1360}`, '--crf=23'], { stdio: 'inherit' });
+        execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-sseof', '-0.3', '-i', `${to}.mp4`, '-frames:v', '1', '-q:v', '4', `${to}-poster.jpg`]);
+      }
       console.log('  ', list.length, 'fotogramas');
     }
   } finally {
@@ -125,6 +132,6 @@ async function scene(name, s) {
   }
 }
 
-const want = process.argv.slice(2);
+const want = process.argv.slice(2).filter((a) => a !== '--site');
 for (const [name, s] of Object.entries(SCENES)) if (!want.length || want.includes(name)) { console.log('·', name); await scene(name, s).catch((e) => { console.error('✗', name, e.message); process.exitCode = 1; }); }
 process.exit();

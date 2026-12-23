@@ -54,7 +54,7 @@ const A = Object.fromEntries(AGENTS.map((a) => [a.id, a])) as Record<string, Age
 const teamOf = (a: Agent) => TEAMS.find((t) => t.id === a.team);
 const isChief = (a: Agent) => teamOf(a)?.chief === a.id;
 const subOf = (a: Agent) => (a.central ? 'Central agent' : `${isChief(a) ? 'Chief · ' : ''}${teamOf(a)?.name || a.role}`);
-const capsOf = (a: Agent) => (a.central ? 'CENTRAL AGENT' : `${isChief(a) ? 'CHIEF · ' : ''}${(teamOf(a)?.name || a.role).toUpperCase()}`);
+const capsOf = (a: Agent) => (a.central ? 'Central agent' : `${isChief(a) ? 'Chief · ' : ''}${teamOf(a)?.name || a.role}`);
 
 // ════════════════ hero ════════════════
 const og = new URLSearchParams(location.search).has('og');
@@ -65,17 +65,17 @@ ClipyIntro.mount($<HTMLCanvasElement>('#hero-clip'), narrow()
 
 // ════════════════ nav ════════════════
 const nav = $('#nav');
-const navLinks = $$<HTMLAnchorElement>('.nav-links a');
+const navLinks = $$<HTMLAnchorElement>('.nav-links a[href^="#"]');
 const sections = navLinks.map((a) => $(a.hash)).filter(Boolean);
 function onNav() {
   nav.classList.toggle('solid', scrollY > 30);
   let cur = '';
-  for (const s of sections) if (s.getBoundingClientRect().top < innerHeight * 0.45) cur = `#${s.id}`;
+  for (const s of sections) if (s.getBoundingClientRect().top < innerHeight * 0.45 && s.getBoundingClientRect().bottom > innerHeight * 0.3) cur = `#${s.id}`;
   navLinks.forEach((a) => a.classList.toggle('on', a.hash === cur));
 }
 
 // ════════════════ reveal + lazy media ════════════════
-for (const el of $$('.sec-head, .map, .skies, .work, .rev-wrap, .recs, .pocket-copy, .phone-wrap, .engine, .priv, .dl-copy, .strip')) el.classList.add('reveal');
+for (const el of $$('.sec-head, .map, .skies, .day-view, .quickbar, .why > div, .work, .rev-wrap, .recs, .pocket-copy, .phone-wrap, .engine, .priv, .dl-copy, .strip')) el.classList.add('reveal');
 for (const g of $$('.grid3, .engines')) [...g.children].forEach((c, i) => { c.classList.add('reveal'); (c as HTMLElement).style.setProperty('--d', `${i * 0.08}s`); });
 const rio = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); rio.unobserve(e.target); } }), { rootMargin: '0px 0px -10% 0px' });
 $$('.reveal').forEach((el) => rio.observe(el));
@@ -153,7 +153,7 @@ for (const a of AGENTS) {
 for (const s of L.spots) {
   const d = document.createElement('div'); d.className = 'team-label';
   const members = AGENTS.filter((a) => a.team === s.team.id).length;
-  d.innerHTML = `<div class="team-name" style="color:${s.team.color}">${s.team.name.toUpperCase()}</div><div class="team-sub">Chief · ${A[s.team.chief].name} · ${members}</div><span class="team-add" aria-hidden="true">${svg('plus', 11, 2)}</span>`;
+  d.innerHTML = `<div class="team-name" style="color:${s.team.color}">${s.team.name}</div><div class="team-sub">${members}</div>`;
   world.appendChild(d); teamLabels.push(d);
 }
 
@@ -162,7 +162,7 @@ function drawLinks() {
   const defs = L.links.map((l) => { const a = L.pos[l.from], b = L.pos[l.to];
     return `<linearGradient id="g-${l.from}-${l.to}" gradientUnits="userSpaceOnUse" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"><stop offset="0" stop-color="${A[l.from].color}" stop-opacity=".42"/><stop offset="1" stop-color="${A[l.to].color}" stop-opacity=".42"/></linearGradient>`; }).join('');
   const paths = L.links.map((l) => { const hot = running(l.from) || running(l.to); const rel = l.kind === 'team' || hot;
-    return `<path d="${curve(L.pos[l.from], L.pos[l.to])}" fill="none" stroke="url(#g-${l.from}-${l.to})" stroke-width="${hot ? 1.2 : 0.8}" opacity="${rel ? 0.9 : 0.3}"/>`; }).join('');
+    return `<path d="${curve(L.pos[l.from], L.pos[l.to])}" fill="none" stroke="url(#g-${l.from}-${l.to})" stroke-width="${hot ? 3.4 : 2.8}" stroke-linecap="round" stroke-dasharray="0 10" opacity="${rel ? 1 : 0.6}"/>`; }).join('');
   linksEl.innerHTML = `<defs>${defs}</defs>${paths}`;
 }
 function placeMap() {
@@ -171,8 +171,7 @@ function placeMap() {
     portrait = p; L = layout(p);
     for (const id in MN) { const q = L.pos[id]; MN[id].el.style.left = `${q.x}px`; MN[id].el.style.top = `${q.y}px`; }
     L.spots.forEach((s, i) => { const d = teamLabels[i];
-      d.style.left = `${s.x + (s.right ? 72 : -72)}px`; d.style.top = `${s.y - 34}px`;
-      d.style.transform = s.right ? 'none' : 'translateX(-100%)'; d.style.textAlign = s.right ? 'left' : 'right'; });
+      d.style.left = `${s.x}px`; d.style.top = `${s.y + 104}px`; });
     drawLinks();
   }
   const dpr = Math.min(2, devicePixelRatio || 1);
@@ -213,7 +212,7 @@ function setBadge(id: string, k: number) {
 function caption(id: string, text: string | null) {
   const n = MN[id]; n.cap?.remove(); n.cap = undefined;
   if (!text) return;
-  const c = document.createElement('div'); c.className = `node-caption ${n.state === 'work' ? 'work' : 'talk'}`; c.style.setProperty('--c', n.a.color);
+  const c = document.createElement('div'); c.className = `node-caption ${isChief(n.a) ? 'chief ' : ''}${n.state === 'work' ? 'work' : 'talk'}`; c.style.setProperty('--c', n.a.color);
   c.innerHTML = `<i class="cap-wave" aria-hidden="true"><b></b><b></b><b></b></i><span>${esc(text)}</span>`;
   n.el.appendChild(c); n.cap = c;
 }
@@ -712,7 +711,7 @@ function openStage(title: string, kind: string, note: string, who: Agent) {
   $<HTMLButtonElement>('button', s).focus();
 }
 agentUI(); setChatState('idle'); setRunning(false);
-const tabs = $$<HTMLButtonElement>('.tabs button');
+const tabs = $$<HTMLButtonElement>('.work .tabs button');
 let demoKey = 'approve';
 tabs.forEach((t) => t.addEventListener('click', () => {
   tabs.forEach((x) => x.setAttribute('aria-selected', String(x === t)));
@@ -825,6 +824,18 @@ setInterval(() => { if (revOn && !touched && !document.hidden && !reduce) step(1
 revStage.addEventListener('pointerleave', () => setTimeout(() => { touched = false; }, 9000));
 sizeRev(); open(0);
 
+// ════════════════ the day: Work, Week and Team ════════════════
+const dayTabs = $$<HTMLButtonElement>('#day-tabs button'), dayImgs = $$<HTMLImageElement>('#day-view img');
+const showDay = (i: number) => {
+  dayTabs.forEach((b, j) => { b.setAttribute('aria-selected', String(i === j)); b.tabIndex = i === j ? 0 : -1; });
+  dayImgs.forEach((m, j) => { m.classList.toggle('on', i === j); m.toggleAttribute('aria-hidden', i !== j); });
+};
+dayTabs.forEach((b, i) => {
+  b.addEventListener('click', () => showDay(i));
+  b.addEventListener('keydown', (e) => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { const n = (i + d + dayTabs.length) % dayTabs.length; showDay(n); dayTabs[n].focus(); } });
+});
+showDay(0);
+
 // ════════════════ phone ════════════════
 const phone = $('#phone');
 function onPhone() {
@@ -835,7 +846,7 @@ function onPhone() {
 
 // ════════════════ download ════════════════
 let dlIntro: Intro | null = null;
-whenSeen($('#download'), () => { dlIntro ??= ClipyIntro.mount($<HTMLCanvasElement>('#dl-clip'), { cx: 0.5, cy: narrow() ? 0.3 : 0.34, frac: narrow() ? 0.32 : 0.42, still: reduce }); }, 0.15);
+whenSeen($('#download'), () => { dlIntro ??= ClipyIntro.mount($<HTMLCanvasElement>('#dl-clip'), { cx: 0.5, cy: narrow() ? 0.27 : 0.27, frac: narrow() ? 0.32 : 0.44, still: reduce }); }, 0.15);
 if (/Mac/.test(navigator.platform)) $$('.cta').forEach((c) => {
   const m = c.querySelector('[data-dl="mac"]'), w = c.querySelector('[data-dl="win"]');
   if (m && w) { m.classList.add('btn-primary'); w.classList.remove('btn-primary'); m.textContent = 'Download for macOS'; w.textContent = 'Windows'; c.prepend(m); }

@@ -85,7 +85,7 @@ Tokens em [`tokens.css`](tokens.css).
 
 | Token | Hex | Papel |
 |---|---|---|
-| `--c-night` | `#11100d` | Fundo da app: preto **quente**, nunca cinzento neutro |
+| `--c-night` | `#0a0908` | Fundo da app (tema Ember, `app/src/themes.css`): preto **quente**, nunca cinzento neutro |
 | `--c-surface-1/2/3` | `#191813` `#22201a` `#2c2a22` | Superfícies |
 | `--c-line` / `-strong` | `#2e2b24` `#423e34` | Bordas 1 px |
 | `--c-text` / `-2` / `-3` | `#f4efe4` `#b8b1a3` `#989183` | Texto (≥ 4,5:1 até ao nível 3) |
