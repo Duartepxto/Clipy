@@ -195,7 +195,7 @@ kbd { font: 600 14px var(--f); padding: 2px 8px; border-radius: 7px; background:
 .state { display: grid; grid-template-columns: 1fr 1fr; gap: 50px clamp(30px, 7vw, 110px); } .state h3 { font-size: 34px; padding-bottom: 14px; } .state ul { list-style: none; margin: 0; padding: 0; } .state li { position: relative; padding: 10px 0 10px 30px; color: var(--text-2); font-size: 17px; } .state li::before { content: ''; position: absolute; left: 2px; top: 19px; width: 10px; height: 10px; border-radius: 50%; background: #7cf0c8; } .state .not li::before { background: none; box-shadow: inset 0 0 0 2px var(--text-3); } .state + .cta { margin-top: 54px; }
 
 /* ── download ── */
-.dl { position: relative; margin-top: 130px; padding: 150px 20px 130px; text-align: center; background: radial-gradient(760px 340px at 50% 300px, #2b1b0d, transparent 72%); }
+.dl { position: relative; scroll-margin-top: -76px; margin-top: 130px; padding: 150px 20px 130px; text-align: center; background: radial-gradient(760px 340px at 50% 300px, #2b1b0d, transparent 72%); }
 .team { --s: 156px; position: relative; display: flex; justify-content: center; align-items: flex-end; width: min(1100px, 100%); margin: 0 auto 64px; }
 .team::after { content: ''; position: absolute; left: 0; right: 0; bottom: 62px; height: 3px; background: var(--beads); -webkit-mask-image: linear-gradient(90deg, transparent, #000 14% 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14% 86%, transparent); }
 .mate { position: relative; flex: 0 1 172px; min-width: 0; padding: 0; border: 0; background: none; text-align: center; } .mate.boss { flex-basis: 210px; }

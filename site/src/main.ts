@@ -708,7 +708,7 @@ const LINES: [string, string, string][] = [
   ['iris', 'happy', 'All green on small phones too.'], ['max', 'work', 'Fixing the build. Two minutes.'], ['clipy', 'happy', 'Hi. Who do you need first?'],
   ['nova', 'think', 'Six sources read. Three agree.'], ['memo', 'reply', 'I wrote that down.'], ['mila', 'wait', 'Can I send this reply?'],
 ];
-whenSeen($('#team-row'), () => {
+{ // the row takes its place at once, so that jumping to #download lands right; the faces come when you get there
   const row = $('#team-row'), bubble = $('#bubble'), small = narrow();
   let over = false, turn = 0, shown = false;
   const mates = LINES.map(([id, state, line], i) => {
@@ -720,7 +720,7 @@ whenSeen($('#team-row'), () => {
     canvas.style.width = canvas.style.height = `${size}px`;
     const start = () => face(canvas, { shape: a.shape, color: a.color, state: 'idle', size });
     const m = { b, state, line, h: null as AgentHandle | null };
-    setTimeout(() => { m.h = start(); }, reduce ? 0 : i * 140);
+    whenSeen(row, () => setTimeout(() => { m.h = start(); }, reduce ? 0 : i * 140), 0.2);
     const point = () => { over = true; say(i); };
     b.addEventListener('pointerenter', point); b.addEventListener('focus', point); b.addEventListener('click', point);
     b.addEventListener('pointerleave', () => { over = false; }); b.addEventListener('blur', () => { over = false; });
@@ -735,14 +735,14 @@ whenSeen($('#team-row'), () => {
       if (turn !== i) return;
       bubble.textContent = line;
       const half = bubble.offsetWidth / 2, x = b.offsetLeft + b.offsetWidth / 2;
-      bubble.style.left = `${clamp(x, half, row.offsetWidth - half)}px`; bubble.style.bottom = `${row.offsetHeight - b.offsetTop + 6}px`;
+      bubble.style.left = `${clamp(x, half, row.offsetWidth - half)}px`; bubble.style.bottom = `${row.offsetHeight - b.offsetTop - 6}px`;
       bubble.classList.add('on');
     }, reduce ? 0 : 160);
   };
   new IntersectionObserver((es) => { shown = es[es.length - 1].isIntersecting; }).observe(row);
-  setTimeout(() => say(2), reduce ? 0 : 1300);
+  whenSeen(row, () => setTimeout(() => say(2), reduce ? 0 : 1300), 0.2);
   if (!reduce) setInterval(() => { if (!over && shown && !document.hidden) say((turn + 1) % mates.length); }, 3200);
-}, 0.2);
+}
 // ════════════════ loop ════════════════
 AGENTS.forEach((a) => setState(a.id, 'idle'));
 placeMap();
