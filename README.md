@@ -19,7 +19,7 @@ next and approve what matters. On Windows, Mac, Android and iPhone.
 
 <sub>Every picture here is the real app, recorded by a script (<code>scripts/media.mjs</code>) with a demo team and sample conversations.</sub>
 
-**[Download](https://clipy-86f.pages.dev/)** · [Website](https://clipy-86f.pages.dev/) · [What’s new](CHANGELOG.md) · [Run from source](#run-from-source)
+**[Download](https://clipy-86f.pages.dev/download/)** · [Website](https://clipy-86f.pages.dev/) · [What’s new](CHANGELOG.md) · [Run from source](#run-from-source)
 
 </div>
 
