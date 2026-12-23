@@ -1,17 +1,14 @@
 # Changelog
 
-## Next
-
-- Answer from the alert: when an agent needs your permission, the phone alert has **Allow** and **Deny**. Allow only shows when the whole request fits in the alert; for longer ones, open Clipy. Works in Chrome on Android with the secure link. On iPhone, tap the alert to open Clipy.
-- Alerts now say what the agent is asking for.
-- Routines that look before they spend: **Watch my inbox** and **Keep an eye on a site** check for new mail, or for a change in the site, without calling the model. The agent only runs when there is something, or when the check fails. Settings → Routines shows how many runs were saved.
-
 ## 0.9.0
 
 - **Work** shows what needs you, who is working, what comes next and what is done. **Week** shows your routines day by day. Both open from the title bar, next to Map and Projects.
 - Click a team's name on the map to open its page: members, chief, recent work and notes that every member reads.
 - Quick bar: press Ctrl+Shift+Space (⌘⇧Space on a Mac) in any app to ask an agent, read the reply and answer requests. The shortcut used to bring Clipy to the front.
 - Answer requests from the bell without opening the conversation.
+- Answer from the alert: when an agent needs your permission, the phone alert has **Allow** and **Deny**. Allow only shows when the whole request fits in the alert; for longer ones, open Clipy. Works in Chrome on Android with the secure link. On iPhone, tap the alert to open Clipy.
+- Alerts now say what the agent is asking for.
+- Routines that look before they spend: **Watch my inbox** and **Keep an eye on a site** check for new mail, or for a change in the site, without calling the model. The agent only runs when there is something, or when the check fails. Settings → Routines shows how many runs were saved.
 - Fewer boxes, and five darker themes that share the same tones: near-black Ember, dark blue, plum, green and petrol. Lines on the map and around each agent are beaded, with sparks where someone is working.
 - Pages, columns and search animate when they close as well as when they open. **Reduce motion** in settings now stops every animation.
 - On Windows, the window buttons follow the theme.
