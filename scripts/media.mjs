@@ -56,7 +56,7 @@ const SCENES = {
   channel: { pre: click(`[...document.querySelectorAll('.chan-core')][0]`), wait: 1800, still: true },
   show: { pre: click(q('.node-art')), wait: 2600, still: true },
   quick: { quick: true, ms: 9500, size: [760, 560], script: [...typing(700, '.quick input', 'What is on Thursday?', 55), [2300, `${q('.quick input')}.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`]] },
-  phone: { phone: true, ms: 12000, size: [402, 874], script: [[3600, click(q('.tabbar button:nth-of-type(4)'))], [5600, click(btn('Allow'))], [7400, click(q('.tabbar button:nth-of-type(1)'))], [8800, click(`[...document.querySelectorAll('.h-row')].find((x) => x.querySelector('b')?.textContent.startsWith('Max'))`)]] },
+  phone: { phone: true, ms: 14600, size: [402, 874], script: [[5600, click(q('.tabbar button:nth-of-type(4)'))], [7600, click(btn('Allow'))], [9200, click(q('.tabbar button:nth-of-type(1)'))], [10600, click(`[...document.querySelectorAll('.h-row')].find((x) => x.querySelector('b')?.textContent.startsWith('Max'))`)]] },
 };
 
 async function connect(match) {
@@ -102,6 +102,7 @@ async function scene(name, s) {
     if (!s.fresh) {
       for (let i = 0; i < 80 && !(await p.run(`!!window.M?.snap && !!document.querySelector('.map, .quick, .home')`)); i++) await sleep(100);
       if (s.phone) t0 = Date.now();
+      if (s.phone && SITE) await p.run(`document.documentElement.style.setProperty('--sat', '62px')`); // no site aparece dentro de um iPhone: espaço para a ilha
       await p.run('M.start()');
       if (!s.phone) await sleep(2600);
     }
@@ -121,7 +122,8 @@ async function scene(name, s) {
       execFileSync(process.execPath, [join(ROOT, 'scripts', 'encode.mjs'), frames, join(OUT, name), '--gif', `--gif-width=${s.phone ? 320 : s.quick ? 640 : s.w || 960}`, `--gif-fps=${s.phone ? 12 : 14}`], { stdio: 'inherit' });
       if (SITE) {
         const dir = join(ROOT, 'site', 'public', 'media'), to = join(dir, name);
-        execFileSync(process.execPath, [join(ROOT, 'scripts', 'encode.mjs'), frames, to, '--mp4', `--width=${s.phone ? 540 : 1360}`, '--crf=23'], { stdio: 'inherit' });
+        execFileSync(process.execPath, [join(ROOT, 'scripts', 'encode.mjs'), frames, to, '--mp4', `--width=${s.phone ? 804 : 1360}`, '--crf=23'], { stdio: 'inherit' });
+        if (s.phone) for (const [at, still] of [[5.2, 'home'], [7.2, 'approvals'], [13.6, 'chat']]) execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(at), '-i', `${to}.mp4`, '-frames:v', '1', '-quality', '92', join(dir, `ph-${still}.webp`)]);
         execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-sseof', '-0.3', '-i', `${to}.mp4`, '-frames:v', '1', '-q:v', '4', `${to}-poster.jpg`]);
       }
       console.log('  ', list.length, 'fotogramas');

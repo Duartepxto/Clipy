@@ -2,7 +2,8 @@
 import '../../brand/tokens.css';
 import './style.css';
 import './identity.css';
-import { mountDock } from './shell';
+import './shell';
+import { icon } from '../partials';
 import { createIntro } from '../../brand/mascot/clip-wire.js';
 import { mountAgent } from '../../brand/mascot/clipy-particles.js';
 import { mountSky, type Theme } from './sky';
@@ -23,8 +24,6 @@ seen($('#top'), (on) => {
   if (on && !opening) { opening = createIntro($<HTMLCanvasElement>('#open-clip'), { frac: innerWidth < 900 ? Math.min(0.68, (innerWidth * 0.62) / innerHeight) : 0.72, cy: 0.47, maxH: 760, still: reduce || !first }); first = false; }
   else if (!on && opening) { opening.destroy(); opening = null; }
 });
-
-mountDock('identity', '../');
 
 // ── things rise once as they come in
 for (const el of $$('.big, .head, .parts p, .wires h2, .wires figure, .faces article, .says > div, .files h2, .icons')) el.classList.add('rise');
@@ -141,6 +140,6 @@ paint('#grains', (c, w, h, t) => {
 // ── files
 for (const [label, url, file] of [['Symbol', mark, 'clipy-mark.svg'], ['Symbol, ink', markInk, 'clipy-mark-ink.svg'], ['Logo', lockup, 'clipy-logo.svg'], ['Logo, ink', lockupInk, 'clipy-logo-ink.svg'], ['Name only', word, 'clipy-name.svg']]) {
   const a = document.createElement('a');
-  a.href = url; a.download = file; a.textContent = label;
+  a.href = url; a.download = file; a.innerHTML = `${icon('down')}<span>${label}</span>`;
   $('#file-row').append(a);
 }
