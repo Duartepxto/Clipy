@@ -5,7 +5,7 @@ import type { Agent, Item, Live, SystemKey, Thread } from '../../shared/types.ts
 import { agentBrowser } from './browser.ts';
 import { bus } from './bus.ts';
 import { engineName, startEngine, type EngineEvent, type EngineSession } from './engines/index.ts';
-import { db, dropItems, findAgent, findThread, getItem, putItem, readItems, readKeys, save } from './store.ts';
+import { db, dropItems, findAgent, findThread, getItem, logActivity, putItem, readItems, readKeys, save } from './store.ts';
 import { firstSentence, id, now, truncate } from './util.ts';
 import { maybeSummarize, memoryPrompt, scheduleCapture, teamPrompt } from './memory.ts';
 import { changedSince, snapshot } from './checkpoints.ts';
@@ -880,6 +880,15 @@ export function pendingItems(): { threadId: string; agentId: string; item: Item 
     }
   }
   return out;
+}
+
+/** Uma decisão tua sobre um pedido, com registo. Diz se ainda estava à espera (senão, não muda nada). */
+export function decideApproval(threadId: string, itemId: string, decision: 'allow' | 'deny' | 'always', where = ''): boolean {
+  const item = getItem(threadId, itemId);
+  if (item?.kind !== 'approval' || item.status !== 'pending') return false;
+  logActivity({ kind: 'approval', text: `${decision === 'deny' ? 'You denied' : decision === 'always' ? 'You always allowed' : 'You allowed'}${where}: ${item.title}`, agentId: findThread(threadId)?.agentId });
+  answer(threadId, itemId, decision);
+  return true;
 }
 
 export function answer(threadId: string, itemId: string, decision: 'allow' | 'deny' | 'always') {

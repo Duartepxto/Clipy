@@ -208,6 +208,9 @@ export interface Project {
   createdAt: number;
 }
 
+/** O que o computador vê sozinho, sem modelo, antes de acordar o agente */
+export type RoutineCheck = { kind: 'mail' } | { kind: 'site'; url: string };
+
 export interface Routine {
   id: string;
   agentId: string;
@@ -219,6 +222,13 @@ export interface Routine {
   quiet?: boolean;
   /** leve: corre com o modelo rápido e pouco esforço (mais barato) */
   light?: boolean;
+  /** só com `quiet`: verifica primeiro e só chama o agente se houver algo */
+  check?: RoutineCheck;
+  /** o que a última verificação viu (para saber se mudou) */
+  seen?: string;
+  /** última verificação sem novidades e quantas já pouparam uma ida ao modelo */
+  checkedAt?: number;
+  saved?: number;
   lastRunAt: number | null;
   createdAt: number;
 }

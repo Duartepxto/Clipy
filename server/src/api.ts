@@ -16,7 +16,7 @@ import { removeDevice } from './devices.ts';
 import { rescheduled, runRoutine } from './routines.ts';
 import { createProject, deleteProject, projectGit, updateProject } from './projects.ts';
 import { closeTask, createWorktree, mergeWorktree, removeWorktree, worktreeDiff, worktreeStatus } from './worktrees.ts';
-import { allLive, answer, emitItem, answerQuestion, cancelQueued, createThread, deleteThread, editItem, interruptAndSend, isRunning, pendingItems, resetAgent, resumeQueue, send, sendQueuedNow, stop } from './runtime.ts';
+import { allLive, decideApproval, emitItem, answerQuestion, cancelQueued, createThread, deleteThread, editItem, interruptAndSend, isRunning, pendingItems, resetAgent, resumeQueue, send, sendQueuedNow, stop } from './runtime.ts';
 import { restore } from './checkpoints.ts';
 import { words } from './recall.ts';
 import { ensureCentral, newAgent, newTeam, seedStarter } from './seed.ts';
@@ -506,10 +506,7 @@ on('POST', '/api/threads/:id/stop', (_q, res, [tid]) => { stop(tid); json(res, {
 on('POST', '/api/threads/:id/approve', async (req, res, [tid]) => {
   const b = await body(req);
   const decision = b.decision === 'deny' ? 'deny' : b.decision === 'always' ? 'always' : 'allow';
-  const owner = findThread(tid);
-  const asked = readItems(tid).find((x) => x.id === b.itemId);
-  if (asked?.kind === 'approval') logActivity({ kind: 'approval', text: `${decision === 'deny' ? 'You denied' : decision === 'always' ? 'You always allowed' : 'You allowed'}: ${asked.title}`, agentId: owner?.agentId });
-  answer(tid, b.itemId, decision);
+  decideApproval(tid, String(b.itemId || ''), decision);
   json(res, { ok: true });
 });
 

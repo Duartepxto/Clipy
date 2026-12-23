@@ -9,6 +9,7 @@ import { rescheduled } from './routines.ts';
 import { budgetChanged, resetAgent, retireAgent } from './runtime.ts';
 import { dropCheckpoints } from './checkpoints.ts';
 import { checkAgentFolder, newTeam } from './seed.ts';
+import { cleanCheck } from './checks.ts';
 import { db, DEFAULT_SETTINGS, logActivity, readKeys, save } from './store.ts';
 import { HttpError, id, now } from './util.ts';
 
@@ -124,10 +125,11 @@ export function cleanSchedule(s: any): Routine['schedule'] {
   const days = Array.isArray(s?.days) ? [...new Set(s.days.map(Number).filter((d: number) => d >= 0 && d <= 6))] as number[] : undefined;
   return { kind: 'daily', time: /^([01]\d|2[0-3]):[0-5]\d$/.test(s?.time) ? s.time : '09:00', days: days?.length ? days : undefined };
 }
-export function createRoutine(b: { agentId: string; title?: string; prompt?: string; schedule?: unknown; enabled?: boolean; quiet?: boolean; light?: boolean }): Routine {
+export function createRoutine(b: { agentId: string; title?: string; prompt?: string; schedule?: unknown; enabled?: boolean; quiet?: boolean; light?: boolean; check?: unknown }): Routine {
+  const check = cleanCheck(b.check);
   const r: Routine = {
     id: id('r_'), agentId: b.agentId, title: String(b.title || 'Routine').slice(0, 60), prompt: String(b.prompt || ''),
-    schedule: cleanSchedule(b.schedule), enabled: b.enabled !== false, ...(b.quiet ? { quiet: true } : {}), ...(b.light ? { light: true } : {}), lastRunAt: null, createdAt: now(),
+    schedule: cleanSchedule(b.schedule), enabled: b.enabled !== false, ...(b.quiet ? { quiet: true } : {}), ...(b.light ? { light: true } : {}), ...(check ? { check } : {}), lastRunAt: null, createdAt: now(),
   };
   db.routines.push(r);
   save();
@@ -136,6 +138,9 @@ export function createRoutine(b: { agentId: string; title?: string; prompt?: str
 }
 export function updateRoutine(r: Routine, b: any) {
   if (b.schedule) b.schedule = cleanSchedule(b.schedule);
+  // outro trabalho ou outra verificação: o que já foi visto deixa de contar
+  if (b.check !== undefined || (b.prompt !== undefined && b.prompt !== r.prompt)) delete r.seen;
+  if (b.check !== undefined) { const check = cleanCheck(b.check); if (check) r.check = check; else delete r.check; }
   Object.assign(r, pick<Routine>(b, ['title', 'prompt', 'schedule', 'enabled', 'quiet', 'light']));
   if (r.schedule.kind === 'once' && b.schedule) r.lastRunAt = null;
   rescheduled(r.id);

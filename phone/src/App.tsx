@@ -219,7 +219,7 @@ function Alerts() {
   return (
     <div className="card alerts">
       <div className="alerts-row">
-        <div><b>Alerts with the app closed</b><span>When an agent needs you, finishes your task, or a routine has news.</span></div>
+        <div><b>Alerts with the app closed</b><span>When an agent needs you, finishes your task, or a routine has news. {ios ? 'Tap one to open Clipy and answer.' : 'Short requests can be allowed or denied right on the alert, so anyone who can touch your alerts can answer them.'}</span></div>
         {can && !(ios && !installed) && <button className={`switch ${on ? 'on' : ''}`} role="switch" aria-checked={!!on} aria-label="Alerts with the app closed" disabled={busy || on === null} onClick={() => void toggle()}><i /></button>}
       </div>
       {!can && shell && <p className="note dim">The Android app can’t receive alerts while fully closed yet. For that, open Clipy’s secure link in Chrome and choose Add to Home screen.</p>}

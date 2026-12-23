@@ -1,5 +1,11 @@
 # Changelog
 
+## Next
+
+- Answer from the alert: when an agent needs your permission, the phone alert has **Allow** and **Deny**. Allow only shows when the whole request fits in the alert; for longer ones, open Clipy. Works in Chrome on Android with the secure link. On iPhone, tap the alert to open Clipy.
+- Alerts now say what the agent is asking for.
+- Routines that look before they spend: **Watch my inbox** and **Keep an eye on a site** check for new mail, or for a change in the site, without calling the model. The agent only runs when there is something, or when the check fails. Settings → Routines shows how many runs were saved.
+
 ## 0.9.0
 
 - **Work** shows what needs you, who is working, what comes next and what is done. **Week** shows your routines day by day. Both open from the title bar, next to Map and Projects.

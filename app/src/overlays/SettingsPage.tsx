@@ -63,10 +63,10 @@ export function Rotinas() {
           <Rows>{routines.filter((r) => r.agentId === a.id).map((r) => {
             const next = r.enabled ? nextRunAt(r) : null;
             return (
-              <Row key={r.id} label={<span className="rt-name"><Face shape={a.shape} color={a.color} size={22} state="idle" paused />{r.title}</span>} hint={`${schedText(r)}${next ? ` · next ${new Date(next).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}${r.lastRunAt ? ` · ran ${new Date(r.lastRunAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}`}>
+              <Row key={r.id} label={<span className="rt-name"><Face shape={a.shape} color={a.color} size={22} state="idle" paused />{r.title}</span>} hint={`${schedText(r)}${next ? ` · next ${new Date(next).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}${r.lastRunAt ? ` · ${r.quiet && r.checkedAt === r.lastRunAt ? 'nothing new' : 'ran'} ${new Date(r.lastRunAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}${r.quiet && r.check && r.saved ? ` · ${r.saved} ${r.saved === 1 ? 'run' : 'runs'} saved` : ''}`}>
                 <button className="btn sm ghost" onClick={() => void api('POST', `/api/routines/${r.id}/run`)}>Run</button>
                 <button className={`btn sm ${r.light ? '' : 'ghost'}`} title={r.light ? 'Runs on a fast, cheap model at low effort' : 'Runs on the agent’s own model'} onClick={() => void api('PATCH', `/api/routines/${r.id}`, { light: !r.light })}>{r.light ? 'Light' : 'Full'}</button>
-                <button className={`btn sm ${r.quiet ? '' : 'ghost'}`} title={r.quiet ? 'Only tells you when there is something to tell' : 'Every run tells you'} onClick={() => void api('PATCH', `/api/routines/${r.id}`, { quiet: !r.quiet })}>{r.quiet ? 'Only news' : 'Always'}</button>
+                <button className={`btn sm ${r.quiet ? '' : 'ghost'}`} title={r.quiet ? r.check ? 'Checks first, and only calls the agent when something changed' : 'Only tells you when there is something to tell' : 'Every run tells you'} onClick={() => void api('PATCH', `/api/routines/${r.id}`, { quiet: !r.quiet })}>{r.quiet ? 'Only news' : 'Always'}</button>
                 <Switch on={r.enabled} onChange={(v) => void api('PATCH', `/api/routines/${r.id}`, { enabled: v })} label="On" />
               </Row>
             );

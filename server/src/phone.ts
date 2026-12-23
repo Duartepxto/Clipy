@@ -22,7 +22,7 @@ import { pendingItems, send } from './runtime.ts';
 import { db, findAgent, findThread, save } from './store.ts';
 import { HttpError } from './util.ts';
 import { phoneAgent, redactEvent } from './redact.ts';
-import { pushAll, vapidPublicKey } from './push.ts';
+import { answerFromAlert, pushAll, vapidPublicKey } from './push.ts';
 import { hasTranscriptionKey, transcribe } from './voice.ts';
 
 export const PHONE_PORT = Number(process.env.CLIPY_PHONE_PORT) || 8878;
@@ -185,6 +185,12 @@ function mobileListener(config: ReturnType<typeof phoneTunnelConfig> = null) {
         bus.emit({ type: 'phone' });
         if (remote && !desktop) res.setHeader('Set-Cookie', `${cookieName}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000`);
         return json(res, { ...(remote && !desktop ? { session: true } : { token }), device, computer: db.profile.name || 'Clipy' });
+      }
+      // Allow/Deny tocado num aviso: o service worker não tem a sessão, tem a chave que veio cifrada no aviso
+      if (!desktop && url.pathname === '/p/alert' && req.method === 'POST') {
+        const b = await readBody(req, 2_000);
+        const r = answerFromAlert(b.reply, b.decision);
+        return r ? json(res, r) : json(res, { error: 'This alert can no longer be answered.' }, 410);
       }
       if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/p/')) {
         const token = desktop ? /^Bearer ([A-Za-z0-9_-]+)$/.exec(req.headers.authorization || '')?.[1] : bearer(req, url, remote);
