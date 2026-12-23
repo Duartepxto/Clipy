@@ -7,8 +7,6 @@ import './style.css';
 import './app.css';
 import './home.css';
 import { hold, reveal } from './shell';
-import { mountArgue } from './argue';
-import { mountBend } from './bend';
 import { mountOffice } from './office';
 import { createIntro } from '../../brand/mascot/clip-wire.js';
 import { drawAgent, mountAgent } from '../../brand/mascot/clipy-particles.js';
@@ -62,12 +60,14 @@ const whenSeen = (el: Element, fn: () => void, threshold = 0.25) => {
 // ════════════════ the page ════════════════
 const og = new URLSearchParams(location.search).has('og');
 if (og) document.body.classList.add('og');
-mountBend($('#open'), $<HTMLCanvasElement>('#bend'));
-mountArgue($('#argue'));
+// Clipy comes together out of particles, to the right of the words or below them
+const place = () => { const W = innerWidth, wide = W > 860; return wide ? { cx: 1 - Math.max(0.2, (W - 1180) / 2 / W + 0.13), cy: 0.47, frac: 0.74, maxH: 720 } : { cx: 0.5, cy: 0.69, frac: 0.38, maxH: 350 }; };
+const hero = createIntro($<HTMLCanvasElement>('#hero-clip'), { ...place(), still: reduce });
+addEventListener('resize', () => hero.set(place()));
 mountOffice($('#office'));
 whenSeen($('.held'), () => hold($('.held')), 0.3);
 whenSeen($('#download'), () => { createIntro($<HTMLCanvasElement>('#dl-clip'), { cy: 0.5, frac: 0.86, maxH: 420, still: reduce }); }, 0.25);
-reveal('.once .lede, .crew > .lede, .see > .lede, .away .btn, .end-copy > *:not(h2)');
+reveal('.crew > .lede, .see > .lede, .away .btn, .end-copy > *:not(h2)');
 
 // work out every character's shape while nothing else happens, so that no scene stutters when you reach it
 const spare = document.createElement('canvas'); spare.width = spare.height = 60;

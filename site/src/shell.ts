@@ -55,7 +55,7 @@ for (const v of $$<HTMLVideoElement>('video[data-lazy]')) {
 /** Everything that matches rises once, when it comes in; sections draw their line. */
 export function reveal(sel: string) {
   $$(sel).forEach((el) => el.classList.add('reveal'));
-  if (!calm) $$('.sec h2, .once h2, .crew h2, .see h2, .end h2').forEach((h) => {
+  if (!calm) $$('.sec h2, .crew h2, .see h2, .end h2').forEach((h) => {
     let i = 0;
     h.setAttribute('aria-label', h.textContent!);
     h.innerHTML = h.textContent!.split(' ').map((w) => `<span class="w" aria-hidden="true" style="--i:${i++}">${w.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>`).join(' ');
