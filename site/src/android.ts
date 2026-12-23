@@ -2,13 +2,14 @@
 import '../../brand/tokens.css';
 import './style.css';
 import './android.css';
-import '../../android/app/src/main/assets/intro.js';
+import { holdWindow, mountDock } from './shell';
 
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector(s) as T;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// the bronze Clipy, in particles, inside the drawn phone
-(window as unknown as { ClipyIntro: { mount: (c: HTMLCanvasElement, o: object) => unknown } }).ClipyIntro.mount($<HTMLCanvasElement>('#dl-face'), { frac: 0.7, cy: 0.5, still: reduce });
+mountDock('android', '../');
+holdWindow($('.held'));
+if (reduce) { const v = $<HTMLVideoElement>('video'); v.autoplay = false; v.pause(); v.controls = true; }
 
 // on a phone the button is enough; on a computer, show this page's QR
 const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);

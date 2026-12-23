@@ -1,6 +1,8 @@
 // The identity page. The clip and the characters come from the app's own engines in brand/mascot.
 import '../../brand/tokens.css';
+import './style.css';
 import './identity.css';
+import { mountDock } from './shell';
 import { createIntro } from '../../brand/mascot/clip-wire.js';
 import { mountAgent } from '../../brand/mascot/clipy-particles.js';
 import { mountSky, type Theme } from './sky';
@@ -22,18 +24,12 @@ seen($('#top'), (on) => {
   else if (!on && opening) { opening.destroy(); opening = null; }
 });
 
-// ── the bar: away on the way down, back on the way up
-const bar = $('.top');
-let last = 0;
-addEventListener('scroll', () => { const y = scrollY; bar.classList.toggle('solid', y > 60); if (Math.abs(y - last) > 6) { bar.classList.toggle('away', y > last && y > 200); last = y; } }, { passive: true });
+mountDock('identity', '../');
 
 // ── things rise once as they come in
-for (const el of $$('.big, .head, .symbol-copy, .wires h2, .wires figure, .icon > div:last-child, .faces article, .says > div, .shot, .files h2')) el.classList.add('rise');
+for (const el of $$('.big, .head, .parts p, .wires h2, .wires figure, .faces article, .says > div, .files h2, .icons')) el.classList.add('rise');
 const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -12% 0px' });
-$$('.rise, .plan').forEach((el) => io.observe(el));
-
-const plan = $('#plan'), guides = $<HTMLButtonElement>('#guides');
-guides.addEventListener('click', () => guides.setAttribute('aria-pressed', String(!plan.classList.toggle('bare'))));
+$$('.rise, .lying').forEach((el) => io.observe(el));
 
 // ── colour
 const copy = (hex: string, name: string, use: string, ink: string) => {
@@ -49,7 +45,7 @@ const copy = (hex: string, name: string, use: string, ink: string) => {
   return b;
 };
 const INK = '#17150f';
-$('#swatches').append(copy('#0a0908', 'Night', 'The room you work in', '#f4efe4'), copy('#f4efe4', 'Paper', 'Text, and pages like this', INK), copy('#d9dde2', 'Steel', 'The clip', INK), copy('#ffb04d', 'Amber', 'Needs you', INK));
+$('#swatches').append(copy('#0a0908', 'Night', 'The room you work in', '#f4efe4'), copy('#f4efe4', 'Paper', 'Text, and anything printed', INK), copy('#d9dde2', 'Steel', 'The clip', INK), copy('#ffb04d', 'Amber', 'Needs you', INK));
 $('#who').append(copy('#ff8a5c', 'Coral', 'Max', INK), copy('#7db4ff', 'Sky', 'Nova', INK), copy('#c6e86b', 'Lime', 'Mila', INK), copy('#7cf0c8', 'Mint', 'Memo', INK), copy('#ff8a94', 'Rose', 'Iris', INK));
 const SKIES: [Theme, string, string, string][] = [
   ['brasa', 'Ember', '#0a0908', 'radial-gradient(ellipse at 50% 50%, #ffb04d14, transparent 70%)'],
@@ -81,7 +77,7 @@ const CAST = [
   ['Memo', 'takes the notes', 'doc', '#7cf0c8'], ['Mila', 'answers the email', 'mail', '#c6e86b'], ['Paige', 'reads long books', 'book', '#ffb04d'], ['Atlas', 'watches the web', 'globe', '#7cf0c8'],
 ] as const;
 const STATES = [['idle', 'Free'], ['work', 'Working'], ['talk', 'Replying'], ['ask', 'Needs you'], ['happy', 'Done'], ['stalled', 'Stopped'], ['sleep', 'Asleep']] as const;
-const size = innerWidth < 900 ? 140 : 196;
+const size = innerWidth < 360 ? 120 : innerWidth < 900 ? 140 : 196;
 const cast: Handle[] = CAST.map(([name, job, shape, color]) => {
   const d = document.createElement('div');
   d.style.setProperty('--c', color);

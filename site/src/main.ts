@@ -6,17 +6,16 @@ import { latestClipyRelease } from '../../shared/releases';
 import '../../brand/tokens.css';
 import './style.css';
 import './app.css';
-import '../../android/app/src/main/assets/intro.js';
+import { createIntro } from '../../brand/mascot/clip-wire.js';
+import { GUIDES, holdWindow, mountDock } from './shell';
 import { mountAgent } from '../../brand/mascot/clipy-particles.js';
 import { svg } from './icons';
 import { mountSky, type Theme } from './sky';
 
-type Intro = { stop: () => void };
 type AgentHandle = { set(p: Record<string, unknown>): void; destroy(): void };
 type State = 'idle' | 'work' | 'talk' | 'ask' | 'sleep' | 'happy' | 'stalled';
 type Mode = 'ask' | 'edits' | 'auto';
 
-const ClipyIntro = (window as unknown as { ClipyIntro: { mount: (c: HTMLCanvasElement, o: object) => Intro } }).ClipyIntro;
 const $ = <T extends Element = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector(s) as T;
 const $$ = <T extends Element = HTMLElement>(s: string, r: ParentNode = document) => [...r.querySelectorAll(s)] as T[];
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -56,33 +55,30 @@ const isChief = (a: Agent) => teamOf(a)?.chief === a.id;
 const subOf = (a: Agent) => (a.central ? 'Central agent' : `${isChief(a) ? 'Chief · ' : ''}${teamOf(a)?.name || a.role}`);
 const capsOf = (a: Agent) => (a.central ? 'Central agent' : `${isChief(a) ? 'Chief · ' : ''}${teamOf(a)?.name || a.role}`);
 
-// ════════════════ hero ════════════════
-const og = new URLSearchParams(location.search).has('og');
-if (og) document.body.classList.add('og');
-ClipyIntro.mount($<HTMLCanvasElement>('#hero-clip'), narrow()
-  ? { cx: 0.5, cy: 0.25, frac: 0.34, still: reduce }
-  : { cx: 0.74, cy: 0.5, frac: og ? 0.8 : 0.66, still: reduce || og });
-
-// ════════════════ nav ════════════════
-const nav = $('#nav');
-const navLinks = $$<HTMLAnchorElement>('.nav-links a[href^="#"]');
-const sections = navLinks.map((a) => $(a.hash)).filter(Boolean);
-function onNav() {
-  nav.classList.toggle('solid', scrollY > 30);
-  let cur = '';
-  for (const s of sections) if (s.getBoundingClientRect().top < innerHeight * 0.45 && s.getBoundingClientRect().bottom > innerHeight * 0.3) cur = `#${s.id}`;
-  navLinks.forEach((a) => a.classList.toggle('on', a.hash === cur));
-}
-
-// ════════════════ reveal + lazy media ════════════════
-for (const el of $$('.sec-head, .map, .skies, .day-view, .quickbar, .why > div, .work, .rev-wrap, .recs, .pocket-copy, .phone-wrap, .engine, .priv, .dl-copy, .strip')) el.classList.add('reveal');
-for (const g of $$('.grid3, .engines')) [...g.children].forEach((c, i) => { c.classList.add('reveal'); (c as HTMLElement).style.setProperty('--d', `${i * 0.08}s`); });
-const rio = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); rio.unobserve(e.target); } }), { rootMargin: '0px 0px -10% 0px' });
-$$('.reveal').forEach((el) => rio.observe(el));
 const whenSeen = (el: Element, fn: () => void, threshold = 0.25) => {
   const o = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { o.disconnect(); fn(); } }, { threshold });
   o.observe(el);
 };
+
+// ════════════════ hero ════════════════
+const og = new URLSearchParams(location.search).has('og');
+if (og) document.body.classList.add('og');
+holdWindow($('.held'));
+mountDock('home');
+// each part of the page is introduced by the agent that does that job
+for (const g of GUIDES.slice(1)) {
+  const c = document.createElement('canvas'), h = $(`#${g.id} h2`);
+  c.className = 'guide'; c.setAttribute('aria-hidden', 'true');
+  h.before(c); h.closest<HTMLElement>('.sec')!.style.setProperty('--c', g.color);
+  const f = face(c, { shape: g.shape, color: g.color, size: narrow() ? 96 : 128, state: 'idle' });
+  whenSeen(c, () => { f.set({ assemble: true, state: 'happy' }); setTimeout(() => f.set({ state: 'idle' }), 2600); }, 0.6);
+}
+
+// ════════════════ reveal + lazy media ════════════════
+for (const el of $$('.sec-head, .day-view, .quickbar, .work, .rev-wrap, .recs, .pocket-copy, .phone-wrap, .priv, .dl-copy, .strip')) el.classList.add('reveal');
+for (const g of $$('.grid3, .engines')) [...g.children].forEach((c, i) => { c.classList.add('reveal'); (c as HTMLElement).style.setProperty('--d', `${i * 0.08}s`); });
+const rio = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); rio.unobserve(e.target); } }), { rootMargin: '0px 0px -10% 0px' });
+$$('.reveal, .sec').forEach((el) => rio.observe(el));
 // recordings: load when close, play while visible (never autoplay with reduced motion)
 for (const v of $$<HTMLVideoElement>('video[data-lazy]')) {
   if (reduce) v.controls = true;
@@ -768,7 +764,7 @@ const ang = slots.map((_, i) => raw[(top + i) % nS]);
 let R = 160, sel = 0, touched = false;
 rev.style.setProperty('--c', MAX.color);
 rev.innerHTML = `<svg class="rev-track" aria-hidden="true"></svg><div class="rev-in"><div class="rev-wheel"></div></div><canvas class="rev-face"></canvas>
-  <div class="rev-name"><h2>Max</h2><div class="rev-role" style="color:${MAX.color}">CHIEF · ENGINEERING</div><div class="rev-state" style="color:var(--c-text-3)"><i style="background:var(--c-text-3)"></i>free</div></div>`;
+  <div class="rev-name"><h2>Max</h2><div class="rev-role" style="color:${MAX.color}">Chief · Engineering</div><div class="rev-state" style="color:var(--c-text-3)"><i style="background:var(--c-text-3)"></i>free</div></div>`;
 const wheel = $('.rev-wheel', rev), track = $('.rev-track', rev) as unknown as SVGSVGElement;
 face($<HTMLCanvasElement>('.rev-face', rev), { shape: MAX.shape, color: MAX.color, size: 120, state: 'idle', chief: true, assemble: true });
 const chips = slots.map((s, i) => {
@@ -845,8 +841,7 @@ function onPhone() {
 }
 
 // ════════════════ download ════════════════
-let dlIntro: Intro | null = null;
-whenSeen($('#download'), () => { dlIntro ??= ClipyIntro.mount($<HTMLCanvasElement>('#dl-clip'), { cx: 0.5, cy: narrow() ? 0.27 : 0.27, frac: narrow() ? 0.32 : 0.44, still: reduce }); }, 0.15);
+whenSeen($('#download'), () => { createIntro($<HTMLCanvasElement>('#dl-clip'), { cy: 0.28, frac: narrow() ? 0.36 : 0.42, maxH: 360, still: reduce }); void findRelease(); }, 0.1);
 if (/Mac/.test(navigator.platform)) $$('.cta').forEach((c) => {
   const m = c.querySelector('[data-dl="mac"]'), w = c.querySelector('[data-dl="win"]');
   if (m && w) { m.classList.add('btn-primary'); w.classList.remove('btn-primary'); m.textContent = 'Download for macOS'; w.textContent = 'Windows'; c.prepend(m); }
@@ -856,30 +851,19 @@ if (/Mac/.test(navigator.platform)) $$('.cta').forEach((c) => {
 AGENTS.forEach((a) => setState(a.id, 'idle'));
 placeMap();
 let ticking = false;
-addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; onNav(); onPhone(); }); } }, { passive: true });
+addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; onPhone(); }); } }, { passive: true });
 let rz = 0;
-addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { placeMap(); sizeRev(); onNav(); }); });
+addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { placeMap(); sizeRev(); onPhone(); }); });
 const loop = (t: number) => { if (mapOn || flows.length) drawFlows(t); requestAnimationFrame(loop); };
 requestAnimationFrame(loop);
-onNav(); onPhone();
+onPhone();
 
-
-// Check on request so visitors can refresh the download links on a page already open.
-const checkRelease = document.querySelector<HTMLButtonElement>('#check-release');
-const latestVersion = document.querySelector<HTMLParagraphElement>('#latest-version');
-if (checkRelease && latestVersion) checkRelease.addEventListener('click', async () => {
-  checkRelease.disabled = true;
-  latestVersion.textContent = 'Checking GitHub for updates…';
+// Direct links to the newest files. Until GitHub answers, the buttons go to the latest release page.
+async function findRelease() {
   try {
     const release = await latestClipyRelease();
-    latestVersion.textContent = 'Latest desktop version ' + release.version;
-    for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-dl="win"]')) {
-      link.href = release.windows?.url ?? release.page;
-    }
-    for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-dl="mac"]')) link.href = release.page;
-  } catch {
-    latestVersion.textContent = 'Could not check GitHub. Try again or open release history.';
-  } finally {
-    checkRelease.disabled = false;
-  }
-});
+    $('#latest-version').textContent = `Version ${release.version} for Windows, macOS and Android`;
+    for (const link of $$<HTMLAnchorElement>('[data-dl="win"]')) link.href = release.windows?.url ?? release.page;
+    for (const link of $$<HTMLAnchorElement>('[data-dl="mac"]')) link.href = release.page;
+  } catch { /* the links already work */ }
+}

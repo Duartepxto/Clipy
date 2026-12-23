@@ -1,32 +1,20 @@
-/* Clipy for Android — builds on style.css */
-.crumb { color: var(--text-3); font-size: 15px; }
-.droid-page { padding: 120px max(20px, calc((100vw - var(--w)) / 2)) 60px; }
-.d-hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: 60px; align-items: center; }
-.d-hero h1 { font-size: clamp(42px, 6vw, 72px); line-height: 1; letter-spacing: -.045em; }
-.d-hero .lede { margin-top: 22px; font-size: 18px; color: var(--text-2); max-width: 520px; }
-.d-qr { display: flex; align-items: center; gap: 18px; margin: 30px 0 0; padding: 14px 18px 14px 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); max-width: 440px; }
-.d-qr img { border-radius: 10px; background: #fff; padding: 6px; }
-.d-qr b { display: block; font-weight: 600; }
-.d-qr span { font-size: 14px; color: var(--text-2); }
-.d-phone { justify-self: center; width: 290px; height: 590px; border-radius: 46px; padding: 11px; background: linear-gradient(150deg, #3a352d, #16140f 40%, #2a2620); box-shadow: 0 60px 120px -40px #000, inset 0 0 0 1px #ffffff14; transform: perspective(1400px) rotateY(-10deg) rotateX(4deg); }
-.d-screen { height: 100%; border-radius: 36px; background: radial-gradient(70% 50% at 50% 42%, #3a22104d, transparent 70%), #0f0e0c; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
-.d-screen canvas { width: 100%; height: 330px; }
-.d-screen b { font-size: 24px; letter-spacing: -.03em; }
-.d-status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--text-2); }
-.d-status i { width: 7px; height: 7px; border-radius: 50%; background: #7cf0c8; box-shadow: 0 0 10px #7cf0c8; }
-.d-steps { list-style: none; padding: 0; margin: 110px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-.d-steps li { padding: 26px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); }
-.d-steps span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #ffb04d1c; color: var(--amber); font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
-.d-steps h3 { margin-top: 16px; font-size: 18px; letter-spacing: -.02em; }
-.d-steps p, .d-notes p { margin-top: 8px; color: var(--text-2); font-size: 15px; }
-.d-steps b, .d-notes b { color: var(--text); font-weight: 500; }
-.d-notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; margin-top: 70px; padding-top: 40px; border-top: 1px solid var(--line); }
-.d-notes h4 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
-.d-notes a { color: var(--amber); }
-@media (max-width: 900px) {
-  .d-hero, .d-steps, .d-notes { grid-template-columns: 1fr; }
-  .d-phone { width: 250px; height: 500px; transform: none; }
-  .d-screen canvas { height: 260px; }
-  .d-steps { margin-top: 70px; }
-  .d-notes { gap: 24px; }
+/* Clipy for Android, on top of style.css */
+.droid-page { padding: 150px var(--x) 40px; background: radial-gradient(760px 620px at 78% 380px, #2b1b0d, transparent 72%); }
+.d-hero { display: grid; grid-template-columns: 1.3fr 1fr; gap: 60px; align-items: start; }
+.d-hero h1 { font-size: clamp(50px, 7.6vw, 104px); line-height: .9; letter-spacing: -.055em; }
+.d-hero .lede { margin-top: 28px; max-width: 520px; }
+.d-qr { display: flex; align-items: center; gap: 18px; margin: 40px 0 0; max-width: 440px; }
+.d-qr img { border-radius: 12px; background: #fff; padding: 6px; }
+.d-qr b { display: block; font-weight: 600; } .d-qr span { font-size: 15px; color: var(--text-2); }
+.d-phone { --h: 230px; justify-self: center; width: 290px; margin-top: 96px; }
+.d-phone .hold { right: 24px; }
+.ph-screen { position: relative; z-index: 1; border-radius: 42px; overflow: hidden; background: #0f0e0c; aspect-ratio: 540 / 1172; box-shadow: 0 0 0 9px #1d1a17, 0 0 0 10px #3a332a; }
+.ph-screen video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.d-steps { list-style: none; padding: 0; margin: 120px 0 0; } .d-steps li, .d-notes { background: var(--beads); }
+.d-steps li { display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px 40px; padding: 30px 0; } .d-steps h3 { font-size: clamp(26px, 3vw, 38px); line-height: 1; }
+.d-steps p, .d-notes p { color: var(--text-2); max-width: 54ch; } .d-steps b, .d-notes b { color: var(--text); font-weight: 600; }
+.d-notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; padding-top: 34px; }
+.d-notes h4 { margin: 0 0 6px; font: 700 21px/1.15 var(--f-display); letter-spacing: -.025em; }
+@media (max-width: 760px) {
+  .droid-page { padding-top: 110px; } .d-hero, .d-steps li, .d-notes { grid-template-columns: minmax(0, 1fr); } .d-steps { margin-top: 80px; } .d-phone { --h: 200px; width: 240px; margin-top: 60px; }
 }

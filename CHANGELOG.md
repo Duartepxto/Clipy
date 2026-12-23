@@ -13,7 +13,7 @@
 - The context panel shows how full the conversation is, tells you when to start a new one, and sums up the week.
 - Tidier small windows: page names no longer sit under the status, and labels around the orbit are no longer cut.
 - Characters no longer disappear when you switch panels.
-- The site has the app's new look, a section for Work, Week and the quick bar, new recordings, and an identity page with the symbol, colours, type, characters and logo files.
+- The site opens with the paperclip holding the app, keeps one dark look on every page, and has its menu at the bottom, like the app's message bar. It has a section for Work, Week and the quick bar, new recordings, and an identity page with the symbol, colours, type, characters and logo files.
 - Update checks and download links use the public Clipy repository. The old address had stopped answering.
 
 ## 0.8.1

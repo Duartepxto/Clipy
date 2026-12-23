@@ -16,9 +16,8 @@
 <body>
   <a class="skip" href="#symbol">Skip to content</a>
   <header class="top">
-    <a class="top-brand" href="../" aria-label="Back to the Clipy site"><svg viewBox="-52 -52 104 346" aria-hidden="true"><use href="#clip-path"/></svg>clipy</a>
-    <nav aria-label="On this page"><a href="#symbol">Symbol</a><a href="#colour">Colour</a><a href="#type">Type</a><a href="#characters">Characters</a><a href="#voice">Voice</a><a href="#desk">Objects</a></nav>
-    <a class="top-dl" href="#files">Logo files</a>
+    <a class="brand" href="../" aria-label="Clipy home"><img src="../logo-mark.svg" alt="" width="26" height="26"><span>clipy</span></a>
+    <a href="#files">Logo files</a>
   </header>
 
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -30,49 +29,24 @@
   </svg>
 
   <main>
-    <section class="open night" id="top" aria-label="Clipy identity">
+    <section class="open" id="top" aria-label="Clipy identity">
       <canvas id="open-clip" aria-hidden="true"></canvas>
       <h1 aria-label="clipy"><span>cl</span><span>py</span></h1>
       <p>How Clipy looks, moves and speaks. And why a team of AI agents is a paperclip.</p>
     </section>
 
-    <section class="idea paper">
+    <section class="symbol" id="symbol" aria-labelledby="symbol-t">
       <p class="big">A paperclip <em>holds</em> loose things together. Clipy does that with your agents: one place, on your computer, where you can see all of them.</p>
-    </section>
-
-    <section class="symbol paper" id="symbol">
-      <figure class="plan" id="plan">
-        <svg viewBox="-150 -92 300 440" role="img" aria-label="The Clipy symbol with its construction guides">
-          <g class="guides">
-            <circle cx="0" cy="0" r="27"/><circle cx="0" cy="0" r="42"/><circle cx="-7.5" cy="250" r="34.5"/>
-            <path d="M-120 0H120M-120 250H120M0 -80V330"/>
-            <rect class="room" x="-55" y="-55" width="110" height="352.5"/>
-          </g>
-          <use class="wire" href="#clip-path" pathLength="1"/>
-          <g class="eyes"><rect x="-14.5" y="26" width="9" height="17" rx="4.5"/><rect x="5.5" y="26" width="9" height="17" rx="4.5"/></g>
-          <g class="notes"><text x="58" y="-30">two loops, r 27 and r 42</text><text x="58" y="125">wire 8, gap 7</text><text x="58" y="282">one loop, r 34.5</text><text class="room-t" x="-55" y="316">clear space: one eye</text></g>
-        </svg>
-        <button type="button" id="guides" aria-pressed="true">Guides</button>
-      </figure>
-      <div class="symbol-copy">
-        <h2>One wire, two loops, two eyes.</h2>
-        <p>The symbol is a real paperclip drawn in a single stroke. It keeps the proportions of the one on your desk, 3.6 times as long as it is wide.</p>
-        <ul class="rules">
-          <li>Never close the wire. Both ends stay open and round.</li>
-          <li>Leave one eye of clear space on every side.</li>
-          <li>No eyebrows, mouth or arms. The eyes do all the acting.</li>
-        </ul>
-        <div class="sizes" aria-label="The symbol at four sizes">
-          <span style="--h:120px"><svg viewBox="-50 -50 100 340"><use href="#clip-path" stroke-width="8"/><g class="eyes"><rect x="-14.5" y="26" width="9" height="17" rx="4.5"/><rect x="5.5" y="26" width="9" height="17" rx="4.5"/></g></svg>120</span>
-          <span style="--h:64px"><svg viewBox="-50 -50 100 340"><use href="#clip-path" stroke-width="9"/><g class="eyes"><rect x="-15" y="24" width="11" height="20" rx="5.5"/><rect x="5" y="24" width="11" height="20" rx="5.5"/></g></svg>64</span>
-          <span style="--h:32px"><svg viewBox="-52 -52 104 346"><use href="#clip-path" stroke-width="13"/></svg>32</span>
-          <span style="--h:18px"><svg viewBox="-54 -54 108 350"><use href="#clip-path" stroke-width="16"/></svg>18</span>
-          <p>At 32 px and below, the eyes go and the wire gets thicker.</p>
-        </div>
+      <svg class="lying" viewBox="-54 -54 350 108" role="img" aria-label="The Clipy symbol lying on its side"><g transform="rotate(-90) scale(-1 1)"><path pathLength="1" d="M -27 190 L -27 0 A 27 27 0 0 1 27 0 L 27 250 A 34.5 34.5 0 0 1 -42 250 L -42 0 A 42 42 0 0 1 42 0 L 42 165"/><g class="eyes"><rect x="-14.5" y="26" width="9" height="17" rx="4.5"/><rect x="5.5" y="26" width="9" height="17" rx="4.5"/></g></g></svg>
+      <h2 id="symbol-t" class="vh">The symbol</h2>
+      <div class="parts">
+        <p><b>Two eyes do all the acting.</b> No eyebrows, mouth or arms. Below 32 px they go, and the wire gets thicker.</p>
+        <p><b>One wire, never closed.</b> A single stroke with both ends open and round, in the proportions of the clip on your desk.</p>
+        <p><b>Room to hold something.</b> Keep one eye of empty space on every side.</p>
       </div>
     </section>
 
-    <section class="wires night" aria-labelledby="wires-t">
+    <section class="wires" aria-labelledby="wires-t">
       <h2 id="wires-t">The same wire runs through the app.</h2>
       <div class="wires-row">
         <figure><div class="w-demo"><span class="loop">Allow once</span><span class="ghost">Don’t allow</span></div><figcaption><b>Loops</b> Whatever you can press has fully round ends, like the wire.</figcaption></figure>
@@ -81,20 +55,13 @@
       </div>
     </section>
 
-    <section class="icon amber" aria-labelledby="icon-t">
-      <div class="handset" aria-hidden="true"><div class="hs-screen"><time>10:24</time><div class="hs-grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><img src="../icon-512.png" alt=""><i></i><i></i></div></div></div>
-      <div>
-        <h2 id="icon-t">On the home screen, leaning a little.</h2>
-        <p>The clip tilts 12 degrees and is lit in amber on warm black, so it looks like an object you could pick up.</p>
-        <div class="icons">
-          <figure><img src="../icon-512.png" alt="Clipy app icon" width="112" height="112"><figcaption>App</figcaption></figure>
-          <figure><img src="../favicon.svg" alt="Clipy small icon" width="56" height="56"><figcaption>Browser tab</figcaption></figure>
-          <figure><span class="tray"><svg viewBox="-54 -54 108 350" aria-hidden="true"><use href="#clip-path" stroke-width="16"/></svg></span><figcaption>Tray</figcaption></figure>
-        </div>
-      </div>
+    <section class="chars" id="characters" aria-labelledby="chars-t">
+      <div class="head"><h2 id="chars-t">Every agent has a face.</h2><p>Each one is an object from its own job, made of particles, with Clipy’s eyes. The expression comes from what the agent is really doing.</p></div>
+      <div class="states" id="states" role="group" aria-label="Choose a state"></div>
+      <div class="cast" id="cast"></div>
     </section>
 
-    <section class="colour night" id="colour" aria-labelledby="colour-t">
+    <section class="colour" id="colour" aria-labelledby="colour-t">
       <div class="head"><h2 id="colour-t">Night, paper, steel. One amber.</h2><p>Amber means “do this” or “I need you”, and nothing else. When you see it in the app, there is something for you.</p></div>
       <div class="swatches" id="swatches"></div>
       <div class="head small"><h3>Agent colours say who, never how.</h3><p>Max is coral when he is working and coral when he is stuck. His face tells you which.</p></div>
@@ -103,7 +70,7 @@
       <div class="skies" id="skies"></div>
     </section>
 
-    <section class="type paper" id="type" aria-labelledby="type-t">
+    <section class="type" id="type" aria-labelledby="type-t">
       <h2 id="type-t" class="vh">Typefaces</h2>
       <div class="glyphs" id="glyphs" aria-hidden="true"><span>A</span><span>g</span><span>e</span><span>n</span><span>t</span></div>
       <div class="faces">
@@ -111,16 +78,7 @@
         <article><h3 style="font-family:var(--f-sans)">Instrument Sans</h3><p>For everything you read: chats, buttons, settings.</p><b class="spec" style="font:400 17px/1.55 var(--f-sans)">The table is in, on phone and desktop, and all 118 tests pass. Want me to publish when Iris is happy?</b></article>
         <article><h3 style="font-family:var(--f-mono);font-weight:600">JetBrains Mono</h3><p>For code, commands and file names only.</p><b class="spec" style="font:500 15px/1.7 var(--f-mono)">npm run deploy<br>pricing.json &nbsp;+42 −7</b></article>
       </div>
-    </section>
-
-    <section class="chars night" id="characters" aria-labelledby="chars-t">
-      <div class="head"><h2 id="chars-t">Every agent has a face.</h2><p>Each one is an object from its own job, made of particles, with Clipy’s eyes. The expression comes from what the agent is really doing.</p></div>
-      <div class="states" id="states" role="group" aria-label="Choose a state"></div>
-      <div class="cast" id="cast"></div>
-    </section>
-
-    <section class="voice paper" id="voice" aria-labelledby="voice-t">
-      <div class="head"><h2 id="voice-t">It talks like someone on the team.</h2><p>Short, and in the first person when an agent is speaking. It says what happened and what it needs from you.</p></div>
+      <div class="head small"><h3 id="voice">It talks like someone on the team.</h3><p>Short, and in the first person when an agent is speaking. It says what happened and what it needs from you.</p></div>
       <div class="says">
         <div><q>Max needs you: can he delete the dist folder?</q><s>Pending permission request: FS_DELETE</s></div>
         <div><q>Nova finished reading. 12 sources, summary ready.</q><s>Task #4821 completed successfully!!</s></div>
@@ -154,20 +112,18 @@
       </div>
     </section>
 
-    <section class="inapp night" aria-labelledby="inapp-t">
-      <div class="head"><h2 id="inapp-t">All of it, at work.</h2><p>The app with a demo team.</p></div>
-      <img class="shot" src="../media/shot-work.webp" alt="Clipy’s Work page: what needs you, who is working, what is next and what is done" width="1360" height="850" loading="lazy">
-      <img class="shot b" src="../media/shot-week.webp" alt="Clipy’s Week page, with each agent’s routines day by day" width="1360" height="850" loading="lazy">
-    </section>
-
-    <section class="files amber" id="files" aria-labelledby="files-t">
+    <section class="files" id="files" aria-labelledby="files-t">
       <h2 id="files-t">Take the logo.</h2>
       <p>SVG files, ready to use. Please keep the wire open and the eyes on.</p>
+      <div class="icons">
+        <figure><img src="../icon-512.png" alt="Clipy app icon" width="112" height="112"><figcaption>App</figcaption></figure>
+        <figure><img src="../favicon.svg" alt="Clipy small icon" width="56" height="56"><figcaption>Browser tab</figcaption></figure>
+        <figure><span class="tray"><svg viewBox="-54 -54 108 350" aria-hidden="true"><use href="#clip-path" stroke-width="16"/></svg></span><figcaption>Tray</figcaption></figure>
+      </div>
       <div class="file-row" id="file-row"></div>
-      <svg class="files-clip" viewBox="-52 -52 104 346" aria-hidden="true"><use href="#clip-path" stroke-width="9"/><g class="eyes"><rect x="-14.5" y="26" width="9" height="17" rx="4.5"/><rect x="5.5" y="26" width="9" height="17" rx="4.5"/></g></svg>
     </section>
   </main>
-  <footer class="foot"><span>Agents that stick with you.</span><nav aria-label="Footer"><a href="../">Site</a><a href="https://github.com/Duartepxto/Clipy">GitHub</a><a href="../#download">Download Clipy</a></nav></footer>
+  <footer class="foot"><a class="brand" href="../"><img src="../logo-mark.svg" alt="" width="22" height="22"><span>clipy</span></a><span>Agents that stick with you.</span><nav aria-label="Footer"><a href="../">Home</a><a href="https://github.com/Duartepxto/Clipy">GitHub</a><a href="https://github.com/Duartepxto/Clipy/releases">Versions</a><a href="../android/">Android</a></nav></footer>
   <script type="module" src="../src/identity.ts"></script>
 </body>
 </html>
