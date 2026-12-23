@@ -31,7 +31,7 @@ export function newAgent(p: Partial<Agent> & { name: string }, engine: EngineId 
     id: id('ag_'), name: p.name, role: p.role || 'Agente', tagline: p.tagline || '', shape: p.shape || 'laptop',
     color: p.color || '#7cf0c8', teamId: p.teamId ?? null, central: p.central, engine: p.engine || engine,
     model: p.model || 'default', effort: p.effort || 'medium', cwd: p.cwd || agentFolder(p.name),
-    instructions: p.instructions || '', approvals: p.approvals ?? 'auto', memory: p.memory ?? true, createdAt: now(), pos: null,
+    instructions: p.instructions || '', approvals: p.approvals ?? 'edits', memory: p.memory ?? true, createdAt: now(), pos: null,
   };
   db.agents.push(a);
   if (a.memory) ensureMemory(a);

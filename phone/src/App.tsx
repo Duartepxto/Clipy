@@ -7,15 +7,16 @@ import { Chat, ApprovalCard, QuestionCard } from './Chat.tsx';
 import { Pair } from './Pair.tsx';
 import { ScreenLive, Shown } from './Shown.tsx';
 import { TabBar } from './Tabs.tsx';
+import { Lens } from './Lens.tsx';
 import { Splash } from './Splash.tsx';
 import { BackBtn, Icon, STATE_TEXT, stateOf } from './ui.tsx';
 import {
-  agentOf, back, forget, getState, lastOf, open, pendingOf, setTeam, unreadOf, useStore,
+  agentOf, back, call, forget, getState, lastOf, open, pendingOf, setTeam, unreadOf, useStore,
 } from './store.ts';
 
 function greeting(name: string) {
   const h = new Date().getHours();
-  const g = h < 6 ? 'Boa noite' : h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
+  const g = h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   return name ? `${g}, ${name}` : g;
 }
 
@@ -63,15 +64,12 @@ function Home() {
   }, [s.agents, s.team, s.live, q]);
   const chans = s.channels.filter((c) => (s.team === 'home' ? true : c.memberIds.length > 0 && c.memberIds.every((m) => agentOf(s, m)?.teamId === s.team)));
   const roleOf = (a: Agent) => (a.central ? 'Central' : s.teams.find((t) => t.id === a.teamId)?.chiefId === a.id ? 'Chief' : s.teams.find((t) => t.id === a.teamId)?.name || a.role);
-  const initial = (s.profile.name || 'Tu').trim().charAt(0).toUpperCase();
 
   return (
     <div className="home">
       <div className="home-scroll">
         <header className="h-top">
-          <button className="h-avatar" onClick={() => open({ kind: 'settings' })} aria-label="Settings">{initial}</button>
           <label className="h-search"><Icon d={IC.search} size={16} /><input placeholder="Search agents" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-          <button className="h-round" onClick={() => open({ kind: 'settings' })} aria-label="Settings"><Icon d={IC.gear} size={19} /></button>
         </header>
 
         <section className="h-hero">
@@ -115,7 +113,7 @@ function Home() {
                   <b>{a.name}<em style={{ color: a.color }}>{roleOf(a)}</em></b>
                   <span className={busy ? 'live' : st === 'ask' ? 'ask' : ''}>{st === 'ask' ? 'needs you' : busy ? s.live[a.id]?.label || STATE_TEXT[st] : lastOf(s, a.id)}</span>
                 </span>
-                {u > 0 ? <Badge n={u} /> : busy ? <i className="h-dot" style={{ background: a.color }} /> : null}
+                {u > 0 ? <Badge n={u} className={st === 'ask' ? '' : 'soft'} /> : busy ? <i className="h-dot" style={{ background: a.color }} /> : null}
               </button>
             );
           })}
@@ -126,12 +124,12 @@ function Home() {
 
         {chans.length > 0 && (
           <section className="h-card">
-            <div className="h-card-h"><b>Canais</b><span>{chans.length}</span></div>
+            <div className="h-card-h"><b>Channels</b><span>{chans.length}</span></div>
             {chans.map((c) => (
               <button key={c.id} className="h-row" onClick={() => open({ kind: 'chat', key: c.id })}>
                 <span className="h-face hash">#</span>
                 <span className="h-row-t"><b>{c.name}</b><span>{lastOf(s, c.id)}</span></span>
-                <Badge n={unreadOf(s, c.id)} />
+                <Badge n={unreadOf(s, c.id)} className="soft" />
               </button>
             ))}
           </section>
@@ -177,14 +175,57 @@ function Settings() {
           <img className="set-mark" src="./logo-mark.svg" alt="Clipy" height={64} />
           <div><b>{s.computer ? `${s.computer}’s computer` : 'Your computer'}</b><span className={`conn ${s.status}`}>{s.status === 'online' ? 'connected' : s.status === 'connecting' ? 'connecting…' : 'offline, retrying'}</span></div>
         </div>
-        <div className="sect nopad">THIS PHONE</div>
+        <div className="sect nopad">This phone</div>
         <p className="note">Clipy talks to your computer over this connection. Agents keep working even with your phone locked; open the app to see what they did and approve.</p>
+        <Alerts />
         <p className="note">To keep it on your home screen: in the browser menu choose <b>Add to Home screen</b> (on iPhone: Share → Add to Home Screen).</p>
         {!sure
           ? <button className="btn danger" onClick={() => setSure(true)}>Forget this computer</button>
           : <div className="confirm"><p>You’ll have to pair again with a new code.</p><div><button className="btn" onClick={() => setSure(false)}>Cancel</button><button className="btn danger" onClick={forget}>Forget</button></div></div>}
-        <p className="note dim">Clipy · {s.agents.length} agents · v0.7.2</p>
+        <p className="note dim">Clipy · {s.agents.length} agents</p>
       </div>
+    </div>
+  );
+}
+
+/** Avisos com a app fechada (Web Push): precisa de ligação segura e, no iPhone, da app no ecrã principal. */
+function Alerts() {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const can = 'serviceWorker' in navigator && 'PushManager' in window && window.isSecureContext;
+  const ios = /iPhone|iPad/.test(navigator.userAgent);
+  const installed = matchMedia('(display-mode: standalone)').matches;
+  const shell = /ClipyAndroid/.test(navigator.userAgent);
+  useEffect(() => { if (can) void call<{ on: boolean }>('GET', '/p/push').then((r) => setOn(r.on)).catch(() => setOn(false)); }, [can]);
+  const toggle = async () => {
+    setBusy(true); setMsg('');
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      if (on) {
+        await (await reg.pushManager.getSubscription())?.unsubscribe();
+        await call('POST', '/p/push', { subscription: null });
+        setOn(false);
+        return;
+      }
+      if ((await Notification.requestPermission()) !== 'granted') { setMsg('Notifications are blocked for this site. Allow them in the browser settings.'); return; }
+      const { key } = await call<{ key: string }>('GET', '/p/push');
+      const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+      await call('POST', '/p/push', { subscription: sub.toJSON() });
+      setOn(true);
+    } catch (e) { setMsg(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  };
+  return (
+    <div className="card alerts">
+      <div className="alerts-row">
+        <div><b>Alerts with the app closed</b><span>When an agent needs you, finishes your task, or a routine has news. {ios ? 'Tap one to open Clipy and answer.' : 'Short requests can be allowed or denied right on the alert, so anyone who can touch your alerts can answer them.'}</span></div>
+        {can && !(ios && !installed) && <button className={`switch ${on ? 'on' : ''}`} role="switch" aria-checked={!!on} aria-label="Alerts with the app closed" disabled={busy || on === null} onClick={() => void toggle()}><i /></button>}
+      </div>
+      {!can && shell && <p className="note dim">The Android app can’t receive alerts while fully closed yet. For that, open Clipy’s secure link in Chrome and choose Add to Home screen.</p>}
+      {!can && !shell && <p className="note dim">Needs the secure link: on your computer, Settings → Linked devices → private tunnel, then open Clipy on the phone from that link.</p>}
+      {can && ios && !installed && <p className="note dim">On iPhone, add Clipy to the Home Screen first (Share → Add to Home Screen), then open it from there.</p>}
+      {msg && <p className="note warn">{msg}</p>}
     </div>
   );
 }
@@ -225,6 +266,7 @@ export function App() {
             {view.kind === 'shown' && <Shown />}
             {view.kind === 'screen' && <ScreenLive />}
             {TAB_VIEWS.has(view.kind) && <TabBar />}
+            <Lens />
             <CallLayer />
             <Splash />
           </>

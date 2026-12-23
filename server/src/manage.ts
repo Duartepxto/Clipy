@@ -159,21 +159,23 @@ export const manageTools: Tool[] = [
     description: [
       'Create, change, run or delete a routine (scheduled work an agent does on its own).',
       'schedule: {kind:"daily", time:"09:00", days?:[0-6]} · {kind:"interval", minutes} · {kind:"once", at: epoch ms}.',
-      'Creating or deleting asks the user on a card first, because routines run without anyone watching.',
+      'Creating, deleting, turning on or changing what or when a routine runs asks the user on a card first, because routines run without anyone watching.',
+      'Keep routines cheap: light:true runs a fast small model at low effort (checks, digests, watching an inbox or a site); quiet:true hides runs with nothing to report.',
+      'With quiet:true add check when it fits, so the model is only called when something changed: {kind:"mail"} (new email in the inbox of the agent’s Email app) or {kind:"site", url} (a site is down or its status or title changed). Leave it out for any other work, because the routine would be skipped.',
     ].join(' '),
     inputSchema: {
       type: 'object',
       properties: {
         action: { type: 'string', enum: ['create', 'update', 'delete', 'run'] }, agent: { type: 'string' }, routine: { type: 'string', description: 'Routine id or title' },
-        title: { type: 'string' }, prompt: { type: 'string' }, schedule: { type: 'object' }, enabled: { type: 'boolean' },
+        title: { type: 'string' }, prompt: { type: 'string' }, schedule: { type: 'object' }, enabled: { type: 'boolean' }, light: { type: 'boolean' }, quiet: { type: 'boolean' }, check: { type: 'object' },
       },
       required: ['action'],
     },
     async run(a, ctx) {
       if (a.action === 'create') {
         const agent = agentByName(a.agent);
-        const draft = { agentId: agent.id, title: a.title, prompt: a.prompt, schedule: a.schedule, enabled: a.enabled };
-        if (!(await confirmAppChange(ctx, `Clipy wants ${agent.name} to run a routine: ${a.title || 'Routine'}`, describe({ prompt: a.prompt || '', schedule: a.schedule || 'daily 09:00', approvals: agent.approvals })))) return 'The user declined the routine.';
+        const draft = { agentId: agent.id, title: a.title, prompt: a.prompt, schedule: a.schedule, enabled: a.enabled, light: a.light === true, quiet: a.quiet === true, check: a.check };
+        if (!(await confirmAppChange(ctx, `Clipy wants ${agent.name} to run a routine: ${a.title || 'Routine'}`, describe({ prompt: a.prompt || '', schedule: a.schedule || 'daily 09:00', ...(a.check ? { check: a.check } : {}), approvals: agent.approvals })))) return 'The user declined the routine.';
         const r = createRoutine(draft);
         return `Created routine ${r.title} (${r.id}) for ${agent.name}.`;
       }
@@ -185,7 +187,18 @@ export const manageTools: Tool[] = [
         deleteRoutine(r.id);
         return `Deleted ${r.title}.`;
       }
-      updateRoutine(r, { title: a.title, prompt: a.prompt, schedule: a.schedule, enabled: a.enabled });
+      // Mudar o trabalho, o horário ou voltar a ligar uma rotina é uma nova autorização:
+      // o que foi aprovado antes não cobre o que ela passa a fazer sozinha. Renomear ou desligar não pergunta.
+      const newPrompt = typeof a.prompt === 'string' && a.prompt.trim() !== r.prompt.trim();
+      const newSchedule = a.schedule !== undefined && JSON.stringify(a.schedule) !== JSON.stringify(r.schedule);
+      const turnsOn = a.enabled === true && !r.enabled;
+      const newCheck = a.check !== undefined && JSON.stringify(a.check) !== JSON.stringify(r.check);
+      if (newPrompt || newSchedule || newCheck || turnsOn) {
+        const agent = findAgent(r.agentId);
+        const what = turnsOn && !newPrompt && !newSchedule && !newCheck ? 'turn on' : 'change';
+        if (!(await confirmAppChange(ctx, `Clipy wants to ${what} the routine ${r.title}`, describe({ agent: agent?.name || '?', prompt: newPrompt ? a.prompt : r.prompt, schedule: newSchedule ? a.schedule : r.schedule, ...(newCheck || r.check ? { check: newCheck ? a.check : r.check } : {}), approvals: agent?.approvals || '?' })))) return `The user kept ${r.title} as it was.`;
+      }
+      updateRoutine(r, { title: a.title, prompt: a.prompt, schedule: a.schedule, enabled: a.enabled, light: a.light, quiet: a.quiet, check: a.check });
       return `Updated ${r.title}.`;
     },
   },

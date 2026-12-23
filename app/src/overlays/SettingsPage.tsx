@@ -5,17 +5,18 @@ import type { PhoneAccess, Routine, Settings, ThemeId, UsageReport } from '../..
 import { desktop, isDesktop, isLinkedWorkspace, isMac, openExternal, openPath } from '../bridge.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
-import { Empty, Field, Item, Panel, Pills, Row, Rows, Sec, Switch, Tiles, Toggle } from '../ui/kit.tsx';
+import { Embedded, Empty, Field, Item, Panel, Pills, Row, Rows, Sec, Switch, Tiles, Toggle } from '../ui/kit.tsx';
 import { AppsList, DAYS, nextRunAt } from '../agent/SystemPanels.tsx';
 import { api, closeFocus, openAgent, useStore } from '../store.ts';
+import { RoutineIdeas } from '../home/Pages.tsx';
 import { Updates } from './Updates.tsx';
 import { InviteDesktop, WorkspaceLink } from './WorkspaceLink.tsx';
 import { WorkspaceSync } from './WorkspaceSync.tsx';
 import { startTour } from './Tour.tsx';
 
 const patch = (p: Partial<Settings>) => api('PATCH', '/api/settings', p);
-const back = { label: 'Team map', onClick: closeFocus };
-const P = (props: Omit<Parameters<typeof Panel>[0], 'back' | 'onClose'>) => <Panel {...props} back={back} onClose={closeFocus} />;
+// as secções estão à volta do Clipy no mapa (ou em separadores, numa janela estreita)
+const P = (props: Omit<Parameters<typeof Panel>[0], 'back' | 'onClose'>) => <Panel {...props} onClose={closeFocus} />;
 
 /** A página certa para o sistema escolhido à volta do Clipy. */
 export function SettingsColumn({ tab }: { tab: string }) {
@@ -46,7 +47,7 @@ function SobreTi() {
 // ── Rotinas: o trabalho agendado de todos os agentes ──
 const schedText = (r: Routine) => (r.schedule.kind === 'once' ? `once · ${new Date(r.schedule.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
   : r.schedule.kind === 'daily' ? `${r.schedule.days && r.schedule.days.length < 7 ? r.schedule.days.map((d) => DAYS[d]).join(' ') : 'every day'} at ${r.schedule.time}` : `every ${r.schedule.minutes} min`);
-function Rotinas() {
+export function Rotinas() {
   const routines = useStore((s) => s.routines);
   const agents = useStore((s) => s.agents);
   const on = routines.filter((r) => r.enabled);
@@ -55,14 +56,17 @@ function Rotinas() {
   return (
     <P icon="clock" kicker="Routines" title={routines.length ? `${on.length} of ${routines.length} on` : 'No routines'}
       desc={soon ? `Next up: ${soon.r.title}, ${new Date(soon.at!).toLocaleString('en-GB', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}.` : 'Work your agents do on their own, on a schedule. It keeps going with the window closed.'}>
-      {!routines.length && <Empty icon="clock">Ask an agent “every morning, summarise my email”, or open an agent → Routines.</Empty>}
+      <RoutineIdeas />
+      {!routines.length && <Empty icon="clock">No routines yet. Pick an idea above, or ask an agent “every morning, summarise my email”.</Empty>}
       {owners.map((a) => (
         <Sec key={a.id} label={a.name} aside={<button className="btn sm ghost" onClick={() => openAgent(a.id, 'routines')}>New</button>}>
           <Rows>{routines.filter((r) => r.agentId === a.id).map((r) => {
             const next = r.enabled ? nextRunAt(r) : null;
             return (
-              <Row key={r.id} label={<span className="rt-name"><Face shape={a.shape} color={a.color} size={22} state="idle" paused />{r.title}</span>} hint={`${schedText(r)}${next ? ` · next ${new Date(next).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}${r.lastRunAt ? ` · ran ${new Date(r.lastRunAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}`}>
+              <Row key={r.id} label={<span className="rt-name"><Face shape={a.shape} color={a.color} size={22} state="idle" paused />{r.title}</span>} hint={`${schedText(r)}${next ? ` · next ${new Date(next).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}${r.lastRunAt ? ` · ${r.quiet && r.checkedAt === r.lastRunAt ? 'nothing new' : 'ran'} ${new Date(r.lastRunAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}${r.quiet && r.check && r.saved ? ` · ${r.saved} ${r.saved === 1 ? 'run' : 'runs'} saved` : ''}`}>
                 <button className="btn sm ghost" onClick={() => void api('POST', `/api/routines/${r.id}/run`)}>Run</button>
+                <button className={`btn sm ${r.light ? '' : 'ghost'}`} title={r.light ? 'Runs on a fast, cheap model at low effort' : 'Runs on the agent’s own model'} onClick={() => void api('PATCH', `/api/routines/${r.id}`, { light: !r.light })}>{r.light ? 'Light' : 'Full'}</button>
+                <button className={`btn sm ${r.quiet ? '' : 'ghost'}`} title={r.quiet ? r.check ? 'Checks first, and only calls the agent when something changed' : 'Only tells you when there is something to tell' : 'Every run tells you'} onClick={() => void api('PATCH', `/api/routines/${r.id}`, { quiet: !r.quiet })}>{r.quiet ? 'Only news' : 'Always'}</button>
                 <Switch on={r.enabled} onChange={(v) => void api('PATCH', `/api/routines/${r.id}`, { enabled: v })} label="On" />
               </Row>
             );
@@ -163,8 +167,10 @@ function Chaves() {
       <Sec label="Providers">
         <div className="kp-keys">{KEYS.map((k) => <KeyRow key={k.name} k={k} />)}</div>
       </Sec>
-      <AppsList />
-      <p className="kp-note">Shared tools are available to all agents in new conversations. Add agent-specific tools in the agent’s Apps panel.</p>
+      <Sec label="Apps for every agent">
+        <Embedded.Provider value={true}><AppsList /></Embedded.Provider>
+        <p className="kp-note">Every agent gets these in new conversations. For one agent only, use that agent’s Apps.</p>
+      </Sec>
     </P>
   );
 }
@@ -218,14 +224,14 @@ function Telemovel() {
   const link = pair?.links[pick];
   const n = acc?.devices.length || 0;
   const qr = pair && link ? ((via === 'app' && link.app) || link.svg) : '';
-  if (isLinkedWorkspace) return <P icon="screen" kicker="" title="Linked workspace"
+  if (isLinkedWorkspace) return <P icon="screen" kicker="Linked devices" title="Linked workspace"
     desc="This desktop window uses the agents and conversations on your other computer.">
     {isDesktop && <Sec label="Synced workspace"><WorkspaceSync /></Sec>}
     <WorkspaceLink />
     <div><button className="btn sm" onClick={() => void desktop?.localWorkspace()}>Open local workspace</button></div>
   </P>;
   return (
-    <P icon="phone" kicker="" title="Linked devices"
+    <P icon="phone" kicker="Linked devices" title={!acc ? 'Your phone and PCs' : n ? `${n} ${n === 1 ? 'phone' : 'phones'} linked` : acc.enabled ? 'Ready to pair' : 'Phone access off'}
       desc="Talk to your agents and approve requests from your home network or a private tunnel.">
       {isDesktop && <Sec label="Synced workspace"><WorkspaceSync /></Sec>}
       <Sec label="Invite another PC"><InviteDesktop access={acc} loading={!acc} enabled={() => toggle(true)} /></Sec>
@@ -264,7 +270,7 @@ function Telemovel() {
                     {(
                       <>
                         <span className="kp-kick">Code</span>
-                        <b className="kp-code">{pair.display}</b>
+                        <b className="kp-paircode">{pair.display}</b>
                         <span className="kp-mono" style={{ color: 'var(--c-text-3)' }}>expires in {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
                         <p>{via === 'app' && link.kind === 'cloudflare' ? <>In the updated Android app, tap <b>Scan the QR</b>, then sign in with the email allowed in Cloudflare Access.</> : via === 'app' ? <>In the app, tap <b>Scan the QR</b>: it connects to this computer, with the same agents. Or type <b className="kp-mono">{link.url.replace('http://', '')}</b> and the code in the app.</> : <>Scan the QR, or open <b className="kp-mono">{link.url}</b> in a browser, then type the code.</>}</p>
                         {link.kind === 'cloudflare' && via === 'web' && <p>Sign in to Cloudflare Access. Type the code shown here after signing in.</p>}
@@ -292,11 +298,11 @@ function Telemovel() {
 
 // ── Aparência ──
 const THEMES: { id: ThemeId; name: string; sub: string; colors: [string, string, string] }[] = [
-  { id: 'brasa', name: 'Ember', sub: 'The original, warm and dark', colors: ['#0f0e0c', '#2a2823', '#ffb04d'] },
-  { id: 'noite', name: 'Starry night', sub: 'Deep blue with stars', colors: ['#070b1a', '#1e2b5e', '#ffc46b'] },
-  { id: 'por-do-sol', name: 'Sunset', sub: 'Orange, pink and purple', colors: ['#170c17', '#ff7a3d', '#ff4f7a'] },
-  { id: 'aurora', name: 'Aurora', sub: 'Greens and teals', colors: ['#05100f', '#29f2a6', '#6a5cff'] },
-  { id: 'oceano', name: 'Ocean', sub: 'Petrol blues and bubbles', colors: ['#04121c', '#16415c', '#5fd0f0'] },
+  { id: 'brasa', name: 'Ember', sub: 'Warm, almost black', colors: ['#0a0908', '#2c2a22', '#ffb04d'] },
+  { id: 'noite', name: 'Starry night', sub: 'Dark blue with stars', colors: ['#080a14', '#1d2543', '#ffc46b'] },
+  { id: 'por-do-sol', name: 'Sunset', sub: 'Dark plum, orange horizon', colors: ['#10080b', '#3a2030', '#ff7a3d'] },
+  { id: 'aurora', name: 'Aurora', sub: 'Dark green, distant lights', colors: ['#040d0a', '#17362d', '#29f2a6'] },
+  { id: 'oceano', name: 'Ocean', sub: 'Deep petrol blue', colors: ['#030c11', '#12303f', '#5fd0f0'] },
 ];
 function Aparencia() {
   const s = useStore((s) => s.settings);
@@ -314,7 +320,7 @@ function Aparencia() {
         ))}
       </div>
       <Rows>
-        <Row label="Typeface"><Pills value={s.font} options={[{ id: 'geist', label: 'Geist' }, { id: 'system', label: 'System' }, { id: 'mono', label: 'Mono' }]} onChange={(v) => void patch({ font: v })} /></Row>
+        <Row label="Typeface"><Pills value={s.font} options={[{ id: 'geist', label: 'Clipy' }, { id: 'system', label: 'System' }, { id: 'mono', label: 'Mono' }]} onChange={(v) => void patch({ font: v })} /></Row>
         <Row label="Text size"><div className="kp-range"><input type="range" min={12} max={18} value={s.fontSize} onChange={(e) => void patch({ fontSize: Number(e.target.value) })} /><b className="kp-mono">{s.fontSize}px</b></div></Row>
         <Toggle label="Reduce motion" hint="Stops the sky, the particles and animations." on={s.reduceMotion} onChange={(v) => void patch({ reduceMotion: v })} />
       </Rows>
@@ -348,7 +354,7 @@ function Agentes() {
     <P icon="sliders" kicker="Agents" title={`${s.parallelThreads} working at once`} desc="How your agents work, and what new ones start with.">
       <Sec label="New agents">
         <Tiles value={s.defaultEngine} onChange={(v) => void patch({ defaultEngine: v })} options={engines.map((e) => ({ id: e.id, label: e.name, icon: 'cpu' as IconName, sub: e.installed ? 'installed' : 'not installed' }))} />
-        <Pills value={s.defaultEffort} options={[{ id: 'low', label: 'Low effort' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }, { id: 'max', label: 'Max' }]} onChange={(v) => void patch({ defaultEffort: v })} />
+        <Pills value={s.defaultEffort} options={[{ id: 'low', label: 'Low effort' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }, { id: 'xhigh', label: 'Extra high' }, { id: 'max', label: 'Max' }]} onChange={(v) => void patch({ defaultEffort: v })} />
       </Sec>
       <Rows>
         <Row label="Parallel conversations" hint="The rest wait their turn."><div className="kp-range"><input type="range" min={1} max={12} value={s.parallelThreads} onChange={(e) => void patch({ parallelThreads: Number(e.target.value) })} /><b className="kp-mono">{s.parallelThreads}</b></div></Row>
@@ -370,11 +376,15 @@ const LIMIT_PRESETS = [2_000_000, 5_000_000, 10_000_000, 20_000_000];
 
 function Uso() {
   const agents = useStore((s) => s.agents);
+  const usesCodex = agents.some((a) => a.engine === 'codex');
   const s = useStore((s) => s.settings);
   const [u, setU] = useState<UsageReport | null>(null);
   useEffect(() => { void api<UsageReport>('GET', '/api/usage').then(setU); }, [s.weeklyTokenLimit]);
   const rows = agents.map((a) => ({ a, ...(u?.agents[a.id] || { turns: 0, tokens: 0, costUsd: 0, estimated: false }) })).filter((r) => r.turns).sort((x, y) => y.tokens - x.tokens);
   const models = Object.entries(u?.models || {}).sort((x, y) => y[1].costUsd - x[1].costUsd);
+  // quanto da entrada veio da cache: é o número que mostra se os prompts estão estáveis
+  const inTotals = models.reduce((t, [, x]) => ({ read: t.read + x.cacheRead, all: t.all + x.input + x.cacheRead + x.cacheWrite }), { read: 0, all: 0 });
+  const cacheShare = inTotals.all ? Math.round((inTotals.read / inTotals.all) * 100) : null;
   const max = Math.max(1, ...rows.map((r) => r.tokens));
   const w = u?.week;
   const pct = Math.round((w?.pct || 0) * 100);
@@ -402,6 +412,7 @@ function Uso() {
           ))}</div>
         )}
       </Sec>
+      {usesCodex && <>
       <Sec label={`Codex plan ${u?.codexPlan?.plan || ''}`.trim()}>
         {u?.codexPlan?.windows.length ? u.codexPlan.windows.map((w, i) => (
           <Row key={i} label={w.minutes === 300 ? '5-hour window' : w.minutes === 10080 ? 'Weekly window' : w.minutes ? `${w.minutes}-minute window` : 'Window duration unavailable'}
@@ -415,6 +426,7 @@ function Uso() {
         <Row label="Estimated credits at Standard speed" hint="Based on recorded input, cached input and output.">{u?.codex.measuredTurns && u.codex.credits != null ? u.codex.credits.toLocaleString(undefined, { maximumSignificantDigits: 4 }) : 'Unavailable'}</Row>
         {!!u?.codex.missingTurns && <p>Usage unavailable for {u.codex.missingTurns} additional replies.</p>}
       </Sec>
+      </>}
       {!!u?.plan.length && (
         <Sec label="Claude plan · as Claude Code reports it">
           <Rows>{u.plan.map((l) => (
@@ -429,6 +441,7 @@ function Uso() {
         <div><b>{u?.totals.turns ?? 0}</b><span>replies · 7 d</span></div>
         <div><b>{fmtTok(u?.totals.tokens || 0)}</b><span>tokens excluding cache reads</span></div>
         <div><b>{u?.totals.costUsd ? fmtUsd(u.totals.costUsd) : '—'}</b><span>{estimated ? 'est. cost' : 'cost'}</span></div>
+        <div title="Share of input read from the provider’s prompt cache. Cached input costs about a tenth of fresh input."><b>{cacheShare === null ? '—' : `${cacheShare}%`}</b><span>input from cache</span></div>
       </div>
       {!!models.length && (
         <Sec label="By model · 7 days">
@@ -447,7 +460,7 @@ function Uso() {
           <div key={a.id} className="kp-use">
             <Face shape={a.shape} color={a.color} size={28} paused />
             <b>{a.name}</b>
-            <span className="kp-bar"><i style={{ width: `${(tokens / max) * 100}%`, background: a.color }} /></span>
+            <span className="kp-meter"><i style={{ width: `${(tokens / max) * 100}%`, background: a.color }} /></span>
             <em className="kp-mono">{turns} · {fmtTok(tokens)} · {costUsd ? fmtUsd(costUsd) : 'cost unavailable'}</em>
           </div>
         ))}</div>
@@ -471,7 +484,7 @@ function Dados() {
     <P icon="folder" kicker="Data" title="On your computer" desc="Agents, conversations, routines and settings stay right here.">
       <Rows>
         <Row label="Data folder" hint={<span className="kp-mono">{dir}</span>}>{isDesktop && dir && <button className="btn sm ghost" onClick={() => openPath(dir)}>Open</button>}</Row>
-        <Row label="Export everything" hint="A JSON file in your Downloads folder, without API keys."><button className="btn sm" onClick={async () => { const r = await api<{ file: string }>('POST', '/api/backup'); setMsg(r.file); }}>Export</button></Row>
+        <Row label="Export everything" hint="A JSON file in your Downloads folder. API keys, app connection secrets and paired devices are left out; known key formats in chats are removed."><button className="btn sm" onClick={async () => { const r = await api<{ file: string }>('POST', '/api/backup'); setMsg(r.file); }}>Export</button></Row>
       </Rows>
       {msg && <p className="kp-note">Saved to <span className="kp-mono">{msg}</span></p>}
       <Sec label="Log">
@@ -501,7 +514,7 @@ function Sobre() {
       <Updates version={host.version} />
       <Sec label="Shortcuts">
         <div className="kp-keys-list">
-          {[[`${mod} K`, 'Search anything'], [`${mod} N`, 'New agent'], ['Esc', 'Back'], ['← ↑ → ↓', 'Move the map'], ['+ −', 'Zoom in and out'], ['0', 'Fit everything'], [`${mod} ⇧ Space`, 'Bring Clipy to the front']].map(([k, d]) => (
+          {[[`${mod} K`, 'Search anything'], [`${mod} N`, 'New agent'], ['Esc', 'Back'], ['← ↑ → ↓', 'Move the map'], ['+ −', 'Zoom in and out'], ['0', 'Fit everything'], [`${mod} ⇧ Space`, 'Quick bar, over any app']].map(([k, d]) => (
             <div key={k}><span>{d}</span><kbd>{k}</kbd></div>
           ))}
         </div>

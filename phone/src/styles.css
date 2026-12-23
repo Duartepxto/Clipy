@@ -249,7 +249,7 @@ button:not(:disabled):active, .btn:not(:disabled):active, a.btn:active { filter:
 .shown-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .tile { display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: var(--c-surface-1); border: 1px solid var(--c-line); text-align: left; animation: pop .3s both; }
 .tile:active { filter: brightness(.85); }
-.tile-pic { position: relative; aspect-ratio: 4 / 3; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 10%, var(--c-surface-2)); overflow: hidden; }
+.tile-pic { position: relative; width: 100%; flex: none; aspect-ratio: 4 / 3; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 10%, var(--c-surface-2)); overflow: hidden; }
 .tile-pic img { width: 100%; height: 100%; object-fit: cover; }
 .tile-ic { display: flex; flex-direction: column; align-items: center; gap: 6px; color: color-mix(in srgb, var(--c) 70%, var(--c-text)); }
 .tile-ic em { font: 600 10.5px var(--f-mono); font-style: normal; letter-spacing: .08em; color: var(--c-text-3); }
@@ -402,3 +402,16 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .waiting-messages button:disabled { opacity: .55; }
 .chat .msgs { min-width: 0; overflow-x: hidden; }
 .chat .msgs pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* avisos com a app fechada */
+.card.alerts { display: grid; gap: 8px; margin: 10px 0 14px; }
+.alerts-row { display: flex; align-items: center; gap: 12px; }
+.alerts-row > div { flex: 1; display: grid; gap: 2px; }
+.alerts-row b { font-size: 15px; }
+.alerts-row span { font-size: 13px; color: var(--c-text-3, #989183); }
+.switch { flex: none; width: 46px; height: 28px; border-radius: 999px; border: 0; background: var(--c-surface-3, #2c2a22); position: relative; transition: background .2s; }
+.switch i { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--c-text-2, #b8b1a3); transition: transform .2s, background .2s; }
+.switch.on { background: var(--c-amber, #ffb04d); }
+.switch.on i { transform: translateX(18px); background: var(--c-ink, #17150f); }
+.switch:disabled { opacity: .5; }
+.note.warn { color: var(--c-amber, #ffb04d); }

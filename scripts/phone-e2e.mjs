@@ -38,12 +38,12 @@ ok('/api/ no desktop-only não vaza chaves', !JSON.stringify((await call(P, 'GET
 
 // tempo real
 const events = [];
-const ws = new WebSocket(`ws://127.0.0.1:8878/ws?token=${tok}`);
+const ws = new WebSocket(`${P.replace("http", "ws")}/ws?token=${tok}`);
 await new Promise((res) => ws.on('open', res));
 ws.on('message', (m) => events.push(JSON.parse(m)));
 await sleep(500);
 ok('WebSocket envia snapshot', events[0]?.type === 'snapshot' && !('settings' in events[0].data));
-const bad = new WebSocket('ws://127.0.0.1:8878/ws?token=falsa');
+const bad = new WebSocket(`${P.replace("http", "ws")}/ws?token=falsa`);
 const badOk = await new Promise((res) => { bad.on('open', () => res(false)); bad.on('error', () => res(true)); bad.on('unexpected-response', () => res(true)); });
 ok('WebSocket sem chave recusado', badOk);
 

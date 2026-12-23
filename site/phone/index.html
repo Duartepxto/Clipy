@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Clipy on your phone</title>
+  <meta name="description" content="Put your Clipy team on your phone: an app for Android, and Safari on iPhone. Pair with a QR code.">
+  <meta name="theme-color" content="#0a0908">
+  <meta property="og:title" content="Clipy on your phone">
+  <meta property="og:description" content="The same agents and conversations, in your pocket. Pair with a QR code.">
+  <meta property="og:image" content="../og.png">
+  <link rel="icon" href="../favicon.svg">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+</head>
+<body>
+  <!--top-->
+
+  <main>
+    <section class="p-hero" aria-labelledby="p-t">
+      <div>
+        <h1 id="p-t">Your team, in your pocket.</h1>
+        <p class="lede">See who needs you, approve with one tap, write, or call an agent and talk. Your phone connects straight to your computer.</p>
+        <div class="cta">
+          <a class="btn btn-primary" id="dl-apk" data-dl="apk" href="https://github.com/Duartepxto/Clipy/releases/latest/download/Clipy-Android.apk"><!--ic:android--><span>Download for Android</span></a>
+          <a class="btn" href="#iphone"><!--ic:mac--><span>Set up on iPhone</span></a>
+        </div>
+        <p class="fine"><span data-version>Version 0.9.0</span>, for Android 8 or newer. You need Clipy on your computer first.</p>
+        <figure class="p-qr" id="dl-qr" hidden><img src="../qr-android.svg" alt="QR code for this page" width="112" height="112"><figcaption><b>Reading this on a computer?</b>Point your phone’s camera here to open this page on it.</figcaption></figure>
+      </div>
+      <!--iphone:video|Recording of the Clipy phone app: it opens, approves a request and shows a conversation with Max-->
+    </section>
+
+    <section class="sec trio" aria-label="What you can do">
+      <article><!--iphone:home|Home: someone needs you, buttons to talk, write and see the screen, and the list of agents--><h3>Know who needs you</h3><p>The home screen says it first. Everyone else is one tap away.</p></article>
+      <article><!--iphone:approvals|Approvals: Mila asks to send a reply, with Allow and Deny--><h3>Say yes from anywhere</h3><p>You see exactly what the agent wants to do before you allow it.</p></article>
+      <article><!--iphone:chat|A conversation with Max about the pricing table--><h3>Pick up the same chat</h3><p>It carries on from where you left it at your desk.</p></article>
+    </section>
+
+    <section class="sec" aria-labelledby="set-t">
+      <header class="sec-head"><h2 id="set-t">Ready in a minute.</h2><p>On your computer, open <b>Settings → Linked devices</b> and turn on phone access. Then, on your phone:</p></header>
+      <div class="ways">
+        <article id="android"><h3><!--ic:android-->Android</h3><ol>
+          <li><b>Install the app.</b> Open <a data-dl="apk" href="https://github.com/Duartepxto/Clipy/releases/latest/download/Clipy-Android.apk">Clipy-Android.apk</a>. The first time, Android asks if your browser may install apps: allow it and go back.</li>
+          <li><b>Show the code.</b> On the computer choose <b>Android app</b>. The code works once and lasts 5 minutes.</li>
+          <li><b>Scan it.</b> Tap <b>Scan the QR</b> in Clipy. It remembers your computer from then on.</li></ol></article>
+        <article id="iphone"><h3><!--ic:mac-->iPhone</h3><ol>
+          <li><b>Show the code.</b> On the computer choose <b>Browser / iPhone</b>.</li>
+          <li><b>Scan it with the camera.</b> Clipy opens in Safari. There is no App Store version.</li>
+          <li><b>Keep it.</b> Tap Share, then <b>Add to Home Screen</b>. It opens full screen, like any other app.</li></ol></article>
+      </div>
+      <ul class="facts">
+        <li><b>Away from home</b>Use Tailscale or a private Cloudflare One route. At home, the same Wi-Fi is enough.</li>
+        <li><b>A key per phone</b>Remove a phone at any time in Linked devices.</li>
+        <li><b>See your screen</b>Watch the computer live, only if you switch it on.</li>
+      </ul>
+    </section>
+  </main>
+  <!--foot-->
+  <!--dock:phone-->
+  <script type="module" src="../src/phone.ts"></script>
+</body>
+</html>

@@ -23,6 +23,21 @@
         "CLIPY_PORT": "8899"
       },
       "port": 5277
+    },
+    {
+      "name": "brand",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@clipy/app",
+        "exec",
+        "vite",
+        "../brand",
+        "--port",
+        "5390",
+        "--strictPort"
+      ],
+      "port": 5390
     }
   ]
 }

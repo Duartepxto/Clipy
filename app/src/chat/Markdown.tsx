@@ -23,7 +23,7 @@ function CodeBlock({ children }: { children?: ReactNode }) {
   };
   return (
     <div className="code">
-      <div className="code-head"><span>{lang}</span><button onClick={copy}><Icon name={copied ? 'check' : 'copy'} size={13} />{copied ? 'Copiado' : 'Copiar'}</button></div>
+      <div className="code-head"><span>{lang}</span><button onClick={copy}><Icon name={copied ? 'check' : 'copy'} size={13} />{copied ? 'Copied' : 'Copy'}</button></div>
       <pre>{children}</pre>
     </div>
   );

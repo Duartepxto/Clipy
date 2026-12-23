@@ -3,7 +3,7 @@
 @keyframes receive { 0% { transform: scale(.55); opacity: .7; } 100% { transform: scale(1.25); opacity: 0; } }
 .packet { filter: drop-shadow(0 0 5px currentColor); }
 .sp-body { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-.sp-k { font: 500 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--c-text-3); margin-top: 6px; }
+.sp-k { font: 600 12.5px var(--f-sans); color: var(--c-text-3); margin-top: 6px; }
 .sp-row { display: flex; align-items: center; gap: 12px; }
 .sp-search { background: var(--c-night); border: 1px solid var(--c-line-strong); border-radius: 10px; padding: 8px 12px; font-size: 13px; outline: none; }
 .seg { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -91,16 +91,23 @@
 .rev-label.side-l { right: calc(100% + 12px); top: 50%; transform: translateY(-50%); text-align: right; align-items: flex-end; }
 .rev-label.side-t { bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); text-align: center; align-items: center; }
 .rev-label.side-b { top: calc(100% + 10px); left: 50%; transform: translateX(-50%); text-align: center; align-items: center; }
+/* em cima e em baixo dois rótulos vizinhos ficam a ~110px: cortam com reticências em vez de se sobreporem */
+.rev-label.side-t, .rev-label.side-b { max-width: 150px; }
+.rev-label.lean-l { left: auto; right: -8px; transform: none; text-align: right; align-items: flex-end; }
+.rev-label.lean-r { left: -8px; transform: none; text-align: left; align-items: flex-start; }
+.rev-label.side-t b, .rev-label.side-b b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.rev-chip:hover .rev-label, .rev-chip:focus-visible .rev-label { max-width: 220px; }
+.rev-chip:hover .rev-label i, .rev-chip:hover .rev-label u, .rev-chip:focus-visible .rev-label i, .rev-chip:focus-visible .rev-label u { white-space: normal; }
 .rev-chip:not(.on) .rev-label b { color: var(--c-text-2); font-weight: 600; }
 .rev-chip.on .rev-label b { color: var(--c-text); }
 .rev-chip.on .rev-label { color: var(--c-text-2); }
 .rev-chip.warn .rev-label u { color: var(--c-amber); }
 .rev-chip.bad .rev-label u { color: #ff9aa2; }
 .rev-chip.good .rev-label u { color: var(--c-mint); }
-.rev-name { position: absolute; left: 0; top: 78px; transform: translateX(-50%); text-align: center; white-space: nowrap; pointer-events: none; }
+.rev-name { position: absolute; left: 0; top: 86px; transform: translateX(-50%); text-align: center; white-space: nowrap; pointer-events: none; }
 .rev-name h2 { font: 700 26px/1 var(--f-display); letter-spacing: -.03em; }
-.rev-role { font: 500 9.5px var(--f-mono); letter-spacing: .14em; margin-top: 6px; }
-.rev-state { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font: 500 11px var(--f-mono); }
+.rev-role { font: 600 13px var(--f-sans); margin-top: 6px; }
+.rev-state { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font: 500 12.5px var(--f-sans); }
 .rev-state i { width: 6px; height: 6px; border-radius: 50%; animation: blink 1.2s infinite; }
 .receive { position: absolute; left: 0; top: 0; pointer-events: none; }
 .receive i { position: absolute; left: -54px; top: -54px; width: 108px; height: 108px; border-radius: 50%; border: 1.5px solid var(--c); opacity: 0; animation: receive 1.4s ease-out infinite; }
@@ -179,6 +186,10 @@
 
 /* revólver compacto: junto ao canto quando há um painel aberto */
 .rev.compact .rev-name { top: 44px; }
+.map.tight .rev-name { top: 54px; }
+.map.tight .rev-name h2 { font-size: 20px; }
+.map.tight .rev-role { margin-top: 3px; font-size: 12px; }
+.map.tight .rev-state { display: none; }
 .rev.compact .rev-name h2 { font-size: 19px; }
 .rev.compact .rev-role, .rev.compact .rev-state { display: none; }
 .rev.compact .rev-chip { width: 40px; height: 40px; }

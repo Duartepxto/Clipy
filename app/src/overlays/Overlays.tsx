@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Face } from '../ui/Face.tsx';
+import { Ask, usePending } from '../work/Work.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
-import { api, openAgent, openChannel, openSettings, setThread, setUi, showArtifact, useStore } from '../store.ts';
+import { api, openAgent, openChannel, openProject, openProjects, openSettings, setThread, setUi, showArtifact, useStore } from '../store.ts';
+import { newProject } from '../home/Project.tsx';
 import { startTour } from './Tour.tsx';
 
 // ── ⌘K: procurar qualquer coisa ──
@@ -15,6 +17,7 @@ export function Palette() {
   const artifacts = useStore((s) => s.artifacts);
   const teams = useStore((s) => s.teams);
   const channels = useStore((s) => s.channels);
+  const projects = useStore((s) => s.projects);
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
   const close = () => setUi({ palette: false });
@@ -37,10 +40,14 @@ export function Palette() {
       if (a && m(th.title)) out.push({ id: th.id, icon: 'chat', title: th.title, sub: `conversation with ${a.name}`, run: () => { openAgent(a.id); setThread(a.id, th.id); } });
     }
     for (const ar of artifacts) if (m(ar.title)) out.push({ id: ar.id, icon: 'eye', title: ar.title, sub: `shown by ${agents.find((x) => x.id === ar.agentId)?.name}`, run: () => showArtifact(ar.id) });
+    for (const p of projects) if (m(p.name + ' project')) out.push({ id: p.id, icon: 'folder', title: p.name, sub: 'project', run: () => openProject(p.id) });
     const actions: Hit[] = [
       { id: 'new', icon: 'plus', title: 'New agent', sub: 'action', run: () => setUi({ newAgent: { teamId: null } }) },
       { id: 'team', icon: 'users', title: 'New team', sub: 'action', run: () => setUi({ newAgent: { teamId: '__new' } }) },
       { id: 'chan', icon: 'chat', title: 'New channel', sub: 'action', run: () => setUi({ newChannel: true, newAgent: null, settings: false }) },
+      { id: 'projects', icon: 'folder', title: 'Projects', sub: 'action', run: () => openProjects() },
+      { id: 'newproj', icon: 'folder', title: 'New project', sub: 'action', run: () => void newProject() },
+      { id: 'routines', icon: 'clock', title: 'Routines', sub: 'action', run: () => openSettings('rotinas') },
       { id: 'settings', icon: 'gear', title: 'Settings', sub: 'action', run: () => openSettings() },
       { id: 'engines', icon: 'retry', title: 'Look for engines again', sub: 'action', run: () => void api('POST', '/api/engines/refresh') },
       { id: 'tour', icon: 'sparkle', title: 'Take the Clipy tour', sub: 'action', run: startTour },
@@ -97,10 +104,12 @@ export function Inbox() {
     window.addEventListener('pointerdown', off);
     return () => window.removeEventListener('pointerdown', off);
   }, []);
-  const asking = agents.filter((a) => live[a.id]?.pending);
+  const { list, decide } = usePending();
+  // o pedido responde-se aqui; a linha simples fica para quando ele ainda está a chegar
+  const asking = agents.filter((a) => live[a.id]?.pending && !list.some((p) => p.agentId === a.id));
   const stalled = agents.filter((a) => live[a.id]?.state === 'stalled');
   const unseen = artifacts.filter((a) => a.kind !== 'screen' && !seen[a.id] && Date.now() - a.createdAt < 7 * 86_400_000).sort((a, b) => b.createdAt - a.createdAt).slice(0, 6);
-  const empty = !asking.length && !proposals.length && !unseen.length && !stalled.length;
+  const empty = !asking.length && !list.length && !proposals.length && !unseen.length && !stalled.length;
   const openThread = (agentId: string) => {
     openAgent(agentId);
     const t = live[agentId]?.runningThreads[0];
@@ -110,6 +119,7 @@ export function Inbox() {
     <div className="inbox" ref={ref}>
       <div className="inbox-h">Needs you</div>
       {empty && <div className="inbox-empty"><Face shape="clip" color="#e6e8eb" size={60} state="happy" /><span>All caught up.</span></div>}
+      {list.map((p) => { const a = agents.find((x) => x.id === p.agentId); return a && <Ask key={p.item.id} p={p} agent={a} decide={decide} />; })}
       {asking.map((a) => (
         <button key={a.id} onClick={() => openThread(a.id)}><Face shape={a.shape} color={a.color} size={30} state="ask" /><span><b>{a.name}</b> asks for approval{live[a.id].pending > 1 ? ` (${live[a.id].pending})` : ''}</span></button>
       ))}

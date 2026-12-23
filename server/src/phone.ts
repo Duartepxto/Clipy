@@ -16,11 +16,13 @@ import { attachBrowser } from './browser.ts';
 import { desktopApi, desktopEvent, desktopSnapshot, workspaceEngines } from './desktop-access.ts';
 import { captureScreen } from './screen.ts';
 import { authenticate, claimPairing, createPairingCode, formatCode, listDevices, PairError, clearPairingCodes } from './devices.ts';
-import { safeJoin, sendFile } from './files.ts';
+import { isShareablePath, safeJoin, sendFile } from './files.ts';
 import { accessVerifier, phoneTunnelConfig, runPhoneTunnel } from './phone-tunnel.ts';
 import { pendingItems, send } from './runtime.ts';
-import { db, findAgent, findThread } from './store.ts';
+import { db, findAgent, findThread, save } from './store.ts';
 import { HttpError } from './util.ts';
+import { phoneAgent, redactEvent } from './redact.ts';
+import { answerFromAlert, pushAll, vapidPublicKey } from './push.ts';
 import { hasTranscriptionKey, transcribe } from './voice.ts';
 
 export const PHONE_PORT = Number(process.env.CLIPY_PHONE_PORT) || 8878;
@@ -38,12 +40,13 @@ const ALLOWED: [string, RegExp][] = [
 ];
 
 /** O mesmo retrato que a app do computador recebe, sem definições, chaves nem engines. */
-export function phoneSnapshot(): Omit<Snapshot, 'settings' | 'engines' | 'routines'> & { theme: string } {
-  const { host, ...rest } = snapshotData();
-  return { ...rest, theme: db.settings.theme, host: { ...host, home: '' } };
+export function phoneSnapshot(): Omit<Snapshot, 'settings' | 'engines' | 'routines' | 'projects'> & { theme: string } {
+  const { host, agents, ...rest } = snapshotData();
+  const threads = rest.threads.map((t) => (t.worktree ? { ...t, worktree: { ...t.worktree, path: '', repo: '' } } : t));
+  return { ...rest, threads, agents: agents.map(phoneAgent), theme: db.settings.theme, host: { ...host, home: '' } };
 }
 
-const SKIP_EVENTS = new Set<ServerEvent['type']>(['settings', 'engines', 'routine', 'routine:removed']);
+const SKIP_EVENTS = new Set<ServerEvent['type']>(['settings', 'engines', 'routine', 'routine:removed', 'project', 'project:removed']);
 
 /** Placas que não chegam a um telemóvel (máquinas virtuais, contentores, Bluetooth, loopback). */
 const VIRTUAL = /virtual|vbox|vmware|vethernet|hyper-v|docker|wsl|bluetooth|loopback|pseudo|utun|awdl|llw|br-|veth/i;
@@ -183,6 +186,12 @@ function mobileListener(config: ReturnType<typeof phoneTunnelConfig> = null) {
         if (remote && !desktop) res.setHeader('Set-Cookie', `${cookieName}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000`);
         return json(res, { ...(remote && !desktop ? { session: true } : { token }), device, computer: db.profile.name || 'Clipy' });
       }
+      // Allow/Deny tocado num aviso: o service worker não tem a sessão, tem a chave que veio cifrada no aviso
+      if (!desktop && url.pathname === '/p/alert' && req.method === 'POST') {
+        const b = await readBody(req, 2_000);
+        const r = answerFromAlert(b.reply, b.decision);
+        return r ? json(res, r) : json(res, { error: 'This alert can no longer be answered.' }, 410);
+      }
       if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/p/')) {
         const token = desktop ? /^Bearer ([A-Za-z0-9_-]+)$/.exec(req.headers.authorization || '')?.[1] : bearer(req, url, remote);
         const device = authenticate(token, config ? { audience: config.audience, subject: identity!.subject } : undefined, kind);
@@ -210,12 +219,29 @@ function mobileListener(config: ReturnType<typeof phoneTunnelConfig> = null) {
           const t = send(b.agentId, text, { threadId: typeof b.threadId === 'string' ? b.threadId : null, files: [], voice: b.voice === true, interrupt: desktop && b.interrupt === true });
           return json(res, { threadId: t.id });
         }
+        // avisos com a app fechada: este telemóvel liga/desliga a sua subscrição de push
+        if (!desktop && url.pathname === '/p/push') {
+          const rec = db.devices.find((d) => d.id === device.id);
+          if (!rec) return json(res, { error: 'no session' }, 401);
+          if (req.method === 'GET') return json(res, { key: vapidPublicKey(), on: !!rec.push });
+          if (req.method === 'POST') {
+            const b = await readBody(req);
+            const sub = b.subscription as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | null;
+            if (!sub) { delete rec.push; save(); return json(res, { on: false }); }
+            const ok = typeof sub.endpoint === 'string' && /^https:\/\//.test(sub.endpoint) && sub.endpoint.length < 2000 && typeof sub.keys?.p256dh === 'string' && typeof sub.keys?.auth === 'string';
+            if (!ok) return json(res, { error: 'invalid subscription' }, 400);
+            rec.push = { endpoint: sub.endpoint as string, keys: { p256dh: sub.keys!.p256dh as string, auth: sub.keys!.auth as string } };
+            save();
+            void pushAll({ title: 'Clipy', body: 'Alerts are on. You’ll hear from your agents here.', tag: 'push-on' });
+            return json(res, { on: true });
+          }
+        }
         if (desktop) { await desktopApi(req, res, url); return; }
         if (!ALLOWED.some(([m, re]) => m === req.method && re.test(url.pathname))) return json(res, { error: 'not allowed' }, 404);
         if (remote && url.pathname.startsWith('/api/artifacts/')) {
           const [, id, file] = /^\/api\/artifacts\/([\w-]+)\/raw\/([^/]+)$/.exec(url.pathname) || [];
           const path = db.artifacts.find((artifact) => artifact.id === id)?.path;
-          if (!path || decodeURIComponent(file) !== path.split(/[\\/]/).pop()) return json(res, { error: 'artifact not found' }, 404);
+          if (!path || !isShareablePath(path) || decodeURIComponent(file) !== path.split(/[\\/]/).pop()) return json(res, { error: 'artifact not found' }, 404);
           res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'");
           return sendFile(res, path);
         }
@@ -277,7 +303,7 @@ function mobileListener(config: ReturnType<typeof phoneTunnelConfig> = null) {
     if (e.type === 'snapshot') return;
     const event = desktopEvent(e);
     const desktopMessage = event && JSON.stringify(event);
-    const phoneMessage = SKIP_EVENTS.has(e.type) ? null : JSON.stringify(e);
+    const phoneMessage = SKIP_EVENTS.has(e.type) ? null : JSON.stringify(redactEvent(e, phoneAgent));
     for (const [ws, session] of connectedDevices) {
       if (session.browser) continue;
       const message = session.desktop ? desktopMessage : phoneMessage;
