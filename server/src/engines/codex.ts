@@ -63,7 +63,7 @@ function connect(cwd?: string, env?: Record<string, string>, notify?: (method: s
     call,
     write,
     async initialize() {
-      await call('initialize', { clientInfo: { name: 'clipy', title: 'Clipy', version: '0.8.1' } });
+      await call('initialize', { clientInfo: { name: 'clipy', title: 'Clipy', version: '0.9.0' } });
       write({ method: 'initialized' });
     },
     close() {

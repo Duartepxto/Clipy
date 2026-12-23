@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
 
 - **Work** shows what needs you, who is working, what comes next and what is done. **Week** shows your routines day by day. Both open from the title bar, next to Map and Projects.
 - Click a team's name on the map to open its page: members, chief, recent work and notes that every member reads.
@@ -9,10 +9,11 @@
 - Fewer boxes, and five darker themes that share the same tones: near-black Ember, dark blue, plum, green and petrol. Lines on the map and around each agent are beaded, with sparks where someone is working.
 - Pages, columns and search animate when they close as well as when they open. **Reduce motion** in settings now stops every animation.
 - On Windows, the window buttons follow the theme.
-- Phone: a floating bar with icons, glass surfaces, and the theme you chose on the computer.
+- Phone: a floating bar with icons, glass surfaces, and the theme you chose on the computer. The home screen reaches the top edge and draws faster on Android.
 - The context panel shows how full the conversation is, tells you when to start a new one, and sums up the week.
 - Tidier small windows: page names no longer sit under the status, and labels around the orbit are no longer cut.
 - Characters no longer disappear when you switch panels.
+- Update checks and download links use the public Clipy repository. The old address had stopped answering.
 
 ## 0.8.1
 

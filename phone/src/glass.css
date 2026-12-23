@@ -11,8 +11,10 @@
 .tabbar, .h-search, .chat-h .back, .chat-h .icon-btn, .chat-h .h-t, .composer textarea, .threads, .call-btn, .call-pill, .screen:not(.tabpage) > .bar .back, .screen:not(.tabpage) > .bar .icon-btn, .sheet > .bar .back, .sheet > .bar .icon-btn, .h-actions span, .h-pc, .h-chips button, .shown-grid + .x {
   background: var(--g-bg); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); border: 0; box-shadow: var(--g-edge), var(--g-drop);
 }
+/* estes estão no fluxo da página, só com luz suave por trás: desfocar não se via e custava um terço de cada imagem */
+.h-actions span, .h-pc, .h-chips button, .shown-grid + .x { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .h-card, .card, .live-card, .tile, .chips[role="tablist"] button {
-  background: linear-gradient(165deg, rgba(255, 246, 228, .085), rgba(255, 246, 228, .03) 45%, rgba(255, 246, 228, .055)), color-mix(in srgb, var(--c-night) 54%, transparent); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); border: 0;
+  background: linear-gradient(165deg, rgba(255, 246, 228, .085), rgba(255, 246, 228, .03) 45%, rgba(255, 246, 228, .055)), color-mix(in srgb, var(--c-night) 54%, transparent); border: 0;
   box-shadow: inset 0 1px 0 rgba(255, 250, 238, .17), inset 0 -1px 0 rgba(255, 250, 238, .04), 0 14px 34px -20px #000;
 }
 
@@ -41,7 +43,12 @@
 
 /* início */
 .home-scroll { padding: calc(var(--sat) + 12px) 16px 118px; }
+/* o Início vai até ao topo do ecrã, por baixo da barra de estado; .phone já reservou essa altura */
+.home { margin-top: calc(-1 * var(--sat)); }
 .h-top { position: sticky; top: 0; z-index: 5; }
+/* ao deslizar, o que passa por trás da pesquisa e da hora escurece */
+.h-top::before { content: ""; position: absolute; z-index: -1; inset: calc(-1 * var(--sat) - 12px) -16px -18px; pointer-events: none; background: linear-gradient(var(--c-night) 55%, transparent); opacity: 0; }
+@supports (animation-timeline: scroll()) { .h-top::before { animation: top-shade linear both; animation-timeline: scroll(); animation-range: 0 90px; } @keyframes top-shade { to { opacity: .94; } } }
 .h-search { height: 46px; padding: 0 16px; }
 .h-hero { padding: 4px 0 20px; } .h-title { font-size: 29px; } .h-pc { padding: 7px 14px; margin-top: 12px; }
 .h-actions { margin-bottom: 26px; } .h-actions span { width: 60px; height: 60px; }

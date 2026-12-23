@@ -19,7 +19,7 @@ next and approve what matters. On Windows, Mac, Android and iPhone.
 
 <sub>Every picture here is the real app, recorded by a script (<code>scripts/media.mjs</code>) with a demo team and sample conversations.</sub>
 
-**[Download](https://duartepxto.github.io/clipy-site/)** · [Website](https://duartepxto.github.io/clipy-site/) · [What’s new](CHANGELOG.md) · [Run from source](#run-from-source)
+**[Download](https://clipy-86f.pages.dev/)** · [Website](https://clipy-86f.pages.dev/) · [What’s new](CHANGELOG.md) · [Run from source](#run-from-source)
 
 </div>
 
@@ -137,7 +137,7 @@ emulator yet? Clipy creates a Pixel with Android 15 when you ask.
 
 ### In your pocket
 
-In **Settings → Linked devices**, three steps: a QR opens the [Android app page](https://duartepxto.github.io/clipy-site/android/)
+In **Settings → Linked devices**, three steps: a QR opens the [Android app page](https://clipy-86f.pages.dev/android/)
 to install it, you turn access on, and another QR pairs it with this computer — the app scans it
 with the camera, nothing to type. On iPhone, the same app opens in the browser and lives on your
 Home Screen. Teams, channels, conversations and approvals work over Wi-Fi, Tailscale, or a private Cloudflare One route, with a per-device key you can revoke
@@ -190,9 +190,9 @@ request, which files the agent changed, with before and after.
 
 | | |
 |---|---|
-| **Windows** | [Windows installer](https://duartepxto.github.io/clipy-site/#download) (`Clipy-Setup-x.y.z.exe`) |
-| **Mac** | [Apple Silicon](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-mac-AppleSilicon.dmg) or [Intel](https://github.com/Duartepxto/clipy-site/releases/latest/download/Clipy-mac-Intel.dmg) |
-| **Android** | [App page](https://duartepxto.github.io/clipy-site/android/) with the APK, or via the QR in Settings → Linked devices |
+| **Windows** | [Latest release](https://github.com/Duartepxto/Clipy/releases/latest) (`Clipy-Setup-x.y.z.exe`) |
+| **Mac** | [Latest release](https://github.com/Duartepxto/Clipy/releases/latest): the `arm64` file for Apple Silicon, `x64` for Intel |
+| **Android** | [App page](https://clipy-86f.pages.dev/android/) with the APK, or via the QR in Settings → Linked devices |
 | **iPhone** | Via the “Browser / iPhone” QR: opens in Safari, add it to your Home Screen |
 
 You need at least one engine installed and signed in:
@@ -287,7 +287,7 @@ serves the app, the APK and a small slice of the API, always with the device’s
 | v0.4 · voice and emulator | Voice calls with agents, Android emulator in the app, Android app that scans the QR, invite to pair your phone |
 | **v0.5 · conversations** | Conversations (search, pin, rename, delete, export, … menu), Changes, “working” in the top bar, Shown and live screen on the phone, custom installer, everything in English, new website |
 | **v0.8 · the whole app** | Systems on an orbit around each agent, agents that find and connect apps (MCP registry), email and calendar, task branches (worktrees), phone alerts with the app closed, model picker like Claude Code, faster browser and emulator, cheaper routines |
-| **next release** | Work and Week pages, team pages with shared notes, quick bar, five darker themes, glass phone app, animations throughout |
+| **v0.9 · one place for the work** | Work and Week pages, team pages with shared notes, quick bar, five darker themes, glass phone app, animations throughout |
 | later | Live Activities and more engines |
 
 Details for every version are in the [CHANGELOG](CHANGELOG.md).

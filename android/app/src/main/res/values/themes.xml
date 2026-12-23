@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="night">#0B0A08</color>
+    <color name="night">#0A0908</color>
     <color name="ink">#F1E7D0</color>
     <style name="Clipy" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/night</item>

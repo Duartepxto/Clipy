@@ -198,7 +198,7 @@ export function Chat({ cid }: { cid: string }) {
     if (el && stick.current) el.scrollTop = el.scrollHeight;
   }, [rows.length, items[items.length - 1]]);
 
-  const name = (id: string) => (id === 'you' ? s.profile.name || 'Tu' : agentOf(s, id)?.name || 'Agente');
+  const name = (id: string) => (id === 'you' ? s.profile.name || 'You' : agentOf(s, id)?.name || 'Agent');
   async function queueAction(action: 'now' | 'remove' | 'edit' | 'resume', item?: Extract<Item, { kind: 'user' }>) {
     if (!tid || pending) return;
     setPending(true);
