@@ -1,6 +1,6 @@
 # Changelog
 
-## Next
+## 0.10.0
 
 **Long jobs**
 - What each turn costs is counted right. Before, long conversations were counted several times over in Usage and in daily limits.

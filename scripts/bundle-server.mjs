@@ -22,9 +22,13 @@ await build({
 });
 
 // o terminal precisa de um módulo nativo: vai inteiro, só o deste sistema, e fora do asar
-const pty = createRequire(createRequire(import.meta.url).resolve('@lydell/node-pty')).resolve(`@lydell/node-pty-${process.platform}-${process.arch}`);
+// (no Mac vão os dois processadores: o mesmo computador compila o instalador de Intel e o de Apple Silicon)
+const ptys = createRequire(createRequire(import.meta.url).resolve('@lydell/node-pty'));
 rmSync(join(out, 'pty'), { recursive: true, force: true });
-cpSync(dirname(dirname(realpathSync(pty))), join(out, 'pty'), { recursive: true, filter: (f) => !/\.(?:pdb|map|md|ts)$/.test(f) });
+for (const arch of process.platform === 'darwin' && !process.argv.includes('--server-only') ? ['arm64', 'x64'] : [process.arch]) {
+  const from = ptys.resolve(`@lydell/node-pty-${process.platform}-${arch}`);
+  cpSync(dirname(dirname(realpathSync(from))), join(out, 'pty'), { recursive: true, filter: (f) => !/\.(?:pdb|map|md|ts)$/.test(f) });
+}
 
 if (!process.argv.includes('--server-only')) {
   const app = join(root, 'app', 'dist');

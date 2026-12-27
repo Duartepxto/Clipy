@@ -16,7 +16,7 @@ function pty() {
   if (lib === undefined) {
     const need = createRequire(import.meta.url);
     // na app instalada vem numa pasta ao lado do servidor (scripts/bundle-server.mjs)
-    for (const from of ['@lydell/node-pty', join(import.meta.dirname, 'pty')]) if (!lib) try { lib = need(from); } catch { /* tenta o seguinte */ }
+    for (const from of ['@lydell/node-pty', join(import.meta.dirname, 'pty', 'lib', 'index.js')]) if (!lib) try { lib = need(from); } catch { /* tenta o seguinte */ }
     lib ??= null;
   }
   return lib;

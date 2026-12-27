@@ -10,6 +10,14 @@ onlyBuiltDependencies:
   - esbuild
   - "@resvg/resvg-js"
   - ffmpeg-static
+# o instalador de Mac leva o terminal para Intel e para Apple Silicon
+supportedArchitectures:
+  os:
+    - current
+  cpu:
+    - current
+    - x64
+    - arm64
 allowBuilds:
   electron: true
   esbuild: true
