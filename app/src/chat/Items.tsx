@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Agent, Item, McpServer, ToolCategory } from '../../../shared/types.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
+import { isLinkedWorkspace } from '../bridge.ts';
 import { api, openAgent, setThread, showArtifact, useStore } from '../store.ts';
 import { Markdown } from './Markdown.tsx';
 import { OfferForm } from '../agent/AppCatalog.tsx';
@@ -65,7 +66,7 @@ export function ToolGroup({ items }: { items: ToolItem[] }) {
 function ToolRow({ t }: { t: ToolItem }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="tool">
+    <div className={`tool ${t.sub ? 'sub' : ''}`} title={t.sub ? 'Done by a helper it started' : undefined}>
       <button className="tool-head" onClick={() => setOpen((v) => !v)}>
         <Icon name={CAT_ICON[t.category || 'other']} size={13} />
         <span>{t.title}</span>
@@ -73,8 +74,8 @@ function ToolRow({ t }: { t: ToolItem }) {
       </button>
       {open && (
         <div className="tool-body">
-          {t.input && <><div className="tool-k">entrada</div><pre>{t.input}</pre></>}
-          {t.output && <><div className="tool-k">resultado</div><pre>{t.output}</pre></>}
+          {t.input && <><div className="tool-k">input</div><pre>{t.input}</pre></>}
+          {t.output && <><div className="tool-k">result</div><pre>{t.output}</pre></>}
           {!t.input && !t.output && <div className="tool-k">no details</div>}
         </div>
       )}
@@ -95,21 +96,23 @@ export function Thinking({ text, streaming }: { text: string; streaming?: boolea
   );
 }
 
-export function UserMsg({ text, from, files, onRetry }: { text: string; from?: string; files?: string[]; onRetry?: () => void }) {
+export function UserMsg({ text, from, files, onRetry, mark, side }: { text: string; from?: string; files?: string[]; onRetry?: () => void; mark?: string; side?: boolean }) {
   return (
-    <div className="user-msg">
+    <div className={`user-msg ${side ? 'side' : ''}`}>
       {from && <div className="from">from {from}</div>}
       <div className="bubble">{text}</div>
       {files?.length ? <div className="files">{files.map((f) => <span key={f} className="chip"><Icon name="file" size={12} />{f.split(/[\\/]/).pop()}</span>)}</div> : null}
+      {mark && <div className="msg-mark">{mark}</div>}
       {onRetry && <div className="msg-actions"><button onClick={onRetry} title="Send again"><Icon name="retry" size={13} /></button><button onClick={() => navigator.clipboard.writeText(text)} title="Copy"><Icon name="copy" size={13} /></button></div>}
     </div>
   );
 }
 
-export function AssistantText({ text, streaming }: { text: string; streaming?: boolean }) {
+export function AssistantText({ text, streaming, side }: { text: string; streaming?: boolean; side?: boolean }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="asst">
+    <div className={`asst ${side ? 'side' : ''}`}>
+      {side && <div className="side-k"><Icon name="chat" size={12} /> On the side</div>}
       <Markdown text={text} />
       {streaming && <span className="caret" />}
       {!streaming && (
@@ -150,11 +153,12 @@ export function Approval({ item, threadId, agent }: { item: Extract<Item, { kind
     <div className={`card approval ${pending ? 'pending' : ''} ${item.status === 'allowed' ? 'confirm-pulse' : ''}`}>
       <div className="card-k" style={{ color: pending ? 'var(--c-amber)' : 'var(--c-text-3)' }}>{pending ? `${agent.name} needs you` : 'Request'}</div>
       <div className="card-t">{item.title}</div>
+      {item.risk && <p className="card-risk"><Icon name="info" size={13} />{item.risk}</p>}
       {item.detail && <pre className="card-pre">{detailLines(item.detail, 20).join(String.fromCharCode(10))}</pre>}
       {pending ? (
         <div className="card-actions">
           <button className="btn primary" onClick={() => decide('allow')}>Allow</button>
-          {!item.tool.startsWith('clipy_') && <button className="btn" onClick={() => decide('always')}>Always allow</button>}
+          {!item.tool.startsWith('clipy_') && !item.risk && <button className="btn" onClick={() => decide('always')}>Always allow</button>}
           <button className="btn ghost" onClick={() => decide('deny')}>Deny</button>
         </div>
       ) : (
@@ -168,6 +172,7 @@ export function Approval({ item, threadId, agent }: { item: Extract<Item, { kind
 
 export function Question({ item, threadId, agent }: { item: Extract<Item, { kind: 'question' }>; threadId: string; agent: Agent }) {
   const [text, setText] = useState('');
+  const [chosen, setChosen] = useState<string[]>([]);
   const pending = item.status === 'pending';
   const answer = (a: string) => { if (a.trim()) void api('POST', `/api/threads/${threadId}/answer`, { itemId: item.id, answer: a.trim() }); };
   return (
@@ -176,7 +181,19 @@ export function Question({ item, threadId, agent }: { item: Extract<Item, { kind
       <div className="card-t">{item.title}</div>
       {pending ? (
         <>
-          <div className="card-actions wrap">{item.options.map((o) => <button key={o} className="btn" onClick={() => answer(o)}>{o}</button>)}</div>
+          {item.details || item.multi ? (
+            <div className="q-opts" role={item.multi ? 'group' : undefined}>
+              {item.options.map((o, i) => {
+                const on = chosen.includes(o);
+                return (
+                  <button key={o} className={`q-opt ${on ? 'on' : ''}`} aria-pressed={item.multi ? on : undefined} onClick={() => (item.multi ? setChosen(on ? chosen.filter((x) => x !== o) : [...chosen, o]) : answer(o))}>
+                    <span><b>{o}</b>{item.details?.[i] && <em>{item.details[i]}</em>}</span>{item.multi && <i className="q-tick">{on && <Icon name="check" size={12} stroke={2.4} />}</i>}
+                  </button>
+                );
+              })}
+              {item.multi && <button className="btn primary" disabled={!chosen.length} onClick={() => answer(item.options.filter((o) => chosen.includes(o)).join(', '))}>Send {chosen.length || ''}</button>}
+            </div>
+          ) : <div className="card-actions wrap">{item.options.map((o) => <button key={o} className="btn" onClick={() => answer(o)}>{o}</button>)}</div>}
           <form className="ask-free" onSubmit={(e) => { e.preventDefault(); answer(text); setText(''); }}>
             <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Or type another answer…" />
           </form>
@@ -279,7 +296,7 @@ export function Notice({ item }: { item: Extract<Item, { kind: 'notice' }> }) {
   return (
     <div className={`notice ${item.tone}`}>
       <Icon name="info" size={14} />
-      <div><Markdown text={item.text} /></div>
+      <div><Markdown text={item.text} />{item.tone === 'auth' && item.engine && !isLinkedWorkspace && <button className="btn sm" onClick={() => void api('POST', `/api/engines/${item.engine}/terminal`, { action: 'login' })}>Sign in…</button>}</div>
     </div>
   );
 }

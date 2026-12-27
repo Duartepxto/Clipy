@@ -284,7 +284,7 @@ export const AppsTabsPanel = ({ agent }: { agent: Agent }) => {
 const LEVELS: { id: ApprovalLevel; label: string; icon: IconName; long: string; tone?: 'danger' }[] = [
   { id: 'ask', label: 'Asks first', icon: 'shieldCheck', long: 'Asks you before editing files or running commands.' },
   { id: 'edits', label: 'Edits alone', icon: 'shieldPen', long: 'Edits in their folder without asking; asks before running commands.' },
-  { id: 'auto', label: 'Autonomous', icon: 'wand', long: 'Runs commands, edits anywhere it can reach and uses the network without asking: the engine’s own safety checks are off. Only for folders with nothing to lose.', tone: 'danger' },
+  { id: 'auto', label: 'Autonomous', icon: 'wand', long: 'Works on its own. Clipy still asks you before paying, publishing, rewriting history, installing software or reaching your passwords, and blocks commands that would wipe the computer.', tone: 'danger' },
 ];
 export function ApprovalsPanel({ agent }: { agent: Agent }) {
   const act = useActivity(agent);
@@ -295,7 +295,7 @@ export function ApprovalsPanel({ agent }: { agent: Agent }) {
     <Panel icon="shield" kicker="Approvals" title={lvl.label}>
       <Sec label="Level">
         <Tiles value={agent.approvals} options={LEVELS} onChange={(v) => void patch(agent, { approvals: v })} />
-        <p className={agent.approvals === 'auto' ? 'kp-note warn' : ''}>{lvl.long}</p>
+        <p>{lvl.long}</p>
       </Sec>
       <Rows>
         <Toggle label="Ask before talking to teammates" on={!!agent.askPeers} onChange={(v) => void patch(agent, { askPeers: v })} />

@@ -16,7 +16,7 @@ const routes: [string, RegExp][] = [
   ['GET', /^\/api\/(pending|search|usage)$/],
   ['POST', /^\/api\/engines\/refresh$/],
   ['GET', /^\/api\/threads\/[\w-]+\/items$/],
-  ['POST', /^\/api\/threads\/[\w-]+\/(approve|stop|answer)$/],
+  ['POST', /^\/api\/threads\/[\w-]+\/(approve|stop|answer|aside|background\/stop)$/],
   ['POST', /^\/api\/threads\/[\w-]+\/queue\/(?:resume|[\w-]+\/now)$/],
   ['DELETE', /^\/api\/threads\/[\w-]+\/queue\/[\w-]+$/],
   ['PATCH', /^\/api\/threads\/[\w-]+$/],
@@ -43,7 +43,7 @@ const agentKeys: (keyof Agent)[] = ['name','role','tagline','shape','color','tea
 const settingsKeys: (keyof Settings)[] = [
   'aboutMe', 'defaultEngine', 'defaultEffort', 'parallelThreads', 'autoRetry', 'archiveAfterDays',
   'theme', 'font', 'fontSize', 'toolSteps', 'sendKey', 'sounds', 'notifications', 'reduceMotion',
-  'weeklyTokenLimit', 'incidentsToClipy',
+  'weeklyTokenLimit', 'incidentsToClipy', 'midTurn', 'compactIdle',
 ];
 const safeSettings = (settings: Settings): Settings => ({ ...settings, sharedMcpServers: [], phoneAccess: false, launchAtLogin: false });
 const rawCsp = "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'";

@@ -125,9 +125,9 @@ export function ChatColumn({ agent }: { agent: Agent }) {
           if (b.kind === 'tools') return toolSteps === 'hidden' && !b.items.some((t) => t.status === 'running') ? null : <ToolGroup key={b.id} items={b.items} />;
           const it = b.item;
           switch (it.kind) {
-            case 'user': return <UserMsg key={it.id} text={it.text} from={it.from} files={it.files}
-              onRetry={it === lastUser && !running && !it.queued ? () => void sendMessage(agent.id, it.text, it.files) : undefined} />;
-            case 'text': return it.text.trim() && !repeats(it) ? <AssistantText key={it.id} text={it.text} streaming={it.streaming} /> : null;
+            case 'user': return <UserMsg key={it.id} text={it.text} from={it.from} files={it.files} mark={it.side ? 'asked on the side' : it.steered ? 'sent while working' : undefined} side={it.side}
+              onRetry={it === lastUser && !running && !it.queued && !it.side ? () => void sendMessage(agent.id, it.text, it.files) : undefined} />;
+            case 'text': return it.text.trim() && !repeats(it) ? <AssistantText key={it.id} text={it.text} streaming={it.streaming} side={it.side} /> : null;
             case 'thinking': return it.text.trim() ? <Thinking key={it.id} text={it.text} streaming={it.streaming} /> : null;
             case 'approval': return <Approval key={it.id} item={it} threadId={threadId!} agent={agent} />;
             case 'question': return <Question key={it.id} item={it} threadId={threadId!} agent={agent} />;
@@ -137,7 +137,7 @@ export function ChatColumn({ agent }: { agent: Agent }) {
             case 'handoff': return <Handoff key={it.id} item={it} />;
             case 'notice': return <Notice key={it.id} item={it} />;
             case 'checkpoint': return <CheckpointRow key={it.id} item={it} threadId={threadId!} agent={agent} />;
-            case 'turn': return <TurnMeta key={it.id} item={it} />;
+            case 'turn': return it.side ? null : <TurnMeta key={it.id} item={it} />;
             default: return null;
           }
         })}

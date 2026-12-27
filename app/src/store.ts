@@ -64,7 +64,7 @@ export interface State {
 
 const DEFAULT_CLIENT_SETTINGS: Settings = {
   aboutMe: '', defaultEngine: 'claude', defaultEffort: 'medium', parallelThreads: 4, autoRetry: true, archiveAfterDays: 0, launchAtLogin: false, phoneAccess: false, phoneScreen: false,
-  theme: 'brasa', font: 'geist', fontSize: 14, toolSteps: 'collapsed', sendKey: 'enter', sounds: true, notifications: true, reduceMotion: false, weeklyTokenLimit: 5_000_000, incidentsToClipy: true, sharedMcpServers: [], keys: {},
+  theme: 'brasa', font: 'geist', fontSize: 14, toolSteps: 'collapsed', sendKey: 'enter', sounds: true, notifications: true, reduceMotion: false, weeklyTokenLimit: 5_000_000, incidentsToClipy: true, midTurn: 'steer', compactIdle: true, sharedMcpServers: [], keys: {},
 };
 
 let state: State = {
@@ -385,9 +385,9 @@ export function setThread(agentId: string, threadId: string | null) {
   setUi((u) => ({ thread: { ...u.thread, [agentId]: threadId } }));
 }
 
-export async function sendMessage(agentId: string, text: string, files: string[] = [], voice = false) {
+export async function sendMessage(agentId: string, text: string, files: string[] = [], voice = false, queue = false) {
   const threadId = state.ui.thread[agentId] ?? null;
-  const r = await api<{ threadId: string }>('POST', '/api/send', { agentId, threadId, text, files, voice });
+  const r = await api<{ threadId: string }>('POST', '/api/send', { agentId, threadId, text, files, voice, queue });
   if (r.threadId !== threadId) {
     setState((s) => ({ items: { ...s.items, [r.threadId]: s.items[r.threadId] || [] } }));
     setUi((u) => ({ thread: { ...u.thread, [agentId]: r.threadId } }));

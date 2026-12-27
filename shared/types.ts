@@ -61,6 +61,10 @@ export interface Agent {
   /** limite de gasto por dia, em dólares (sem valor ou 0: sem limite) */
   dailyBudgetUsd?: number;
   memory: boolean;
+  /** false: não usa os MCP, hooks e definições pessoais do Claude Code (arranque mais leve) */
+  ownSetup?: boolean;
+  /** ferramentas desligadas para este agente */
+  offTools?: string[];
   createdAt: number;
   /** posição no mapa definida pelo utilizador (coordenadas do mundo) */
   pos?: { x: number; y: number } | null;
@@ -103,18 +107,20 @@ export interface AgentReply {
 }
 
 export type Item =
-  | { id: string; ts: number; kind: 'user'; text: string; from?: string; agentReply?: AgentReply; files?: string[]; /** enviada com o agente a trabalhar; ainda não processada */ queued?: boolean; /** tirada da fila antes de ser enviada */ cancelled?: boolean }
-  | { id: string; ts: number; kind: 'text'; text: string; streaming?: boolean; from?: string }
+  | { id: string; ts: number; kind: 'user'; text: string; from?: string; agentReply?: AgentReply; files?: string[]; /** enviada com o agente a trabalhar; ainda não processada */ queued?: boolean; /** tirada da fila antes de ser enviada */ cancelled?: boolean; /** entrou no trabalho que já estava a correr */ steered?: boolean; /** pergunta à parte, respondida por uma cópia só de leitura */ side?: boolean }
+  | { id: string; ts: number; kind: 'text'; text: string; streaming?: boolean; from?: string; side?: boolean }
   | { id: string; ts: number; kind: 'thinking'; text: string; streaming?: boolean }
   | {
       id: string; ts: number; kind: 'tool'; toolId: string; name: string; title: string;
-      input?: string; output?: string; status: ItemStatus; category?: ToolCategory; paths?: string[];
+      input?: string; output?: string; status: ItemStatus; category?: ToolCategory; paths?: string[]; /** feito por um subagente deste agente */ sub?: boolean;
     }
   | {
       id: string; ts: number; kind: 'approval'; reqId: string; tool: string; title: string; detail: string;
       status: 'pending' | 'allowed' | 'denied' | 'expired'; always?: boolean;
+      /** porque é que o travão do Clipy parou isto (decide-se sempre um a um) */
+      risk?: string;
     }
-  | { id: string; ts: number; kind: 'question'; reqId: string; title: string; options: string[]; status: 'pending' | 'answered' | 'expired'; answer?: string }
+  | { id: string; ts: number; kind: 'question'; reqId: string; title: string; options: string[]; /** explicação de cada opção, pela mesma ordem */ details?: (string | undefined)[]; /** pode escolher várias */ multi?: boolean; status: 'pending' | 'answered' | 'expired'; answer?: string }
   | { id: string; ts: number; kind: 'artifact'; artifactId: string }
   | { id: string; ts: number; kind: 'proposal'; proposalId: string }
   /** um agente pediu uma app: tu preenches as credenciais no cartão e ligas */
@@ -124,7 +130,7 @@ export type Item =
       /** pedido durável por trás (ver AgentRequest) e o seu estado */
       requestId?: string; result?: string; agentName?: string; status?: 'working' | 'done' | 'failed';
     }
-  | { id: string; ts: number; kind: 'notice'; text: string; tone: 'info' | 'error' | 'auth' }
+  | { id: string; ts: number; kind: 'notice'; text: string; tone: 'info' | 'error' | 'auth'; /** engine a que falta iniciar sessão */ engine?: EngineId }
   /** ficheiros que o turno mudou na pasta do agente, com o ponto de restauro de antes */
   | { id: string; ts: number; kind: 'checkpoint'; commit: string; files: string[]; count: number; undone?: boolean; redo?: string | null }
   | {
@@ -133,6 +139,8 @@ export type Item =
       estimated?: boolean;
       /** tokens e custo por modelo neste turno (inclui subagentes) */
       models?: ModelUsage[];
+      /** custo de uma pergunta à parte: o trabalho da conversa não acabou aqui */
+      side?: boolean;
     };
 
 /** Uso de um modelo num turno. */
@@ -241,6 +249,8 @@ export interface Live {
   /** última frase dita, aparece como balão no mapa */
   bubble: string | null;
   runningThreads: string[];
+  /** o que deixou a correr em segundo plano, por conversa */
+  background?: { threadId: string; id: string; title: string; kind: 'command' | 'agent'; startedAt: number }[];
   pending: number;
   context?: { threadId?: string; used: number; size: number; costUsd?: number };
   /** sistema que está a ser usado agora (anima a linha até ao agente) */
@@ -257,6 +267,8 @@ export interface EngineInfo {
   signInHint: string;
   /** a CLI tem sessão iniciada (null = não dá para saber) */
   signedIn: boolean | null;
+  /** versão antiga demais para o Clipy trabalhar bem, e o comando que a atualiza */
+  outdated?: { min: string; command: string };
 }
 
 /** Um telemóvel emparelhado (a chave nunca sai do servidor). */
@@ -316,6 +328,10 @@ export interface Settings {
   weeklyTokenLimit: number;
   /** quando o trabalho de um agente falha, o Clipy é avisado e decide (repetir ou dizer-te o que falta) */
   incidentsToClipy: boolean;
+  /** uma mensagem tua a meio do trabalho entra logo ('steer') ou espera pela vez ('queue') */
+  midTurn: 'steer' | 'queue';
+  /** resume conversas grandes quando ficam paradas, antes de a cache expirar */
+  compactIdle: boolean;
   sharedMcpServers: McpServer[];
   // ligações: que chaves existem (o valor nunca sai do servidor)
   keys: Record<string, boolean>;

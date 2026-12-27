@@ -212,7 +212,9 @@ export function startCodex(o: EngineOptions): EngineSession {
     // Keep Always approvals scoped to this request’s command or patch.
     const scope = detail || p.itemId || reqId;
     const key = createHash('sha256').update(scope).digest('hex');
-    o.emit({ t: 'permission', reqId, tool: 'Codex: ' + label + ' (' + key + ')', title: label, detail: truncate(detail, 4000) });
+    o.emit({ t: 'permission', reqId, tool: 'Codex: ' + label + ' (' + key + ')', title: label, detail: truncate(detail, 4000),
+      input: command ? { command: String(p.command || '') } : file ? { path: changes?.map((c: Payload) => c.path).find((x: string) => /\.(?:claude|codex|git|clipy)[\\/]|\.mcp\.json/.test(x)) ?? changes?.[0]?.path } : mcp ? { ...(p._meta.tool_params || {}) } : undefined,
+      kind: command ? 'command' : file ? 'edit' : mcp ? `mcp__${p.serverName}__${p._meta?.tool_name || p._meta?.tool || ''}` : undefined });
   }
 
   function notify(method: string, p: Payload, requestId?: RpcId) {
@@ -303,7 +305,8 @@ export function startCodex(o: EngineOptions): EngineSession {
         cwd: o.cwd, model,
         modelProvider: 'openai',
         developerInstructions: o.systemPrompt,
-        approvalPolicy: o.approvals === 'auto' ? 'never' : 'untrusted',
+        // em Auto o Codex também pergunta: responde o Clipy (guard.ts)
+        approvalPolicy: 'untrusted',
         approvalsReviewer: 'user',
         sandbox: o.approvals === 'auto' ? 'danger-full-access' : o.approvals === 'edits' ? 'workspace-write' : 'read-only',
         config,
@@ -322,6 +325,17 @@ export function startCodex(o: EngineOptions): EngineSession {
       threadId = response.thread.id;
       if (threadId !== resume) o.emit({ t: 'session', sessionId: SESSION_PREFIX + threadId });
     } finally { clearTimeout(bootTimeout); }
+  }
+
+  /** Entrega uma mensagem no turno que está a correr. */
+  function steer(text: string, files: string[] = []) {
+    if (closed || !open || cancelled || !turnId || !threadId || !rpc?.alive) return false;
+    const images = files.filter((path) => IMAGE.has(extname(path).toLowerCase()));
+    const others = files.filter((path) => !images.includes(path));
+    const body = others.length ? text + '\n\nAttached files:\n' + others.join('\n') : text;
+    void rpc.call('turn/steer', { threadId, expectedTurnId: turnId, input: [{ type: 'text', text: body, text_elements: [] }, ...images.map((path) => ({ type: 'localImage', path }))] })
+      .catch(() => { o.emit({ t: 'missed', text, files }); });
+    return true;
   }
 
   function interruptTurn() {
@@ -357,6 +371,7 @@ export function startCodex(o: EngineOptions): EngineSession {
     },
     interrupt() { if (open) { cancelled = true; interruptTurn(); } },
     answer,
+    steer,
     close() {
       closed = true;
       clearTimeout(bootTimeout);

@@ -415,3 +415,19 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .switch.on i { transform: translateX(18px); background: var(--c-ink, #17150f); }
 .switch:disabled { opacity: .5; }
 .note.warn { color: var(--c-amber, #ffb04d); }
+
+/* a meio do trabalho: como entregar a mensagem, o que ficou em segundo plano, perguntas à parte */
+.how { display: flex; gap: 6px; padding: 0 12px 7px; overflow-x: auto; scrollbar-width: none; animation: how-in .28s cubic-bezier(.2,.9,.2,1) both; }
+@keyframes how-in { from { opacity: 0; transform: translateY(10px); } }
+.how button { flex: none; height: 36px; padding: 0 14px; border-radius: 99px; font-size: 13.5px; color: var(--c-text-2); background: var(--c-surface-1); transition: background .2s, color .2s, transform .12s; }
+.how button.on { background: var(--c-text); color: var(--c-night); }
+.how button:active { transform: scale(.95); }
+.bg-line { display: flex; align-items: center; gap: 10px; margin: 0 12px 7px; padding: 4px 6px 4px 14px; border-radius: 14px; background: var(--c-surface-1); font-size: 13px; color: var(--c-text-2); animation: how-in .28s cubic-bezier(.2,.9,.2,1) both; }
+.bg-line > i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c-mint); animation: bg-breathe 1.8s ease-in-out infinite; }
+@keyframes bg-breathe { 50% { opacity: .35; transform: scale(.7); } }
+.bg-line span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bg-line button { height: 36px; padding: 0 12px; color: var(--c-text); font-weight: 500; }
+.m-mark { margin-top: 4px; font-size: 11.5px; color: var(--c-text-3); text-align: right; }
+.md.side { padding-left: 12px; border-left: 2px solid var(--c-line-strong); }
+.risk { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--c-amber); }
+.opt small { display: block; margin-top: 2px; font-weight: 400; font-size: 12px; opacity: .75; }

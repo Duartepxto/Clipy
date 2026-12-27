@@ -250,11 +250,11 @@ export function pickThread(agentId: string, threadId: string | null) {
   if (threadId) void loadItems(threadId, true);
 }
 
-export async function sendMessage(key: string, text: string, voice = false) {
+export async function sendMessage(key: string, text: string, voice = false, queue = false) {
   const s = state;
   const ch = channelOf(s, key);
   if (ch) { await call('POST', `/api/channels/${ch.id}/post`, { text }); return; }
-  const r = await call<{ threadId: string }>('POST', '/api/send', { agentId: key, text, threadId: threadOf(s, key), voice });
+  const r = await call<{ threadId: string }>('POST', '/api/send', { agentId: key, text, threadId: threadOf(s, key), voice, queue });
   if (r.threadId && threadOf(state, key) !== r.threadId) pickThread(key, r.threadId);
 }
 export const stopRun = (threadId: string) => call('POST', `/api/threads/${threadId}/stop`);

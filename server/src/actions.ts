@@ -19,8 +19,8 @@ export function publicSettings(): Settings {
   return { ...db.settings, keys: Object.fromEntries(KEY_NAMES.map((n) => [n, !!k[n]])) };
 }
 
-export const AGENT_KEYS: (keyof Agent)[] = ['askPeers', 'alwaysAllow', 'name', 'role', 'tagline', 'shape', 'color', 'teamId', 'engine', 'model', 'effort', 'cwd', 'instructions', 'approvals', 'voice', 'speak', 'web', 'mcpServers', 'memory', 'pos', 'dailyBudgetUsd'];
-const RESET_KEYS = new Set(['engine', 'model', 'effort', 'cwd', 'approvals', 'instructions', 'name', 'role', 'tagline', 'teamId', 'web', 'mcpServers', 'memory']);
+export const AGENT_KEYS: (keyof Agent)[] = ['askPeers', 'alwaysAllow', 'name', 'role', 'tagline', 'shape', 'color', 'teamId', 'engine', 'model', 'effort', 'cwd', 'instructions', 'approvals', 'voice', 'speak', 'web', 'mcpServers', 'memory', 'pos', 'dailyBudgetUsd', 'ownSetup', 'offTools'];
+const RESET_KEYS = new Set(['engine', 'model', 'effort', 'cwd', 'approvals', 'instructions', 'name', 'role', 'tagline', 'teamId', 'web', 'mcpServers', 'memory', 'ownSetup', 'offTools']);
 
 export const pick = <T extends object>(src: any, keys: (keyof T)[]): Partial<T> =>
   Object.fromEntries(keys.filter((k) => src?.[k] !== undefined).map((k) => [k, src[k]])) as Partial<T>;
@@ -39,6 +39,7 @@ export function applyAgentPatch(a: Agent, patch: Partial<Agent>, verb: string, b
     const v = Number(patch.dailyBudgetUsd);
     patch.dailyBudgetUsd = Number.isFinite(v) && v > 0 ? Math.min(Math.round(v * 100) / 100, 10_000) : undefined;
   }
+  if ('offTools' in patch) patch.offTools = Array.isArray(patch.offTools) ? [...new Set(patch.offTools.filter((t): t is string => typeof t === 'string' && /^[\w-]{1,120}$/.test(t)))].slice(0, 200) : undefined;
   const prev: Record<string, unknown> = {}, next: Record<string, unknown> = {};
   for (const k of Object.keys(patch) as (keyof Agent)[]) {
     if (JSON.stringify(a[k]) !== JSON.stringify(patch[k])) { prev[k] = a[k] ?? null; next[k] = patch[k] ?? null; }
@@ -88,6 +89,7 @@ export function patchSettings(b: Record<string, unknown>, by?: string): string[]
     db.settings.sharedMcpServers = [...shared.values()];
     changed.push('sharedMcpServers');
   }
+  if (db.settings.midTurn !== 'queue') db.settings.midTurn = 'steer';
   db.settings.parallelThreads = Math.max(1, Math.min(12, Math.round(db.settings.parallelThreads)));
   db.settings.fontSize = Math.max(12, Math.min(18, Math.round(db.settings.fontSize)));
   db.settings.weeklyTokenLimit = Math.max(100_000, Math.round(db.settings.weeklyTokenLimit));

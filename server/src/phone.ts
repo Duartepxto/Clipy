@@ -30,7 +30,7 @@ export const PHONE_PORT = Number(process.env.CLIPY_PHONE_PORT) || 8878;
 /** O que o telemóvel pode pedir ao servidor. Tudo o resto responde 404. */
 const ALLOWED: [string, RegExp][] = [
   ['GET', /^\/api\/threads\/[\w-]+\/items$/],
-  ['POST', /^\/api\/threads\/[\w-]+\/(approve|stop|answer)$/],
+  ['POST', /^\/api\/threads\/[\w-]+\/(approve|stop|answer|aside|background\/stop)$/],
   ['POST', /^\/api\/threads\/[\w-]+\/queue\/(?:resume|[\w-]+\/now)$/],
   ['DELETE', /^\/api\/threads\/[\w-]+\/queue\/[\w-]+$/],
   ['GET', /^\/api\/channels\/[\w-]+\/items$/],
@@ -216,7 +216,7 @@ function mobileListener(config: ReturnType<typeof phoneTunnelConfig> = null) {
           if (!findAgent(String(b.agentId || ''))) return json(res, { error: 'agent not found' }, 404);
           if (!text) return json(res, { error: 'empty message' }, 400);
           if (desktop && b.threadId && findThread(String(b.threadId))?.agentId !== b.agentId) return json(res, { error: 'Conversation not found.' }, 404);
-          const t = send(b.agentId, text, { threadId: typeof b.threadId === 'string' ? b.threadId : null, files: [], voice: b.voice === true, interrupt: desktop && b.interrupt === true });
+          const t = send(b.agentId, text, { threadId: typeof b.threadId === 'string' ? b.threadId : null, files: [], voice: b.voice === true, interrupt: desktop && b.interrupt === true, queue: b.queue === true });
           return json(res, { threadId: t.id });
         }
         // avisos com a app fechada: este telemóvel liga/desliga a sua subscrição de push

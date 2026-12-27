@@ -52,6 +52,7 @@ export function ApprovalCard({ threadId, item, bare }: { threadId: string; item:
     <div className={bare ? 'inner' : `card appr ${item.status === 'allowed' ? 'confirm-pulse' : ''}`}>
       {!bare && <div className="kick amber">Needs your OK</div>}
       <div className="card-t">{item.title}</div>
+      {item.risk && <p className="risk">{item.risk}</p>}
       {lines.length > 0 && <pre className="diff">{lines.map((l, i) => <div key={i} className={tone(l)}>{l}</div>)}</pre>}
       {item.status === 'pending' ? (
         <>
@@ -59,7 +60,7 @@ export function ApprovalCard({ threadId, item, bare }: { threadId: string; item:
             <button className="btn solid" disabled={busy} onClick={() => void act('allow')}>Allow</button>
             <button className="btn" disabled={busy} onClick={() => void act('deny')}>Deny</button>
           </div>
-          <button className="link" disabled={busy} onClick={() => void act('always')}>Always allow this tool</button>
+          {!item.risk && !item.tool.startsWith('clipy_') && <button className="link" disabled={busy} onClick={() => void act('always')}>Always allow this tool</button>}
         </>
       ) : <div className={`done ${item.status}`}>{item.status === 'allowed' ? (item.always ? '✓ Always allowed' : '✓ Allowed') : item.status === 'denied' ? '✕ Denied' : 'No longer needed'}</div>}
     </div>
@@ -68,16 +69,20 @@ export function ApprovalCard({ threadId, item, bare }: { threadId: string; item:
 
 export function QuestionCard({ threadId, item, bare }: { threadId: string; item: Question; bare?: boolean }) {
   const [busy, setBusy] = useState(false);
+  const [chosen, setChosen] = useState<string[]>([]);
   const pick = async (a: string) => { setBusy(true); try { await answerQuestion(threadId, item.id, a); } finally { setBusy(false); } };
   return (
     <div className={bare ? 'inner' : 'card ques'}>
       {!bare && <div className="kick blue">Question</div>}
       <div className="card-t">{item.title}</div>
       <div className="opts">
-        {item.options.map((o) => (
-          <button key={o} disabled={busy || item.status !== 'pending'} className={`opt ${item.answer === o ? 'on' : item.status === 'answered' ? 'off' : ''}`} onClick={() => void pick(o)}>{o}</button>
+        {item.options.map((o, i) => (
+          <button key={o} disabled={busy || item.status !== 'pending'} className={`opt ${item.answer === o || chosen.includes(o) ? 'on' : item.status === 'answered' ? 'off' : ''}`}
+            onClick={() => { if (item.multi) setChosen(chosen.includes(o) ? chosen.filter((x) => x !== o) : [...chosen, o]); else void pick(o); }}>{o}{item.details?.[i] && <small>{item.details[i]}</small>}</button>
         ))}
       </div>
+      {item.multi && item.status === 'pending' && <button className="btn solid" disabled={busy || !chosen.length} onClick={() => void pick(item.options.filter((o) => chosen.includes(o)).join(', '))}>Send</button>}
+      {item.status === 'answered' && !item.options.includes(item.answer || '') && <div className="done allowed">✓ {item.answer}</div>}
       {item.status === 'expired' && <div className="done expired">No longer needed</div>}
     </div>
   );
@@ -116,7 +121,7 @@ function ProposalCard({ id }: { id: string }) {
 
 // ── mensagens ──
 type Row =
-  | { k: 'text'; id: string; who: string; ts: number; text: string; streaming?: boolean }
+  | { k: 'text'; id: string; who: string; ts: number; text: string; streaming?: boolean; mark?: string }
   | { k: 'tools'; id: string; who: string; ts: number; items: Extract<Item, { kind: 'tool' }>[] }
   | { k: 'item'; id: string; who: string; ts: number; item: Item }
   | { k: 'dots'; id: string; who: string; ts: number };
@@ -168,20 +173,23 @@ export function Chat({ cid }: { cid: string }) {
   const [err, setErr] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [stopping, setStopping] = useState(false);
+  const [how, setHow] = useState<'now' | 'aside' | 'queue'>('now');
+  const ways: ('now' | 'aside' | 'queue')[] = dm?.engine === 'claude' ? ['now', 'aside', 'queue'] : dm?.engine === 'codex' ? ['now', 'queue'] : ['queue'];
+  const background = dm ? (s.live[dm.id]?.background || []).filter((b) => b.threadId === tid) : [];
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const ta = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => { if (tid) void loadItems(tid, true); }, [tid]);
-  useEffect(() => { if (!running) setStopping(false); }, [running, tid]);
+  useEffect(() => { if (!running) { setStopping(false); setHow('now'); } }, [running, tid]);
 
   const rows = useMemo<Row[]>(() => {
     const out: Row[] = [];
     const owner = dm?.id || '';
     for (const it of conversationItems(items)) {
       const who = it.kind === 'user' ? 'you' : it.kind === 'text' && it.from ? it.from : owner || (ch?.leadId ?? '');
-      if (it.kind === 'text') { if (it.text.trim()) out.push({ k: 'text', id: it.id, who, ts: it.ts, text: it.text, streaming: it.streaming }); }
-      else if (it.kind === 'user' && !it.queued && !it.cancelled) out.push({ k: 'text', id: it.id, who: 'you', ts: it.ts, text: it.text });
+      if (it.kind === 'text') { if (it.text.trim()) out.push({ k: 'text', id: it.id, who, ts: it.ts, text: it.text, streaming: it.streaming, mark: it.side ? 'On the side' : undefined }); }
+      else if (it.kind === 'user' && !it.queued && !it.cancelled) out.push({ k: 'text', id: it.id, who: 'you', ts: it.ts, text: it.text, mark: it.side ? 'asked on the side' : it.steered ? 'sent while working' : undefined });
       else if (it.kind === 'tool') {
         const last = out[out.length - 1];
         if (last && last.k === 'tools') last.items.push(it); else out.push({ k: 'tools', id: it.id, who, ts: it.ts, items: [it] });
@@ -219,7 +227,11 @@ export function Chat({ cid }: { cid: string }) {
     if (!t) return;
     setDraft(''); setErr(null); stick.current = true;
     if (ta.current) ta.current.style.height = 'auto';
-    try { await sendMessage(cid, t); } catch (e) { setErr((e as Error).message); setDraft(t); }
+    try {
+      if (running && tid && how === 'aside') await call('POST', `/api/threads/${tid}/aside`, { text: t });
+      else await sendMessage(cid, t, false, running && how === 'queue');
+      setHow('now');
+    } catch (e) { setErr((e as Error).message); setDraft(t); }
   };
   const status = ch ? ch.memberIds.map((m) => agentOf(s, m)?.name).filter(Boolean).join(' · ') : dm ? (s.live[dm.id]?.label || (dm.tagline && stateOf(s, dm.id) === 'idle' ? dm.tagline : STATE_TEXT[stateOf(s, dm.id)])) : '';
   const typingName = typingIds.length ? `${typingIds.map((i) => agentOf(s, i)?.name).filter(Boolean).slice(0, 2).join(' and ')} typing…` : null;
@@ -269,7 +281,7 @@ export function Chat({ cid }: { cid: string }) {
               <div className="m-av">{head && !mine && a && <Face shape={a.shape} color={a.color} size={38} state={stateOf(s, a.id)} paused={r.k !== 'dots'} />}</div>
               <div className="m-b">
                 {head && !mine && <div className="m-h"><b style={{ color }}>{name(r.who)}</b><span>{fmtTime(r.ts)}</span></div>}
-                {r.k === 'text' && (mine ? <div className="bubble">{r.text}</div> : <div className={`md ${r.streaming ? 'streaming' : ''}`}><Markdown remarkPlugins={[remarkGfm]}>{r.text}</Markdown></div>)}
+                {r.k === 'text' && (mine ? <><div className="bubble">{r.text}</div>{r.mark && <div className="m-mark">{r.mark}</div>}</> : <div className={`md ${r.mark ? 'side' : ''} ${r.streaming ? 'streaming' : ''}`}><Markdown remarkPlugins={[remarkGfm]}>{r.text}</Markdown></div>)}
                 {r.k === 'tools' && <ToolRun items={r.items} />}
                 {r.k === 'dots' && <div className="dots"><i /><i /><i /></div>}
                 {r.k === 'item' && r.item.kind === 'approval' && <ApprovalCard threadId={tid!} item={r.item} />}
@@ -295,6 +307,8 @@ export function Chat({ cid }: { cid: string }) {
           <button type="button" disabled={pending} onClick={() => void queueAction('remove', item)} aria-label="Remove queued message">×</button>
         </li>)}</ul>
       </section>}
+      {!!background.length && !running && <div className="bg-line"><i /><span>{background.length > 1 ? `${background.length} things running in the background` : `${background[0].title} · in the background`}</span><button type="button" onClick={() => void call('POST', `/api/threads/${tid}/background/stop`).catch((e) => setErr((e as Error).message))}>Stop</button></div>}
+      {running && !!draft.trim() && ways.length > 1 && <div className="how" role="radiogroup" aria-label="How to send while it works">{ways.map((w) => <button key={w} type="button" role="radio" aria-checked={how === w} className={how === w ? 'on' : ''} onClick={() => { setHow(w); ta.current?.focus(); }}>{w === 'now' ? 'Tell it now' : w === 'aside' ? 'Ask on the side' : 'When it’s done'}</button>)}</div>}
       <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         <textarea
           ref={ta} rows={1} value={draft} enterKeyHint="send" placeholder={ch ? `Message #${ch.name}` : `Message ${dm!.name}`}

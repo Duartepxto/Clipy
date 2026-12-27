@@ -6,6 +6,7 @@ import type { Agent, ApprovalLevel, Effort, Item as ChatItem } from '../../../sh
 import { isLinkedWorkspace, pickFiles, pickFolder } from '../bridge.ts';
 import { useFacts } from '../agent/Revolver.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
+import { BackgroundBar, SendHow, waysFor, type How } from './Midturn.tsx';
 import { api, sendMessage, setUi, useStore } from '../store.ts';
 
 // ── menu flutuante: fecha ao clicar fora ou com Esc ──
@@ -212,14 +213,21 @@ export function Composer({ agent, threadId, running, queued, paused }: {
     catch (error) { setErr((error as Error).message); setStopping(false); }
   }
 
+  // a meio do trabalho: entra já, pergunta à parte ou espera pela vez
+  const midTurn = useStore((s) => s.settings.midTurn);
+  const ways = waysFor(agent);
+  const [picked, setPicked] = useState<How | null>(null);
+  useEffect(() => { if (!running) setPicked(null); }, [running, threadId]);
+  const how: How = picked && ways.includes(picked) ? picked : midTurn === 'queue' || !ways.includes('now') ? 'queue' : 'now';
   const submit = async () => {
     const t = text.trim();
     if (!t || busy) return;
     stopDictation();
     setBusy(true); setErr(null);
     try {
-      await sendMessage(agent.id, t, files);
-      setText(''); setFiles([]);
+      if (running && threadId && how === 'aside') await api('POST', `/api/threads/${threadId}/aside`, { text: t });
+      else await sendMessage(agent.id, t, files, false, running && how === 'queue');
+      setText(''); setFiles([]); setPicked(null);
     } catch (e) { setErr((e as Error).message); }
     finally { setBusy(false); }
   };
@@ -264,6 +272,8 @@ export function Composer({ agent, threadId, running, queued, paused }: {
           </li>)}
         </ul>
       </section>}
+      <BackgroundBar agent={agent} threadId={threadId} running={running} />
+      {running && !paused && text.trim() && <SendHow agent={agent} how={how} onPick={(h) => { setPicked(h); ta.current?.focus(); }} />}
       <div className={`composer ${listening ? 'listening' : ''}`}>
         {files.length > 0 && (
           <div className="composer-files">
@@ -274,7 +284,7 @@ export function Composer({ agent, threadId, running, queued, paused }: {
           ref={ta}
           rows={1}
           value={text}
-          placeholder={listening ? 'Listening…' : transcribing ? 'Transcribing…' : running || paused ? `Message ${agent.name} · adds to queue…` : `Reply to ${agent.name}…`}
+          placeholder={listening ? 'Listening…' : transcribing ? 'Transcribing…' : paused || (running && how === 'queue') ? `Message ${agent.name} · waits for its turn…` : running ? `Tell ${agent.name} something, it’s still working…` : `Reply to ${agent.name}…`}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'u') { e.preventDefault(); void addFiles(); return; }
@@ -407,7 +417,7 @@ export function Composer({ agent, threadId, running, queued, paused }: {
           <div className="composer-submit">
             {running && <button className="stop-btn" title="Stop current turn and pause the queue" aria-label={stopping ? 'Stopping' : 'Stop current turn'}
             disabled={stopping} onClick={() => void stopTurn()}><Icon name="stop" size={12} stroke={2.4} /></button>}
-            <button className="send-btn" disabled={!text.trim() || busy} onClick={() => void submit()} title={running || paused ? 'Queue message' : 'Send'} aria-label={running || paused ? 'Queue message' : 'Send'}><Icon name="arrowUp" size={16} stroke={2.2} /></button>
+            <button className="send-btn" disabled={!text.trim() || busy} onClick={() => void submit()} title={paused || (running && how === 'queue') ? 'Queue message' : running && how === 'aside' ? 'Ask on the side' : 'Send'} aria-label={paused || (running && how === 'queue') ? 'Queue message' : running && how === 'aside' ? 'Ask on the side' : 'Send'}><Icon name="arrowUp" size={16} stroke={2.2} /></button>
           </div>
         </div>
       </div>

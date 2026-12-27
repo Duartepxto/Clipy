@@ -97,7 +97,7 @@ function Engines() {
       <div className="kp-cards">
         {engines.map((e) => {
           const m = ENGINE_META[e.id] || { by: '', mark: e.name[0], tint: '#999', install: '', site: '' };
-          const st = !e.installed ? { t: 'Not installed', c: 'bad' } : e.signedIn === false ? { t: 'Signed out', c: 'warn' } : { t: 'Ready', c: 'good' };
+          const st = !e.installed ? { t: 'Not installed', c: 'bad' } : e.signedIn === false ? { t: 'Signed out', c: 'warn' } : e.outdated ? { t: 'Needs an update', c: 'warn' } : { t: 'Ready', c: 'good' };
           const users = agents.filter((a) => a.engine === e.id).length;
           const isOpen = open === e.id;
           return (
@@ -118,6 +118,11 @@ function Engines() {
                     <Row label="Agents using it">{users}</Row>
                   </Rows>
                   {e.signInHint && <p className={e.signedIn === false ? 'kp-note warn' : 'kp-note'}>{e.signInHint}</p>}
+                  {e.outdated && <p className="kp-note warn">Agents work best from v{e.outdated.min}: older versions stop long commands and start without Clipy’s tools.</p>}
+                  {e.installed && !isLinkedWorkspace && <div className="kp-actions">
+                    <button className={`btn sm ${e.outdated ? 'primary' : 'ghost'}`} onClick={() => void api('POST', `/api/engines/${e.id}/terminal`, { action: 'update' })}>Update…</button>
+                    <button className={`btn sm ${e.signedIn === false ? 'primary' : 'ghost'}`} onClick={() => void api('POST', `/api/engines/${e.id}/terminal`, { action: 'login' })}>{e.signedIn === false ? 'Sign in…' : 'Switch account…'}</button>
+                  </div>}
                   {!e.installed && m.install && <Field label={isLinkedWorkspace ? 'To install on the host computer' : 'To install, in a terminal'}><input className="mono" readOnly value={m.install} onFocus={(ev) => ev.currentTarget.select()} /></Field>}
                 </div>
               )}
@@ -360,6 +365,8 @@ function Agentes() {
         <Row label="Parallel conversations" hint="The rest wait their turn."><div className="kp-range"><input type="range" min={1} max={12} value={s.parallelThreads} onChange={(e) => void patch({ parallelThreads: Number(e.target.value) })} /><b className="kp-mono">{s.parallelThreads}</b></div></Row>
         <Toggle label="Retry on failure" hint="Retries once, 3 s later, when the error is temporary." on={s.autoRetry} onChange={(v) => void patch({ autoRetry: v })} />
         <Toggle label="Clipy handles failures" hint="When an agent’s work stops with an error, Clipy is told in its Incidents conversation and retries it or tells you what’s missing." on={s.incidentsToClipy} onChange={(v) => void patch({ incidentsToClipy: v })} />
+        <Row label="Messages while they work" hint="Right away: the agent reads it at its next step. You can still choose each time."><Pills value={s.midTurn} options={[{ id: 'steer', label: 'Right away' }, { id: 'queue', label: 'Wait in line' }]} onChange={(v) => void patch({ midTurn: v })} /></Row>
+        <Toggle label="Shorten long conversations" hint="When a big conversation goes quiet, its older part becomes a summary, so picking it up later costs much less. You keep reading it all." on={s.compactIdle} onChange={(v) => void patch({ compactIdle: v })} />
         <Row label="Archive idle conversations"><Pills value={String(s.archiveAfterDays)} options={[{ id: '0', label: 'Never' }, { id: '30', label: '30 d' }, { id: '90', label: '90 d' }, { id: '180', label: '180 d' }]} onChange={(v) => void patch({ archiveAfterDays: Number(v) })} /></Row>
         {isDesktop && !isLinkedWorkspace && <Toggle label="Open Clipy at login" on={s.launchAtLogin} onChange={(v) => { void patch({ launchAtLogin: v }); void desktop?.setLaunchAtLogin?.(v); }} />}
       </Rows>

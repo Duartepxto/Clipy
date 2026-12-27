@@ -265,11 +265,36 @@ export function retryThread(threadId: string, note: string, by: string): string 
   return `Retrying ${agent?.name || 'the agent'} in “${t.title}” (${tries}/${MAX_RETRIES}).`;
 }
 
+// Um colega que disse "aviso quando acabar" ainda não respondeu: o pedido fica aberto enquanto
+// houver trabalho dele em segundo plano (com teto, para um servidor ligado não o prender).
+export const BACKGROUND_MAX = 60 * 60_000;
+type Report = Parameters<typeof finish>[1];
+const unfinished = new Map<string, { info: Report; timer: NodeJS.Timeout }>();
+function report(req: AgentRequest, info: Report & { background: number }) {
+  const before = unfinished.get(req.id);
+  if (before) {
+    clearTimeout(before.timer);
+    unfinished.delete(req.id);
+    info = { ...info, text: info.text || before.info.text, evidence: {
+      tools: before.info.evidence.tools + info.evidence.tools,
+      commands: [...before.info.evidence.commands, ...info.evidence.commands],
+      files: new Set([...before.info.evidence.files, ...info.evidence.files]),
+    } };
+  }
+  if (info.ok && info.background && parseOutcome(info.text) !== 'yes') {
+    const timer = setTimeout(() => { unfinished.delete(req.id); if (req.status === 'running') finish(req, info); }, BACKGROUND_MAX);
+    timer.unref();
+    unfinished.set(req.id, { info, timer });
+    return;
+  }
+  finish(req, info);
+}
+
 addTurnHooks({
   onIdle(threadId, info) {
     if (info.ok) retries.delete(threadId);
     const req = byThread(threadId);
-    if (req) finish(req, info);
+    if (req) report(req, info);
   },
   onFailure: reportIncident,
 });
@@ -293,8 +318,8 @@ export function recoverAfterRestart() {
       }
     }
     // 2. turno cortado: há uma mensagem processada depois do último fim de turno
-    const lastTurn = items.reduce((m, i, k) => (i.kind === 'turn' ? k : m), -1);
-    const cut = items.slice(lastTurn + 1).some((i) => i.kind === 'user' && !i.queued && !i.cancelled);
+    const lastTurn = items.reduce((m, i, k) => (i.kind === 'turn' && !i.side ? k : m), -1);
+    const cut = items.slice(lastTurn + 1).some((i) => i.kind === 'user' && !i.queued && !i.cancelled && !i.side);
     const req = requestOfThread(t.id);
     if (cut) {
       if (req?.status === 'running' && !req.rerun) {

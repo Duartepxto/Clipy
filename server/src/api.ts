@@ -7,7 +7,7 @@ import type { Agent, Channel, Item, McpServer, Routine, Settings, Snapshot, Team
 import { appSlug } from '../../shared/apps.ts';
 import { createChannel, postToChannel, removeChannel } from './channels.ts';
 import { bus } from './bus.ts';
-import { detectEngines } from './engines/index.ts';
+import { detectEngines, openEngineTerminal } from './engines/index.ts';
 import { backupState, redactSecrets } from './redact.ts';
 import { isSecretName, isShareablePath, listDir, readText, safeJoin, sendFile } from './files.ts';
 import * as android from './android.ts';
@@ -16,7 +16,7 @@ import { removeDevice } from './devices.ts';
 import { rescheduled, runRoutine } from './routines.ts';
 import { createProject, deleteProject, projectGit, updateProject } from './projects.ts';
 import { closeTask, createWorktree, mergeWorktree, removeWorktree, worktreeDiff, worktreeStatus } from './worktrees.ts';
-import { allLive, decideApproval, emitItem, answerQuestion, cancelQueued, createThread, deleteThread, editItem, interruptAndSend, isRunning, pendingItems, resetAgent, resumeQueue, send, sendQueuedNow, stop } from './runtime.ts';
+import { allLive, askAside, stopBackground, toolsOf, decideApproval, emitItem, answerQuestion, cancelQueued, createThread, deleteThread, editItem, interruptAndSend, isRunning, pendingItems, resetAgent, resumeQueue, send, sendQueuedNow, stop } from './runtime.ts';
 import { restore } from './checkpoints.ts';
 import { words } from './recall.ts';
 import { ensureCentral, newAgent, newTeam, seedStarter } from './seed.ts';
@@ -78,6 +78,14 @@ on('POST', '/api/engines/refresh', async (_q, res) => {
   const engines = await detectEngines(true);
   bus.emit({ type: 'engines', engines });
   json(res, engines);
+});
+
+// iniciar sessão ou atualizar uma engine: abre um terminal a sério com um comando fixo
+on('POST', '/api/engines/:id/terminal', async (req, res, [eid]) => {
+  const b = await body(req);
+  if (eid !== 'claude' && eid !== 'codex' && eid !== 'opencode') throw new HttpError(404, 'unknown engine');
+  openEngineTerminal(eid, b.action === 'update' ? 'update' : 'login');
+  json(res, { ok: true });
 });
 
 on('POST', '/api/onboard', async (req, res) => {
@@ -415,9 +423,22 @@ on('POST', '/api/send', async (req, res) => {
     bus.emit({ type: 'thread', thread });
     threadId = thread.id;
   }
-  const t = send(b.agentId, text, { threadId, files, voice: b.voice === true, interrupt: b.interrupt === true });
+  const t = send(b.agentId, text, { threadId, files, voice: b.voice === true, interrupt: b.interrupt === true, queue: b.queue === true });
   json(res, { threadId: t.id });
 });
+// pergunta à parte: uma cópia só de leitura responde sem parar o trabalho
+on('POST', '/api/threads/:id/aside', async (req, res, [tid]) => {
+  if (!findThread(tid)) throw new HttpError(404, 'conversation not found');
+  const text = String((await body(req)).text || '').trim();
+  if (!text) throw new HttpError(400, 'empty message');
+  try { askAside(tid, text.slice(0, 20_000)); } catch (e) { throw new HttpError(409, (e as Error).message); }
+  json(res, { threadId: tid });
+});
+on('POST', '/api/threads/:id/background/stop', (_q, res, [tid]) => {
+  if (!stopBackground(tid)) throw new HttpError(409, 'Nothing is running in the background here.');
+  json(res, { ok: true });
+});
+on('GET', '/api/agents/:id/tools', (_q, res, [aid]) => { needAgent(aid); json(res, { tools: toolsOf(aid) }); });
 on('POST', '/api/threads/:id/interrupt-send', async (req, res, [tid]) => {
   if (!findThread(tid)) throw new HttpError(404, 'conversation not found');
   const b = await body(req);
