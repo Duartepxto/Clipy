@@ -1,44 +1,47 @@
-/* Temas do Clipy. Todas as cores da interface vêm destes tokens. */
-:root, [data-theme="brasa"] {
-  --c-panel: #12110e; --c-card: #14130f; --c-pop: #181712; --c-code: #0c0b09; --c-night-hi: #16140f;
-  --c-line-soft: #211f1a; --c-bubble: #24221c; --c-text-soft: #cfc8b9; --c-text-4: #7d776b; --c-warm: #f6d9b0;
-  --sky: none;
+/* Temas do Clipy. Todas as cores da interface vêm destes tokens.
+   São uma família: todos têm os mesmos degraus de luz do Ember (muito escuros) e
+   só muda a cor. O céu fica por trás e nunca é mais claro do que o que está escrito em cima. */
+:root:not([data-theme]), [data-theme="brasa"] {
+  --c-night: #0a0908; --c-night-hi: #110e0b; --c-panel: #0a0908; --c-card: #12100e; --c-pop: #161412; --c-code: #070605;
+  --c-surface-1: #141210; --c-surface-2: #1d1a17; --c-surface-3: #2a2622; --c-line: #211e1a; --c-line-soft: #191714; --c-line-strong: #322d27;
+  --c-bubble: #221e1a; --c-text-soft: #d6cfc0; --c-text-4: #8a8376; --c-warm: #f6d9b0;
+  --sky: radial-gradient(ellipse 70% 60% at 50% 44%, #ffb04d0b, transparent 70%);
 }
 
-/* Noite estrelada: azul profundo com estrelas que cintilam */
+/* Noite estrelada: azul-escuro com estrelas que cintilam */
 [data-theme="noite"] {
-  --c-night: #070b1a; --c-night-hi: #0d1530; --c-panel: #0a1024; --c-card: #0c1330; --c-pop: #101a3c; --c-code: #060a18;
-  --c-surface-1: #0f1736; --c-surface-2: #16204a; --c-surface-3: #1e2b5e; --c-line: #1c2756; --c-line-soft: #151e44; --c-line-strong: #2c3a78;
-  --c-bubble: #1a2554; --c-text: #eaeeff; --c-text-2: #a2aedd; --c-text-3: #8793c6; --c-text-4: #707cae; --c-text-soft: #c8d0f2; --c-warm: #ffe2b0;
-  --c-amber: #ffc46b; --c-clip: #e6ebff;
-  --sky: radial-gradient(ellipse at 50% 120%, #1b2a6b55, transparent 60%), radial-gradient(ellipse at 20% 0%, #2a1f6a33, transparent 55%);
+  --c-night: #080a14; --c-night-hi: #0c0f1c; --c-panel: #080a14; --c-card: #0e111d; --c-pop: #111522; --c-code: #050710;
+  --c-surface-1: #10131f; --c-surface-2: #171b2a; --c-surface-3: #222738; --c-line: #1b1f2f; --c-line-soft: #141826; --c-line-strong: #292e43;
+  --c-bubble: #1b1f2f; --c-text: #eceff8; --c-text-2: #abb1c6; --c-text-3: #8a91a7; --c-text-4: #7c8399; --c-text-soft: #cbcfdd;
+  --c-warm: #ffe2b0; --c-amber: #ffc46b; --c-clip: #e6ebff;
+  --sky: radial-gradient(ellipse at 50% 120%, #2b3f9426, transparent 60%), radial-gradient(ellipse at 20% 0%, #3a2c8a17, transparent 55%);
 }
 
-/* Pôr do sol: laranja, rosa e roxo quentes */
+/* Pôr do sol: ameixa escura com o último laranja no horizonte */
 [data-theme="por-do-sol"] {
-  --c-night: #170c17; --c-night-hi: #2a1220; --c-panel: #1d0f1c; --c-card: #221220; --c-pop: #2b1727; --c-code: #130910;
-  --c-surface-1: #261326; --c-surface-2: #331a2d; --c-surface-3: #422238; --c-line: #3a1f33; --c-line-soft: #2c1727; --c-line-strong: #593049;
-  --c-bubble: #3a1f33; --c-text: #fff0e6; --c-text-2: #d9aa9a; --c-text-3: #b98780; --c-text-4: #9d7072; --c-text-soft: #f2cdbd; --c-warm: #ffd9a8;
-  --c-amber: #ffb35c; --c-clip: #fff1e6;
-  --sky: radial-gradient(ellipse at 50% 108%, #ff7a3d66, #ff4f7a33 32%, transparent 62%), radial-gradient(ellipse at 80% 0%, #7a3dff22, transparent 55%);
+  --c-night: #10080b; --c-night-hi: #160c11; --c-panel: #10080b; --c-card: #180e13; --c-pop: #1d1217; --c-code: #0c0508;
+  --c-surface-1: #1b1015; --c-surface-2: #24181d; --c-surface-3: #32232a; --c-line: #281c21; --c-line-soft: #21151a; --c-line-strong: #3b2931;
+  --c-bubble: #291c22; --c-text: #f6ecf0; --c-text-2: #c2aab4; --c-text-3: #a38a95; --c-text-4: #957c87; --c-text-soft: #dbcbd1;
+  --c-warm: #ffd9a8; --c-amber: #ffb35c; --c-clip: #fff1e6;
+  --sky: radial-gradient(ellipse at 50% 112%, #ff7a3d29, #ff4f7a13 34%, transparent 62%), radial-gradient(ellipse at 80% 0%, #7a3dff0e, transparent 55%);
 }
 
-/* Aurora: verdes e turquesas sobre noite gelada */
+/* Aurora: verde muito escuro com as fitas ao longe */
 [data-theme="aurora"] {
-  --c-night: #05100f; --c-night-hi: #0a1d1b; --c-panel: #08151a; --c-card: #0a1a1d; --c-pop: #0d2024; --c-code: #040c0c;
-  --c-surface-1: #0c1c20; --c-surface-2: #12292d; --c-surface-3: #1a3a3e; --c-line: #153035; --c-line-soft: #0f2427; --c-line-strong: #25505a;
-  --c-bubble: #16363a; --c-text: #e8fff6; --c-text-2: #94c9bb; --c-text-3: #78aca0; --c-text-4: #628f86; --c-text-soft: #c2eadc; --c-warm: #d6ffc4;
-  --c-amber: #ffd166; --c-clip: #e9fff8;
-  --sky: radial-gradient(ellipse at 30% -10%, #29f2a655, transparent 55%), radial-gradient(ellipse at 75% 0%, #6a5cff44, transparent 50%), radial-gradient(ellipse at 50% 100%, #0e8f8a22, transparent 60%);
+  --c-night: #040d0a; --c-night-hi: #081210; --c-panel: #040d0a; --c-card: #0a1412; --c-pop: #0d1816; --c-code: #030907;
+  --c-surface-1: #0b1614; --c-surface-2: #121f1c; --c-surface-3: #1d2c28; --c-line: #162320; --c-line-soft: #0f1c18; --c-line-strong: #22342f;
+  --c-bubble: #162320; --c-text: #e8f2ef; --c-text-2: #9eb8b2; --c-text-3: #7c9992; --c-text-4: #6f8b84; --c-text-soft: #c3d4d0;
+  --c-warm: #d6ffc4; --c-amber: #ffd166; --c-clip: #e9fff8;
+  --sky: radial-gradient(ellipse at 30% -10%, #29f2a61d, transparent 55%), radial-gradient(ellipse at 75% 0%, #6a5cff18, transparent 50%);
 }
 
-/* Oceano: azuis-petróleo e espuma */
+/* Oceano: azul-petróleo fundo e espuma */
 [data-theme="oceano"] {
-  --c-night: #04121c; --c-night-hi: #072636; --c-panel: #071a27; --c-card: #081f2e; --c-pop: #0b2638; --c-code: #030d15;
-  --c-surface-1: #0a2231; --c-surface-2: #0f3045; --c-surface-3: #16415c; --c-line: #123a52; --c-line-soft: #0c2c40; --c-line-strong: #1f5878;
-  --c-bubble: #123a52; --c-text: #e6f7ff; --c-text-2: #8fc1d9; --c-text-3: #76a9c4; --c-text-4: #5d8ea8; --c-text-soft: #bfe3f2; --c-warm: #cdf1ff;
-  --c-amber: #ffc857; --c-clip: #eaf8ff;
-  --sky: radial-gradient(ellipse at 50% 120%, #0f9fbf44, transparent 60%), radial-gradient(ellipse at 20% 0%, #1e5fa844, transparent 55%);
+  --c-night: #030c11; --c-night-hi: #061219; --c-panel: #030c11; --c-card: #07131a; --c-pop: #0a181f; --c-code: #02080d;
+  --c-surface-1: #09161c; --c-surface-2: #0f1e25; --c-surface-3: #1a2b34; --c-line: #12222b; --c-line-soft: #0c1b22; --c-line-strong: #1d333e;
+  --c-bubble: #12232b; --c-text: #e8f1f6; --c-text-2: #a0b6c2; --c-text-3: #7e96a3; --c-text-4: #708895; --c-text-soft: #c3d2db;
+  --c-warm: #cdf1ff; --c-amber: #ffc857; --c-clip: #eaf8ff;
+  --sky: radial-gradient(ellipse at 50% 120%, #0f9fbf1f, transparent 60%), radial-gradient(ellipse at 20% 0%, #1e5fa81a, transparent 55%);
 }
 
 body { background: var(--c-night); color: var(--c-text); font-size: var(--fs, 14px); }

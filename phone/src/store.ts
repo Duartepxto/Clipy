@@ -2,6 +2,7 @@ import { conversationItems, upsertConversationItem } from '../../shared/conversa
 // Estado da app do telemóvel: chave do aparelho, ligação em tempo real ao computador e
 // as conversas. Mesma forma de pensar da app do computador, mas só o que um telemóvel precisa.
 import { useRef, useSyncExternalStore } from 'react';
+import { travel } from './motion.ts';
 import type { Agent, Artifact, Channel, Item, Live, Profile, Proposal, ServerEvent, Snapshot, Team, Thread } from '../../shared/types.ts';
 
 type PhoneSnap = Omit<Snapshot, 'settings' | 'engines' | 'routines'> & { theme?: string };
@@ -223,14 +224,18 @@ export function threadOf(s: State, agentId: string): string | null {
 export const channelOf = (s: State, key: string) => s.channels.find((c) => c.id === key) || null;
 export const keyThread = (s: State, key: string) => channelOf(s, key)?.threadId || threadOf(s, key);
 
+const TABS = ['nav', 'shown', 'approvals', 'settings'];
 export function open(view: View) {
-  set((s) => {
+  const from = state.view;
+  if (from.kind === view.kind && view.kind !== 'chat') return;
+  const go = () => set((s) => {
     const seen = { ...s.seen };
     if (view.kind === 'chat') seen[view.key] = Date.now();
     if (view.kind === 'shown') seen.shown = Date.now();
     write(SEEN_KEY, JSON.stringify(seen));
     return { view, seen };
   });
+  travel(TABS.includes(from.kind) && TABS.includes(view.kind) ? 'tab' : 'in', view.kind === 'chat' ? view.key : null, go);
   if (view.kind === 'chat') { const t = keyThread(state, view.key); if (t) void loadItems(t, true); }
 }
 export function back() {
@@ -238,9 +243,9 @@ export function back() {
   if (v.kind === 'chat') {
     const seen = { ...state.seen, [v.key]: Date.now() };
     write(SEEN_KEY, JSON.stringify(seen));
-    set({ seen, view: { kind: 'nav' } });
-  } else if (v.kind === 'screen') set({ view: { kind: 'shown' } });
-  else set({ view: { kind: 'nav' } });
+    travel('out', v.key, () => set({ seen, view: { kind: 'nav' } }));
+  } else if (v.kind === 'screen') travel('out', null, () => set({ view: { kind: 'shown' } }));
+  else if (v.kind !== 'nav') travel('tab', null, () => set({ view: { kind: 'nav' } }));
 }
 /** Voltar: usa o histórico do telemóvel quando há uma entrada nossa, para o botão físico se comportar. */
 export function goBack() { if (history.state?.clipy) history.back(); else back(); }
@@ -250,11 +255,11 @@ export function pickThread(agentId: string, threadId: string | null) {
   if (threadId) void loadItems(threadId, true);
 }
 
-export async function sendMessage(key: string, text: string, voice = false) {
+export async function sendMessage(key: string, text: string, voice = false, queue = false) {
   const s = state;
   const ch = channelOf(s, key);
   if (ch) { await call('POST', `/api/channels/${ch.id}/post`, { text }); return; }
-  const r = await call<{ threadId: string }>('POST', '/api/send', { agentId: key, text, threadId: threadOf(s, key), voice });
+  const r = await call<{ threadId: string }>('POST', '/api/send', { agentId: key, text, threadId: threadOf(s, key), voice, queue });
   if (r.threadId && threadOf(state, key) !== r.threadId) pickThread(key, r.threadId);
 }
 export const stopRun = (threadId: string) => call('POST', `/api/threads/${threadId}/stop`);
@@ -291,18 +296,18 @@ const plain = (t: string) => t.replace(/```[\s\S]*?```/g, ' code ').replace(/!?\
 export function lastOf(s: State, key: string): string {
   const t = keyThread(s, key);
   const list = conversationItems((t && s.items[t]) || []);
-  const profileName = s.profile.name || 'Tu';
+  const profileName = s.profile.name || 'You';
   for (let i = list.length - 1; i >= 0; i--) {
     const m = list[i];
     if (m.kind === 'handoff' && m.result) return plain(m.result);
     const mine = (name: string) => name;
-    if (m.kind === 'user') return `${mine(m.from && m.from !== profileName ? m.from : 'Tu')}: ${plain(m.text)}`;
+    if (m.kind === 'user') return `${mine(m.from && m.from !== profileName ? m.from : 'You')}: ${plain(m.text)}`;
     if (m.kind === 'text') { const who = m.from ? agentOf(s, m.from)?.name : null; return `${who ? who + ': ' : ''}${plain(m.text)}`; }
     if (m.kind === 'approval' && m.status === 'pending') return 'Asks for your approval';
     if (m.kind === 'question' && m.status === 'pending') return m.title;
   }
   // ainda não carregada: o título da conversa diz do que se falou
   const th = t ? s.threads.find((x) => x.id === t) : s.threads.filter((x) => x.agentId === key && !x.archived).sort((a, b) => b.updatedAt - a.updatedAt)[0];
-  if (th) return th.origin?.kind === 'agent' ? `${agentOf(s, th.origin.agentId)?.name || 'Colega'}: ${th.title}` : th.title;
-  return 'Ainda sem mensagens';
+  if (th) return th.origin?.kind === 'agent' && agentOf(s, th.origin.agentId) ? `${agentOf(s, th.origin.agentId)!.name}: ${th.title}` : th.title;
+  return 'No messages yet';
 }

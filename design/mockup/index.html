@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clipy: maquete</title>
+<link rel="stylesheet" href="../../brand/tokens.css">
+<style>
+/* Maquete do Clipy: escuro, a luz vem dos agentes, vidro só onde se mexe. Nada disto está na app. */
+:root { --night: #070605; --t1: #f4efe4; --t2: #b9b2a5; --t3: #8f887b; --glass: rgba(255, 246, 230, .055); --glass-2: rgba(255, 246, 230, .1); --edge: rgba(255, 246, 230, .09); --pop: rgba(24, 21, 18, .72); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: var(--night); }
+body { font: 14px/1.5 var(--f-sans); color: var(--t1); -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; background: none; border: 0; outline: 0; }
+button { cursor: pointer; transition: background .15s, color .15s, opacity .2s, transform .1s; }
+button:active { transform: scale(.97); }
+:focus-visible { outline: 2px solid rgba(255, 246, 230, .55); outline-offset: 2px; }
+svg.i { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
+.glass { background: var(--glass); backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3); box-shadow: inset 0 1px 0 rgba(255, 246, 230, .1), inset 0 0 0 1px rgba(255, 246, 230, .045); }
+
+/* luz: cada agente ilumina o que tem à volta; a grelha só se vê onde há luz */
+#light, #grid, #fx { position: fixed; inset: 0; pointer-events: none; }
+#grid { background-image: linear-gradient(rgba(255, 246, 230, .075) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 246, 230, .075) 1px, transparent 1px); background-size: 64px 64px; background-position: 50% 50%; }
+#fx { width: 100%; height: 100%; }
+
+.agent { position: fixed; left: 0; top: 0; width: 0; height: 0; transition: transform .75s cubic-bezier(.2, .8, .2, 1), opacity .4s; z-index: 2; }
+.agent > button { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; }
+.agent canvas { display: block; }
+.agent .lbl { position: absolute; top: 58px; left: 0; transform: translateX(-50%); text-align: center; white-space: nowrap; pointer-events: none; transition: opacity .25s; }
+.lbl b { display: block; font: 650 15px/1.3 var(--f-display); letter-spacing: -.01em; }
+.lbl span { font-size: 12.5px; color: var(--t3); }
+.lbl span.live { color: var(--c); }
+.agent.off { opacity: 0; pointer-events: none; }
+.agent.off > button { pointer-events: none; }
+.agent.main .lbl { opacity: 0; }
+
+/* cantos */
+.top { position: fixed; inset: 18px 22px auto; display: flex; align-items: center; justify-content: space-between; z-index: 20; pointer-events: none; }
+.top > * { pointer-events: auto; }
+.brand, .back { display: flex; align-items: center; gap: 9px; height: 34px; font: 650 17px var(--f-display); letter-spacing: -.02em; }
+.back { font: 500 13.5px var(--f-sans); letter-spacing: 0; color: var(--t2); padding-right: 10px; }
+.back:hover { color: var(--t1); }
+.icons { display: flex; gap: 2px; }
+.icons button { position: relative; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: var(--t2); }
+.icons button:hover, .icons button.on { color: var(--t1); background: var(--glass-2); }
+.icons em { position: absolute; right: 8px; top: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--c-amber); }
+
+/* escrever */
+.ask { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); width: min(580px, calc(100vw - 32px)); z-index: 10; }
+.write { display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 7px 7px 7px 18px; border-radius: 27px; }
+.write input { flex: 1; min-width: 0; height: 40px; font-size: 15px; }
+.write input::placeholder { color: var(--t3); }
+.write .send { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--t1); color: var(--night); flex: none; }
+.write .send:disabled { background: var(--glass-2); color: var(--t3); cursor: default; }
+.write .model { padding: 6px 10px; border-radius: 99px; font-size: 13px; color: var(--t2); white-space: nowrap; }
+.write .model:hover { background: var(--glass-2); color: var(--t1); }
+
+/* "precisa de ti", ao pé de quem pede */
+.need { position: fixed; z-index: 9; display: flex; align-items: center; gap: 4px; padding: 5px 5px 5px 15px; border-radius: 99px; font-size: 13.5px; white-space: nowrap; animation: in .4s .3s both; }
+.need b { font-weight: 500; margin-right: 8px; }
+.need button { padding: 6px 13px; border-radius: 99px; font-weight: 500; font-size: 13px; color: var(--t2); }
+.need button:hover { color: var(--t1); background: var(--glass-2); }
+.need .yes { background: var(--c-amber); color: #1d1204; font-weight: 600; } .need .yes:hover { background: #ffc06e; color: #1d1204; }
+@keyframes in { from { opacity: 0; translate: 0 8px; } }
+
+/* sistemas no anel */
+.sys { position: fixed; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; display: grid; place-items: center; color: var(--t2); z-index: 5; animation: in .4s both; }
+.sys:hover { color: var(--t1); background: var(--glass-2); }
+.sys.lit { background: var(--c); color: #14100b; box-shadow: 0 0 34px color-mix(in srgb, var(--c) 45%, transparent); }
+.sys span { position: absolute; top: 50%; transform: translateY(-50%); white-space: nowrap; font-weight: 600; color: var(--t2); line-height: 1.3; text-align: left; }
+.sys span i { display: block; font-style: normal; font-weight: 400; font-size: 12.5px; color: var(--t3); }
+.sys.r span { left: 56px; } .sys.l span { right: 56px; text-align: right; }
+.sys.lit span, .sys:hover span { color: var(--t1); }
+.who { position: fixed; transform: translateX(-50%); text-align: center; z-index: 4; pointer-events: none; animation: in .4s .25s both; }
+.who h1 { font: 700 30px/1.1 var(--f-display); letter-spacing: -.03em; }
+.who p { color: var(--t2); margin-top: 4px; }
+
+/* a página: conversa ou sistema, solta no escuro */
+.page { position: fixed; right: 40px; top: 74px; bottom: 28px; display: flex; flex-direction: column; z-index: 6; animation: in .4s both; }
+.page > header { display: flex; align-items: center; gap: 4px; padding-bottom: 16px; }
+.page h2 { flex: 1; min-width: 0; font: 650 22px/1.2 var(--f-display); letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page header button { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--t2); } .page header button:hover { background: var(--glass-2); color: var(--t1); }
+.body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 0 10px 18px; margin: 0 -10px; }
+.body::-webkit-scrollbar { display: none; }
+.chat { display: flex; flex-direction: column; gap: 16px; font-size: 15px; line-height: 1.6; }
+.chat .me { align-self: flex-end; max-width: 80%; padding: 9px 16px; border-radius: 20px 20px 6px 20px; }
+.chat .did { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--t3); }
+.chat .did svg { width: 15px; height: 15px; }
+.file { display: flex; align-items: center; gap: 13px; width: 100%; padding: 12px 14px; border-radius: 18px; text-align: left; line-height: 1.35; }
+.file:hover { background: var(--glass-2); }
+.file span { flex: 1; } .file b { display: block; font-weight: 600; font-size: 14px; } .file small { font-size: 12.5px; color: var(--t3); }
+.file svg { color: var(--c); }
+.bg-glass .page .body { padding: 20px 22px; margin: 0 0 12px; border-radius: 24px; background: var(--glass); backdrop-filter: blur(22px); box-shadow: inset 0 1px 0 rgba(255, 246, 230, .09), inset 0 0 0 1px rgba(255, 246, 230, .04); }
+
+h3 { font: 600 13px var(--f-sans); color: var(--t3); margin: 26px 0 9px; } h3:first-child { margin-top: 0; }
+.row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px; padding: 8px 0; text-align: left; line-height: 1.35; }
+.row > span:first-of-type { flex: 1; min-width: 0; } .row b { display: block; font-weight: 500; font-size: 14.5px; } .row small { font-size: 13px; color: var(--t3); }
+.row > svg { color: var(--t3); } .row em { font-style: normal; color: var(--t2); font-size: 13.5px; }
+button.row:hover b { color: #fff; } button.row:hover em { color: var(--t1); }
+.sw { width: 40px; height: 24px; border-radius: 12px; background: var(--glass-2); position: relative; flex: none; }
+.sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--t2); transition: transform .2s; }
+.sw[aria-checked="true"] { background: var(--c); } .sw[aria-checked="true"]::after { transform: translateX(16px); background: #14100b; }
+.seg { display: inline-flex; padding: 3px; border-radius: 99px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.seg button { padding: 6px 14px; border-radius: 99px; font-size: 13.5px; font-weight: 500; color: var(--t2); white-space: nowrap; } .seg button:hover { color: var(--t1); }
+.seg button.on { background: rgba(255, 246, 230, .14); color: var(--t1); }
+.view { margin-top: 14px; border-radius: 18px; overflow: hidden; min-height: 280px; padding: 16px 18px; font-size: 13.5px; }
+.view .addr { display: flex; align-items: center; gap: 9px; color: var(--t2); padding-bottom: 14px; }
+.view .web { border-radius: 10px; background: #f4efe4; color: #1c1813; padding: 22px; min-height: 210px; } .view .web b { font: 700 22px/1.15 var(--f-display); display: block; letter-spacing: -.02em; margin-bottom: 8px; }
+.view pre { font: 13px/1.75 var(--f-mono); color: var(--t2); white-space: pre-wrap; } .view pre u { text-decoration: none; color: var(--c); }
+.shapes { display: flex; flex-wrap: wrap; gap: 4px; margin-left: -8px; } .shapes button { border-radius: 18px; } .shapes button:hover { background: var(--glass); } .shapes button.on { background: var(--glass-2); }
+.cols { display: flex; gap: 12px; padding: 8px 0; } .cols button { width: 26px; height: 26px; border-radius: 50%; } .cols button.on { box-shadow: 0 0 0 3px var(--night), 0 0 0 5px var(--t1); }
+.fieldin { width: 100%; height: 46px; padding: 0 16px; border-radius: 14px; font-size: 15px; } .fieldin::placeholder { color: var(--t3); }
+.go { height: 42px; padding: 0 20px; border-radius: 99px; background: var(--t1); color: var(--night); font-weight: 600; margin-top: 24px; } .go:disabled { opacity: .35; cursor: default; }
+
+/* menus */
+.menu { position: fixed; z-index: 40; padding: 7px; border-radius: 20px; background: var(--pop); backdrop-filter: blur(34px) saturate(1.4); -webkit-backdrop-filter: blur(34px) saturate(1.4); box-shadow: inset 0 1px 0 rgba(255, 246, 230, .12), inset 0 0 0 1px rgba(255, 246, 230, .06), 0 30px 80px rgba(0, 0, 0, .6); animation: in .18s both; }
+.menu button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 42px; padding: 7px 13px; border-radius: 14px; text-align: left; } .menu button:hover, .menu button.on { background: var(--glass-2); }
+.menu button svg { color: var(--t3); } .menu small { margin-left: auto; color: var(--t3); font-size: 13px; padding-left: 18px; }
+.menu input { width: 100%; height: 46px; padding: 0 14px; font-size: 16px; }
+.scrim { position: fixed; inset: 0; z-index: 39; } .scrim.dim { background: rgba(4, 3, 2, .55); }
+.proto { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--t3); }
+.strip { display: none; }
+
+/* estreito: o agente vai para o topo e os sistemas ficam numa linha */
+@media (max-width: 859px) {
+  .page { left: 20px; right: 20px; top: 262px; width: auto !important; }
+  .sys, .who p, .proto > span { display: none; }
+  .strip { display: flex; justify-content: center; gap: 4px; position: fixed; left: 0; right: 0; top: 204px; z-index: 7; }
+  .strip button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--t2); } .strip button.on { background: var(--c); color: #14100b; }
+  .who h1 { font-size: 22px; }
+  .proto { left: 20px; top: 58px; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="light"></div><div id="grid"></div><canvas id="fx"></canvas><div id="agents"></div><div id="ui"></div>
+<script type="module">
+import { mountAgent } from './agents.js';
+const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+const AG = [
+  { id: 'clipy', name: 'Clipy', role: 'Runs your team', shape: 'clip', c: '#e9e4d8', x: 0, y: -.02, st: 'idle', say: '' },
+  { id: 'max', name: 'Max', role: 'Engineering chief', shape: 'laptop', c: '#ff8a5c', x: -.25, y: -.16, st: 'ask', say: '', up: 'clipy', chief: 1 },
+  { id: 'iris', name: 'Iris', role: 'Testing and review', shape: 'braces', c: '#ff8a94', x: -.37, y: .14, st: 'idle', say: '', up: 'max' },
+  { id: 'nova', name: 'Nova', role: 'Research chief', shape: 'lens', c: '#7db4ff', x: .25, y: -.16, st: 'work', say: 'Reading 4 pages', up: 'clipy', chief: 1 },
+  { id: 'memo', name: 'Memo', role: 'Notes and summaries', shape: 'doc', c: '#7cf0c8', x: .37, y: .14, st: 'idle', say: '', up: 'nova' },
+  { id: 'mila', name: 'Mila', role: 'Personal assistant', shape: 'mail', c: '#c6e86b', x: 0, y: .25, st: 'idle', say: '', up: 'clipy' },
+];
+const by = (id) => AG.find((a) => a.id === id);
+const IC = {
+  chat: 'M4 5h16v11H9.500L5 20v-4H4z', work: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7.500V12l3 2', computer: 'M3 5h18v11H3zM9 20h6M12 16v4', apps: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14v6M14 17h6', memory: 'M5 4h10.500L19 7.500V20H5zM9 10h6M9 14h6', profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20c.8-3.700 3.800-5 7.500-5s6.700 1.300 7.500 5',
+  plus: 'M12 5v14M5 12h14', folder: 'M3 6h6l2 2h10v11H3z', search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4.500 4.500', bell: 'M6 16V11a6 6 0 1 1 12 0v5l1.500 2h-15zM10 21h4', gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM9 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
+  back: 'M14 6l-6 6 6 6', up: 'M12 19V5M6 11l6-6 6 6', dots: 'M5 11.500a.5.5 0 1 0 0 1 .5.5 0 0 0 0-1zM12 11.500a.5.5 0 1 0 0 1 .5.5 0 0 0 0-1zM19 11.500a.5.5 0 1 0 0 1 .5.5 0 0 0 0-1z', look: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', engine: 'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4', phone: 'M7 3h10v18H7zM11 18h2', gauge: 'M4 18a9 9 0 1 1 16 0M12 14l4-5', users: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM3 20c.5-3.500 3-5 6-5s5.500 1.500 6 5M16 4.500a3.500 3.500 0 0 1 0 6M18 15c1.800.7 2.800 2.300 3 5', info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01', check: 'M5 12.500l4.500 4.500L19 7.500',
+};
+const ic = (k) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg>`;
+const SYS = [['chat', 'Chat', 'Launch page'], ['work', 'Work', '1 routine'], ['computer', 'Computer', 'This PC'], ['apps', 'Apps', '3 connected'], ['memory', 'Memory', '12 notes'], ['profile', 'Profile', 'Asks first']];
+const SET = [['look', 'Look', 'Ember'], ['engine', 'Engines', '3 ready'], ['phone', 'Devices', 'This PC'], ['users', 'Team', '4 at a time'], ['gauge', 'Usage', 'Last 7 days'], ['info', 'About', 'Version 0.8.1']];
+
+const st = { open: null, sys: 'chat', set: 'look', mode: 'map', menu: null, glass: false, need: true, tool: 'Browser', opt: {}, msgs: {}, nw: { name: '', shape: 'globe', c: '#ffb04d' }, to: 'clipy' };
+const title = (id) => ({ max: 'Launch page', nova: 'Three apps', clipy: 'Today' })[id] || 'New chat';
+const msgs = (id) => st.msgs[id] ||= id === 'nova' ? [['me', 'Which of these three apps should we use?'], ['did', 'Read 4 pages'], ['it', 'I’m still comparing prices. So far the second one does the most for the least money.']] : !['max', 'clipy'].includes(id) ? [['it', `Hi, I’m ${by(id).name}. What do you need?`]] : id === 'max' ? [['me', 'Is the launch page ready?'], ['did', 'Checked 6 files and opened the page'], ['it', 'Almost. The page loads well and the download button works. I’d like to run the tests before calling it done.'], ['file', 'Launch page', 'Opened 2 minutes ago']] : [['me', 'What’s on for today?'], ['did', 'Read the team’s notes'], ['it', 'Two things. Max finished the launch page and wants to test it, and Nova is comparing three apps for you.'], ['file', 'Today’s summary', 'One page']];
+
+/* ── personagens (ficam sempre montados; só mudam de sítio) ── */
+const extra = { id: 'new', name: '', shape: st.nw.shape, c: st.nw.c, st: 'happy' };
+for (const a of [...AG, extra]) {
+  const el = document.createElement('div'); el.className = 'agent off'; el.style.setProperty('--c', a.c);
+  el.innerHTML = `<button aria-label="Open ${a.name || 'new agent'}"><canvas></canvas></button><div class="lbl"></div>`;
+  $('#agents').append(el); a.el = el; a.h = mountAgent($('canvas', el), { shape: a.shape, color: a.c, state: a.st, size: 132, chief: false });
+  $('button', el).onclick = () => { if (a.id === 'new' || st.open) return; st.to = a.id; go({ mode: 'agent', open: a.id, sys: 'chat' }); };
+}
+const narrow = () => innerWidth < 860;
+const pageW = () => Math.max(340, Math.min(480, innerWidth * .36));
+function geo() {
+  const W = innerWidth, H = innerHeight;
+  if (narrow()) return { x: W / 2, y: 108, R: 0 };
+  const mw = W - pageW() - 60; return { x: mw / 2 + 10, y: H / 2 - 4, R: Math.max(120, Math.min(236, mw / 2 - 130, H / 2 - 90)) };
+}
+const mapPos = (a) => narrow() ? [innerWidth / 2 + Math.sign(a.x) * (Math.abs(a.x) > .3 ? .32 : .25) * innerWidth, innerHeight * (.44 + a.y * 1.15)] : [innerWidth / 2 + a.x * Math.min(innerWidth, 1500), innerHeight * (.46 + a.y)];
+const slot = (k, g) => { const t = (240 + k * 60) * Math.PI / 180; return { x: g.x + g.R * Math.cos(t), y: g.y + g.R * Math.sin(t), r: Math.cos(t) > 0 }; };
+const mainAgent = () => st.mode === 'set' ? by('clipy') : st.mode === 'new' ? extra : st.mode === 'agent' ? by(st.open) : null;
+
+function place() {
+  const m = mainAgent(), g = geo(), lights = [];
+  for (const a of [...AG, extra]) {
+    const isM = a === m, vis = m ? isM : a.id !== 'new', [x, y] = m ? [g.x, g.y - (narrow() ? 0 : 16)] : a.id === 'new' ? [g.x, g.y] : mapPos(a);
+    a.el.className = `agent ${vis ? '' : 'off'} ${isM ? 'main' : ''}`;
+    if (vis) a.el.style.transform = `translate(${x}px, ${y}px)`;
+    const s = st.mode === 'set' ? 'idle' : a.st;
+    a.h.set({ size: isM ? (narrow() ? 150 : Math.min(250, g.R * 1.15)) : narrow() ? 108 : a.id === 'clipy' ? 156 : 136, state: s, paused: !vis });
+    if (a.id !== 'new') $('.lbl', a.el).innerHTML = `<b>${a.name}</b>${a.say ? `<span class="live">${esc(a.say)}</span>` : ''}`;
+    if (vis) lights.push([x, y, a.c, isM ? 1 : a.st === 'idle' ? .5 : .8]);
+    a.at = [x, y];
+  }
+  const big = m ? Math.max(innerWidth * .46, 420) : 230;
+  $('#light').style.background = lights.map(([x, y, c, k]) => `radial-gradient(${big}px circle at ${x}px ${y}px, color-mix(in srgb, ${c} ${(m ? 17 : 15) * k}%, transparent), color-mix(in srgb, ${c} ${(m ? 5 : 4) * k}%, transparent) 45%, transparent)`).join(',');
+  const mask = lights.map(([x, y, , k]) => `radial-gradient(${big * (m ? .78 : 1)}px circle at ${x}px ${y}px, rgba(0,0,0,${k}), transparent)`).join(',');
+  $('#grid').style.maskImage = mask; $('#grid').style.webkitMaskImage = mask;
+}
+
+/* ── páginas ── */
+const row = (t, s, r = '', i = '') => `<div class="row">${i ? ic(i) : ''}<span><b>${t}</b>${s ? `<small>${s}</small>` : ''}</span>${r}</div>`;
+const sw = (k, d = false) => `<button class="sw" role="switch" aria-label="${k}" aria-checked="${st.opt[k] ?? d}" data-sw="${k}"></button>`;
+const seg = (k, list, cur) => `<div class="seg glass" role="group" aria-label="${k}">${list.map((x) => `<button class="${(st.opt[k] ?? cur) === x ? 'on' : ''}" aria-pressed="${(st.opt[k] ?? cur) === x}" data-seg="${k}|${x}">${x}</button>`).join('')}</div>`;
+const val = (t) => `<em>${t}</em>`;
+function sysPage(k, a) {
+  if (k === 'work') return `<h3>Now</h3>${row(a.say || (a.st === 'ask' ? 'Waiting for your answer' : 'Free'), a.say ? 'Started 3 minutes ago' : '', '', 'work')}<h3>Routines</h3>${row('Morning summary', 'Every weekday at 9:00', sw('Morning summary', true))}${row('Weekly review', 'Mondays at 10:00', sw('Weekly review'))}<h3>Earlier</h3>${row('Launch page', 'Today, 6 files changed', '', 'check')}${row('Fix the download button', 'Yesterday', '', 'check')}`;
+  if (k === 'computer') { const t = st.opt.Tool || 'Browser';
+    const v = { Browser: `<div class="addr">${ic('look')}example.com/launch</div><div class="web"><b>Your team, on your computer.</b>Agents that work while you do something else.</div>`, Files: ['index.html', 'styles.css', 'images', 'notes.md'].map((f) => row(f, '', '', f === 'images' ? 'folder' : 'memory')).join(''), Terminal: '<pre><u>$</u> npm test\n\n94 tests passed\n\n<u>$</u> </pre>', Phone: row('No phone running', 'Start one to test your app in it', '', 'phone'), Screen: row('Screen is off', 'Turn it on to watch or take over', sw('Screen'), 'computer') }[t];
+    return `${seg('Tool', ['Browser', 'Files', 'Terminal', 'Phone', 'Screen'], 'Browser')}<div class="view glass">${v}</div>`; }
+  if (k === 'apps') return `<h3>Connected</h3>${row('Mail', 'Read and draft', sw('Mail', true))}${row('Calendar', 'Read', sw('Calendar', true))}${row('GitHub', 'Read and write', sw('GitHub', true))}<h3>Skills</h3>${row('Write release notes', 'Used 4 times')}${row('Check a page', 'Used yesterday')}`;
+  if (k === 'memory') return `<h3>Always remembers</h3>${row('Keep answers short.')}${row('Use TypeScript in new projects.')}${row('Run the tests before saying it’s done.')}<h3>Learned along the way</h3>${row('The site goes out from the desenvolvimento branch.', '3 days ago')}${row('You prefer to approve anything public.', 'Last week')}`;
+  if (k === 'profile') return `<h3>What ${a.name} can do alone</h3>${seg('Approvals', ['Asks first', 'Edits alone', 'Autonomous'], 'Asks first')}<h3>Thinks with</h3>${row('Claude Opus', 'Claude Code', val('Change'), 'engine')}${row('Effort', 'More effort takes longer', val('Medium'))}<h3>About</h3>${row('Name', '', val(a.name))}${row('Role', '', val(a.role))}${row('Voice', '', val('Warm'))}`;
+}
+function setPage(k) {
+  if (k === 'look') return `<h3>Theme</h3>${seg('Theme', ['Ember', 'Night', 'Sunset', 'Aurora', 'Ocean'], 'Ember')}<h3>Reading</h3>${row('Text size', '', val('14 px'))}${row('Reduce motion', 'Stops the characters and the light', sw('Reduce motion'))}<h3>Alerts</h3>${row('Tell me when an agent needs me', '', sw('Alerts', true))}${row('Sounds', '', sw('Sounds'))}`;
+  if (k === 'engine') return `<h3>Installed</h3>${row('Claude Code', 'Signed in', val('Default'))}${row('Codex', 'Signed in')}${row('OpenCode', 'Ready')}<h3>Keys</h3>${row('Voice dictation', 'No key yet', val('Add'))}`;
+  if (k === 'phone') return `<h3>Linked</h3>${row('This PC', 'Where your agents live', '', 'computer')}<h3>Add</h3>${row('Phone', 'Scan a code to connect', val('Connect'), 'phone')}${row('Another PC', 'Open this workspace there', val('Invite'), 'computer')}`;
+  if (k === 'users') return `<h3>New agents</h3>${row('Engine', '', val('Claude Code'))}${row('Approvals', '', val('Asks first'))}<h3>Work</h3>${row('Conversations at the same time', '', val('4'))}`;
+  if (k === 'gauge') return `<h3>Last 7 days</h3>${row('Max', '18 conversations', val('42%'))}${row('Nova', '11 conversations', val('31%'))}${row('Clipy', '9 conversations', val('19%'))}${row('Mila', '4 conversations', val('8%'))}`;
+  return `<h3>Clipy</h3>${row('Version 0.8.1', 'You have the latest version')}<h3>Your data</h3>${row('Kept on this computer', 'Agents, conversations and notes', val('Back up'))}<h3>Help</h3>${row('Show me around', '', val('Start'))}${row('Shortcuts', '', val('Open'))}`;
+}
+const write = (ph, model) => `<form class="write glass"><input aria-label="${ph}" placeholder="${ph}" autocomplete="off">${model ? `<button type="button" class="model" data-menu="model">${st.opt.model || 'Claude Opus'}</button>` : ''}<button class="send" aria-label="Send" disabled>${ic('up')}</button></form>`;
+
+/* ── desenhar ── */
+let anim = { from: null, to: null, t0: 0 };
+function render() {
+  document.body.classList.toggle('bg-glass', st.glass);
+  const m = mainAgent(), g = geo(), nar = narrow();
+  document.documentElement.style.setProperty('--c', m ? m.c : by('clipy').c);
+  let h = `<div class="top">${m ? `<button class="back" data-home>${ic('back')}All agents</button>` : '<span class="brand">clipy</span>'}<div class="icons">${[['new', 'plus', 'New'], ['projects', 'folder', 'Projects'], ['search', 'search', 'Search'], ['inbox', 'bell', 'Inbox'], ['settings', 'gear', 'Settings']].map(([k, i, t]) => `<button title="${t}" aria-label="${t}" class="${st.menu === k || (k === 'settings' && st.mode === 'set') ? 'on' : ''}" ${k === 'settings' ? 'data-settings' : `data-menu="${k}"`}>${ic(i)}${k === 'inbox' && st.need ? '<em></em>' : ''}</button>`).join('')}</div></div>`;
+  if (!m) {
+    h += `<div class="ask">${write(`Ask ${by(st.to).name} anything`)}</div>`;
+  } else if (st.mode === 'new') {
+    h += `<div class="who" style="left:${g.x}px;top:${g.y + (nar ? 48 : 100)}px"><h1>${esc(st.nw.name) || 'New agent'}</h1></div><section class="page" style="width:${pageW()}px"><header><h2>New agent</h2></header><div class="body"><h3>Name</h3><input class="fieldin glass" id="nname" placeholder="Atlas" value="${esc(st.nw.name)}" maxlength="20"><h3>What should they do?</h3><input class="fieldin glass" placeholder="Compare prices before I buy something"><h3>Character</h3><div class="shapes">${['globe', 'laptop', 'braces', 'lens', 'book', 'doc', 'mail'].map((s) => `<button data-shape="${s}" aria-label="${s}" class="${s === st.nw.shape ? 'on' : ''}"><canvas data-s="${s}"></canvas></button>`).join('')}</div><h3>Colour</h3><div class="cols">${['#ffb04d', '#ff8a5c', '#ff8a94', '#b9a2ff', '#7db4ff', '#7cf0c8', '#c6e86b'].map((c) => `<button data-col="${c}" aria-label="Colour ${c}" class="${c === st.nw.c ? 'on' : ''}" style="background:${c}"></button>`).join('')}</div><button class="go" data-create ${st.nw.name ? '' : 'disabled'}>Create ${esc(st.nw.name) || 'agent'}</button></div></section>`;
+  } else {
+    const list = st.mode === 'set' ? SET : SYS, cur = st.mode === 'set' ? st.set : st.sys, item = list.find((x) => x[0] === cur);
+    h += list.map(([k, n, v], i) => { const p = slot(i, g); return `<button class="sys glass ${p.r ? 'r' : 'l'}" style="left:${p.x}px;top:${p.y}px;animation-delay:${.2 + i * .03}s" data-sys="${k}" aria-pressed="${k === cur}">${ic(k)}<span>${n}<i>${k === 'chat' ? title(m.id) : v}</i></span></button>`; }).join('');
+    h += `<div class="strip">${list.map(([k, n]) => `<button aria-label="${n}" title="${n}" class="${k === cur ? 'on' : ''}" data-sys="${k}">${ic(k)}</button>`).join('')}</div>`;
+    h += `<div class="who" style="left:${g.x}px;top:${g.y + (nar ? 48 : Math.min(100, g.R * .5))}px"><h1>${st.mode === 'set' ? 'Settings' : m.name}</h1>${g.R > 185 || nar ? `<p>${st.mode === 'set' ? 'You and the app' : m.say || m.role}</p>` : ''}</div>`;
+    const chat = cur === 'chat';
+    h += `<section class="page" style="width:${pageW()}px"><header><h2>${chat ? title(m.id) : item[1]}</h2>${chat ? `<button title="New conversation" aria-label="New conversation" data-newchat>${ic('plus')}</button><button title="More" aria-label="More" data-menu="more">${ic('dots')}</button>` : ''}</header><div class="body ${chat ? 'chat' : ''}">${chat ? msgs(m.id).map(([k, t, s]) => k === 'me' ? `<div class="me glass">${esc(t)}</div>` : k === 'did' ? `<div class="did">${ic('check')}${esc(t)}</div>` : k === 'file' ? `<button class="file glass" data-sys="computer">${ic('memory')}<span><b>${t}</b><small>${s}</small></span></button>` : `<div>${esc(t)}</div>`).join('') : st.mode === 'set' ? setPage(cur) : sysPage(cur, m)}</div>${chat ? write(`Message ${m.name}`, true) : ''}</section>`;
+  }
+  if (st.need && (!m || (m.id === 'max' && st.mode === 'agent' && st.sys === 'chat'))) {
+    const [x, y] = by('max').at; h += `<div class="need glass" style="${m ? `right:${(nar ? 20 : 40) + (st.glass ? 14 : 0)}px;bottom:${st.glass ? 110 : 96}px` : `left:${Math.max(150, x)}px;top:${y + 92}px;transform:translateX(-50%)`}"><b>Run the tests?</b><button data-need="no">Not now</button><button class="yes" data-need="yes">Allow</button></div>`;
+  }
+  h += `<div class="proto"><span>Maquete</span>${`<div class="seg glass"><button class="${st.glass ? '' : 'on'}" data-glass="0">Sem fundo</button><button class="${st.glass ? 'on' : ''}" data-glass="1">Vidro</button></div>`}</div>`;
+  h += menu();
+  $('#ui').innerHTML = h;
+  $$('canvas[data-s]').forEach((c) => mountAgent(c, { shape: c.dataset.s, color: st.nw.c, size: 62 }));
+  if (st.mode === 'new' && !st.menu) { const n = $('#nname'); n.oninput = () => { st.nw.name = n.value.trim(); $('.who h1').textContent = st.nw.name || 'New agent'; $('.go').disabled = !st.nw.name; $('.go').textContent = `Create ${st.nw.name || 'agent'}`; }; }
+  const f = $('.write'); if (f) { const i = $('input', f), s = $('.send', f); i.oninput = () => { s.disabled = !i.value.trim(); }; f.onsubmit = (e) => { e.preventDefault(); if (i.value.trim()) send(i.value.trim()); }; }
+  const b = $('.chat'); if (b) b.scrollTop = b.scrollHeight;
+  const q = $('.menu input'); if (q) { q.focus(); q.oninput = () => $$('.menu [data-find]').forEach((x) => { x.style.display = x.textContent.toLowerCase().includes(q.value.toLowerCase()) ? '' : 'none'; }); }
+}
+function menu() {
+  if (!st.menu) return '';
+  const it = (i, t, d, s = '') => `<button ${d}>${i ? ic(i) : ''}${t}${s ? `<small>${s}</small>` : ''}</button>`, k = st.menu, tr = 'top:62px;right:22px;min-width:250px';
+  const box = (style, inner, dim) => `<div class="scrim ${dim ? 'dim' : ''}" data-close></div><div class="menu" style="${style}">${inner}</div>`;
+  if (k === 'new') return box(tr, it('profile', 'Agent', 'data-newagent') + it('users', 'Team', 'data-close') + it('chat', 'Channel', 'data-close'));
+  if (k === 'projects') return box(tr, it('folder', 'Launch page', 'data-close', 'Max, Iris') + it('folder', 'App research', 'data-close', 'Nova') + it('plus', 'Add a folder', 'data-close'));
+  if (k === 'inbox') return box(tr, st.need ? it('bell', 'Max wants to run the tests', 'data-go="max"', 'Now') : it('check', 'Nothing needs you', 'data-close'));
+  if (k === 'more') return box(`top:112px;right:40px;min-width:220px`, it('chat', 'All conversations', 'data-close') + it('phone', 'Call', 'data-close') + it('memory', 'Rename', 'data-close'));
+  if (k === 'model') return box(`bottom:94px;right:40px;min-width:250px`, ['Claude Opus', 'Claude Sonnet', 'Codex', 'OpenCode'].map((n) => it((st.opt.model || 'Claude Opus') === n ? 'check' : 'engine', n, `data-model="${n}"`)).join(''));
+  return box('top:16vh;left:50%;margin-left:calc(min(560px, 100vw - 32px) / -2);width:min(560px, calc(100vw - 32px))', `<input aria-label="Search" placeholder="Search agents and settings">${AG.map((a) => it('profile', a.name, `data-find data-go="${a.id}"`, a.role)).join('')}${SET.slice(0, 3).map(([i, n]) => it(i, n, `data-find data-goset="${i}"`, 'Settings')).join('')}`, true);
+}
+function go(p) {
+  const pm = st.mode, prev = curKey(); Object.assign(st, { menu: null }, p); if (st.mode === 'map') st.open = null;
+  place(); render();
+  const now = curKey(); if (now !== prev || pm !== st.mode) anim = { from: pm === st.mode ? prev : null, to: now, t0: performance.now() + (pm === st.mode ? 0 : 420) };
+}
+const curKey = () => st.mode === 'agent' ? st.sys : st.mode === 'set' ? st.set : null;
+function send(t) {
+  const id = st.mode === 'map' ? st.to : st.open, a = by(id), l = msgs(id); l.push(['me', t]); a.st = 'work'; a.say = 'Thinking'; go({ mode: 'agent', open: id, sys: 'chat' });
+  setTimeout(() => { l.push(['it', 'This is a mockup, so I can’t answer for real yet.']); a.st = 'idle'; a.say = ''; place(); render(); }, 2200);
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button, [data-close]'); if (!b) return; const d = b.dataset;
+  if ('home' in d) { st.to = 'clipy'; go({ mode: 'map' }); }
+  else if ('settings' in d) go(st.mode === 'set' ? { mode: 'map' } : { mode: 'set' });
+  else if (d.sys) go(st.mode === 'set' ? { set: d.sys } : { sys: d.sys });
+  else if (d.menu) { st.menu = st.menu === d.menu ? null : d.menu; render(); }
+  else if (d.go) go({ mode: 'agent', open: d.go, sys: 'chat' });
+  else if (d.goset) go({ mode: 'set', set: d.goset });
+  else if ('newagent' in d) go({ mode: 'new' });
+  else if (d.need) { st.need = false; const m = by('max'); m.st = d.need === 'yes' ? 'work' : 'idle'; m.say = d.need === 'yes' ? 'Running the tests' : ''; place(); render(); if (d.need === 'yes') setTimeout(() => { m.st = 'happy'; m.say = 'All tests passed'; msgs('max').push(['did', 'Ran the tests'], ['it', 'All good. The launch page is ready.']); place(); render(); setTimeout(() => { m.st = 'idle'; m.say = ''; place(); render(); }, 3500); }, 2800); }
+  else if (d.sw) { st.opt[d.sw] = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', st.opt[d.sw]); }
+  else if (d.seg) { const [k, v] = d.seg.split('|'); st.opt[k] = v; render(); }
+  else if (d.model) { st.opt.model = d.model; st.menu = null; render(); }
+  else if (d.glass) { st.glass = d.glass === '1'; render(); }
+  else if (d.shape) { st.nw.shape = extra.shape = d.shape; extra.h.set({ shape: d.shape }); render(); }
+  else if (d.col) { st.nw.c = extra.c = d.col; extra.h.set({ color: d.col }); place(); render(); }
+  else if ('newchat' in d) { st.msgs[st.open] = [['it', `Hi, I’m ${by(st.open).name}. What do you need?`]]; render(); }
+  else if ('create' in d || 'close' in d) { if ('create' in d) go({ mode: 'map' }); else { st.menu = null; render(); } }
+});
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (st.menu) { st.menu = null; render(); } else if (st.mode !== 'map') { st.to = 'clipy'; go({ mode: 'map' }); } } if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); st.menu = 'search'; render(); } });
+addEventListener('resize', () => { place(); render(); });
+
+/* ── linhas do mapa, anel e traço de partículas ── */
+const cv = $('#fx'), cx = cv.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)').matches; let fade = 0;
+const rgba = (h, a) => `rgba(${[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',')},${a})`;
+const ease = (x) => 1 - (1 - Math.max(0, Math.min(1, x))) ** 3;
+function frame(ms) {
+  const d = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight; if (cv.width !== Math.round(W * d)) cv.width = Math.round(W * d); if (cv.height !== Math.round(H * d)) cv.height = Math.round(H * d);
+  cx.setTransform(d, 0, 0, d, 0, 0); cx.clearRect(0, 0, W, H);
+  const m = mainAgent(), t = ms / 1000; fade += ((m ? 0 : 1) - fade) * .1;
+  if (fade > .02 && !m) for (const a of AG) if (a.up) {
+    const p = by(a.up), [x1, y1] = p.at, [x2, y2] = a.at, L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L, r1 = 62 + 48 * Math.max(0, uy) ** 2, r2 = 62 + 48 * Math.max(0, -uy) ** 2; const r1b = st.need && a.up === 'max' ? 150 : r1; if (L < r1 + r2 + 10) continue;
+    const g = cx.createLinearGradient(x1, y1, x2, y2); g.addColorStop(0, rgba(p.c, .4 * fade)); g.addColorStop(1, rgba(a.c, .5 * fade)); cx.strokeStyle = g; cx.lineWidth = 1.2; cx.beginPath(); if (L < r1b + r2) continue; cx.moveTo(x1 + ux * r1b, y1 + uy * r1b); cx.lineTo(x2 - ux * r2, y2 - uy * r2); cx.stroke();
+    if (a.st === 'work' && !still) for (let k = 0; k < 3; k++) { const u = (t * .35 + k / 3) % 1, q = r1 + (L - r1 - r2) * (1 - u); cx.fillStyle = rgba(a.c, Math.sin(u * Math.PI)); cx.beginPath(); cx.arc(x1 + ux * q, y1 + uy * q, 2, 0, 7); cx.fill(); }
+  }
+  if (m && st.mode !== 'new' && !narrow()) {
+    const g = geo(), list = st.mode === 'set' ? SET : SYS, el = ms - anim.t0, out = anim.from ? 1 - ease(el / 260) : 0, inn = still ? 1 : ease((el - (anim.from ? 220 : 0)) / 420), idx = (k) => list.findIndex((x) => x[0] === k), cur = curKey(), p = slot(idx(cur), g);
+    // o anel ganha luz do lado que está aberto
+    const rg = cx.createRadialGradient(p.x, p.y, 0, p.x, p.y, g.R * 1.7); rg.addColorStop(0, rgba(m.c, .16 + .6 * inn)); rg.addColorStop(1, 'rgba(255,246,230,.1)');
+    cx.strokeStyle = rg; cx.lineWidth = 1.2; const gap = 22 / g.R;
+    for (let k = 0; k < 6; k++) { const a = (240 + k * 60) * Math.PI / 180; cx.beginPath(); cx.arc(g.x, g.y, g.R, a + gap, a + Math.PI / 3 - gap); cx.stroke(); }
+    const spoke = (k, pr, a) => { const s = slot(idx(k), g), L = Math.hypot(s.x - g.x, s.y - g.y), ux = (s.x - g.x) / L, uy = (s.y - g.y) / L, r0 = g.R * .4, r1 = L - 28, end = r0 + (r1 - r0) * pr; for (let q = r0 + (still ? 0 : (t * 14) % 7); q < end; q += 7) { cx.fillStyle = rgba(m.c, a * (.35 + .65 * (q - r0) / (r1 - r0))); cx.beginPath(); cx.arc(g.x + ux * q, g.y + uy * q, 1.25, 0, 7); cx.fill(); } };
+    if (out > 0 && idx(anim.from) >= 0) spoke(anim.from, out, .9); if (inn > 0) spoke(cur, inn, .95);
+    const lit = inn > .97; for (const b of $$('.sys')) b.classList.toggle('lit', lit && b.dataset.sys === cur);
+    if (lit && !still) for (let k = 0; k < 5; k++) { const a = t * .7 + k * 1.257, r = 31 + 3 * Math.sin(t * 1.6 + k * 2); cx.fillStyle = rgba(m.c, .45 + .4 * Math.sin(t * 2 + k)); cx.beginPath(); cx.arc(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 1.3, 0, 7); cx.fill(); }
+  }
+  requestAnimationFrame(frame);
+}
+place(); render(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -12,11 +12,11 @@ interface Props {
   onDone: () => void;
 }
 
-export function Opening({ minMs = 4200, ready = true, still = false, name, onDone }: Props) {
+export function Opening({ minMs = 1600, ready = true, still = false, name, onDone }: Props) {
   const [elapsed, setElapsed] = useState(false);
   const [greeting] = useState(() => {
     const hour = new Date().getHours();
-    return hour >= 5 && hour < 12 ? 'Bom dia' : hour >= 12 && hour < 19 ? 'Boa tarde' : 'Boa noite';
+    return hour >= 5 && hour < 12 ? 'Good morning' : hour >= 12 && hour < 19 ? 'Good afternoon' : 'Good evening';
   });
   const reduced = still || matchMedia('(prefers-reduced-motion: reduce)').matches;
   useEffect(() => {
@@ -29,7 +29,7 @@ export function Opening({ minMs = 4200, ready = true, still = false, name, onDon
       <IntroCanvas frac={0.34} cy={0.46} still={reduced} />
       {name !== undefined ? <div className="opening-greeting" role="status">
         <h1>{greeting}{name.trim() ? ', ' + name.trim() : ''}.</h1>
-        <p>A abrir a Clipy…</p>
+        <p>Opening Clipy…</p>
       </div> : <div className="opening-word" aria-label="Clipy">clipy</div>}
     </div>
   );

@@ -8,7 +8,7 @@ import { Face } from './Face.tsx';
 import type { FaceState } from '../../../shared/types.ts';
 import { LIVE_PANELS, setUi, useStore } from '../store.ts';
 
-const Embedded = createContext(false);
+export const Embedded = createContext(false);
 
 export interface PanelProps {
   icon: IconName;
@@ -43,17 +43,14 @@ export function Panel({ icon, kicker, title, desc, actions, tabs, children, fill
   const cur = tabs?.find((t) => t.id === tab) || tabs?.[0];
   return (
     <section className={`panel kp ${fill ? 'fill' : ''}`}>
-      <div className="kp-top">
+      {/* as abas do agente e a barra lateral já levam de volta; aqui só ferramentas vivas e quem pede "voltar" */}
+      {(live || back) && <div className="kp-top">
         {live && <LiveWho />}
-        {back ? <button className="kp-back" onClick={back.onClick}><Icon name="back" size={13} />{back.label}</button>
-          : !live && <button className="kp-back" onClick={() => setUi({ panel: null, chatOpen: true })}><Icon name="back" size={13} />Back to chat</button>}
-        <span className="grow" />
-        {actions}
-        <button className="icon-btn" onClick={onClose || (() => setUi({ panel: null }))} aria-label="Close" title="Close (Esc)"><Icon name="x" size={15} /></button>
-      </div>
+        {back && <button className="kp-back" onClick={back.onClick}><Icon name="back" size={13} />{back.label}</button>}
+      </div>}
       <header className="kp-head">
-        <span className="kp-ic"><Icon name={icon} size={20} /></span>
-        <div className="kp-ttl"><span className="kp-kick">{kicker}</span><h2>{title}</h2></div>
+        <div className="kp-ttl"><span className="kp-kick"><Icon name={icon} size={14} />{kicker}</span><h2>{title}</h2></div>
+        <div className="kp-acts">{actions}<button className="icon-btn" onClick={onClose || (() => setUi({ panel: null }))} aria-label="Close" title="Close (Esc)"><Icon name="x" size={15} /></button></div>
       </header>
       {desc && <p className="kp-desc">{desc}</p>}
       {tabs && tabs.length > 1 && (
@@ -144,7 +141,6 @@ export function Confirm({ text, yes, onYes, onNo }: { text: ReactNode; yes: stri
   );
 }
 
-const STATE_TEXT: Record<FaceState, string> = { idle: 'free', work: 'working', talk: 'replying', ask: 'needs you', sleep: 'asleep', happy: 'done', stalled: 'stopped with an error' };
 /** O agente no canto de uma ferramenta viva: a mesma cara, pequena, com o estado em que está. */
 function LiveWho() {
   const agent = useStore((s) => s.agents.find((a) => a.id === s.ui.focus));
@@ -153,8 +149,8 @@ function LiveWho() {
   const st: FaceState = live?.state || 'idle';
   return (
     <button className={`kp-who ${st}`} onClick={() => setUi({ panel: null })} title="Back to the agent">
-      <Face id={agent.id} shape={agent.shape} color={agent.color} size={34} state={st} />
-      <span><b style={{ color: agent.color }}>{agent.name}</b><em>{live?.label || STATE_TEXT[st]}</em></span>
+      <Face id={agent.id} shape={agent.shape} color={agent.color} size={26} state={st} />
+      <Icon name="back" size={13} /><b>{agent.name}</b>
     </button>
   );
 }

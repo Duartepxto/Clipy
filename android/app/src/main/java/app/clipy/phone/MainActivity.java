@@ -34,7 +34,7 @@ import java.util.Arrays;
 public class MainActivity extends Activity {
     private static final String SETUP = "file:///android_asset/setup.html";
     private static final String OFFLINE = "file:///android_asset/offline.html";
-    private static final int FILES = 7, WEBPERM = 10;
+    private static final int FILES = 7, WEBPERM = 10, NOTIFY = 11;
 
     private WebView web;
     private WebView localWeb;
@@ -66,12 +66,13 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
-        s.setUserAgentString(s.getUserAgentString() + " ClipyAndroid/0.4");
+        s.setUserAgentString(s.getUserAgentString() + " ClipyAndroid/0.5");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
                 pushInsets();
+                if (sameOrigin(Uri.parse(url), prefs.getString("server", ""))) syncAlerts();
                 if (sameOrigin(Uri.parse(url), prefs.getString("server", "")) && !pendingPair.isEmpty()) {
                     final String code = pendingPair;
                     view.evaluateJavascript("Boolean(document.getElementById('root'))", value -> {
@@ -83,6 +84,11 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
+                // a página pede os avisos navegando para clipy://alerts: não precisa de ponte com o telemóvel
+                if ("clipy".equals(u.getScheme()) && "alerts".equals(u.getHost())) {
+                    if (req.isForMainFrame() && sameOrigin(Uri.parse(String.valueOf(view.getUrl())), prefs.getString("server", ""))) alerts(u);
+                    return true;
+                }
                 String server = prefs.getString("server", "");
                 String team = prefs.getString("accessTeam", "");
                 if (!team.isEmpty() && sameOrigin(u, team)) {
@@ -137,6 +143,60 @@ public class MainActivity extends Activity {
         return Build.VERSION.SDK_INT < 23 || checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED;
     }
 
+    // ── avisos com a app fechada (LiveService) ──
+    private void alerts(Uri ask) {
+        if (ask.getQueryParameter("battery") != null) {
+            try { startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); } catch (RuntimeException ignored) { /* o telemóvel não tem este ecrã */ }
+            return;
+        }
+        if (!"1".equals(ask.getQueryParameter("on"))) { setAlerts(false); return; }
+        if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) {
+            // recusado de vez, o Android já não pergunta: leva às definições da app
+            if (prefs.getBoolean("askedNotify", false) && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) { openNotificationSettings(); return; }
+            prefs.edit().putBoolean("askedNotify", true).apply();
+            requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, NOTIFY);
+            return;
+        }
+        if (!LiveService.canNotify(this)) { openNotificationSettings(); return; }
+        setAlerts(true);
+    }
+
+    private void openNotificationSettings() {
+        startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+    }
+
+    private void setAlerts(boolean on) {
+        prefs.edit().putBoolean("alerts", on).remove("since").apply();
+        if (!on) LiveService.stop(this);
+        syncAlerts();
+    }
+
+    /** Lê a chave deste telemóvel da página do computador, liga o serviço e diz à página como está. */
+    private void syncAlerts() {
+        // só a página do computador responde; a meio de carregar não há resposta e nada muda
+        web.evaluateJavascript("document.readyState==='loading'||!/^https?:$/.test(location.protocol)?null:localStorage.getItem('clipy.phone.token')||''", value -> {
+            if (value == null || "null".equals(value) || !sameOrigin(Uri.parse(String.valueOf(web.getUrl())), prefs.getString("server", ""))) return;
+            String token = value.replace("\"", "");
+            boolean paired = token.matches("[A-Za-z0-9_-]+");
+            if (!paired && prefs.getBoolean("alerts", false)) { prefs.edit().putBoolean("alerts", false).remove("token").apply(); LiveService.stop(this); }
+            else if (paired) prefs.edit().putString("token", token).apply();
+            boolean on = prefs.getBoolean("alerts", false);
+            if (on) LiveService.start(this);
+            boolean free = getSystemService(android.os.PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());
+            web.evaluateJavascript("window.clipyNative={alerts:" + (on && LiveService.canNotify(this)) + ",battery:" + free + "};window.dispatchEvent(new Event('clipy:native'))", null);
+        });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        LiveService.appVisible = true;
+        if (localWeb == null && accessWeb == null && sameOrigin(Uri.parse(String.valueOf(web.getUrl())), prefs.getString("server", ""))) syncAlerts();
+    }
+
+    @Override
+    protected void onPause() { LiveService.appVisible = false; super.onPause(); }
+
     /** Abre o que o link pede (clipy://pair), o computador guardado, ou o ecrã de ligar. */
     private void open(Intent intent) {
         Uri data = intent != null ? intent.getData() : null;
@@ -164,7 +224,9 @@ public class MainActivity extends Activity {
             return;
         }
         dismissLocal();
-        web.loadUrl(server + "/" + (pendingPair.isEmpty() ? "" : "#pair=" + pendingPair));
+        String to = getIntent() == null ? null : getIntent().getStringExtra("open");
+        String hash = !pendingPair.isEmpty() ? "#pair=" + pendingPair : to != null && to.matches("[.]/#a=[A-Za-z0-9_-]+") ? to.substring(2) : "";
+        web.loadUrl(server + "/" + hash);
     }
 
     private void connect(String url, String code, String team) {
@@ -176,6 +238,8 @@ public class MainActivity extends Activity {
         if (origin.getPort() > 65535 || origin.getPort() == 0) return;
         if ("http".equals(origin.getScheme()) && origin.getPort() == -1 && !origin.getHost().contains(".")) u += ":8878";
         if (team == null || !u.startsWith("https://") || !team.matches("^https://[a-z0-9-]+[.]cloudflareaccess[.]com$")) team = "";
+        // outro computador: a chave e os avisos do anterior deixam de valer
+        if (!u.equals(prefs.getString("server", ""))) { prefs.edit().remove("token").remove("since").putBoolean("alerts", false).apply(); LiveService.stop(this); }
         prefs.edit().putString("server", u).putString("accessTeam", team).apply();
         pendingPair = code == null ? "" : code.replaceAll("[^A-Za-z0-9]", "").toUpperCase(java.util.Locale.ROOT);
         if (pendingPair.length() != 8) pendingPair = "";
@@ -297,6 +361,12 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        // tocou num aviso com a app já aberta: vai à conversa sem recarregar
+        String to = intent.getStringExtra("open");
+        if (intent.getData() == null && localWeb == null && accessWeb == null && sameOrigin(Uri.parse(String.valueOf(web.getUrl())), prefs.getString("server", ""))) {
+            if (to != null && to.matches("[.]/#a=[A-Za-z0-9_-]+")) web.evaluateJavascript("location.hash='" + to.substring(3) + "'", null);
+            return;
+        }
         open(intent);
     }
 
@@ -346,6 +416,7 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         super.onRequestPermissionsResult(req, perms, res);
+        if (req == NOTIFY) { if (has(Manifest.permission.POST_NOTIFICATIONS)) setAlerts(true); else syncAlerts(); return; }
         if (req != WEBPERM || pendingWebPermission == null) return;
         PermissionRequest request = pendingWebPermission;
         if (has(pendingAndroidPermission) && canCapture(pendingWebView, request, pendingWebResource)) {
@@ -371,8 +442,15 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (accessWeb != null) { showOffline(); return; }
-        if (localWeb != null || !web.canGoBack()) { super.onBackPressed(); return; }
-        web.goBack();
+        if (localWeb != null || !sameOrigin(Uri.parse(String.valueOf(web.getUrl())), prefs.getString("server", ""))) { leave(); return; }
+        // pergunta à página: o histórico do WebView salta conversas abertas por um aviso, sem toque
+        web.evaluateJavascript("window.clipyBack?window.clipyBack():null", went -> {
+            if ("false".equals(went)) super.onBackPressed(); else if (!"true".equals(went)) leave();
+        });
+    }
+
+    private void leave() {
+        if (localWeb == null && web.canGoBack()) web.goBack(); else super.onBackPressed();
     }
 
     private class LocalBridge {
@@ -389,7 +467,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String server() { return prefs.getString("server", ""); }
         @JavascriptInterface public void retry() { onLocal(MainActivity.this::loadComputer); }
         @JavascriptInterface public void forget() {
-            onLocal(() -> { prefs.edit().remove("server").remove("accessTeam").apply(); pendingPair = ""; web.clearHistory(); loadComputer(); });
+            onLocal(() -> { prefs.edit().remove("server").remove("accessTeam").remove("token").remove("since").putBoolean("alerts", false).apply(); LiveService.stop(MainActivity.this); pendingPair = ""; web.clearHistory(); loadComputer(); });
         }
     }
 }

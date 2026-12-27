@@ -9,7 +9,7 @@ import { ToolRail } from '../agent/Tools.tsx';
 import { CallBar, CallView } from './Call.tsx';
 import { Composer } from './Composer.tsx';
 import { ChatMenu, OtherActivity, ThreadPicker } from './Threads.tsx';
-import { Approval, ArtifactCard, CheckpointRow, Question, AssistantText, group, Handoff, Notice, ProposalCard, Thinking, ToolGroup, TurnMeta, UserMsg } from './Items.tsx';
+import { Approval, ArtifactCard, CheckpointRow, Question, AssistantText, group, Handoff, Notice, ProposalCard, AppCard, Thinking, ToolGroup, TurnMeta, UserMsg } from './Items.tsx';
 
 const EMPTY: Item[] = [];
 const STATE_TEXT: Record<string, string> = { idle: 'free', work: 'working', talk: 'replying', ask: 'needs you', sleep: 'asleep', happy: 'done', stalled: 'stuck' };
@@ -113,7 +113,7 @@ export function ChatColumn({ agent }: { agent: Agent }) {
       <div className="col-body" hidden={mine2 && !chatOn} ref={scroller} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
         {!items.length && (
           <div className="empty-chat">
-            <Face shape={agent.shape} color={agent.color} size={96} state={st} />
+            <Face shape={agent.shape} color={agent.color} size={124} state={st} />
             <h3>{agent.central ? `Hi! I’m ${agent.name}.` : `Talk to ${agent.name}`}</h3>
             <p>{agent.central ? 'I run your team. Ask me for new agents, ask what’s going on, or give me work.' : agent.tagline || agent.role}</p>
             <div className="starters">
@@ -125,18 +125,19 @@ export function ChatColumn({ agent }: { agent: Agent }) {
           if (b.kind === 'tools') return toolSteps === 'hidden' && !b.items.some((t) => t.status === 'running') ? null : <ToolGroup key={b.id} items={b.items} />;
           const it = b.item;
           switch (it.kind) {
-            case 'user': return <UserMsg key={it.id} text={it.text} from={it.from} files={it.files}
-              onRetry={it === lastUser && !running && !it.queued ? () => void sendMessage(agent.id, it.text, it.files) : undefined} />;
-            case 'text': return it.text.trim() && !repeats(it) ? <AssistantText key={it.id} text={it.text} streaming={it.streaming} /> : null;
+            case 'user': return <UserMsg key={it.id} text={it.text} from={it.from} files={it.files} mark={it.side ? 'asked on the side' : it.steered ? 'sent while working' : undefined} side={it.side}
+              onRetry={it === lastUser && !running && !it.queued && !it.side ? () => void sendMessage(agent.id, it.text, it.files) : undefined} />;
+            case 'text': return it.text.trim() && !repeats(it) ? <AssistantText key={it.id} text={it.text} streaming={it.streaming} side={it.side} /> : null;
             case 'thinking': return it.text.trim() ? <Thinking key={it.id} text={it.text} streaming={it.streaming} /> : null;
             case 'approval': return <Approval key={it.id} item={it} threadId={threadId!} agent={agent} />;
             case 'question': return <Question key={it.id} item={it} threadId={threadId!} agent={agent} />;
             case 'artifact': return <ArtifactCard key={it.id} id={it.artifactId} agent={agent} />;
             case 'proposal': return <ProposalCard key={it.id} id={it.proposalId} />;
+            case 'app': return <AppCard key={it.id} item={it} threadId={threadId!} />;
             case 'handoff': return <Handoff key={it.id} item={it} />;
             case 'notice': return <Notice key={it.id} item={it} />;
             case 'checkpoint': return <CheckpointRow key={it.id} item={it} threadId={threadId!} agent={agent} />;
-            case 'turn': return <TurnMeta key={it.id} item={it} />;
+            case 'turn': return it.side ? null : <TurnMeta key={it.id} item={it} />;
             default: return null;
           }
         })}

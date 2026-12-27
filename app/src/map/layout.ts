@@ -27,9 +27,11 @@ export function layout(agents: Agent[], teams: Team[], portrait = false) {
     const rest = members.filter((a) => a.id !== chief.id);
     const spread = Math.min(1.1, 0.5 * rest.length);
     rest.forEach((a, j) => {
-      const da = rest.length === 1 ? 0.35 * (i % 2 ? -1 : 1) : -spread / 2 + (spread * j) / (rest.length - 1);
-      const r = 190 + (j % 2) * 30;
-      nodes.set(a.id, { id: a.id, x: tx + Math.cos(angle + da) * r, y: ty + Math.sin(angle + da) * r * (portrait ? 1 : 0.9), chief: false, central: false, teamId: t.id });
+      // os membros abrem-se para o lado de fora, quase na horizontal: por baixo de cada figura está o nome
+      const out = portrait || Math.abs(Math.cos(angle)) < 0.2 ? angle : Math.atan2(Math.sin(angle) * 0.35, Math.cos(angle));
+      const da = rest.length === 1 ? 0 : -spread / 2 + (spread * j) / (rest.length - 1);
+      const r = 215 + (j % 2) * 30;
+      nodes.set(a.id, { id: a.id, x: tx + Math.cos(out + da) * r, y: ty + Math.sin(out + da) * r * (portrait ? 1 : 0.9), chief: false, central: false, teamId: t.id });
       links.push({ from: chief.id, to: a.id, kind: 'member' });
     });
   });

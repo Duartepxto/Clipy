@@ -3,21 +3,32 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dirname, isAbsolute, join } from 'node:path';
 import { homedir, platform } from 'node:os';
 import { execFile } from 'node:child_process';
-import type { Agent, Channel, Item, Routine, Settings, Snapshot, Team } from '../../shared/types.ts';
+import type { Agent, Channel, Item, McpServer, Routine, Settings, Snapshot, Team } from '../../shared/types.ts';
+import { appSlug } from '../../shared/apps.ts';
 import { createChannel, postToChannel, removeChannel } from './channels.ts';
 import { bus } from './bus.ts';
-import { detectEngines } from './engines/index.ts';
-import { isSecretName, listDir, readText, safeJoin, sendFile } from './files.ts';
+import { detectEngines, openEngineTerminal } from './engines/index.ts';
+import { backupState, redactSecrets } from './redact.ts';
+import { isSecretName, isShareablePath, listDir, readText, safeJoin, sendFile } from './files.ts';
 import * as android from './android.ts';
-import { createDesktopInvite, createPairing, phoneAccess, phoneDir, startPhone, stopPhone } from './phone.ts';
+import { createDesktopInvite, createPairing, hookBases, phoneAccess, phoneDir, startPhone, stopPhone } from './phone.ts';
 import { removeDevice } from './devices.ts';
 import { rescheduled, runRoutine } from './routines.ts';
-import { allLive, answer, answerQuestion, cancelQueued, deleteThread, editItem, interruptAndSend, isRunning, pendingItems, resetAgent, resumeQueue, send, sendQueuedNow, stop } from './runtime.ts';
+import { createProject, deleteProject, projectGit, updateProject } from './projects.ts';
+import { closeTask, createWorktree, mergeWorktree, removeWorktree, worktreeDiff, worktreeStatus } from './worktrees.ts';
+import { allLive, askAside, stopBackground, toolsOf, decideApproval, emitItem, answerQuestion, cancelQueued, createThread, deleteThread, editItem, interruptAndSend, isRunning, pendingItems, resetAgent, resumeQueue, send, sendQueuedNow, stop } from './runtime.ts';
 import { restore } from './checkpoints.ts';
 import { words } from './recall.ts';
 import { ensureCentral, newAgent, newTeam, seedStarter } from './seed.ts';
-import { db, DEFAULT_SETTINGS, findAgent, findTeam, findThread, HOME, logActivity, readActivity, readItems, readKeys, save, writeKeys } from './store.ts';
+import { readTeamNotes, writeTeamNotes } from './memory.ts';
+import { db, DEFAULT_SETTINGS, findAgent, findTeam, findThread, getItem, HOME, logActivity, readActivity, readItems, readKeys, save, writeKeys } from './store.ts';
 import { HttpError, id, now, writeAtomic } from './util.ts';
+import { canSaveLogins, listLogins, removeLogin, saveLogin } from './logins.ts';
+import { hookPath } from './hooks.ts';
+import { defineServer, findServer, removeServer, serverLog, startServerProcess, stopServer } from './servers.ts';
+import { importFolder, importGithub, listSkills, removeSkill, saveSkill } from './skills.ts';
+import { teamRequest } from './scout.ts';
+import { cancelWake } from './wakes.ts';
 import { transcribe } from './voice.ts';
 import { codexPlan } from './engines/codex.ts';
 import { usageReport } from './usage.ts';
@@ -26,20 +37,20 @@ import { AGENT_KEYS, applyAgentPatch, createRoutine, createTeam, deleteAgent, de
 import QRCode from 'qrcode';
 import { ANDROID_PAGE } from '../../shared/links.ts';
 
-export const VERSION = '0.7.16';
+export const VERSION = '0.10.0';
 
 export { publicSettings };
 
-export function snapshotData(): Omit<Snapshot, 'settings' | 'engines' | 'routines'> {
+export function snapshotData(): Omit<Snapshot, 'settings' | 'engines' | 'routines' | 'projects' | 'servers' | 'wakes' | 'logins'> {
   return {
     profile: db.profile, teams: db.teams, agents: db.agents, threads: db.threads.filter((t) => !t.archived),
     artifacts: db.artifacts, proposals: db.proposals, channels: db.channels, live: allLive(),
-    host: { platform: platform(), home: homedir(), version: VERSION },
+    host: { platform: platform(), home: homedir(), version: VERSION, vault: canSaveLogins() },
   };
 }
 
 export function appSnapshot(engines: Snapshot['engines']): Snapshot {
-  return { ...snapshotData(), routines: db.routines, settings: publicSettings(), engines };
+  return { ...snapshotData(), routines: db.routines, projects: db.projects, servers: db.servers, wakes: db.wakes, logins: listLogins(), settings: publicSettings(), engines };
 }
 
 export async function snapshot(): Promise<Snapshot> {
@@ -73,6 +84,14 @@ on('POST', '/api/engines/refresh', async (_q, res) => {
   const engines = await detectEngines(true);
   bus.emit({ type: 'engines', engines });
   json(res, engines);
+});
+
+// iniciar sessão ou atualizar uma engine: abre um terminal a sério com um comando fixo
+on('POST', '/api/engines/:id/terminal', async (req, res, [eid]) => {
+  const b = await body(req);
+  if (eid !== 'claude' && eid !== 'codex' && eid !== 'opencode') throw new HttpError(404, 'unknown engine');
+  openEngineTerminal(eid, b.action === 'update' ? 'update' : 'login');
+  json(res, { ok: true });
 });
 
 on('POST', '/api/onboard', async (req, res) => {
@@ -120,7 +139,7 @@ on('POST', '/api/backup', (_q, res) => {
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `clipy-backup-${new Date().toISOString().slice(0, 10)}.json`);
   const threads = Object.fromEntries(db.threads.map((t) => [t.id, readItems(t.id)]));
-  writeAtomic(file, JSON.stringify({ version: VERSION, at: Date.now(), state: db, threads }, null, 1));
+  writeAtomic(file, redactSecrets(JSON.stringify({ version: VERSION, at: Date.now(), state: backupState(db), threads }, null, 1)));
   logActivity({ kind: 'backup', text: `Backup saved to ${file}` });
   json(res, { file });
 });
@@ -280,8 +299,10 @@ on('POST', '/api/phone/create', (_q, res) => json(res, android.createEmulator())
 
 on('GET', '/api/agents/:id/raw/*', (_q, res, [aid, rel]) => {
   const a = needAgent(aid);
-  const f = safeJoin(a.cwd, decodeURIComponent(rel));
+  const want = decodeURIComponent(rel);
+  const f = safeJoin(a.cwd, want);
   if (!f) throw new HttpError(403, 'outside the agent’s folder');
+  if (!isShareablePath(want)) throw new HttpError(403, 'credentials file hidden');
   sendFile(res, f);
 });
 
@@ -300,26 +321,40 @@ on('PUT', '/api/agents/:id/memory', async (req, res, [aid]) => {
 });
 
 // ── Skills que a engine encontra ──
-on('GET', '/api/agents/:id/skills', (_q, res, [aid]) => {
+on('GET', '/api/agents/:id/skills', (_q, res, [aid]) => json(res, listSkills(needAgent(aid))));
+on('POST', '/api/agents/:id/skills', async (req, res, [aid]) => {
   const a = needAgent(aid);
-  const dirs = a.engine === 'codex'
-    ? [join(a.cwd, '.agents', 'skills'), join(homedir(), '.agents', 'skills')]
-    : a.engine === 'opencode'
-    ? [join(homedir(), '.config', 'opencode', 'skills'), join(a.cwd, '.opencode', 'skills'), join(homedir(), '.claude', 'skills'), join(a.cwd, '.claude', 'skills')]
-    : [join(homedir(), '.claude', 'skills'), join(a.cwd, '.claude', 'skills')];
-  const out: { name: string; description: string; where: string; path: string }[] = [];
-  for (const d of dirs) {
-    if (!existsSync(d)) continue;
-    for (const e of readdirSync(d, { withFileTypes: true })) {
-      const f = join(d, e.name, 'SKILL.md');
-      if (!e.isDirectory() || !existsSync(f)) continue;
-      const head = readFileSync(f, 'utf8').slice(0, 4000);
-      const fm = /^---\s*\n([\s\S]*?)\n---/.exec(head)?.[1] || '';
-      const field = (k: string) => new RegExp(`^${k}:\\s*(.+)$`, 'm').exec(fm)?.[1]?.replace(/^["']|["']$/g, '').trim();
-      out.push({ name: field('name') || e.name, description: field('description') || '', where: d.startsWith(a.cwd) ? 'agent folder' : 'account', path: f });
-    }
-  }
-  json(res, out);
+  const b = await body(req);
+  if (typeof b.link === 'string') json(res, { name: await importGithub(a, b.link) });
+  else if (typeof b.path === 'string') json(res, { name: importFolder(a, b.path) });
+  else json(res, { path: saveSkill(a, b, 'You') });
+});
+on('DELETE', '/api/agents/:id/skills', async (req, res, [aid]) => { removeSkill(needAgent(aid), String((await body(req)).path || '')); json(res, { ok: true }); });
+
+// ── Servidores de projeto, temporizadores e sessões guardadas ──
+const needServer = (sid: string) => { const s = findServer(sid); if (!s) throw new HttpError(404, 'server not found'); return s; };
+on('POST', '/api/servers', async (req, res) => { const b = await body(req); json(res, defineServer({ ...b, cwd: String(b.cwd || '') })); });
+on('POST', '/api/servers/:id/start', async (_q, res, [sid]) => json(res, await startServerProcess(needServer(sid))));
+on('POST', '/api/servers/:id/stop', async (_q, res, [sid]) => { await stopServer(needServer(sid)); json(res, { ok: true }); });
+on('GET', '/api/servers/:id/log', (_q, res, [sid]) => { needServer(sid); json(res, { text: serverLog(sid, 600) }); });
+on('DELETE', '/api/servers/:id', async (_q, res, [sid]) => { await removeServer(needServer(sid)); json(res, { ok: true }); });
+on('DELETE', '/api/wakes/:id', (_q, res, [wid]) => json(res, { ok: cancelWake(wid) }));
+on('POST', '/api/logins', async (req, res) => json(res, saveLogin(await body(req))));
+on('DELETE', '/api/logins/:id', (_q, res, [lid]) => { removeLogin(lid); json(res, { ok: true }); });
+on('POST', '/api/projects/:id/team', (_q, res, [pid]) => {
+  const p = db.projects.find((x) => x.id === pid);
+  const central = db.agents.find((a) => a.central);
+  if (!p || !central) throw new HttpError(404, 'project not found');
+  const t = send(central.id, teamRequest(p), { from: 'Clipy' });
+  t.title = `A team for ${p.name}`;
+  save();
+  bus.emit({ type: 'thread', thread: t });
+  json(res, { agentId: central.id, threadId: t.id });
+});
+on('GET', '/api/routines/:id/hook', (req, res, [rid]) => {
+  const r = db.routines.find((x) => x.id === rid);
+  if (!r || r.schedule.kind !== 'hook') throw new HttpError(404, 'routine not found');
+  json(res, { urls: [`http://${req.headers.host}`, ...hookBases()].map((b) => b + hookPath(r)) });
 });
 
 // ── Uso e atividade (lidos das transcrições) ──
@@ -373,6 +408,17 @@ on('PATCH', '/api/teams/:id', async (req, res, [tid]) => {
   updateTeam(t, await body(req));
   json(res, t);
 });
+on('GET', '/api/teams/:id/notes', async (_q, res, [tid]) => {
+  const t = findTeam(tid);
+  if (!t) throw new HttpError(404, 'team not found');
+  json(res, { text: readTeamNotes(t) });
+});
+on('PUT', '/api/teams/:id/notes', async (req, res, [tid]) => {
+  const t = findTeam(tid);
+  if (!t) throw new HttpError(404, 'team not found');
+  writeTeamNotes(t, String((await body(req)).text ?? ''));
+  json(res, { ok: true });
+});
 on('DELETE', '/api/teams/:id', async (_q, res, [tid]) => {
   deleteTeam(tid);
   json(res, { ok: true });
@@ -385,9 +431,34 @@ on('POST', '/api/send', async (req, res) => {
   const text = String(b.text || '').trim();
   if (!text) throw new HttpError(400, 'empty message');
   const files = Array.isArray(b.files) ? b.files.filter((f: unknown) => typeof f === 'string' && isAbsolute(f as string) && existsSync(f as string)) : [];
-  const t = send(b.agentId, text, { threadId: b.threadId || null, files, voice: b.voice === true, interrupt: b.interrupt === true });
+  let threadId: string | null = b.threadId || null;
+  // tarefa num ramo próprio: cria a conversa com a sua worktree antes da primeira mensagem
+  if (!threadId && typeof b.task === 'string') {
+    const project = db.projects.find((p) => p.id === b.task);
+    if (!project) throw new HttpError(404, 'project not found');
+    const wt = await createWorktree(project, text);
+    const thread = createThread(b.agentId, text);
+    thread.worktree = wt;
+    save();
+    bus.emit({ type: 'thread', thread });
+    threadId = thread.id;
+  }
+  const t = send(b.agentId, text, { threadId, files, voice: b.voice === true, interrupt: b.interrupt === true, queue: b.queue === true });
   json(res, { threadId: t.id });
 });
+// pergunta à parte: uma cópia só de leitura responde sem parar o trabalho
+on('POST', '/api/threads/:id/aside', async (req, res, [tid]) => {
+  if (!findThread(tid)) throw new HttpError(404, 'conversation not found');
+  const text = String((await body(req)).text || '').trim();
+  if (!text) throw new HttpError(400, 'empty message');
+  try { askAside(tid, text.slice(0, 20_000)); } catch (e) { throw new HttpError(409, (e as Error).message); }
+  json(res, { threadId: tid });
+});
+on('POST', '/api/threads/:id/background/stop', (_q, res, [tid]) => {
+  if (!stopBackground(tid)) throw new HttpError(409, 'Nothing is running in the background here.');
+  json(res, { ok: true });
+});
+on('GET', '/api/agents/:id/tools', (_q, res, [aid]) => { needAgent(aid); json(res, { tools: toolsOf(aid) }); });
 on('POST', '/api/threads/:id/interrupt-send', async (req, res, [tid]) => {
   if (!findThread(tid)) throw new HttpError(404, 'conversation not found');
   const b = await body(req);
@@ -476,10 +547,7 @@ on('POST', '/api/threads/:id/stop', (_q, res, [tid]) => { stop(tid); json(res, {
 on('POST', '/api/threads/:id/approve', async (req, res, [tid]) => {
   const b = await body(req);
   const decision = b.decision === 'deny' ? 'deny' : b.decision === 'always' ? 'always' : 'allow';
-  const owner = findThread(tid);
-  const asked = readItems(tid).find((x) => x.id === b.itemId);
-  if (asked?.kind === 'approval') logActivity({ kind: 'approval', text: `${decision === 'deny' ? 'You denied' : decision === 'always' ? 'You always allowed' : 'You allowed'}: ${asked.title}`, agentId: owner?.agentId });
-  answer(tid, b.itemId, decision);
+  decideApproval(tid, String(b.itemId || ''), decision);
   json(res, { ok: true });
 });
 
@@ -527,6 +595,33 @@ on('DELETE', '/api/phone-access/devices/:id', (_q, res, [did]) => {
 });
 
 // ── Propostas do Clipy ──
+// cartão de app pedida por um agente: ligar (com os campos que preencheste) ou recusar
+on('POST', '/api/threads/:tid/apps/:iid', async (req, res, [tid, iid]) => {
+  const it = getItem(tid, iid);
+  if (!it || it.kind !== 'app' || it.status !== 'pending') throw new HttpError(404, 'app card not found');
+  const agent = findAgent(it.agentId);
+  if (!agent) throw new HttpError(404, 'agent not found');
+  const b = await body(req);
+  if (!b.accept) {
+    emitItem(tid, { ...it, status: 'declined' });
+    send(findThread(tid)?.agentId || agent.id, `(I decided not to connect ${it.offer.name} for now. Carry on without it, or tell me another way.)`, { threadId: tid });
+    return json(res, { ok: true });
+  }
+  const srv = b.server as McpServer | undefined;
+  if (!srv || (srv.type !== 'stdio' && srv.type !== 'http')) throw new HttpError(400, 'missing app settings');
+  const list = agent.mcpServers || [];
+  const base = appSlug(it.offer.source === 'catalog' ? it.offer.id : it.offer.name);
+  let name = base; for (let i = 2; list.some((x) => x.name === name); i++) name = `${base}-${i}`;
+  applyAgentPatch(agent, { mcpServers: [...list, { ...srv, name }] }, 'Connected', 'You');
+  logActivity({ kind: 'settings', agentId: agent.id, text: `You connected ${it.offer.name} to ${agent.name}` });
+  emitItem(tid, { ...it, status: 'added', appName: name });
+  const owner = findThread(tid)?.agentId;
+  const msg = owner === agent.id
+    ? `(${it.offer.name} is connected now: its tools start with "${name}". Carry on with what you were doing.)`
+    : `(${it.offer.name} is connected to ${agent.name} now.)`;
+  if (owner) send(owner, msg, { threadId: tid });
+  json(res, { ok: true, name });
+});
 on('POST', '/api/proposals/:id', async (req, res, [pid]) => {
   const p = db.proposals.find((x) => x.id === pid);
   if (!p || p.status !== 'pending') throw new HttpError(404, 'proposal not found');
@@ -537,7 +632,8 @@ on('POST', '/api/proposals/:id', async (req, res, [pid]) => {
     const central = db.agents.find((a) => a.central);
     for (const pa of p.agents) {
       const team = pa.team ? teamByName.get(pa.team.toLowerCase()) || (() => { const t = newTeam(pa.team!, pa.color); teamByName.set(pa.team!.toLowerCase(), t); return t; })() : null;
-      const a = newAgent({ ...pa, tagline: pa.tagline || '', teamId: team?.id ?? null, engine: pa.engine || central?.engine }, central?.engine);
+      const folder = db.projects.find((x) => x.path === pa.folder)?.path;
+      const a = newAgent({ ...pa, ...(folder ? { cwd: folder } : {}), tagline: pa.tagline || '', teamId: team?.id ?? null, engine: pa.engine || central?.engine }, central?.engine);
       if (team && !team.chiefId) { team.chiefId = a.id; bus.emit({ type: 'team', team }); }
     }
   }
@@ -557,10 +653,49 @@ on('GET', '/api/artifacts/:id/raw/*', (_q, res, [aid, rel]) => {
   const base = art.path.split(/[\\/]/).pop();
   const f = !want || want === base ? art.path : safeJoin(dirname(art.path), want);
   if (!f) throw new HttpError(403, 'outside the artifact’s folder');
+  if (!isShareablePath(f)) throw new HttpError(403, 'credentials file hidden');
   sendFile(res, f);
 });
 
 // ── Rotinas ──
+on('POST', '/api/projects', async (req, res) => json(res, createProject(await body(req))));
+on('PATCH', '/api/projects/:id', async (req, res, [pid]) => {
+  const p = db.projects.find((x) => x.id === pid);
+  if (!p) throw new HttpError(404, 'project not found');
+  updateProject(p, await body(req));
+  json(res, p);
+});
+on('DELETE', '/api/projects/:id', (_q, res, [pid]) => { deleteProject(pid); json(res, { ok: true }); });
+on('GET', '/api/projects/:id/git', async (_q, res, [pid]) => {
+  const p = db.projects.find((x) => x.id === pid);
+  if (!p) throw new HttpError(404, 'project not found');
+  json(res, await projectGit(p));
+});
+
+const taskOf = (tid: string) => {
+  const t = findThread(tid);
+  if (!t?.worktree) throw new HttpError(404, 'this conversation has no branch of its own');
+  return { t, wt: t.worktree };
+};
+on('GET', '/api/threads/:id/task', async (_q, res, [tid]) => { const { wt } = taskOf(tid); json(res, wt.closed ? { files: [], commits: 0, exists: false } : await worktreeStatus(wt)); });
+on('GET', '/api/threads/:id/task/diff', async (_q, res, [tid]) => { const { wt } = taskOf(tid); json(res, { diff: wt.closed ? '' : await worktreeDiff(wt) }); });
+on('POST', '/api/threads/:id/task/merge', async (_q, res, [tid]) => {
+  const { t, wt } = taskOf(tid);
+  if (wt.closed) throw new HttpError(409, 'this task is already closed');
+  if (isRunning(tid)) throw new HttpError(409, 'wait for the agent to finish, or stop it, before merging');
+  const r = await mergeWorktree(wt, t.title);
+  if (r.merged) closeTask(tid, 'merged');
+  json(res, r);
+});
+on('POST', '/api/threads/:id/task/discard', async (_q, res, [tid]) => {
+  const { wt } = taskOf(tid);
+  if (wt.closed) throw new HttpError(409, 'this task is already closed');
+  if (isRunning(tid)) throw new HttpError(409, 'stop the agent first');
+  await removeWorktree(wt, true);
+  closeTask(tid, 'discarded');
+  json(res, { ok: true });
+});
+
 on('POST', '/api/routines', async (req, res) => {
   const b = await body(req);
   needAgent(b.agentId);

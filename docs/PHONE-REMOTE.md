@@ -28,6 +28,15 @@ O dono da conta autentica-se no painel e aprova o hostname e a política Access 
 
 A regressão Android usa um servidor no próprio emulador. Depois de gerar e instalar as APKs de `assembleDebug` e `assembleDebugAndroidTest` no emulador, execute `adb -s <emulador> shell am instrument -w app.clipy.phone.test/app.clipy.phone.BridgeIsolationTest`. O teste verifica a ponte na página e no iframe antes e depois da recuperação offline, com equipa Access ausente e inválida.
 
+## Avisos na app Android
+
+Com **Settings → Alerts and lock screen** ligado, um serviço da app (`LiveService`) mantém aberto um pedido `GET /p/live` ao computador, com a chave do próprio telemóvel. Por aí chegam o estado da equipa e os avisos, sem Firebase nem outro serviço. Funciona onde a app funciona: rede de casa, Tailscale, rota privada ou túnel. A página pede para ligar os avisos ao navegar para `clipy://alerts`, por isso a ponte nativa continua a não existir na página do computador.
+
+- Sem rede, tenta de novo com intervalos cada vez maiores, até 5 minutos, e logo que a rede volta. O computador guarda os avisos perdidos durante 6 horas, enquanto a Clipy estiver aberta.
+- **Allow** no aviso pede para desbloquear o telemóvel (Android 12 ou mais recente). As respostas usam as mesmas chaves de uso único dos avisos do browser.
+- Alguns fabricantes fecham serviços para poupar bateria. **Keep them on time** pede ao Android a exceção.
+- As imagens da notificação saem de `node scripts/notification-frames.mjs`, com o motor da marca.
+
 ## Rota privada Cloudflare One
 
 1. No Zero Trust, crie um túnel gerido pela Cloudflare e execute o conector oficial `cloudflared` no PC. Antes de ativar a rota, configure uma política de rede Gateway que permita apenas o utilizador autorizado no dispositivo inscrito para o IP do PC e TCP 8878. Imediatamente abaixo, bloqueie o restante tráfego para esse IP. Use a identidade da sessão do Cloudflare One Client e mantenha a inspeção TLS desativada para este destino.

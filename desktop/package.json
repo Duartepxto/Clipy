@@ -1,7 +1,7 @@
 {
   "name": "@clipy/desktop",
   "private": true,
-  "version": "0.7.16",
+  "version": "0.10.0",
   "description": "Clipy — agents that stick with you.",
   "author": "Duarte Peixoto",
   "license": "Apache-2.0",
@@ -36,6 +36,7 @@
       "package.json"
     ],
     "asar": true,
+    "asarUnpack": ["dist/pty/**/*"],
     "protocols": [{ "name": "Clipy workspace invite", "schemes": ["clipy"] }],
     "win": {
       "target": [

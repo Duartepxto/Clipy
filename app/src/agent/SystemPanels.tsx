@@ -4,10 +4,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { creditRates, catalogModel, selectedEffort } from '../../../shared/codex.ts';
 import type { Agent, ApprovalLevel, Effort, Item as ChatItem, McpServer, Routine, Shape } from '../../../shared/types.ts';
 import { BrowserView } from './BrowserView.tsx';
+import { AppCatalog } from './AppCatalog.tsx';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { Confirm, Empty, Field, Item, Panel, Pills, Row, Rows, Sec, Switch, Tiles, Toggle } from '../ui/kit.tsx';
-import { isDesktop, pickFolder, revealPath } from '../bridge.ts';
+import { isDesktop, isLinkedWorkspace, pickFolder, revealPath } from '../bridge.ts';
+import { LoginsList, SkillsList, ToolsList } from './Skills.tsx';
 import { api, closeFocus, openAgent, setThread, setUi, showArtifact, useStore } from '../store.ts';
 
 const patch = (a: Agent, p: Partial<Agent>) => api('PATCH', `/api/agents/${a.id}`, p);
@@ -100,7 +102,7 @@ export const ProfileTabsPanel = ({ agent }: { agent: Agent }) => (
 );
 
 // ── Engine ──
-const EFFORT: { id: Effort; label: string }[] = [{ id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }, { id: 'max', label: 'Max' }];
+const EFFORT = [{ id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }, { id: 'xhigh', label: 'Extra high' }, { id: 'max', label: 'Max' }] as { id: Effort; label: string }[];
 export function EnginePanel({ agent }: { agent: Agent }) {
   const engines = useStore((s) => s.engines);
   const eng = engines.find((e) => e.id === agent.engine);
@@ -110,7 +112,7 @@ export function EnginePanel({ agent }: { agent: Agent }) {
   const sessionWindow = useStore(s => s.threads.filter(t => t.agentId === agent.id && t.codexContext?.model === selected?.id && t.codexContext)
     .sort((a, b) => b.updatedAt - a.updatedAt)[0]?.codexContext?.size);
   const rates = creditRates(selected?.id || '');
-  const efforts = agent.engine === 'codex' ? (selected?.efforts || []).map(id => ({ id, label: id })) : EFFORT;
+  const efforts = agent.engine === 'codex' ? (selected?.efforts || []).map(id => ({ id, label: id === 'xhigh' ? 'Extra high' : id[0].toUpperCase() + id.slice(1) })) : EFFORT;
   const model = eng?.models.find((m) => m.id === agent.model)?.name || agent.model;
   return (
     <Panel icon="cpu" kicker="Engine" title={`${eng?.name || agent.engine} · ${model}`} desc="New conversations use this; a reply already under way finishes with the model it started with.">
@@ -122,7 +124,7 @@ export function EnginePanel({ agent }: { agent: Agent }) {
       <Sec label="Model">
         {(eng?.models.length || 0) > 8 && <input className="kp-input" placeholder="Search models…" value={q} onChange={(e) => setQ(e.target.value)} />}
         <div className="kp-list">
-          {models.map((m) => <Item key={m.id} title={m.name} meta={m.id !== m.name ? m.id : undefined} right={agent.model === m.id ? <Icon name="check" size={14} /> : undefined} onClick={() => void patch(agent, { model: m.id })} />)}
+          {models.map((m) => <Item key={m.id} title={m.name} meta={m.desc || (m.id !== m.name ? m.id : undefined)} right={agent.model === m.id ? <Icon name="check" size={14} /> : undefined} onClick={() => void patch(agent, { model: m.id })} />)}
           {!models.length && <Empty icon="search">No model with that name.</Empty>}
         </div>
       </Sec>
@@ -136,6 +138,15 @@ export function EnginePanel({ agent }: { agent: Agent }) {
         <Pills value={(agent.engine === 'codex' ? selectedEffort(agent.effort, selected) : agent.effort) || agent.effort} options={efforts} onChange={(v) => void patch(agent, { effort: v })} />
         {!efforts.length && <p>Effort information unavailable.</p>}
         <p>More effort thinks longer before answering and uses more of your plan.</p>
+      </Sec>
+      <Sec label="Daily budget">
+        <Rows>
+          <Row label="Limit per day (US$)" hint="When reached, new messages wait in the queue until tomorrow. Empty: no limit.">
+            <input className="kp-input" style={{ width: 90 }} type="number" min={0} step={0.5} inputMode="decimal" aria-label="Daily budget in US dollars"
+              defaultValue={agent.dailyBudgetUsd ?? ''} key={agent.id + (agent.dailyBudgetUsd ?? '')}
+              onBlur={(e) => { const v = e.currentTarget.value.trim(); if (String(agent.dailyBudgetUsd ?? '') !== v) void patch(agent, { dailyBudgetUsd: v ? Number(v) : 0 }); }} />
+          </Row>
+        </Rows>
       </Sec>
     </Panel>
   );
@@ -200,6 +211,7 @@ export function AppsList({ agent }: { agent?: Agent }) {
   const list = agent ? agent.mcpServers || [] : shared;
   const [error, setError] = useState('');
   const [form, setForm] = useState<{ name: string; kind: 'stdio' | 'http'; cmd: string; url: string } | null>(null);
+  const [adding, setAdding] = useState(false);
   const save = async (next: McpServer[]) => {
     try {
       if (agent) await patch(agent, { mcpServers: next });
@@ -217,7 +229,13 @@ export function AppsList({ agent }: { agent?: Agent }) {
     if (await save([...list.filter((x) => x.name !== name), s])) setForm(null);
   };
   return (
-    <Panel icon="sliders" kicker="" title={agent ? "" : "Shared tools"} actions={!form && <button className="btn sm" onClick={() => setForm({ name: '', kind: 'stdio', cmd: '', url: '' })}><Icon name="plus" size={13} />Add app</button>}>
+    <Panel icon="sliders" kicker="" title={agent ? "" : ""} actions={!form && !adding && <button className="btn sm" onClick={() => setAdding(true)}><Icon name="plus" size={13} />Add app</button>}>
+      {adding && !form && (
+        <Sec label="Add an app" aside={<button className="btn sm ghost" onClick={() => setAdding(false)}>Cancel</button>}>
+          <AppCatalog taken={list.map((x) => x.name)} onAdd={async (srv) => { const ok = await save([...list.filter((x) => x.name !== srv.name), srv]); if (ok) setAdding(false); return ok; }}
+            onCustom={() => { setAdding(false); setForm({ name: '', kind: 'stdio', cmd: '', url: '' }); }} />
+        </Sec>
+      )}
       {form && (
         <Sec label="New app">
           <Field label="Name"><input value={form.name} placeholder="github" onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
@@ -241,24 +259,14 @@ export function AppsList({ agent }: { agent?: Agent }) {
     </Panel>
   );
 }
-function SkillsList({ agent }: { agent: Agent }) {
-  const [list, setList] = useState<{ name: string; description: string; where: string; path: string }[] | null>(null);
-  useEffect(() => { void api<typeof list>('GET', `/api/agents/${agent.id}/skills`).then(setList); }, [agent.id, agent.engine]);
-  return (
-    <Panel icon="code" kicker="" title="">
-      <div className="kp-list">
-        {list && !list.length && <Empty icon="code">A skill is a folder with a SKILL.md in ~/.claude/skills or in .claude/skills inside the agent’s folder.</Empty>}
-        {list?.map((s) => <Item key={s.path} icon={<Icon name="code" size={14} />} title={s.name} meta={s.description || 'no description'} right={s.where} />)}
-      </div>
-    </Panel>
-  );
-}
 export const AppsTabsPanel = ({ agent }: { agent: Agent }) => {
   const n = (agent.mcpServers || []).length;
   return (
-    <Panel icon="sliders" kicker="Apps" title={n ? `${n + 1} apps` : 'Just Clipy’s'} tabs={[
+    <Panel icon="sliders" kicker="Apps" title={n ? `${n} ${n === 1 ? 'app' : 'apps'} connected` : 'Only Clipy’s tools'} desc="Give the agent your email, calendar or any other tool." tabs={[
       { id: 'apps', label: 'Apps', render: () => <AppsList agent={agent} /> },
       { id: 'skills', label: 'Skills', render: () => <SkillsList agent={agent} /> },
+      { id: 'tools', label: 'Tools', render: () => <ToolsList agent={agent} /> },
+      ...(isLinkedWorkspace ? [] : [{ id: 'logins', label: 'Sign-ins', render: () => <LoginsList agent={agent} /> }]),
     ]} />
   );
 };
@@ -267,7 +275,7 @@ export const AppsTabsPanel = ({ agent }: { agent: Agent }) => {
 const LEVELS: { id: ApprovalLevel; label: string; icon: IconName; long: string; tone?: 'danger' }[] = [
   { id: 'ask', label: 'Asks first', icon: 'shieldCheck', long: 'Asks you before editing files or running commands.' },
   { id: 'edits', label: 'Edits alone', icon: 'shieldPen', long: 'Edits in their folder without asking; asks before running commands.' },
-  { id: 'auto', label: 'Autonomous', icon: 'wand', long: 'Does everything alone. Only in folders with nothing to lose.', tone: 'danger' },
+  { id: 'auto', label: 'Autonomous', icon: 'wand', long: 'Works on its own. Clipy still asks you before paying, publishing, rewriting history, installing software or reaching your passwords, and blocks commands that would wipe the computer.', tone: 'danger' },
 ];
 export function ApprovalsPanel({ agent }: { agent: Agent }) {
   const act = useActivity(agent);
@@ -278,11 +286,11 @@ export function ApprovalsPanel({ agent }: { agent: Agent }) {
     <Panel icon="shield" kicker="Approvals" title={lvl.label}>
       <Sec label="Level">
         <Tiles value={agent.approvals} options={LEVELS} onChange={(v) => void patch(agent, { approvals: v })} />
-        <p className={agent.approvals === 'auto' ? 'kp-note warn' : ''}>{lvl.long}</p>
+        <p>{lvl.long}</p>
       </Sec>
       <Rows>
         <Toggle label="Ask before talking to teammates" on={!!agent.askPeers} onChange={(v) => void patch(agent, { askPeers: v })} />
-        <Row label="Always allowed">{allow.length ? `${allow.length} ${allow.length === 1 ? 'tool' : 'tools'}` : 'nothing'}</Row>
+        <Row label="Tools you said “always” to">{allow.length ? `${allow.length}` : 'None yet'}</Row>
       </Rows>
       {!!allow.length && (
         <Sec label="Tap to revoke">
@@ -327,6 +335,7 @@ export const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 export function nextRunAt(r: Routine): number | null {
   if (!r.enabled) return null;
   const t = Date.now();
+  if (r.schedule.kind === 'hook') return null;
   if (r.schedule.kind === 'once') return r.lastRunAt ? null : r.schedule.at;
   if (r.schedule.kind === 'interval') return (r.lastRunAt || r.createdAt) + Math.max(5, r.schedule.minutes) * 60_000;
   const [h, m] = r.schedule.time.split(':').map(Number);
@@ -337,14 +346,22 @@ export function nextRunAt(r: Routine): number | null {
   }
   return null;
 }
+function HookUrl({ id }: { id: string }) {
+  const [urls, setUrls] = useState<string[]>([]);
+  const [copied, setCopied] = useState('');
+  useEffect(() => { void api<{ urls: string[] }>('GET', `/api/routines/${id}/hook`).then((r) => setUrls(r.urls)).catch(() => undefined); }, [id]);
+  return <>{urls.map((u) => (
+    <span key={u} className="hook-url"><code title={u}>{u}</code><button className="icon-btn" title={copied === u ? 'Copied' : 'Copy the address'} onClick={() => { void navigator.clipboard.writeText(u); setCopied(u); setTimeout(() => setCopied(''), 1500); }}><Icon name={copied === u ? 'check' : 'copy'} size={13} /></button></span>
+  ))}<span className="kp-note">Send a POST. The first address works on this computer; the others need phone access on and the same network or Tailscale.</span></>;
+}
 export function RoutinesPanel({ agent }: { agent: Agent }) {
   const routines = useStore((s) => s.routines.filter((r) => r.agentId === agent.id));
-  const [draft, setDraft] = useState<{ title: string; prompt: string; kind: 'daily' | 'interval' | 'once'; time: string; minutes: number; days: number[]; at: string } | null>(null);
+  const [draft, setDraft] = useState<{ title: string; prompt: string; kind: 'daily' | 'interval' | 'once' | 'hook'; time: string; minutes: number; days: number[]; at: string } | null>(null);
   const save = async () => {
     if (!draft?.prompt.trim()) return;
     await api('POST', '/api/routines', {
       agentId: agent.id, title: draft.title || draft.prompt.slice(0, 40), prompt: draft.prompt,
-      schedule: draft.kind === 'daily' ? { kind: 'daily', time: draft.time, days: draft.days } : draft.kind === 'once' ? { kind: 'once', at: new Date(draft.at).getTime() || Date.now() + 3_600_000 } : { kind: 'interval', minutes: draft.minutes },
+      schedule: draft.kind === 'daily' ? { kind: 'daily', time: draft.time, days: draft.days } : draft.kind === 'hook' ? { kind: 'hook' } : draft.kind === 'once' ? { kind: 'once', at: new Date(draft.at).getTime() || Date.now() + 3_600_000 } : { kind: 'interval', minutes: draft.minutes },
     });
     setDraft(null);
   };
@@ -357,7 +374,8 @@ export function RoutinesPanel({ agent }: { agent: Agent }) {
         <Sec label="New routine">
           <Field label="Name"><input value={draft.title} placeholder="Morning summary" onChange={(e) => setDraft({ ...draft, title: e.target.value })} /></Field>
           <Field label="What it does"><textarea rows={3} value={draft.prompt} placeholder={`What ${agent.name} should do…`} onChange={(e) => setDraft({ ...draft, prompt: e.target.value })} /></Field>
-          <Pills value={draft.kind} options={[{ id: 'daily', label: 'Every day' }, { id: 'interval', label: 'Every so often' }, { id: 'once', label: 'Once' }]} onChange={(kind) => setDraft({ ...draft, kind })} />
+          <Pills value={draft.kind} options={[{ id: 'daily', label: 'Every day' }, { id: 'interval', label: 'Every so often' }, { id: 'once', label: 'Once' }, ...(isLinkedWorkspace ? [] : [{ id: 'hook' as const, label: 'When called' }])]} onChange={(kind) => setDraft({ ...draft, kind })} />
+          {draft.kind === 'hook' && <p>You get a secret address. When another program calls it (GitHub, a form, a script), {agent.name} does this with what was sent.</p>}
           {draft.kind === 'once' && <Field label="When"><input type="datetime-local" value={draft.at} onChange={(e) => setDraft({ ...draft, at: e.target.value })} /></Field>}
           {draft.kind === 'interval' && <Field label="Every (minutes)"><input type="number" min={5} step={5} value={draft.minutes} onChange={(e) => setDraft({ ...draft, minutes: Number(e.target.value) })} /></Field>}
           {draft.kind === 'daily' && (
@@ -372,11 +390,11 @@ export function RoutinesPanel({ agent }: { agent: Agent }) {
       {!routines.length && !draft && <Empty icon="clock">For example: “every morning, summarise my email” or “every hour, check the site is up”.</Empty>}
       {!!routines.length && (
         <Rows>{routines.map((r) => {
-          const w = r.schedule.kind === 'once' ? `once · ${new Date(r.schedule.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
+          const w = r.schedule.kind === 'hook' ? 'when its address is called' : r.schedule.kind === 'once' ? `once · ${new Date(r.schedule.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
             : r.schedule.kind === 'daily' ? `${r.schedule.days && r.schedule.days.length < 7 ? r.schedule.days.map((d) => DAYS[d]).join(' ') : 'every day'} at ${r.schedule.time}` : `every ${r.schedule.minutes} min`;
           const next = nextRunAt(r);
           return (
-            <Row key={r.id} label={r.title} hint={`${w}${next ? ` · next ${new Date(next).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}${r.lastRunAt ? '' : ' · not run yet'}`}>
+            <Row key={r.id} label={r.title} hint={<>{`${w}${next ? ` · next ${new Date(next).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}${r.lastRunAt ? '' : ' · not run yet'}`}{r.schedule.kind === 'hook' && r.schedule.key && <HookUrl id={r.id} />}</>}>
               <button className="btn sm ghost" onClick={() => void api('POST', `/api/routines/${r.id}/run`)}>Run</button>
               <Switch on={r.enabled} onChange={(v) => void api('PATCH', `/api/routines/${r.id}`, { enabled: v })} label="On" />
               <button className="icon-btn" title="Delete" onClick={() => void api('DELETE', `/api/routines/${r.id}`)}><Icon name="trash" size={14} /></button>

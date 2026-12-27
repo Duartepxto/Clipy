@@ -34,5 +34,15 @@ contextBridge.exposeInMainWorld('clipy', {
   openPath: (p) => ipcRenderer.invoke('clipy:openPath', p),
   revealPath: (p) => ipcRenderer.invoke('clipy:revealPath', p),
   openExternal: (u) => ipcRenderer.invoke('clipy:openExternal', u),
+  quickHide: () => ipcRenderer.invoke('clipy:quickHide'),
+  quickOpen: (target) => ipcRenderer.invoke('clipy:quickOpen', target),
+  takeOpen: () => ipcRenderer.invoke('clipy:takeOpen'),
+  on: (name, callback) => {
+    if (!['open', 'quickEnter', 'quickLeave'].includes(name)) return () => {};
+    const listener = () => callback();
+    ipcRenderer.on('clipy:' + name, listener);
+    return () => ipcRenderer.removeListener('clipy:' + name, listener);
+  },
+  setChrome: (color, symbol) => ipcRenderer.invoke('clipy:chrome', color, symbol),
   setLaunchAtLogin: (on) => ipcRenderer.invoke('clipy:launchAtLogin', !!on),
 });

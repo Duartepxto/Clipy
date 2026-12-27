@@ -61,7 +61,7 @@ export function ChangesPanel({ agent }: { agent: Agent }) {
   const files = new Set(turns.flatMap((t) => t.edits.map((e) => e.path))).size;
 
   return (
-    <Panel icon="edit" kicker="Changes" title={files ? `${files} ${files === 1 ? 'file changed' : 'files changed'}` : 'Nothing changed'} fill
+    <Panel icon="edit" kicker="Changes" title={files ? `${files} ${files === 1 ? 'file changed' : 'files changed'}` : acts ? 'Nothing changed' : 'Looking…'} fill
       desc={`What ${agent.name} changed in the files, request by request. Tap a file to see before and after.`}>
       <div className="chg">
         {acts && !turns.length && <Empty icon="edit">Hasn’t changed any files yet (in the last 14 days).</Empty>}
@@ -82,8 +82,8 @@ export function ChangesPanel({ agent }: { agent: Agent }) {
                     <Icon name="file" size={14} />
                     <b>{base(e.path)}</b>
                     <span className="chg-dir">{dirOf(e.path, agent.cwd)}</span>
-                    {e.status === 'error' ? <em className="chg-err">falhou</em> : (
-                      <span className="chg-n">{e.whole ? <i className="add">novo</i> : null}{!!plus && <i className="add">+{plus}</i>}{!!minus && <i className="del">−{minus}</i>}</span>
+                    {e.status === 'error' ? <em className="chg-err">failed</em> : (
+                      <span className="chg-n">{e.whole ? <i className="add">new</i> : null}{!!plus && <i className="add">+{plus}</i>}{!!minus && <i className="del">−{minus}</i>}</span>
                     )}
                     <Icon name="chevDown" size={12} className="chg-chev" />
                   </button>

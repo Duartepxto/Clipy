@@ -5,17 +5,46 @@ export type EngineEvent =
   | { t: 'session'; sessionId: string }
   | { t: 'text'; key: string; text: string; done: boolean }
   | { t: 'thinking'; key: string; text: string; done: boolean }
-  | { t: 'tool'; toolId: string; name: string; title: string; input?: string; category: ToolCategory; paths?: string[] }
+  | { t: 'tool'; /** passo de um subagente, não do próprio agente */ sub?: boolean; toolId: string; name: string; title: string; input?: string; category: ToolCategory; paths?: string[] }
   | { t: 'tool_done'; toolId: string; ok: boolean; output?: string }
-  | { t: 'permission'; reqId: string; tool: string; title: string; detail: string }
-  | { t: 'usage'; model?: string; used: number; size: number; costUsd?: number }
+  | { t: 'permission'; reqId: string; tool: string; title: string; detail: string; input?: Record<string, unknown>; /** o que é de facto, quando `tool` é só um nome bonito */ kind?: string }
+  /** uma mensagem entregue a meio que já não entrou no turno: tem de ir para a fila */
+  | { t: 'missed'; text: string; files: string[] }
+  /** perguntas com opções feitas pela ferramenta da própria engine */
+  | { t: 'question'; reqId: string; questions: EngineQuestion[] }
+  /** o que ficou a correr em segundo plano (lista completa) */
+  | { t: 'background'; tasks: BackgroundTask[] }
+  /** a engine recomeçou sozinha, sem mensagem nossa */
+  | { t: 'turn_start' }
+  | { t: 'tools'; names: string[] }
+  | { t: 'compacted'; from: number; to: number }
+  | { t: 'usage'; model?: string; used: number; size: number; costUsd?: number; /** quanto tempo a cache do fornecedor guarda esta conversa */ cacheMs?: number }
   | { t: 'turn_end'; stop: string; countedTokens?: number | null; costUsd?: number; estimated?: boolean; models?: ModelUsage[]; error?: string }
   | { t: 'error'; message: string; auth?: boolean }
   /** estado do limite do plano (Claude: janela de 5 h, semanal…) */
   | { t: 'rate_limit'; type: string; status: string; resetsAt?: number }
   | { t: 'exit' };
 
+export interface EngineQuestion { question: string; multi: boolean; options: { label: string; detail?: string }[] }
+export interface BackgroundTask { id: string; title: string; kind: 'command' | 'agent'; startedAt: number }
+
+/** A partir daqui o Claude Code trata comandos longos e ferramentas como o Clipy espera. */
+export const MIN_CLAUDE = '2.1.284';
+export function atLeast(version: string, min: string): boolean {
+  const a = version.split('.').map(Number), b = min.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+  return true;
+}
+
 export interface EngineOptions {
+  /** versão da CLI instalada, se for conhecida */
+  version?: string | null;
+  /** cópia só de leitura da conversa, para responder enquanto o agente trabalha */
+  side?: boolean;
+  /** false: arranca sem os MCP, hooks e definições pessoais do Claude Code */
+  ownSetup?: boolean;
+  /** ferramentas desligadas para este agente */
+  offTools?: string[];
   cwd: string;
   model: string;
   effort: Effort;
@@ -37,7 +66,15 @@ export interface EngineOptions {
 export interface EngineSession {
   send(text: string, files?: string[]): void;
   interrupt(): void;
-  answer(reqId: string, decision: 'allow' | 'deny' | 'always'): void;
+  answer(reqId: string, decision: 'allow' | 'deny' | 'always', why?: string): void;
+  /** respostas às perguntas da engine (null: ninguém respondeu) */
+  reply?(reqId: string, answers: Record<string, string> | null): void;
+  /** entrega a mensagem no turno que está a correr; false se não der */
+  steer?(text: string, files?: string[]): boolean;
+  /** pára os comandos e subagentes que ficaram em segundo plano */
+  stopBackground?(): void;
+  /** resume a conversa (só com ela parada); false se não der */
+  compact?(): boolean;
   close(): void;
   readonly alive: boolean;
 }

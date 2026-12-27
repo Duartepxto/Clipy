@@ -50,7 +50,6 @@ test('o áudio vira um WAV de 16 kHz válido', async () => {
 
 test('a chamada fala a resposta por frases, lê pedidos e aprova por voz', async () => {
   spoken.length = 0;
-  const since = Date.now();
   let items: Item[] = [];
   const subs = new Set<() => void>();
   const approved: string[] = [];
@@ -67,6 +66,7 @@ test('a chamada fala a resposta por frases, lê pedidos e aprova por voz', async
     onChange: () => undefined,
   }, 'a1');
   ctl.start();
+  const since = Date.now(); // depois de a chamada começar: ela ignora o que é mais antigo
   // disseste algo → vai como mensagem de voz
   await (ctl as unknown as { say(t: string): Promise<void> }).say('cria o ficheiro');
   assert.deepEqual(sent, ['cria o ficheiro']);

@@ -2,7 +2,7 @@
 // Each scene captures frames (CLIPY_RECORD) and is encoded to a GIF (docs/media).
 //
 //   node scripts/record.mjs prep            # prepara uma equipa de demonstração (dados à parte)
-//   node scripts/record.mjs map revolver …  # grava cenas (sem nomes: todas)
+//   node scripts/record.mjs map orbit …     # grava cenas (sem nomes: todas)
 //
 // Precisa de `pnpm build` antes (a janela usa desktop/dist) e do OpenCode instalado.
 import { execFileSync, spawn } from 'node:child_process';
@@ -71,20 +71,28 @@ const approveWhen = () => `(() => { const seen = new WeakSet(); const t = setInt
 const sendUi = (text) => `(() => { const ta = document.querySelector('.composer textarea'); if (!ta) return; ta.focus(); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(ta, ${JSON.stringify(text)}); ta.dispatchEvent(new Event('input', { bubbles: true })); setTimeout(() => ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })), 700); })()`;
 const key = (k) => `document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, bubbles: true }))`;
 const typeIn = (sel, value) => `(() => { const i = document.querySelector(${JSON.stringify(sel)}); if (!i) return; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ${JSON.stringify(value)}); i.dispatchEvent(new Event('input', { bubbles: true })); })()`;
+// carrega num círculo da órbita à volta do agente (ou do Clipy nas definições)
+const orb = (label) => `(() => { const b = [...document.querySelectorAll('.orb-it')].find((x) => x.querySelector('b')?.textContent.trim() === ${JSON.stringify(label)}); if (b) b.click(); })()`;
+// escreve um endereço na barra do browser do agente e carrega Enter (espera que o browser abra)
+const browseTo = (url) => `(() => { const t = setInterval(() => { const i = document.querySelector('[aria-label="Address or search"]'); if (!i || i.disabled) return; clearInterval(t); i.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ${JSON.stringify(url)}); i.dispatchEvent(new Event('input', { bubbles: true })); setTimeout(() => i.form ? i.form.requestSubmit() : i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })), 500); }, 300); setTimeout(() => clearInterval(t), 5000); })()`;
 const aria = (label) => `(() => { const b = document.querySelector('[aria-label=${JSON.stringify(label)}]'); if (b) b.click(); })()`;
 
 const SCENES = {
   intro: {
     fresh: true, ms: 13000, delay: 300,
-    script: [[3600, typeIn('.wel-field input', 'A')], [3800, typeIn('.wel-field input', 'An')], [4000, typeIn('.wel-field input', 'Ana')], [5200, click('Start')]],
+    script: [[3600, typeIn('.wel-field input', 'A')], [3800, typeIn('.wel-field input', 'An')], [4000, typeIn('.wel-field input', 'Ana')], [5000, click('Continue')], [8200, click('Start')]],
   },
   map: {
     open: '#notour&noopen', ms: 14000,
     send: [[200, 'Nova', 'Research in 3 sentences what the MCP protocol is. Use clipy_status to show what you are doing.'], [900, 'Iris', 'List the files in your folder and say how many there are.'], [1600, 'Max', 'Read dashboard.html and sum it up in one sentence.']],
   },
-  revolver: {
+  orbit: {
     open: '#notour&noopen&agent=@Max', ms: 11000, delay: 3200,
-    script: [[1200, key('ArrowRight')], [2600, key('ArrowRight')], [4000, key('ArrowRight')], [5400, key('ArrowRight')], [6800, key('ArrowRight')], [8400, key('ArrowLeft')]],
+    script: [[1200, orb('Profile')], [2600, orb('Engine')], [4000, orb('Computer')], [5400, orb('Apps')], [6800, orb('Memory')], [8400, orb('Chat')]],
+  },
+  apps: {
+    open: '#notour&noopen&agent=@Max', ms: 10000, delay: 3200,
+    script: [[900, orb('Apps')], [2400, click('Add app') + ' || ' + click('Add')], [4600, `(() => { const b = [...document.querySelectorAll('.cat-card')].find((x) => x.textContent.includes('Email')); b && b.click(); })()`], [6200, typeIn('.cat-form input', 'ana@example.com')], [8200, orb('Chat')]],
   },
   chat: {
     open: '#notour&noopen&agent=@Max', ms: 30000, ask: 'Max',
@@ -100,11 +108,11 @@ const SCENES = {
   },
   settings: {
     open: '#notour&noopen&settings=telemovel', ms: 12000, delay: 3200,
-    script: [[1400, key('ArrowRight')], [2900, key('ArrowRight')], [4400, key('ArrowRight')], [5900, key('ArrowRight')], [7400, key('ArrowRight')], [9000, key('ArrowRight')]],
+    script: [[1400, orb('Engines')], [2900, orb('Keys')], [4400, orb('Appearance')], [5900, orb('Usage')], [7400, orb('Agents')], [9000, orb('Routines')]],
   },
   tools: {
-    open: '#notour&noopen&agent=@Max', ms: 12000, delay: 3200,
-    script: [[1000, aria('File explorer')], [2600, `(() => { const e = [...document.querySelectorAll('.entry')].find((x) => x.textContent.includes('dashboard')); e && e.click(); })()`], [5200, aria('Commands it ran')], [7200, aria('Pages it opened')], [9600, key('Escape')]],
+    open: '#notour&noopen&agent=@Max', ms: 16000, delay: 3200,
+    script: [[1000, aria('File explorer')], [2600, `(() => { const e = [...document.querySelectorAll('.entry')].find((x) => x.textContent.includes('dashboard')); e && e.click(); })()`], [4800, aria('Commands it ran')], [6400, aria('Open the agent’s browser')], [9600, clickWhen('Take control')], [10200, browseTo('en.wikipedia.org/wiki/Paper_clip')], [15200, key('Escape')]],
   },
   themes: {
     open: '#notour&noopen', ms: 9000,
@@ -115,9 +123,10 @@ const SCENES = {
     script: [[600, aria('Add')], [2000, key('Escape')], [2500, click('Edits') + ' || ' + click('Auto') + ' || ' + click('Manual')], [3900, key('Escape')], [4400, aria('Context and usage')], [6200, key('Escape')], [6700, click('Medium')]],
   },
   phone: {
-    phone: true, size: '430x900', ms: 22000, delay: 2500, ask: 'Max',
-    send: [[3500, 'Max', 'Create the file tasks.md with 3 tasks for today.']],
-    script: [[800, `(() => { const r = [...document.querySelectorAll('.h-row')].find((x) => x.textContent.includes('Max')); r && r.click(); })()`], [1500, `(() => { const t = setInterval(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Allow'); if (b) { setTimeout(() => b.click(), 1200); clearInterval(t); } }, 300); setTimeout(() => clearInterval(t), 30000); })()`]],
+    // abre a app (a animação do clipe) e, a seguir, a app a funcionar: abre o Max, pede um ficheiro e aprova
+    phone: true, size: '430x932', ms: 40000, delay: 2500, ask: 'Max',
+    send: [[1700, 'Max', 'Create the file tasks.md with 3 tasks for today.']],
+    script: [[5600, `(() => { const r = [...document.querySelectorAll('.h-row')].find((x) => x.textContent.includes('Max')); r && r.click(); })()`], [6500, `(() => { const seen = new WeakSet(); const t = setInterval(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Allow' && !x.disabled && !seen.has(x)); if (b) { seen.add(b); setTimeout(() => b.click(), 1400); } }, 300); setTimeout(() => clearInterval(t), 60000); })()`]],
   },
 };
 

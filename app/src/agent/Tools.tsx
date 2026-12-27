@@ -1,11 +1,15 @@
 // Ferramentas à mão, em ícones pequenos no topo do agente em foco: ecrã do
 // computador, ficheiros, editor de texto, comandos, browser e telemóvel.
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { Agent, SystemKey } from '../../../shared/types.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { api, setUi, showArtifact, useStore } from '../store.ts';
 import { Panel } from '../ui/kit.tsx';
+import { isLinkedWorkspace } from '../bridge.ts';
+import { Servers } from './Servers.tsx';
 import { CommandsList } from './SystemPanels.tsx';
+
+const TerminalView = lazy(() => import('./Terminal.tsx'));
 
 interface Tool { key: SystemKey | 'screen'; label: string; icon: IconName; hint: string }
 const TOOLS: Tool[] = [
@@ -13,7 +17,7 @@ const TOOLS: Tool[] = [
   { key: 'files', label: 'Files', icon: 'folder', hint: 'File explorer' },
   { key: 'editor', label: 'Editor', icon: 'edit', hint: 'Text editor' },
   { key: 'changes', label: 'Changes', icon: 'diff', hint: 'What changed in the files' },
-  { key: 'term', label: 'Commands', icon: 'terminal', hint: 'Commands it ran' },
+  { key: 'term', label: 'Terminal', icon: 'terminal', hint: 'Terminal, project servers and what it ran' },
   { key: 'browser', label: 'Browser', icon: 'globe', hint: 'Open the agent’s browser' },
   { key: 'phone', label: 'Phone', icon: 'phone', hint: 'Android emulator or phone' },
 ];
@@ -43,9 +47,14 @@ export function ToolRail({ agent }: { agent: Agent }) {
 }
 
 export const TermPanel = ({ agent }: { agent: Agent }) => (
-  <Panel icon="terminal" kicker="Commands" title="What it ran" desc={`Commands ${agent.name} ran on this computer. Tap one to open the conversation.`}>
-    <CommandsList agent={agent} />
-  </Panel>
+  <Panel icon="terminal" kicker="" title="Terminal" tabs={[
+    // o terminal e os servidores são deste computador: numa equipa ligada só se vê o que correu
+    ...(isLinkedWorkspace ? [] : [
+      { id: 'term', label: 'Terminal', render: () => <Suspense fallback={null}><TerminalView agentId={agent.id} /></Suspense> },
+      { id: 'servers', label: 'Servers', render: () => <Panel icon="terminal" kicker="" title=""><Servers cwd={agent.cwd} agentId={agent.id} /></Panel> },
+    ]),
+    { id: 'ran', label: `What ${agent.name} ran`, render: () => <Panel icon="terminal" kicker="" title=""><CommandsList agent={agent} /></Panel> },
+  ]} />
 );
 
 // ── Editor de texto ──

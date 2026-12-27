@@ -2,69 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Clipy for Android</title>
-  <meta name="description" content="Install the Clipy Android app and pair it with your computer using a QR code.">
-  <meta name="theme-color" content="#0f0e0c">
-  <meta property="og:title" content="Clipy for Android">
-  <meta property="og:description" content="Your agents, in your pocket. Install and pair with your computer in a minute.">
-  <meta property="og:image" content="../og.png">
-  <link rel="icon" href="../favicon.svg">
-  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <title>Clipy on your phone</title>
+  <!-- the app and its QR code open this address; the page now lives in /phone/ -->
+  <meta http-equiv="refresh" content="0; url=../phone/">
 </head>
-<body>
-  <header class="nav solid">
-    <a class="brand" href="../" aria-label="Clipy home"><img src="../logo-mark.svg" alt="" width="26" height="26"><span>clipy</span></a>
-    <span class="crumb">/ Android</span>
-    <a class="btn btn-sm" href="../" style="margin-left:auto">Back to the site</a>
-  </header>
-
-  <main class="droid-page">
-    <section class="d-hero">
-      <div class="d-copy">
-        <span class="eyebrow">Android app</span>
-        <h1>Your agents,<br><span class="grad">in your pocket.</span></h1>
-        <p class="lede">Conversations, approvals, voice calls and everything your agents want to show you. The app pairs with Clipy on your computer — same agents, same moment.</p>
-        <div class="cta">
-          <a class="btn btn-primary" id="dl-apk" href="../clipy.apk" download="Clipy.apk">
-            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22A11.4 11.4 0 0 0 12 8.13c-1.77 0-3.43.38-4.92 1.01L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
-            Download the app
-          </a>
-        </div>
-        <p class="fine" id="dl-meta">APK · Android 8 or newer</p>
-        <figure class="d-qr" id="dl-qr" hidden>
-          <img src="../qr-android.svg" alt="QR code for this page" width="120" height="120">
-          <figcaption><b>On your computer?</b><span>Point your phone’s camera at the QR to open this page there.</span></figcaption>
-        </figure>
-      </div>
-      <div class="d-phone" aria-hidden="true">
-        <div class="d-screen">
-          <canvas id="dl-face"></canvas>
-          <b>Clipy</b>
-          <span class="d-status"><i></i>connected to your computer</span>
-        </div>
-      </div>
-    </section>
-
-    <ol class="d-steps">
-      <li><span>1</span><h3>Download and install</h3><p>Open <b>Clipy.apk</b>. The first time, Android asks whether your browser may install apps: tap <b>Settings → Allow from this source</b> and go back.</p></li>
-      <li><span>2</span><h3>Show the QR on your computer</h3><p>In Clipy on your computer: <b>Settings → Phone → Pair a phone</b>, with <b>Android app</b> selected. The code works once and lasts 5 minutes.</p></li>
-      <li><span>3</span><h3>Scan it with the app</h3><p>Open Clipy on your phone and tap <b>Scan the QR</b>. It stays paired with that computer and remembers it next time.</p></li>
-    </ol>
-
-    <section class="d-notes">
-      <div><h4>Connect from another network</h4><p>Use the same Wi-Fi at home. Away from home, connect through Tailscale or a configured Cloudflare One private route before pairing.</p></div>
-      <div><h4>No account</h4><p>The QR gives the phone a key of its own. Unpair it anytime in Settings → Phone on your computer.</p></div>
-      <div><h4>iPhone or another computer?</h4><p>Pick <b>Browser / iPhone</b> on your main computer. Scan the QR with an iPhone or open the pairing address on your second computer. Keep Clipy running on the main computer.</p></div>
-    </section>
-  </main>
-
-  <footer class="foot">
-    <a class="brand" href="../"><img src="../logo-mark.svg" alt="" width="22" height="22"><span>clipy</span></a>
-    <span>Apache-2.0</span>
-    <nav aria-label="Footer"><a href="../">Home</a><a id="dl-all" href="https://github.com/Duartepxto/clipy-site/releases/latest">All downloads</a></nav>
-  </footer>
-
-  <script type="module" src="../src/android.ts"></script>
-</body>
+<body style="background:#0a0908;color:#f2ede3;font-family:system-ui"><p><a href="../phone/" style="color:inherit">Clipy on your phone</a></p></body>
 </html>

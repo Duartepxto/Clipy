@@ -11,7 +11,7 @@ export interface ClipyRelease {
   windows: InstallerAsset | null;
 }
 
-const PROJECT = 'Duartepxto/clipy-site';
+const PROJECT = 'Duartepxto/Clipy';
 const RELEASES = 'https://github.com/' + PROJECT + '/releases';
 const VERSION = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/;
 

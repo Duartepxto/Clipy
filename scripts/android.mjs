@@ -23,7 +23,7 @@ const sdk = env.ANDROID_HOME || env.ANDROID_SDK_ROOT || (win ? join(env.LOCALAPP
 if (!existsSync(join(dir, 'local.properties'))) writeFileSync(join(dir, 'local.properties'), `sdk.dir=${sdk.replace(/\\/g, '/')}\n`);
 
 const gradleArgs = ['assembleRelease', '--console=plain', '-q'];
-execFileSync(win ? 'cmd.exe' : './gradlew', win ? ['/d', '/c', 'gradlew.bat', ...gradleArgs] : gradleArgs,
+execFileSync(win ? 'cmd.exe' : './gradlew', win ? ['/d', '/c', join(dir, 'gradlew.bat'), ...gradleArgs] : gradleArgs,
   { cwd: dir, env, stdio: 'inherit' });
 const apk = join(dir, 'app/build/outputs/apk/release/app-release.apk');
 copyFileSync(apk, join(root, 'phone/public/clipy.apk'));

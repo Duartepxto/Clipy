@@ -9,7 +9,7 @@ import type { Agent, AgentRequest, Thread } from '../../shared/types.ts';
 const home = mkdtempSync(join(tmpdir(), 'clipy-home-'));
 process.env.CLIPY_HOME = home;
 const { db, putItem, readItems } = await import('../src/store.ts');
-const { chainOf, createRequest, recoverAfterRestart, LIMITS } = await import('../src/requests.ts');
+const { chainOf, createRequest, deliver, recoverAfterRestart, LIMITS } = await import('../src/requests.ts');
 
 const agent = (id: string, name: string) => ({ id, name, role: 'x', engine: 'claude', model: 'default', cwd: join(home, name) } as Agent);
 const [A, B, C, D, E] = [agent('a', 'Ana'), agent('b', 'Bia'), agent('c', 'Rui'), agent('d', 'Duda'), agent('e', 'Nina')];
@@ -72,4 +72,22 @@ test('reinício: aprovações penduradas expiram e conversas cortadas ficam avis
   putItem('t_ok', { id: 'k2', ts: 2, kind: 'turn', durationMs: 5 });
   recoverAfterRestart();
   assert.equal(readItems('t_ok').length, 2);
+});
+
+test('a linha "Done:" da resposta diz se o pedido ficou feito', async () => {
+  const { parseOutcome } = await import('../src/requests.ts');
+  assert.equal(parseOutcome('Built it.\nDone: yes\nFiles: a.ts\nMissing: nothing'), 'yes');
+  assert.equal(parseOutcome('Half way.\n**Done:** partly\nMissing: tests'), 'partly');
+  assert.equal(parseOutcome('done: No\nMissing: access'), 'no');
+  assert.equal(parseOutcome('Just some text without the lines'), undefined);
+});
+
+test('respostas: enquanto quem pediu espera por outro colega, a resposta fica guardada (um turno para todas)', () => {
+  thread('t_hold', 'a');
+  request({ id: 'rh1', fromAgentId: 'a', fromThreadId: 't_hold', toAgentId: 'b', toThreadId: 't_hb' });
+  const done = request({ id: 'rh2', fromAgentId: 'a', fromThreadId: 't_hold', toAgentId: 'c', toThreadId: 't_hc', status: 'done', result: 'ok' });
+  deliver(done);
+  assert.equal(done.reported, false, 'ainda não foi entregue');
+  assert.equal(readItems('t_hold').length, 0, 'nada apareceu na conversa de quem pediu');
+  db.requests.find((r) => r.id === 'rh1')!.status = 'failed'; // não entrega aqui: entregar arranca o motor
 });

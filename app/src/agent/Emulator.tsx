@@ -13,6 +13,7 @@ interface Status {
   sdk: string | null; adb: boolean; emulator: boolean; cmdline: boolean;
   accel: { ok: boolean; text: string } | null;
   avds: { name: string; serial: string | null; booting: boolean }[];
+  startError?: string | null;
   devices: Dev[]; images: string[]; job: Job | null; clipyApk: boolean;
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -142,6 +143,7 @@ export function PhonePanel({ agent }: { agent: Agent }) {
             )}
             {st && !!st.sdk && (
               <>
+                {!booting && st?.startError && <p className="kp-note err">{st.startError}</p>}
                 {booting && <p className="kp-note"><span className="spin" /> Starting the emulator… it takes about a minute the first time.</p>}
                 {st.devices.filter((d) => d.state !== 'device').map((d) => (
                   <p key={d.serial} className="kp-note warn">{d.serial}: {d.state === 'unauthorized' ? 'accept USB debugging on the phone.' : d.state}</p>
@@ -166,7 +168,7 @@ export function PhonePanel({ agent }: { agent: Agent }) {
                   <Sec label="Creating the emulator">
                     <div className="emu-job">
                       <div className="emu-step"><b>{job.error ? 'Failed' : job.done ? 'Ready' : job.step}</b>{job.pct != null && !job.done && <span className="kp-mono">{job.pct}%</span>}</div>
-                      {job.pct != null && !job.done && <div className="kp-bar"><i style={{ width: `${job.pct}%`, background: 'var(--c-text-2)' }} /></div>}
+                      {job.pct != null && !job.done && <div className="kp-meter"><i style={{ width: `${job.pct}%`, background: 'var(--c-text-2)' }} /></div>}
                       {job.error && <p className="kp-note warn">{job.error}</p>}
                       {job.done && !job.error && <p className="kp-note">It’s in the list now. Press “Start”.</p>}
                       {!job.done && <pre className="emu-log">{job.log.slice(-6).join('\n')}</pre>}

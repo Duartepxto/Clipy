@@ -92,7 +92,7 @@ export function renderIntro(ctx, W, H, t, opts = {}, gaze = null) {
   const o = { frac: 0.5, cy: 0.5, seed: 7, glow: 1, ...opts };
   const S = scene(W, H, o);
   const { sc, clipH, P } = S;
-  const cx = W / 2, cyBase = H * o.cy;
+  const cx = W * (o.cx ?? 0.5), cyBase = H * o.cy;
   ctx.clearRect(0, 0, W, H);
 
   // quanto do arame já existe (0..1) e quanto já assentou
@@ -212,12 +212,12 @@ export function renderIntro(ctx, W, H, t, opts = {}, gaze = null) {
 /**
  * Monta a introdução num <canvas> com o tamanho do elemento (tempo real, segue o rato).
  * @param {HTMLCanvasElement} canvas
- * @param {{frac?: number, cy?: number, still?: boolean, interactive?: boolean, maxH?: number, seed?: number, onFormed?: () => void}} [opts]
+ * @param {{frac?: number, cx?: number, cy?: number, still?: boolean, interactive?: boolean, maxH?: number, seed?: number, onFormed?: () => void}} [opts]
  */
 export function createIntro(canvas, opts = {}) {
   const o = { frac: 0.5, cy: 0.5, still: false, interactive: true, ...opts };
   const ctx = canvas.getContext('2d');
-  let raf = 0, dead = false, fired = false, W = 0, H = 0;
+  let raf = 0, dead = false, seen = true, fired = false, W = 0, H = 0;
   const mouse = { x: 0, y: 0, on: false };
   const t0 = performance.now();
   const fit = () => {
@@ -231,16 +231,20 @@ export function createIntro(canvas, opts = {}) {
   ro?.observe(canvas);
   const onMove = (e) => { const r = canvas.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; mouse.on = true; };
   if (o.interactive) window.addEventListener('pointermove', onMove);
+  // fora do ecrã não desenha; quando volta, continua onde o tempo vai
+  const io = typeof IntersectionObserver === 'function' ? new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; if (seen && !raf && !dead) raf = requestAnimationFrame(frame); }) : null;
+  io?.observe(canvas);
   const frame = (now) => {
-    if (dead) return;
+    raf = 0;
+    if (dead || !seen) return;
     raf = requestAnimationFrame(frame);
     const t = o.still ? 9000 : now - t0;
     const clipH = clamp(Math.min(H * o.frac, o.maxH || 440), 90, o.maxH || 440);
-    const gaze = mouse.on ? { x: (mouse.x - W / 2) / (clipH * 0.9), y: (mouse.y - H * o.cy) / (clipH * 0.9) } : null;
-    const lean = mouse.on ? clamp((mouse.x - W / 2) / (W / 2), -1, 1) : 0;
+    const gaze = mouse.on ? { x: (mouse.x - W * (o.cx ?? 0.5)) / (clipH * 0.9), y: (mouse.y - H * o.cy) / (clipH * 0.9) } : null;
+    const lean = mouse.on ? clamp((mouse.x - W * (o.cx ?? 0.5)) / (W / 2), -1, 1) : 0;
     const ready = renderIntro(ctx, W, H, t, { ...o, lean }, gaze);
     if (ready && !fired) { fired = true; o.onFormed?.(); }
   };
   raf = requestAnimationFrame(frame);
-  return { destroy() { dead = true; cancelAnimationFrame(raf); ro?.disconnect(); window.removeEventListener('pointermove', onMove); } };
+  return { set(next) { Object.assign(o, next); }, destroy() { dead = true; io?.disconnect(); cancelAnimationFrame(raf); ro?.disconnect(); window.removeEventListener('pointermove', onMove); } };
 }

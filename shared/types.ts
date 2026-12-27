@@ -1,3 +1,4 @@
+import type { AppOffer } from './apps.ts';
 // Tipos partilhados entre o servidor e a app.
 // Só sintaxe "apagável" (sem enums) para correr direto no Node 24.
 
@@ -57,7 +58,13 @@ export interface Agent {
   /** pode usar a web (pesquisa e abrir páginas) */
   web?: boolean;
   mcpServers?: McpServer[];
+  /** limite de gasto por dia, em dólares (sem valor ou 0: sem limite) */
+  dailyBudgetUsd?: number;
   memory: boolean;
+  /** false: não usa os MCP, hooks e definições pessoais do Claude Code (arranque mais leve) */
+  ownSetup?: boolean;
+  /** ferramentas desligadas para este agente */
+  offTools?: string[];
   createdAt: number;
   /** posição no mapa definida pelo utilizador (coordenadas do mundo) */
   pos?: { x: number; y: number } | null;
@@ -70,6 +77,8 @@ export interface Thread {
   agentId: string;
   title: string;
   engineSessionId: string | null;
+  /** Que contexto vivo (memória, notas) esta conversa já recebeu, e em que sessão da engine. */
+  contextSent?: { hash: string; session: string | null };
   /** This machine starts a fresh engine session with context from a synced transcript. */
   portableContext?: boolean;
   codexContext?: { model: string; used: number; size: number };
@@ -77,6 +86,8 @@ export interface Thread {
   updatedAt: number;
   /** origem: o utilizador, uma rotina ou outro agente */
   origin?: { kind: 'user' } | { kind: 'routine'; routineId: string } | { kind: 'agent'; agentId: string; requestId?: string };
+  /** tarefa num ramo próprio: a conversa trabalha nesta worktree Git e não na pasta do agente */
+  worktree?: { path: string; branch: string; base: string; into: string; repo: string; projectId: string; closed?: 'merged' | 'discarded' };
   archived?: boolean;
   /** fixada no topo da lista de conversas */
   pinned?: boolean;
@@ -96,26 +107,30 @@ export interface AgentReply {
 }
 
 export type Item =
-  | { id: string; ts: number; kind: 'user'; text: string; from?: string; agentReply?: AgentReply; files?: string[]; /** enviada com o agente a trabalhar; ainda não processada */ queued?: boolean; /** tirada da fila antes de ser enviada */ cancelled?: boolean }
-  | { id: string; ts: number; kind: 'text'; text: string; streaming?: boolean; from?: string }
+  | { id: string; ts: number; kind: 'user'; text: string; from?: string; agentReply?: AgentReply; files?: string[]; /** enviada com o agente a trabalhar; ainda não processada */ queued?: boolean; /** tirada da fila antes de ser enviada */ cancelled?: boolean; /** entrou no trabalho que já estava a correr */ steered?: boolean; /** pergunta à parte, respondida por uma cópia só de leitura */ side?: boolean }
+  | { id: string; ts: number; kind: 'text'; text: string; streaming?: boolean; from?: string; side?: boolean }
   | { id: string; ts: number; kind: 'thinking'; text: string; streaming?: boolean }
   | {
       id: string; ts: number; kind: 'tool'; toolId: string; name: string; title: string;
-      input?: string; output?: string; status: ItemStatus; category?: ToolCategory; paths?: string[];
+      input?: string; output?: string; status: ItemStatus; category?: ToolCategory; paths?: string[]; /** feito por um subagente deste agente */ sub?: boolean;
     }
   | {
       id: string; ts: number; kind: 'approval'; reqId: string; tool: string; title: string; detail: string;
       status: 'pending' | 'allowed' | 'denied' | 'expired'; always?: boolean;
+      /** porque é que o travão do Clipy parou isto (decide-se sempre um a um) */
+      risk?: string;
     }
-  | { id: string; ts: number; kind: 'question'; reqId: string; title: string; options: string[]; status: 'pending' | 'answered' | 'expired'; answer?: string }
+  | { id: string; ts: number; kind: 'question'; reqId: string; title: string; options: string[]; /** explicação de cada opção, pela mesma ordem */ details?: (string | undefined)[]; /** pode escolher várias */ multi?: boolean; status: 'pending' | 'answered' | 'expired'; answer?: string }
   | { id: string; ts: number; kind: 'artifact'; artifactId: string }
   | { id: string; ts: number; kind: 'proposal'; proposalId: string }
+  /** um agente pediu uma app: tu preenches as credenciais no cartão e ligas */
+  | { id: string; ts: number; kind: 'app'; agentId: string; offer: AppOffer; why?: string; status: 'pending' | 'added' | 'declined'; appName?: string }
   | {
       id: string; ts: number; kind: 'handoff'; toAgentId: string; fromAgentId: string; text: string; threadId?: string;
       /** pedido durável por trás (ver AgentRequest) e o seu estado */
       requestId?: string; result?: string; agentName?: string; status?: 'working' | 'done' | 'failed';
     }
-  | { id: string; ts: number; kind: 'notice'; text: string; tone: 'info' | 'error' | 'auth' }
+  | { id: string; ts: number; kind: 'notice'; text: string; tone: 'info' | 'error' | 'auth'; /** engine a que falta iniciar sessão */ engine?: EngineId }
   /** ficheiros que o turno mudou na pasta do agente, com o ponto de restauro de antes */
   | { id: string; ts: number; kind: 'checkpoint'; commit: string; files: string[]; count: number; undone?: boolean; redo?: string | null }
   | {
@@ -124,6 +139,8 @@ export type Item =
       estimated?: boolean;
       /** tokens e custo por modelo neste turno (inclui subagentes) */
       models?: ModelUsage[];
+      /** custo de uma pergunta à parte: o trabalho da conversa não acabou aqui */
+      side?: boolean;
     };
 
 /** Uso de um modelo num turno. */
@@ -173,6 +190,8 @@ export interface ProposedAgent {
   shape: Shape;
   color: string;
   team?: string;
+  /** pasta de um projeto do Clipy onde vai trabalhar */
+  folder?: string;
   engine?: EngineId;
   model?: string;
   instructions?: string;
@@ -190,13 +209,57 @@ export interface Proposal {
   createdAt: number;
 }
 
+/** Um projeto: uma pasta (ou repositório) e os agentes cuja pasta fica dentro dela. */
+/** Um programa de fundo de um projeto (servidor de desenvolvimento, watcher…) que o Clipy liga e vigia */
+export interface ProjectServer {
+  id: string;
+  name: string;
+  command: string;
+  cwd: string;
+  port?: number;
+  agentId?: string;
+  status: 'stopped' | 'starting' | 'running' | 'failed';
+  url?: string;
+  exitCode?: number;
+  startedAt?: number;
+  createdAt: number;
+}
+
+/** O agente marcou uma hora para voltar a esta conversa sozinho */
+export interface Wake { id: string; agentId: string; threadId: string; at: number; note: string; createdAt: number }
+
+/** Uma sessão guardada para os agentes entrarem num site (a palavra-passe nunca sai do servidor) */
+export interface SavedLogin { id: string; name: string; url: string; username: string; agents: string[]; createdAt: number; usedAt?: number }
+
+export interface Project {
+  id: string;
+  name: string;
+  path: string;
+  notes?: string;
+  createdAt: number;
+}
+
+/** O que o computador vê sozinho, sem modelo, antes de acordar o agente */
+export type RoutineCheck = { kind: 'mail' } | { kind: 'site'; url: string };
+
 export interface Routine {
   id: string;
   agentId: string;
   title: string;
   prompt: string;
-  schedule: { kind: 'daily'; time: string; days?: number[] } | { kind: 'interval'; minutes: number } | { kind: 'once'; at: number };
+  schedule: { kind: 'daily'; time: string; days?: number[] } | { kind: 'interval'; minutes: number } | { kind: 'once'; at: number } | { kind: 'hook'; key: string };
   enabled: boolean;
+  /** só aparece em Hoje (e avisa) quando há algo a dizer */
+  quiet?: boolean;
+  /** leve: corre com o modelo rápido e pouco esforço (mais barato) */
+  light?: boolean;
+  /** só com `quiet`: verifica primeiro e só chama o agente se houver algo */
+  check?: RoutineCheck;
+  /** o que a última verificação viu (para saber se mudou) */
+  seen?: string;
+  /** última verificação sem novidades e quantas já pouparam uma ida ao modelo */
+  checkedAt?: number;
+  saved?: number;
   lastRunAt: number | null;
   createdAt: number;
 }
@@ -209,6 +272,8 @@ export interface Live {
   /** última frase dita, aparece como balão no mapa */
   bubble: string | null;
   runningThreads: string[];
+  /** o que deixou a correr em segundo plano, por conversa */
+  background?: { threadId: string; id: string; title: string; kind: 'command' | 'agent'; startedAt: number }[];
   pending: number;
   context?: { threadId?: string; used: number; size: number; costUsd?: number };
   /** sistema que está a ser usado agora (anima a linha até ao agente) */
@@ -220,11 +285,13 @@ export interface EngineInfo {
   name: string;
   installed: boolean;
   version: string | null;
-  models: { id: string; name: string; efforts?: Effort[]; defaultEffort?: Effort; isDefault?: boolean }[];
+  models: { id: string; name: string; desc?: string; efforts?: Effort[]; defaultEffort?: Effort; isDefault?: boolean }[];
   defaultModel: string;
   signInHint: string;
   /** a CLI tem sessão iniciada (null = não dá para saber) */
   signedIn: boolean | null;
+  /** versão antiga demais para o Clipy trabalhar bem, e o comando que a atualiza */
+  outdated?: { min: string; command: string };
 }
 
 /** Um telemóvel emparelhado (a chave nunca sai do servidor). */
@@ -284,6 +351,12 @@ export interface Settings {
   weeklyTokenLimit: number;
   /** quando o trabalho de um agente falha, o Clipy é avisado e decide (repetir ou dizer-te o que falta) */
   incidentsToClipy: boolean;
+  /** uma mensagem tua a meio do trabalho entra logo ('steer') ou espera pela vez ('queue') */
+  midTurn: 'steer' | 'queue';
+  /** resume conversas grandes quando ficam paradas, antes de a cache expirar */
+  compactIdle: boolean;
+  /** de noite, junta notas repetidas na memória dos agentes */
+  tidyMemory: boolean;
   sharedMcpServers: McpServer[];
   // ligações: que chaves existem (o valor nunca sai do servidor)
   keys: Record<string, boolean>;
@@ -315,8 +388,12 @@ export interface AgentRequest {
   rootId: string;
   depth: number;
   brief: string;
+  /** o que conta como feito, dito por quem pediu */
+  doneWhen?: string;
   status: 'running' | 'done' | 'failed';
   result?: string;
+  /** o que o agente declarou na linha "Done:" da resposta (o contrato de resposta) */
+  outcome?: 'yes' | 'partly' | 'no';
   /** o que o servidor viu o agente fazer (não o que ele diz) */
   evidence?: { tools: number; commands: string[]; files: string[] };
   /** a resposta já chegou a quem pediu */
@@ -337,11 +414,15 @@ export interface Snapshot {
   artifacts: Artifact[];
   proposals: Proposal[];
   routines: Routine[];
+  projects: Project[];
   channels: Channel[];
+  servers: ProjectServer[];
+  wakes: Wake[];
+  logins: SavedLogin[];
   settings: Settings;
   live: Record<string, Live>;
   engines: EngineInfo[];
-  host: { platform: string; home: string; version: string };
+  host: { platform: string; home: string; version: string; /** há um cofre do sistema para guardar palavras-passe */ vault?: boolean };
 }
 
 /** Mensagens do servidor para a app (WebSocket) */
@@ -358,6 +439,13 @@ export type ServerEvent =
   | { type: 'proposal'; proposal: Proposal }
   | { type: 'routine'; routine: Routine }
   | { type: 'routine:removed'; id: string }
+  | { type: 'project'; project: Project }
+  | { type: 'project:removed'; id: string }
+  | { type: 'server'; server: ProjectServer }
+  | { type: 'server:removed'; id: string }
+  | { type: 'wakes'; wakes: Wake[] }
+  | { type: 'logins'; logins: SavedLogin[] }
+  | { type: 'alert'; alert: { title: string; body: string; tag?: string; urgent?: boolean; url?: string } }
   | { type: 'profile'; profile: Profile }
   | { type: 'settings'; settings: Settings }
   | { type: 'channel'; channel: Channel }

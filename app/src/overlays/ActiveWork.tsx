@@ -54,7 +54,7 @@ export function ActiveWork() {
     <div className="aw" ref={ref}>
       <button className={`aw-pill ${asking ? 'ask' : ''} ${open ? 'on' : ''}`} onClick={() => setOpen((v) => !v)} title="Conversations at work">
         <span className="aw-faces">{rows.slice(0, 3).map((r) => <i key={r.tid} style={{ background: r.a.color }} />)}</span>
-        <span className="aw-label">{rows.length} working{asking ? ` · ${asking} waiting` : ''}</span>
+        <span className="aw-label">{[rows.length > asking && `${rows.length - asking} working`, asking && `${asking} waiting`].filter(Boolean).join(' · ')}</span>
       </button>
       {open && (
         <div className="aw-pop" role="dialog" aria-label="Working now">

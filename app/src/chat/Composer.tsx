@@ -6,6 +6,7 @@ import type { Agent, ApprovalLevel, Effort, Item as ChatItem } from '../../../sh
 import { isLinkedWorkspace, pickFiles, pickFolder } from '../bridge.ts';
 import { useFacts } from '../agent/Revolver.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
+import { BackgroundBar, SendHow, WakeBar, waysFor, type How } from './Midturn.tsx';
 import { api, sendMessage, setUi, useStore } from '../store.ts';
 
 // ── menu flutuante: fecha ao clicar fora ou com Esc ──
@@ -57,7 +58,8 @@ const MODES: { id: ApprovalLevel; name: string; short: string; desc: string }[] 
   { id: 'ask', name: 'Manual', short: 'Manual', desc: 'Always asks before touching anything' },
   { id: 'edits', name: 'Accept edits', short: 'Edits', desc: 'Accepts edits, asks about the rest' },
 ];
-const EFFORTS: { id: Effort; name: string }[] = [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }, { id: 'max', name: 'Max' }];
+const EFFORTS: { id: Effort; name: string }[] = [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }, { id: 'xhigh', name: 'Extra high' }, { id: 'max', name: 'Max' }];
+const EFFORT_HINT: Partial<Record<Effort, string>> = { low: 'Quick replies, light on your plan', medium: 'A good balance for most work', high: 'Thinks longer on harder problems', xhigh: 'Deep thinking for tricky changes', max: 'Thinks as long as it needs; uses the most' };
 const COMMANDS = [
   { cmd: '/review', desc: 'Review the changes made', text: 'Review the changes you made and tell me if anything is wrong.' },
   { cmd: '/summary', desc: 'Summarise the conversation', text: 'Give me a short summary of what we have done so far.' },
@@ -67,7 +69,7 @@ const COMMANDS = [
 const LANGS = [{ id: 'en-US', name: 'English' }, { id: 'pt-PT', name: 'Português' }, { id: 'es-ES', name: 'Español' }, { id: 'fr-FR', name: 'Français' }];
 
 const modelLabel = (name: string) => name.replace(/\s*\(.*\)/, '').replace(/^(GPT-[\d.]+)-(Sol|Astra|Terra|Luna)\b/i, '$1 $2');
-const fmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n));
+const fmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(".0", "")}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1).replace(".0", "")}k` : String(n));
 const readLang = () => { try { return localStorage.getItem('clipy.dictation') || 'en-US'; } catch { return 'en-US'; } };
 
 interface Rec { start(): void; stop(): void; abort(): void; lang: string; continuous: boolean; interimResults: boolean; onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null; onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null }
@@ -83,11 +85,9 @@ export function Composer({ agent, threadId, running, queued, paused }: {
   const [queueAction, setQueueAction] = useState('');
   const [stopping, setStopping] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [menu, setMenu] = useState<null | 'plus' | 'cmd' | 'lang' | 'mode' | 'model-settings' | 'models' | 'efforts' | 'ctx'>(null);
+  const [menu, setMenu] = useState<null | 'plus' | 'cmd' | 'lang' | 'mode' | 'model-settings' | 'ctx'>(null);
   const ta = useRef<HTMLTextAreaElement>(null);
   const modelTrigger = useRef<HTMLButtonElement>(null);
-  const modelRow = useRef<HTMLButtonElement>(null);
-  const effortRow = useRef<HTMLButtonElement>(null);
   const modelPanelId = useId();
   const engines = useStore((s) => s.engines);
   const live = useStore((s) => s.live[agent.id]);
@@ -101,19 +101,12 @@ export function Composer({ agent, threadId, running, queued, paused }: {
   const efforts = agent.engine === 'codex' ? (selected?.efforts || []).map(id => ({ id, name: id === 'xhigh' ? 'Extra high' : id[0].toUpperCase() + id.slice(1) })) : EFFORTS;
   const effective = agent.engine === 'codex' ? selectedEffort(agent.effort, selected) : agent.effort;
   const effort = efforts.find(e => e.id === effective) || { id: effective, name: effective || 'Unavailable' };
-  const modelOpen = menu === 'model-settings' || menu === 'models' || menu === 'efforts';
+  const modelOpen = menu === 'model-settings';
   const close = () => setMenu(null);
   const toggle = (m: NonNullable<typeof menu>) => setMenu((c) => (c === m ? null : m));
   const patch = (p: Partial<Agent>) => api('PATCH', `/api/agents/${agent.id}`, p).catch((e) => setErr((e as Error).message));
   function closeModel(reason: 'outside' | 'escape') {
-    if (reason === 'escape') {
-      if (menu !== 'model-settings') {
-        (menu === 'models' ? modelRow : effortRow).current?.focus();
-        setMenu('model-settings');
-        return;
-      }
-      modelTrigger.current?.focus();
-    }
+    if (reason === 'escape') modelTrigger.current?.focus();
     close();
   }
 
@@ -220,14 +213,21 @@ export function Composer({ agent, threadId, running, queued, paused }: {
     catch (error) { setErr((error as Error).message); setStopping(false); }
   }
 
+  // a meio do trabalho: entra já, pergunta à parte ou espera pela vez
+  const midTurn = useStore((s) => s.settings.midTurn);
+  const ways = waysFor(agent);
+  const [picked, setPicked] = useState<How | null>(null);
+  useEffect(() => { if (!running) setPicked(null); }, [running, threadId]);
+  const how: How = picked && ways.includes(picked) ? picked : midTurn === 'queue' || !ways.includes('now') ? 'queue' : 'now';
   const submit = async () => {
     const t = text.trim();
     if (!t || busy) return;
     stopDictation();
     setBusy(true); setErr(null);
     try {
-      await sendMessage(agent.id, t, files);
-      setText(''); setFiles([]);
+      if (running && threadId && how === 'aside') await api('POST', `/api/threads/${threadId}/aside`, { text: t });
+      else await sendMessage(agent.id, t, files, false, running && how === 'queue');
+      setText(''); setFiles([]); setPicked(null);
     } catch (e) { setErr((e as Error).message); }
     finally { setBusy(false); }
   };
@@ -272,6 +272,9 @@ export function Composer({ agent, threadId, running, queued, paused }: {
           </li>)}
         </ul>
       </section>}
+      <BackgroundBar agent={agent} threadId={threadId} running={running} />
+      <WakeBar agent={agent} threadId={threadId} />
+      {running && !paused && text.trim() && <SendHow agent={agent} how={how} onPick={(h) => { setPicked(h); ta.current?.focus(); }} />}
       <div className={`composer ${listening ? 'listening' : ''}`}>
         {files.length > 0 && (
           <div className="composer-files">
@@ -282,7 +285,7 @@ export function Composer({ agent, threadId, running, queued, paused }: {
           ref={ta}
           rows={1}
           value={text}
-          placeholder={listening ? 'Listening…' : transcribing ? 'Transcribing…' : running || paused ? `Message ${agent.name} · adds to queue…` : `Reply to ${agent.name}…`}
+          placeholder={listening ? 'Listening…' : transcribing ? 'Transcribing…' : paused || (running && how === 'queue') ? `Message ${agent.name} · waits for its turn…` : running ? `Tell ${agent.name} something, it’s still working…` : `Reply to ${agent.name}…`}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'u') { e.preventDefault(); void addFiles(); return; }
@@ -298,7 +301,7 @@ export function Composer({ agent, threadId, running, queued, paused }: {
               {!isLinkedWorkspace && <><Item icon="attach" label="Add files or photos" kbd="Ctrl+U" onClick={() => void addFiles()} />
                 <Item icon="folder" label="Add folder" onClick={() => void addFolder()} /></>}
               <Item icon="code" label="Quick commands" sub onClick={() => setMenu('cmd')} />
-              <Item icon="sliders" label="Conectores e apps" onClick={() => { close(); setUi({ panel: 'apps', stage: null }); }} />
+              <Item icon="sliders" label="Connectors and apps" onClick={() => { close(); setUi({ panel: 'apps', stage: null }); }} />
               <Item icon="sparkle" label="Add skills" onClick={() => { close(); setUi({ panel: 'apps', stage: null }); }} />
             </Pop>
             <Pop open={menu === 'cmd'} onClose={close}>
@@ -350,46 +353,38 @@ export function Composer({ agent, threadId, running, queued, paused }: {
             </button>
             <Pop open={modelOpen} onClose={closeModel} align="right" className="model-pop">
               <div id={modelPanelId} role="group" aria-label="Model settings">
-                <div className="model-controls">
-                  <button ref={modelRow} type="button" autoFocus className="model-row" aria-expanded={menu === 'models'}
-                    aria-controls={menu === 'models' ? modelPanelId + '-options' : undefined}
-                    onClick={() => setMenu(menu === 'models' ? 'model-settings' : 'models')}>
-                    <Icon name="cpu" size={16} /><span>Model</span><b>{model}</b><Icon name="chevDown" size={13} />
-                  </button>
-                  <button ref={effortRow} type="button" className="model-row" aria-expanded={menu === 'efforts'}
-                    aria-controls={menu === 'efforts' ? modelPanelId + '-options' : undefined}
-                    onClick={() => setMenu(menu === 'efforts' ? 'model-settings' : 'efforts')}>
-                    <Icon name="sliders" size={16} /><span>Effort</span><b>{effort.name}</b><Icon name="chevDown" size={13} />
-                  </button>
-                </div>
-                {menu === 'models' && <div className="model-options" id={modelPanelId + '-options'} role="group" aria-label="Models">
-                  {(eng?.models || []).map((m) => {
+                <div className="mp-h"><span>Model</span><small>{eng?.name}</small></div>
+                <div className="mp-models" role="radiogroup" aria-label="Models">
+                  {(eng?.models || []).map((m, i) => {
                     const current = m.id === (selected?.id || agent.model);
-                    return <button type="button" className="pop-item" key={m.id} aria-pressed={current}
-                      onClick={() => {
-                        if (!current) void patch({ model: m.id });
-                        setMenu('model-settings');
-                        modelRow.current?.focus();
-                      }}>
-                      <span>{modelLabel(m.name)}</span>{current && <Icon name="check" size={14} />}
-                    </button>;
+                    return (
+                      <button type="button" role="radio" aria-checked={current} className={`mp-model ${current ? 'on' : ''}`} key={m.id} autoFocus={current || (!selected && i === 0)}
+                        onClick={() => { if (!current) void patch({ model: m.id }); }}>
+                        <span className="mp-name">{/^(predefinido|default)/i.test(m.name) ? 'Default' : modelLabel(m.name)}</span>
+                        {m.desc && <span className="mp-desc">{m.desc}</span>}
+                        {current && <Icon name="check" size={15} />}
+                      </button>
+                    );
                   })}
                   {!eng?.models.length && <p className="pop-empty">The model catalog is unavailable.</p>}
-                  <div className="pop-sep" />
-                  <Item icon="sparkle" label="Switch engine…" sub onClick={() => { close(); setUi({ panel: 'engine', stage: null }); }} />
-                </div>}
-                {menu === 'efforts' && <div className="model-options effort-options" id={modelPanelId + '-options'} role="group" aria-label="Reasoning effort">
-                  {efforts.length ? efforts.map((option) => (
-                    <button type="button" key={option.id} aria-pressed={option.id === effective}
-                      onClick={() => {
-                        if (option.id !== effective) void patch({ effort: option.id });
-                        setMenu('model-settings');
-                        effortRow.current?.focus();
-                      }}>
-                      {option.name}
-                    </button>
-                  )) : <p className="pop-empty">Effort options appear when the model catalog is available.</p>}
-                </div>}
+                </div>
+                <div className="mp-h"><span>Effort</span><small>{effort.name}</small></div>
+                {efforts.length ? (
+                  <div className="mp-effort">
+                    <div className="mp-track" role="radiogroup" aria-label="Reasoning effort" style={{ ['--n' as string]: efforts.length, ['--i' as string]: Math.max(0, efforts.findIndex((e) => e.id === effective)) }}>
+                      <i className="mp-fill" />
+                      {efforts.map((option) => (
+                        <button type="button" role="radio" key={option.id} aria-checked={option.id === effective} title={option.name}
+                          className={option.id === effective ? 'on' : ''} onClick={() => { if (option.id !== effective) void patch({ effort: option.id }); }}>
+                          <span>{option.id === 'xhigh' ? 'X-high' : option.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mp-hint">{EFFORT_HINT[effective as Effort] || 'More effort thinks longer and uses more of your plan.'}</p>
+                  </div>
+                ) : <p className="pop-empty">Effort options appear when the model catalog is available.</p>}
+                <div className="pop-sep" />
+                <Item icon="sparkle" label="Switch engine…" sub onClick={() => { close(); setUi({ panel: 'engine', stage: null }); }} />
               </div>
             </Pop>
           </div>
@@ -402,23 +397,28 @@ export function Composer({ agent, threadId, running, queued, paused }: {
               </svg>
             </button>
             <Pop open={menu === 'ctx'} onClose={close} align="right" className="ctx-pop">
-              <div className="ctx-row"><span>Context window</span><b>{ctx?.size ? `${fmt(ctx.used)} / ${fmt(ctx.size)} (${Math.round(frac * 100)}%)` : 'Unavailable'}</b></div>
-              <div className="ctx-bar"><i style={{ width: `${Math.max(frac * 100, ctx ? 1.5 : 0)}%` }} /></div>
-              <div className="pop-sep" />
-              <div className="ctx-title">{agent.name}’s usage · this week</div>
-              <div className="ctx-row"><span>Replies</span><b>{facts.weekTurns ?? '—'}</b></div>
-              <div className="ctx-row"><span>Tokens</span><b>{facts.weekTokens !== undefined ? fmt(facts.weekTokens) : '—'}</b></div>
-              {!!facts.weekCost && <div className="ctx-row"><span>Estimated cost</span><b>${facts.weekCost.toFixed(2)}</b></div>}
+              <div className="ctx-top">
+                {ctx?.size ? <><b>{Math.round(frac * 100)}%</b><span>{fmt(ctx.used)} of {fmt(ctx.size)}<small>context used</small></span></> : <span>No reading yet<small>It shows up after the next reply</small></span>}
+              </div>
+              <div className={`ctx-beads ${frac > 0.85 ? 'hot' : ''}`} role="img" aria-label={ctx?.size ? `${Math.round(frac * 100)}% of the context used` : 'No reading yet'}>
+                {Array.from({ length: 28 }, (_, i) => <i key={i} className={ctx?.size && i < Math.max(1, Math.round(frac * 28)) ? 'on' : ''} style={{ ['--i' as string]: i }} />)}
+              </div>
+              {!!ctx?.size && frac > 0.7 && <p className="ctx-hint">{frac > 0.85 ? 'Almost full. A new conversation keeps answers sharp.' : 'Filling up. Start a new conversation for the next task.'}</p>}
+              <div className="ctx-title">{agent.name}, last 7 days</div>
+              <div className="ctx-stats">
+                <div><b>{facts.weekTurns ?? '—'}</b><span>replies</span></div>
+                <div><b>{facts.weekTokens !== undefined ? fmt(facts.weekTokens) : '—'}</b><span>tokens</span></div>
+                <div><b>{facts.weekCost ? `$${facts.weekCost.toFixed(2)}` : '—'}</b><span>est. cost</span></div>
+              </div>
               {latest?.costUsd ? <div className="ctx-row"><span>This conversation</span><b>${latest.costUsd.toFixed(3)}</b></div> : null}
-              <div className="pop-sep" />
-              <button className="btn sm" onClick={() => { close(); setUi({ panel: 'activity', stage: null }); }}>See details</button>
+              <button className="ctx-more" onClick={() => { close(); setUi({ panel: 'activity', stage: null }); }}>See all activity<Icon name="chevron" size={13} /></button>
             </Pop>
           </div>
 
           <div className="composer-submit">
             {running && <button className="stop-btn" title="Stop current turn and pause the queue" aria-label={stopping ? 'Stopping' : 'Stop current turn'}
             disabled={stopping} onClick={() => void stopTurn()}><Icon name="stop" size={12} stroke={2.4} /></button>}
-            <button className="send-btn" disabled={!text.trim() || busy} onClick={() => void submit()} title={running || paused ? 'Queue message' : 'Send'} aria-label={running || paused ? 'Queue message' : 'Send'}><Icon name="arrowUp" size={16} stroke={2.2} /></button>
+            <button className="send-btn" disabled={!text.trim() || busy} onClick={() => void submit()} title={paused || (running && how === 'queue') ? 'Queue message' : running && how === 'aside' ? 'Ask on the side' : 'Send'} aria-label={paused || (running && how === 'queue') ? 'Queue message' : running && how === 'aside' ? 'Ask on the side' : 'Send'}><Icon name="arrowUp" size={16} stroke={2.2} /></button>
           </div>
         </div>
       </div>

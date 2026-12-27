@@ -44,6 +44,8 @@ jobs:
       - name: Instalador
         working-directory: desktop
         run: pnpm run package:${{ matrix.target }}
+      - name: Terminal dentro da app empacotada
+        run: node scripts/check-package.mjs
       - name: App Android (já compilada em phone/public)
         if: matrix.target == 'win' && env.RELEASE_TAG != ''
         shell: bash

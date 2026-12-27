@@ -1,13 +1,15 @@
 // A abertura da app do telemóvel, sempre que a abres: o Clipy dourado forma-se em
 // partículas, com a luz por cima, e a app aparece por baixo. Um toque salta.
 import { useEffect, useRef, useState } from 'react';
+import { getState } from './store.ts';
 import '../../android/app/src/main/assets/intro.js';
 
 type Intro = { stop: () => void };
 const engine = () => (window as unknown as { ClipyIntro?: { mount: (c: HTMLCanvasElement, o: object) => Intro } }).ClipyIntro;
 
 export function Splash() {
-  const [phase, setPhase] = useState<'on' | 'out' | 'gone'>(() => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'gone' : 'on'));
+  // quem vem de um aviso quer a conversa já, sem abertura
+  const [phase, setPhase] = useState<'on' | 'out' | 'gone'>(() => (getState().view.kind === 'chat' || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'gone' : 'on'));
   const cv = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (phase === 'gone') return;

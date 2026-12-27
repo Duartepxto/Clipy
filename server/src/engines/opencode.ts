@@ -116,11 +116,11 @@ export function startOpenCode(o: EngineOptions): EngineSession {
         const reqId = String(m.id);
         perms.set(reqId, { rpcId: m.id, options: p.options || [] });
         const kind = p.toolCall?.kind;
-        if (o.approvals === 'auto' || (o.approvals === 'edits' && kind === 'edit')) return answer(reqId, 'allow');
+        if (o.approvals !== 'ask' && kind === 'edit') return answer(reqId, 'allow');
         const raw = p.toolCall?.rawInput || {};
         o.emit({
           t: 'permission', reqId, tool: p.toolCall?.title || kind || 'action', title: prettyTitle(p.toolCall || {}),
-          detail: raw.command || JSON.stringify(raw, null, 2).slice(0, 4000),
+          detail: raw.command || JSON.stringify(raw, null, 2).slice(0, 4000), input: raw, kind: raw.command ? 'command' : undefined,
         });
       } else {
         send({ id: m.id, error: { code: -32601, message: 'method not supported by Clipy' } });
@@ -148,9 +148,11 @@ export function startOpenCode(o: EngineOptions): EngineSession {
 
   async function boot() {
     // o OpenCode só pergunta se a configuração dele mandar; o nível do agente decide o que fica "ask"
-    const permission = o.approvals === 'auto' ? { edit: 'allow', bash: 'allow', webfetch: 'allow' }
+    const permission: Record<string, string> = o.approvals === 'auto' ? { edit: 'allow', bash: 'ask', webfetch: 'allow' } // os comandos passam pelo travão do Clipy
       : o.approvals === 'edits' ? { edit: 'allow', bash: 'ask', webfetch: 'ask' }
       : { edit: 'ask', bash: 'ask', webfetch: 'ask' };
+    // "Use the web" desligado: o OpenCode recusa buscar páginas, como o Claude e o Codex já faziam
+    if (o.web === false) permission.webfetch = 'deny';
     proc = spawnCli('opencode', ['acp'], { cwd: o.cwd, stdio: ['pipe', 'pipe', 'pipe'], env: { ...o.env, OPENCODE_CONFIG_CONTENT: JSON.stringify({ permission }) } });
     alive = true;
     proc.on('error', (e) => { alive = false; o.emit({ t: 'error', message: `Couldn’t start OpenCode (${e.message}). Is it installed?` }); });

@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Agent, FaceState } from '../../../shared/types.ts';
 import { Face } from '../ui/Face.tsx';
 import { Icon } from '../ui/Icon.tsx';
-import { api, closeFocus, getState, LIVE_PANELS, openAgent, openChannel, setUi, showArtifact, useStore } from '../store.ts';
-import { focusLayout, Revolver } from '../agent/Revolver.tsx';
+import { api, closeFocus, getState, LIVE_PANELS, openAgent, openChannel, openTeam, setUi, showArtifact, useStore } from '../store.ts';
+import { AgentHub, focusLayout, Revolver } from '../agent/Revolver.tsx';
+import { SettingsHub } from './SettingsHub.tsx';
 import { Sky } from '../ui/Sky.tsx';
 import { FlowsCanvas } from './FlowsCanvas.tsx';
 import { bounds, layout, line } from './layout.ts';
@@ -12,6 +13,16 @@ const STATE_TEXT: Record<FaceState, string> = {
   idle: 'free', work: 'working', talk: 'replying', ask: 'needs you', sleep: 'asleep', happy: 'done', stalled: 'stopped',
 };
 const STATE_COLOR: Partial<Record<FaceState, string>> = { work: '#7cf0c8', talk: '#7cf0c8', ask: '#ffb04d', stalled: '#ff5d6c', happy: '#c6e86b' };
+
+/** Ligação reta entre dois personagens, que pára antes de tocar nas figuras e nos nomes. */
+const between = (a: { x: number; y: number }, b: { x: number; y: number }, lk = 1, ra?: number) => {
+  const d = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / d, uy = (b.y - a.y) / d;
+  // por baixo de cada figura está o nome: quem sai para baixo começa mais longe
+  const from = ra ?? 52 + 54 * lk * Math.max(0, uy) ** 2, to = 52 + 54 * lk * Math.max(0, -uy) ** 2;
+  return d < from + to ? '' : line({ x: a.x + ux * from, y: a.y + uy * from }, { x: b.x - ux * to, y: b.y - uy * to });
+};
+/** Brilho que se apaga sem deixar aresta. */
+const glow = (c: string, a: number) => `radial-gradient(closest-side, ${[[1, 0], [0.6, 35], [0.22, 65], [0, 100]].map(([k, at]) => `color-mix(in srgb, ${c} ${(a * k * 100).toFixed(1)}%, transparent) ${at}%`).join(', ')})`;
 
 interface Cam { x: number; y: number; k: number }
 
@@ -51,12 +62,9 @@ export function MapView({ rightInset }: { rightInset: number }) {
     const ms = c.memberIds.filter((m) => nodes.has(m) || drag[m]);
     if (ms.length < 2) continue;
     let x = ms.reduce((a, m) => a + posAgent(m).x, 0) / ms.length, y = ms.reduce((a, m) => a + posAgent(m).y, 0) / ms.length;
-    for (let tries = 0; tries < 12; tries++) {
-      const hit = [...nodes.values(), ...taken].some((n) => Math.hypot(n.x - x, n.y - y) < 110);
-      if (!hit) break;
-      const ang = (tries * 2.4) + c.createdAt % 6;
-      x += Math.cos(ang) * 60; y += Math.sin(ang) * 60;
-    }
+    // procura em espiral o sítio livre mais perto, a contar com os nomes por baixo das figuras
+    const free = (px: number, py: number) => [...nodes.values()].every((n) => { const q = posAgent(n.id); return Math.abs(q.x - px) > 128 || py < q.y - 128 || py > q.y + 172; }) && taken.every((t) => Math.hypot(t.x - px, t.y - py) > 130);
+    for (let i = 0, cx = x, cy = y; i < 160 && !free(x, y); i++) { const r = 14 * Math.sqrt(i) * 1.6, an = i * 2.4 - Math.PI / 2; x = cx + Math.cos(an) * r; y = cy + Math.sin(an) * r; }
     chPos[c.id] = { x, y };
     taken.push({ x, y });
   }
@@ -67,6 +75,8 @@ export function MapView({ rightInset }: { rightInset: number }) {
   const livePanel = !!ui.panel && LIVE_PANELS.has(ui.panel) && !ui.stage;
   const panelOpen = false;
   const fl = focusLayout(mapW, size.h, panelOpen);
+  // órbita pequena: a figura e o nome encolhem para caberem dentro dela
+  const tight = Math.min(mapW / 2 - 150, size.h / 2 - 64) < 190;
 
   useLayoutEffect(() => {
     const el = ref.current!;
@@ -94,10 +104,12 @@ export function MapView({ rightInset }: { rightInset: number }) {
       if (!p) return;
       const k = portrait ? 0.9 : fl.compact ? 0.7 : 1;
       // o agente (com o revólver) fica no meio do mapa, ou à esquerda quando há um painel aberto
-      setCam({ k, x: (portrait ? 0 : fl.x - size.w / 2) - p.x * k, y: -p.y * k - size.h * 0.02 });
+      // nas definições num mapa estreito, o Clipy sobe para as secções caberem por baixo
+      const up = size.h * 0.02;
+      setCam({ k, x: (portrait ? 0 : fl.x - size.w / 2) - p.x * k, y: -p.y * k - up });
     } else fit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focus?.id, rightInset, size.w, size.h, agents.length, teams.length, fl.x, fl.compact]);
+  }, [focus?.id, ui.settings, rightInset, size.w, size.h, agents.length, teams.length, fl.x, fl.compact]);
 
   // ── pan, zoom e arrastar agentes ──
   // arrastar o Chief leva a equipa inteira com o mesmo movimento; um membro mexe-se sozinho
@@ -178,6 +190,8 @@ export function MapView({ rightInset }: { rightInset: number }) {
 
   kb.current = { fit, zoomBy, pan: (dx, dy) => { setAnimate(true); setCam((c) => ({ ...c, x: c.x + dx, y: c.y + dy })); } };
   const worldTf = `translate(${size.w / 2 + cam.x}px, ${size.h / 2 + cam.y}px) scale(${cam.k})`;
+  // com o mapa afastado os nomes não encolhem com ele, para se lerem sempre
+  const lk = Math.min(1.5, Math.max(1, 1 / cam.k));
   const running = (id: string) => (live[id]?.runningThreads.length || 0) > 0;
   const linkGroups = new Map<string, typeof links>();
   for (const l of links) {
@@ -191,7 +205,8 @@ export function MapView({ rightInset }: { rightInset: number }) {
   return (
     <div
       ref={ref}
-      className={`map ${focus ? 'is-focus' : ''}`}
+      className={`map ${focus ? 'is-focus' : ''} ${tight ? 'tight' : ''}`}
+      inert={ui.view !== 'map' && !focus}
       onPointerDown={(e) => onDown(e)}
       onPointerMove={onMove}
       onPointerUp={onUp}
@@ -200,8 +215,8 @@ export function MapView({ rightInset }: { rightInset: number }) {
       onWheel={onWheel}
     >
       <Sky theme={theme} still={reduceMotion} />
-      <div className="map-grid" style={{ backgroundPosition: `${size.w / 2 + cam.x}px ${size.h / 2 + cam.y}px`, backgroundSize: `${120 * cam.k}px ${120 * cam.k}px, ${120 * cam.k}px ${120 * cam.k}px, ${24 * cam.k}px ${24 * cam.k}px, ${24 * cam.k}px ${24 * cam.k}px` }} />
-      <div className="world" style={{ transform: worldTf, transition: animate ? 'transform .85s cubic-bezier(.2,.8,.2,1)' : 'none' }}>
+      <div className="map-grid" style={{ backgroundPosition: `${size.w / 2 + cam.x}px ${size.h / 2 + cam.y}px`, backgroundSize: `${72 * cam.k}px ${72 * cam.k}px, ${72 * cam.k}px ${72 * cam.k}px` }} />
+      <div className="world" style={{ ['--lk' as string]: lk, transform: worldTf, transition: animate ? 'transform .85s cubic-bezier(.2,.8,.2,1)' : 'none' }}>
         <svg className="links" width="1" height="1">
           <defs>
             {links.map((l) => {
@@ -209,7 +224,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
               const ca = agents.find((x) => x.id === l.from)?.color || '#888', cb = agents.find((x) => x.id === l.to)?.color || '#888';
               return (
                 <linearGradient key={l.from + l.to} id={`g-${l.from}-${l.to}`} gradientUnits="userSpaceOnUse" x1={a.x} y1={a.y} x2={b.x} y2={b.y}>
-                  <stop offset="0" stopColor={ca} stopOpacity=".42" /><stop offset="1" stopColor={cb} stopOpacity=".42" />
+                  <stop offset="0" stopColor={ca} stopOpacity=".7" /><stop offset="1" stopColor={cb} stopOpacity=".7" />
                 </linearGradient>
               );
             })}
@@ -220,15 +235,21 @@ export function MapView({ rightInset }: { rightInset: number }) {
                 const hot = running(l.to) || running(l.from);
                 const rel = linkRelevant(l);
                 return (
-                  <g key={l.from + l.to} opacity={focus ? 0.025 : rel ? 0.9 : 0.3} style={{ transition: 'opacity .5s' }}>
-                    <path d={line(pos(l.from), pos(l.to))} fill="none" stroke={`url(#g-${l.from}-${l.to})`} strokeWidth={hot ? 1.2 : 0.8} />
+                  <g key={l.from + l.to} opacity={focus ? 0 : rel ? 0.9 : 0.3} style={{ transition: 'opacity .5s' }}>
+                    <path d={between(pos(l.from), pos(l.to), lk)} fill="none" stroke={`url(#g-${l.from}-${l.to})`} className={`beads ${hot ? 'hot' : ''}`} />
+                    {hot && !reduceMotion && [0, 1, 2].map((n) => (
+                      <circle key={n} className="bead-spark" r={n ? 1.7 : 2.4} fill={agents.find((x) => x.id === (running(l.to) ? l.to : l.from))?.color}>
+                        <animateMotion dur="2.6s" begin={`${n * 0.8}s`} repeatCount="indefinite" path={between(pos(l.from), pos(l.to), lk)} keyPoints={running(l.to) ? '1;0' : '0;1'} keyTimes="0;1" calcMode="linear" />
+                        <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.8;1" dur="2.6s" begin={`${n * 0.8}s`} repeatCount="indefinite" />
+                      </circle>
+                    ))}
                   </g>
                 );
               })}
             </g>
           ))}
           {channels.map((c) => chPos[c.id] && c.memberIds.map((m) => (
-            <path key={c.id + m} d={line(chPos[c.id], pos(m))} fill="none" stroke={agents.find((a) => a.id === m)?.color || '#888'} strokeOpacity={focus ? 0.04 : 0.22} strokeWidth="0.8" strokeDasharray="2 6" strokeLinecap="round" />
+            <path key={c.id + m} d={between(chPos[c.id], pos(m), lk, 36)} fill="none" stroke={agents.find((a) => a.id === m)?.color || '#888'} strokeOpacity={focus ? 0 : 0.34} className="beads fine" />
           )))}
         </svg>
 
@@ -239,7 +260,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
           const step = 360 / Math.max(1, cols.length);
           const busy = c.memberIds.some((m) => running(m));
           return (
-            <button key={c.id} className={`chan ${busy ? 'busy' : ''} ${ui.channel === c.id ? 'on' : ''}`} style={{ left: p.x, top: p.y, opacity: focus ? 0.08 : 1, pointerEvents: focus ? 'none' : undefined }}
+            <button key={c.id} className={`chan ${busy ? 'busy' : ''} ${ui.channel === c.id ? 'on' : ''}`} style={{ left: p.x, top: p.y, opacity: focus ? 0 : 1, pointerEvents: focus ? 'none' : undefined }}
               onPointerDown={(e) => e.stopPropagation()} onClick={() => openChannel(c.id)} aria-label={`Canal ${c.name}`}>
               <span className="chan-ring" style={{ background: `conic-gradient(${cols.map((col, i) => `${col} ${i * step}deg ${(i + 1) * step - 6}deg, transparent ${(i + 1) * step - 6}deg ${(i + 1) * step}deg`).join(',')})` }} />
               <span className="chan-core">#</span>
@@ -252,13 +273,12 @@ export function MapView({ rightInset }: { rightInset: number }) {
           const t = teams.find((x) => x.id === s.id)!;
           const count = agents.filter((a) => a.teamId === t.id).length;
           const chief = agents.find((a) => a.id === t.chiefId);
-          const dim = focus && focus.teamId !== t.id;
-          const right = s.labelSide === 'right';
+          const dim = (focus && focus.teamId !== t.id) || (!!ui.team && ui.team !== t.id);
+          const cl = live[t.chiefId || '']?.state || 'idle';
           const at = pos(s.chiefId); // segue o Chief, também enquanto o arrastas
           return (
-            <div key={s.id} className="team-label" data-tour={si === 0 ? 'team' : undefined} style={{ left: at.x + (right ? 72 : -72), top: at.y - 34, transform: right ? 'none' : 'translateX(-100%)', textAlign: right ? 'left' : 'right', opacity: focus ? 0 : dim ? 0.15 : 1, pointerEvents: focus ? 'none' : undefined }}>
-              <div className="team-name" style={{ color: t.color }}>{t.name.toUpperCase()}</div>
-              <div className="team-sub">{chief ? `Chief · ${chief.name}` : 'sem Chief'} · {count}</div>
+            <div key={s.id} inert={!!focus} className="team-label" data-tour={si === 0 ? 'team' : undefined} style={{ left: at.x, top: at.y + (cl === 'idle' && !live[t.chiefId || '']?.label ? 58 + 19 * lk : 58 + 36 * lk), transform: `translateX(-50%) scale(${lk})`, transformOrigin: 'top center', opacity: focus ? 0 : dim ? 0.15 : 1, pointerEvents: focus ? 'none' : undefined }}>
+              <button className={`team-open ${ui.team === t.id ? 'on' : ''}`} title={`Open ${t.name}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => openTeam(t.id)}><b style={{ color: t.color }}>{t.name}</b><span>{count}{chief ? '' : ' · no chief'}</span></button>
               <button className="team-add" title={`New agent in ${t.name}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => setUi({ newAgent: { teamId: t.id } })}><Icon name="plus" size={11} stroke={2} /></button>
             </div>
           );
@@ -270,21 +290,22 @@ export function MapView({ rightInset }: { rightInset: number }) {
           const n = nodes.get(a.id);
           const l = live[a.id];
           const onCall = call?.agentId === a.id;
-          const st: FaceState = onCall ? (call!.state === 'speaking' ? 'talk' : call!.state === 'thinking' ? 'work' : call!.state === 'muted' ? 'sleep' : l?.state || 'idle') : l?.state || 'idle';
+          const st: FaceState = ui.settings && focus?.id === a.id ? 'idle' : onCall ? (call!.state === 'speaking' ? 'talk' : call!.state === 'thinking' ? 'work' : call!.state === 'muted' ? 'sleep' : l?.state || 'idle') : l?.state || 'idle';
           const isFocus = focus?.id === a.id;
           const dim = focus && !isFocus;
-          const size = a.central ? 132 : 120;
+          const aside = !!ui.team && a.teamId !== ui.team;
+          const size = isFocus && !portrait && !fl.compact ? (tight ? 128 : 188) : a.central ? 140 : 124;
           const art = latestUnseen(a);
           return (
-            <div key={a.id} className={`node ${isFocus ? 'focused' : ''}`} style={{ left: p.x, top: p.y, opacity: dim ? 0.025 : 1, zIndex: isFocus ? 5 : 2 }}>
-              <div className={st === 'work' ? 'node-glow working-glow' : 'node-glow'} style={{ background: `radial-gradient(circle at 50% 50%, ${a.color}${st === 'work' || st === 'talk' ? '30' : '18'}, transparent 62%)` }} />
-              <div className="node-hit" data-tour={tourMark} style={{ width: size, height: size }} onPointerDown={(e) => onDown(e, a.id)} role="button" tabIndex={0} aria-label={`Open ${a.name}`} onKeyDown={(e) => e.key === 'Enter' && openAgent(a.id)}>
+            <div key={a.id} className={`node ${isFocus ? 'focused' : ''} ${n?.chief ? 'chief' : ''}`} style={{ left: p.x, top: p.y, opacity: dim ? 0 : aside ? 0.22 : 1, pointerEvents: dim ? 'none' : undefined, zIndex: isFocus ? 5 : 2 }}>
+              <div className={st === 'work' ? 'node-glow working-glow' : 'node-glow'} style={{ background: glow(a.color, st === 'work' || st === 'talk' ? 0.24 : 0.13) }} />
+              <div className="node-hit" data-tour={tourMark} style={{ width: size, height: size }} onPointerDown={(e) => onDown(e, a.id)} role="button" tabIndex={0} aria-label={`Open ${a.name}`} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); openAgent(a.id); } }}>
                 <Face id={a.id} shape={a.shape} state={st} color={a.color} size={size} chief={!!n?.chief} />
               </div>
               {!isFocus && (
-                <div className="node-label">
+                <div className="node-label" style={{ transform: `translateX(-50%) scale(${lk})` }}>
                   <b style={{ color: a.central ? 'var(--c-text)' : a.color }}>{a.name}</b>
-                  <span style={{ color: STATE_COLOR[st] || 'var(--c-text-3)' }}>{l?.label || (a.central && !l?.runningThreads.length ? (agents.length > 1 ? 'you · centre' : 'hi!') : STATE_TEXT[st])}</span>
+                  {(l?.label || st !== 'idle' || (a.central && agents.length === 1)) && <span style={{ color: STATE_COLOR[st] || 'var(--c-text-3)' }}>{l?.label || (st === 'idle' ? 'say hi' : STATE_TEXT[st])}</span>}
                 </div>
               )}
               {!!l?.pending && <span className="node-badge" title="Needs you">{l.pending}</span>}
@@ -294,8 +315,8 @@ export function MapView({ rightInset }: { rightInset: number }) {
                 </div>
               )}
               {art && !isFocus && (
-                <button className="node-art" onPointerDown={(e) => e.stopPropagation()} onClick={() => showArtifact(art.id)}>
-                  <Icon name="eye" size={13} /> <span><b>{a.name}</b> wants to show you <i>{art.title}</i></span>
+                <button className="node-art" title={`${a.name} wants to show you ${art.title}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => showArtifact(art.id)}>
+                  <Icon name="eye" size={13} /><span>{art.title}</span>
                 </button>
               )}
             </div>
@@ -307,6 +328,7 @@ export function MapView({ rightInset }: { rightInset: number }) {
       {focus && !portrait && arrived && !livePanel && (
         <Revolver
           hub={!!ui.settings}
+          ringless
           agent={focus}
           at={{ x: size.w / 2 + cam.x + pos(focus.id).x * cam.k, y: size.h / 2 + cam.y + pos(focus.id).y * cam.k }}
           R={fl.R}
@@ -315,6 +337,9 @@ export function MapView({ rightInset }: { rightInset: number }) {
         />
       )}
 
+      {focus && arrived && !livePanel && (ui.settings
+        ? <SettingsHub at={{ x: size.w / 2 + cam.x + pos(focus.id).x * cam.k, y: size.h / 2 + cam.y + pos(focus.id).y * cam.k }} w={mapW} h={size.h} />
+        : <AgentHub agent={focus} at={{ x: size.w / 2 + cam.x + pos(focus.id).x * cam.k, y: size.h / 2 + cam.y + pos(focus.id).y * cam.k }} w={mapW} h={size.h} />)}
       {focus && <button className="back-link map-back" onPointerDown={(e) => e.stopPropagation()} onClick={closeFocus}><Icon name="back" size={14} /><span className="lbl">Team map</span> <kbd>esc</kbd></button>}
       <div className={`map-ctl ${focus ? "hide" : ""}`} onPointerDown={(e) => e.stopPropagation()}>
         <button onClick={() => setLegend((v) => !v)} className={legend ? 'on' : ''}><Icon name="info" size={14} /><span className="lbl">Legend</span></button>

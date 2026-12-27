@@ -162,39 +162,36 @@ const LIGHT = nv([-0.5, -0.6, 0.62]);
 const HALF = nv([LIGHT[0], LIGHT[1], LIGHT[2] + 1]);
 const MODE = { you: 'orbit', laptop: 'rise', braces: 'rise', lens: 'orbit', globe: 'orbit', book: 'rise', doc: 'rise', mail: 'drift', clip: 'orbit' };
 
-function faceAt(px, py, F) {
-  const st = F.st, t = F.t;
-  let f = 0;
-  const dyE = (py - F.ecy) / F.ry;
+/**
+ * A cara: olhos e boca em traço limpo, projetados no plano da cara (acompanham a rotação).
+ * `at(x, y)` devolve o ponto no ecrã; `u` é o tamanho de uma unidade da cara em píxeis.
+ */
+function drawFace(ctx, F, at, u, turn, roll, eyeC, mouthC) {
+  const { st, t } = F, eyeY = F.ecy;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1.2, 0.085 * u);
+  const path = (pts) => { ctx.beginPath(); pts.forEach(([x, y], i) => { const q = at(x, y); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.stroke(); };
+  const arc = (cx, cy, w, h) => path(Array.from({ length: 13 }, (_, i) => { const k = i / 6 - 1; return [cx + k * w, cy + h * (1 - k * k)]; }));
   for (const s of [-1, 1]) {
-    if (st === 'stalled') {
-      const dx = px - s * F.ecx, dy = py - F.ecy, a = Math.abs(dx - dy), c = Math.abs(dx + dy);
-      if (Math.abs(dx) < 0.13 && Math.abs(dy) < 0.13 && (a < 0.045 || c < 0.045)) f = 1;
-    } else if (st === 'sleep') {
-      if (Math.abs(px - s * F.ecx) < 0.13 && Math.abs(py - F.ecy - 0.03) < 0.035) f = 1;
-    } else if (st === 'happy') {
-      const dx = px - s * F.ecx, dy = py - (F.ecy + 0.05), d = Math.hypot(dx, dy * 1.1);
-      if (d > 0.07 && d < 0.15 && dy < 0.02) f = 1;
-    } else {
-      const dx = (px - s * F.ecx - F.lx) / F.rx;
-      if (dx * dx + dyE * dyE <= 1) {
-        f = 1;
-        // olhos com pupila (o clipe): a pupila segue o olhar
-        if (F.pupil && Math.hypot(px - s * F.ecx - F.lx - F.gx, (py - F.ecy - F.gy) * 0.8) < F.rx * 0.62) f = 3;
-      }
-    }
-  }
-  if (f === 0) {
-    const mx = px - F.lx * 0.6;
-    if (st === 'ask') { if (Math.abs(px) < 0.15 && Math.abs(py - 0.42 - 0.03 * Math.sin(px * 30 + t * 12)) < 0.045) f = 2; }
-    else if (st === 'happy') { if (Math.abs(mx) < 0.28 && Math.abs(py - (0.3 + 0.75 * mx * mx)) < 0.06) f = 2; }
-    else if (st === 'talk') { const ex = mx / 0.13, ey = (py - 0.42) / F.mo; if (ex * ex + ey * ey <= 1) f = 2; }
+    const ex = s * F.ecx;
+    ctx.fillStyle = ctx.strokeStyle = eyeC;
+    if (st === 'stalled') { path([[ex - 0.1, eyeY - 0.1], [ex + 0.1, eyeY + 0.1]]); path([[ex + 0.1, eyeY - 0.1], [ex - 0.1, eyeY + 0.1]]); }
+    else if (st === 'sleep') arc(ex, eyeY, 0.13, 0.07);
+    else if (st === 'happy') arc(ex, eyeY + 0.06, 0.14, -0.16);
     else {
-      const my = st === 'stalled' ? 0.54 - 0.7 * mx * mx : st === 'work' || st === 'sleep' ? 0.44 : 0.38 + 0.5 * mx * mx;
-      if (Math.abs(mx) < 0.22 && Math.abs(py - my) < 0.055) f = 2;
+      const [x, y] = at(ex + F.lx, eyeY);
+      ctx.beginPath(); ctx.ellipse(x, y, F.rx * u * turn, Math.max(0.8, F.ry * u), roll, 0, 7); ctx.fill();
+      // olhos com pupila (o clipe): a pupila segue o olhar
+      if (F.pupil && F.ry > 0.1) { const [px, py] = at(ex + F.lx + F.gx, eyeY + F.gy); ctx.fillStyle = '#15130f'; ctx.beginPath(); ctx.ellipse(px, py, F.rx * 0.6 * u * turn, F.rx * 0.72 * u, roll, 0, 7); ctx.fill(); }
     }
   }
-  return f;
+  ctx.strokeStyle = ctx.fillStyle = mouthC;
+  const mx = F.lx * 0.6;
+  if (st === 'ask') path(Array.from({ length: 9 }, (_, i) => { const x = -0.14 + i * 0.035; return [x, 0.4 + 0.025 * Math.sin(x * 30 + t * 12)]; }));
+  else if (st === 'happy') arc(mx, 0.3, 0.24, 0.16);
+  else if (st === 'talk') { const [x, y] = at(mx, 0.38); ctx.beginPath(); ctx.ellipse(x, y, 0.13 * u * turn, Math.max(0.8, F.mo * u), roll, 0, 7); ctx.fill(); }
+  else if (st === 'stalled') arc(mx, 0.44, 0.17, -0.1);
+  else if (st === 'work' || st === 'sleep') arc(mx, 0.38, 0.11, 0.02);
+  else arc(mx, 0.33, 0.16, 0.09);
 }
 
 /**
@@ -237,8 +234,8 @@ export function drawAgent(self, ctx, W, props, t, now) {
   const bl = st === 'idle' || talk || work ? ((t + seed) % 4.3 > 4.15 ? Math.abs(Math.cos((((t + seed) % 4.3) - 4.15) * 21)) : 1) : 1;
   const F = {
     st, t,
-    ry: (ask ? 0.24 : work ? 0.1 : 0.19) * Math.max(bl, 0.04),
-    rx: ask ? 0.13 : 0.115,
+    ry: (ask ? 0.26 : work ? 0.12 : 0.22) * Math.max(bl, 0.04),
+    rx: ask ? 0.145 : 0.13,
     lx: (st === 'idle' ? 0.025 * Math.sin(t * 0.5 + seed) + (p.look || 0) : p.look || 0) + ax * 0.11,
     ecx: 0.33, ecy: -0.09 + (ask ? -0.08 : work ? 0.05 : 0),
     mo: talk ? 0.03 + 0.07 * Math.abs(Math.sin(t * 11)) * Math.abs(Math.sin(t * 3.7 + 1)) : 0,
@@ -247,21 +244,14 @@ export function drawAgent(self, ctx, W, props, t, now) {
     gy: shape === 'clip' ? 0.06 * clamp(p.gaze ? p.gaze.y : am ? ay : 0.25, -1, 1) : 0,
   };
   if (F.pupil) { F.ry *= 1.25; F.rx *= 1.12; F.ecx = 0.3; }
-  // sombra no chão e brilho
-  const sw = R * 1.1, g1 = ctx.createRadialGradient(cx0, 0, 0, cx0, 0, sw);
-  g1.addColorStop(0, `rgba(0,0,0,${(0.55 * asm).toFixed(3)})`); g1.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.save(); ctx.translate(0, W * (chief ? 0.54 : 0.5) + R * 1.05); ctx.scale(1, 0.16); ctx.fillStyle = g1; ctx.fillRect(cx0 - sw, -sw, sw * 2, sw * 2); ctx.restore();
-  const g2 = ctx.createRadialGradient(cx0, cy0, R * 0.3, cx0, cy0, R * 1.8);
-  g2.addColorStop(0, `rgba(${C.join(',')},${((hap ? 0.2 : 0.1) * asm).toFixed(3)})`); g2.addColorStop(1, `rgba(${C.join(',')},0)`);
-  ctx.fillStyle = g2; ctx.fillRect(0, 0, W, W);
-
   const dot = Math.max(1.1, R * 0.02 * (sz > 100 ? 1.2 : 1) + (sz <= 48 ? 0.5 : 0)), face = asm > 0.88;
   const br = work ? 0.06 + 0.06 * Math.sin(t * 6) : talk ? 0.03 * Math.abs(Math.sin(t * 8)) : 0.015 * Math.sin(t * 1.2);
   const flip = work ? Math.pow(Math.sin(t * 1.6) * 0.5 + 0.5, 2) * (PI - 0.84) : 0, wig = work ? 1 : hap ? 0.6 : 0;
   const scan = fr(t * 0.55) * 1.0 - 0.7, glint = 2.2 * Math.sin(t * (work ? 2.4 : 0.7)), spinG = t * (work ? 1.2 : 0.25), wr = -0.45 + fr(t * 0.5) * 0.95;
 
   // poeira à volta
-  const D = sz > 72 ? 80 : sz > 40 ? 34 : 10, dust = [];
+  // parado, quase nenhuma: as partículas soltas são sinal de atividade, não enfeite
+  const busy = work || talk || ask || hap || kk > 0, D = sz <= 40 ? 0 : busy ? (sz > 72 ? 60 : 24) : (sz > 72 ? 10 : 0), dust = [];
   const MC = ask ? [255, 176, 77] : bad ? [255, 93, 108] : C.map((v) => (v + (255 - v) * 0.35) | 0), mode = work ? MODE[shape] : 'orbit';
   for (let k = 0; k < D; k++) {
     const h1 = o.h[(k * 3) % N], h2 = o.h[(k * 7 + 50) % N], h3 = o.h[(k * 11 + 100) % N];
@@ -285,7 +275,8 @@ export function drawAgent(self, ctx, W, props, t, now) {
   };
   drawDust(false);
 
-  // corpo
+  // corpo: contorno nítido parado, mais solto quando trabalha
+  const FZ = busy ? 0.84 : 0.95;
   for (let i = 0; i < N; i++) {
     if (o.h[i] > frac) { Lr[i] = -1; continue; }
     const k = i * 7;
@@ -313,8 +304,8 @@ export function drawAgent(self, ctx, W, props, t, now) {
     if (slp) b *= 0.7;
     let PX = cx0 + X3 * R, PY = cy0 + Y3 * R;
     const fzz = o.h[(i + 11) % N];
-    if (fzz > 0.72) {
-      const a = (fzz - 0.72) / 0.28, w = (0.75 + 0.25 * Math.sin(t * (work ? 4 : 1.4) + i)) * R * (0.07 + 0.1 * a);
+    if (fzz > FZ) {
+      const a = (fzz - FZ) / (1 - FZ), w = (0.75 + 0.25 * Math.sin(t * (work ? 4 : 1.4) + i)) * R * (0.07 + 0.1 * a);
       PX += (o.h[(i + 13) % N] - 0.5) * 2 * w + NX * w; PY += (o.h[(i + 17) % N] - 0.5) * 2 * w + NY * w; b *= 0.55 + 0.3 * (1 - a);
     }
     if (asm < 1) {
@@ -322,7 +313,7 @@ export function drawAgent(self, ctx, W, props, t, now) {
       const sx = cx0 + (o.h[(i + 3) % N] - 0.5) * W * 1.3, sy = cy0 + (o.h[(i + 5) % N] - 0.5) * W * 1.3;
       PX = sx + (PX - sx) * e; PY = sy + (PY - sy) * e; b *= 0.3 + 0.7 * e;
     }
-    X[i] = PX; Y[i] = PY; S[i] = dot * (0.8 + 0.25 * (Z3 + 1)) * (fzz > 0.72 ? 0.7 : 1);
+    X[i] = PX; Y[i] = PY; S[i] = dot * (0.8 + 0.25 * (Z3 + 1)) * (fzz > FZ ? 0.7 : 1);
     B[i] = clamp(Math.floor(b * 5.99), 0, 5); Lr[i] = Z3 < -0.15 ? 0 : Z3 < 0.15 ? 1 : 2;
   }
   for (let ly = 0; ly < 3; ly++) for (let bi = 0; bi < 6; bi++) {
@@ -339,25 +330,17 @@ export function drawAgent(self, ctx, W, props, t, now) {
 
   // cara
   if (face) {
-    const G = sz <= 36 ? 9 : sz <= 72 ? 13 : 19, hw = 0.68, step = (2 * hw) / (G - 1), m = (G - 1) / 2;
-    const j0 = Math.floor((-0.66 - F.ecy) / step), j1 = Math.ceil((0.72 - F.ecy) / step);
-    const eyeC = p.eye || '#fff8ea', mouthC = p.eye || `rgb(${C.map((v) => (v + (255 - v) * 0.55) | 0).join(',')})`;
+    const eyeC = p.eye || '#fff8ea', mouthC = p.eye || `rgb(${C.map((v) => (v + (255 - v) * 0.6) | 0).join(',')})`;
     ctx.globalAlpha = clamp((asm - 0.88) / 0.12, 0, 1);
-    for (let j = j0; j <= j1; j++) for (let i = -m; i <= m; i++) {
-      const fx = i * step, fy = F.ecy + j * step, f = faceAt(fx, fy, F);
-      if (f <= 0) continue;
-      const [a, b2] = rot(FC.x + fx * FC.s, FC.y + fy * FC.s, FC.z + 0.02);
-      const s2 = Math.min(dot * (f === 1 || f === 3 ? 1.8 : 1.45), step * FC.s * R * 0.95);
-      ctx.fillStyle = f === 3 ? '#15130f' : f === 1 ? eyeC : mouthC;
-      ctx.fillRect(cx0 + a * R - s2 / 2, cy0 + b2 * R - s2 / 2, s2, s2);
-    }
+    const front = Math.cos(yaw);
+    if (front > 0.1) drawFace(ctx, F, (fx, fy) => { const q = rot(FC.x + fx * FC.s, FC.y + fy * FC.s, FC.z + 0.02); return [cx0 + q[0] * R, cy0 + q[1] * R]; }, FC.s * R, front, roll, eyeC, mouthC);
     ctx.globalAlpha = 1;
   }
   // coroa do Chief
   if (chief && asm > 0.9) {
-    const kx = cx0, ky = cy0 - R * 1.12 - bob * 0.3, kw = R * 0.3;
+    const kx = cx0, ky = cy0 - R * 1.14 - bob * 0.3, kw = R * 0.22;
     ctx.strokeStyle = `rgb(${C.map((v) => (v + (255 - v) * 0.6) | 0).join(',')})`;
-    ctx.lineWidth = Math.max(1.5, R * 0.045); ctx.lineJoin = 'round'; ctx.beginPath();
+    ctx.lineWidth = Math.max(1.3, R * 0.032); ctx.lineJoin = 'round'; ctx.beginPath();
     ctx.moveTo(kx - kw, ky + kw * 0.5); ctx.lineTo(kx - kw, ky - kw * 0.15); ctx.lineTo(kx - kw * 0.45, ky + kw * 0.15);
     ctx.lineTo(kx, ky - kw * 0.35); ctx.lineTo(kx + kw * 0.45, ky + kw * 0.15); ctx.lineTo(kx + kw, ky - kw * 0.15);
     ctx.lineTo(kx + kw, ky + kw * 0.5); ctx.closePath(); ctx.stroke();
@@ -371,8 +354,8 @@ export function drawAgent(self, ctx, W, props, t, now) {
   if (slp && sz > 40) {
     const u = (t * 0.35 + seed * 0.1) % 1;
     ctx.globalAlpha = 0.7 * (1 - u); ctx.fillStyle = `rgb(${C.join(',')})`;
-    ctx.font = `600 ${(R * 0.3) | 0}px Geist, sans-serif`; ctx.fillText('z', cx0 + R * (0.75 + u * 0.4), cy0 - R * (0.8 + u * 0.7));
-    ctx.font = `600 ${(R * 0.2) | 0}px Geist, sans-serif`; ctx.fillText('z', cx0 + R * (1 + u * 0.3), cy0 - R * (1.15 + u * 0.5));
+    ctx.font = `600 ${(R * 0.3) | 0}px "Instrument Sans", sans-serif`; ctx.fillText('z', cx0 + R * (0.75 + u * 0.4), cy0 - R * (0.8 + u * 0.7));
+    ctx.font = `600 ${(R * 0.2) | 0}px "Instrument Sans", sans-serif`; ctx.fillText('z', cx0 + R * (1 + u * 0.3), cy0 - R * (1.15 + u * 0.5));
     ctx.globalAlpha = 1;
   }
   if (hap && sz > 40) for (let k = 0; k < 6; k++) {
@@ -398,18 +381,29 @@ export function mountAgent(canvas, initial = {}) {
   trackMouse();
   const aim = { x: 0, y: 0 };
   const self = { t0: performance.now() };
-  const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let visible = true, raf = 0;
+  // vale o pedido do sistema e o das definições do Clipy, e pode mudar com a app aberta
+  const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  let visible = true, raf = 0, drawn = 0;
   const size = () => {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = canvas.height = Math.round(props.size * dpr);
     canvas.style.width = canvas.style.height = props.size + 'px';
   };
   size();
-  const io = 'IntersectionObserver' in window ? new IntersectionObserver((e) => { visible = e[0].isIntersecting; }) : null;
+  // O ciclo só corre enquanto o agente está à vista e a janela visível; parado, não gasta nada.
+  const shown = () => visible && !document.hidden;
+  const wake = () => { if (!raf && shown()) raf = requestAnimationFrame(frame); };
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver((e) => { visible = e[e.length - 1].isIntersecting; wake(); }) : null;
   io && io.observe(canvas);
+  document.addEventListener('visibilitychange', wake);
   const frame = (ms) => {
-    if (visible) {
+    raf = 0;
+    if (!shown()) return;
+    // `fps` (opcional): personagens pequenos ou ao fundo não precisam de 60 imagens por segundo
+    if (props.fps && ms - drawn < 1000 / props.fps - 4) { raf = requestAnimationFrame(frame); return; }
+    drawn = ms;
+    const reduce = !!calm?.matches || document.documentElement.dataset.motion === 'reduce';
+    {
       // alvo: direção do cursor em relação ao centro do agente; sem rato há 6 s volta a olhar em frente
       let tx = 0, ty = 0;
       if (MOUSE.on && !reduce && !props.aimOff && ms - MOUSE.last < 6000) {
@@ -424,15 +418,16 @@ export function mountAgent(canvas, initial = {}) {
     }
     raf = requestAnimationFrame(frame);
   };
-  raf = requestAnimationFrame(frame);
+  wake();
   return {
     set(next) {
       const resized = next.size && next.size !== props.size;
       if (next.assemble) self.t0 = performance.now();
       props = { ...props, ...next };
       if (resized) size();
+      wake();
     },
     get props() { return props; },
-    destroy() { cancelAnimationFrame(raf); io && io.disconnect(); },
+    destroy() { cancelAnimationFrame(raf); raf = -1; io && io.disconnect(); document.removeEventListener('visibilitychange', wake); },
   };
 }

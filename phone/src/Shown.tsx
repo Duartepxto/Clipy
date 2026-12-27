@@ -104,7 +104,7 @@ function Tile({ art, agent, onOpen, i }: { art: Artifact; agent: Agent | null; o
         {img ? <img src={rawSrc(art)} alt="" loading="lazy" /> : <span className="tile-ic"><Icon d={art.kind === 'url' ? I.globe : I.file} size={26} /><em>{kindOf(art)}</em></span>}
         {art.look && <i className="tile-look">for you</i>}
       </span>
-      <span className="tile-t"><b>{art.title}</b><span>{agent?.name || 'Agente'} · {when(art.createdAt)}</span></span>
+      <span className="tile-t"><b>{art.title}</b><span>{agent?.name || 'Agent'} · {when(art.createdAt)}</span></span>
     </button>
   );
 }

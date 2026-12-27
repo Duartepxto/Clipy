@@ -9,7 +9,7 @@ import { createUpdater } from '../src/updates.ts';
 const bytes = Buffer.from('test installer');
 const digest = 'sha256:' + createHash('sha256').update(bytes).digest('hex');
 const name = 'Clipy-Setup-0.7.11.exe';
-const url = 'https://github.com/Duartepxto/clipy-site/releases/download/v0.7.11/' + name;
+const url = 'https://github.com/Duartepxto/Clipy/releases/download/v0.7.11/' + name;
 const asset = { name, size: bytes.length, digest, state: 'uploaded', browser_download_url: url };
 const release = { tag_name: 'v0.7.11', draft: false, prerelease: false, assets: [asset] };
 

@@ -29,7 +29,7 @@ export function NewAgent({ teamId }: { teamId: string | null }) {
       let tid: string | null = team || null;
       if (team === '__new' && newTeam.trim()) tid = (await api<{ id: string }>('POST', '/api/teams', { name: newTeam.trim(), color })).id;
       else if (team === '__new') tid = null;
-      const a = await api<{ id: string }>('POST', '/api/agents', { name: name.trim(), role: role.trim() || 'Agente', shape, color, teamId: tid, engine });
+      const a = await api<{ id: string }>('POST', '/api/agents', { name: name.trim(), role: role.trim() || 'Agent', shape, color, teamId: tid, engine });
       if (tid && !teams.find((t) => t.id === tid)?.chiefId) await api('PATCH', `/api/teams/${tid}`, { chiefId: a.id });
       setUi({ newAgent: null });
       openAgent(a.id, 'profile');

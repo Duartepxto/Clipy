@@ -29,3 +29,8 @@ test('plano: bloqueado até a janela reiniciar; uma janela que já reiniciou vol
   assert.equal(planLabel('five_hour'), '5-hour');
   assert.equal(planLabel('seven_day'), 'weekly');
 });
+
+test('erros da conta (subscrição desligada, 403) não se repetem sozinhos', () => {
+  assert.equal(classifyError('Your organization has disabled Claude subscription access for Claude Code'), 'fatal');
+  assert.equal(classifyError('API Error: 403 Forbidden'), 'fatal');
+});

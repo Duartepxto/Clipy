@@ -1,3 +1,4 @@
+import '../../brand/tokens.css';
 import './style.css';
 import './connect.css';
 

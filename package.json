@@ -1,7 +1,7 @@
 {
   "name": "clipy",
   "private": true,
-  "version": "0.7.16",
+  "version": "0.10.0",
   "description": "Agents that stick with you — a tua equipa de agentes de IA num mapa à tua volta.",
   "license": "Apache-2.0",
   "author": "Duarte Peixoto",
@@ -35,6 +35,7 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
+    "@lydell/node-pty": "1.2.0-beta.19",
     "qrcode": "^1.5.4",
     "ws": "^8.18.3"
   }

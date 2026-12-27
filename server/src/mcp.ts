@@ -6,11 +6,14 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isAbsolute, resolve } from 'node:path';
 import type { Artifact, Proposal, ProposedAgent, Shape } from '../../shared/types.ts';
 import { bus } from './bus.ts';
-import { mimeOf } from './files.ts';
+import { isShareablePath, mimeOf } from './files.ts';
 import { addItem, allLive, askQuestion, askUser, resolveToken, setLabel } from './runtime.ts';
 import { requestPermission } from './babyseat.ts';
 import { createRequest, retryThread, whenDone } from './requests.ts';
 import { manageTools } from './manage.ts';
+import { describeOffer, findApps, offerById } from './app-library.ts';
+import { agentTools } from './agent-tools.ts';
+import { trimContent, trimResult } from './trim.ts';
 import { memoryTools } from './memory.ts';
 import { db, findAgent, save } from './store.ts';
 import { id, now } from './util.ts';
@@ -26,6 +29,48 @@ export interface Tool {
 }
 
 const tools: Tool[] = [
+  {
+    name: 'clipy_find_apps',
+    description: [
+      'Search for apps (MCP servers) that would give you new tools: email, calendar, GitHub, Notion, Slack, databases, maps, and many more.',
+      'Searches Clipy’s own picks first, then the official MCP registry. Use it when a task needs a service you have no tool for, then call clipy_add_app with the best id.',
+      'Prefer Clipy picks and well-known publishers. Search with one or two plain words (e.g. "gmail", "postgres").',
+    ].join(' '),
+    inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'What the app should connect to, in one or two words' } }, required: ['query'] },
+    async run(a) {
+      const { offers, registryError } = await findApps(String(a.query || '').slice(0, 80));
+      if (!offers.length) return `No apps found for “${a.query}”.${registryError ? ` (The MCP registry did not answer: ${registryError}.)` : ' Try another word.'}`;
+      return [`Apps for “${a.query}” (${offers.length}):`, ...offers.slice(0, 12).map(describeOffer), registryError ? `(Only Clipy picks: the MCP registry did not answer: ${registryError}.)` : ''].filter(Boolean).join('\n');
+    },
+  },
+  {
+    name: 'clipy_add_app',
+    description: [
+      'Ask the user to connect an app (from clipy_find_apps) to you. A card appears in this conversation where the user fills in the account details or keys and confirms; you never see passwords or keys.',
+      'Once they add it you get a message and its tools are available from your next turn: end this turn with one short line saying what they need to fill in.',
+      'The central agent can pass agent to add it to another agent.',
+    ].join(' '),
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string', description: 'The app id from clipy_find_apps' }, why: { type: 'string', description: 'One sentence for the user: what you will do with it' }, agent: { type: 'string', description: 'Only for the central agent: the agent who gets the app' } },
+      required: ['id', 'why'],
+    },
+    async run(a, ctx) {
+      const me = findAgent(ctx.agentId)!;
+      let target = me;
+      if (a.agent && String(a.agent).toLowerCase() !== me.name.toLowerCase()) {
+        if (!me.central) throw new Error('Only the central agent can add apps to other agents.');
+        const other = db.agents.find((x) => x.name.toLowerCase() === String(a.agent).toLowerCase());
+        if (!other) throw new Error(`No agent called ${a.agent}.`);
+        target = other;
+      }
+      const offer = await offerById(String(a.id || ''));
+      const taken = (target.mcpServers || []).some((s) => s.name === offer.id || s.name === offer.name.toLowerCase());
+      if (taken) return `${target.name} already has ${offer.name}. Its tools load in a new turn; if they are missing, ask the user to check Apps.`;
+      addItem(ctx.threadId, { kind: 'app', agentId: target.id, offer, why: String(a.why || '').slice(0, 300), status: 'pending' });
+      return `A card to connect ${offer.name}${target.id !== me.id ? ` to ${target.name}` : ''} is shown to the user${offer.fields.length ? `; they will fill in: ${offer.fields.filter((f) => !f.optional).map((f) => f.label).join(', ') || 'nothing required'}` : ''}. End your turn now with one short line; you will get a message when it is connected.`;
+    },
+  },
   {
     name: 'clipy_show',
     description: 'Show the user something on the Clipy map, next to you: a file you made (HTML, image, PDF, Markdown, code), a URL, or the computer screen (screen: true). Use it when there is something worth seeing.',
@@ -52,6 +97,7 @@ const tools: Tool[] = [
       } else if (a.path) {
         const p = isAbsolute(a.path) ? a.path : resolve(agent.cwd, a.path);
         if (!existsSync(p) || !statSync(p).isFile()) throw new Error(`File not found: ${p}`);
+        if (!isShareablePath(p)) throw new Error('That file holds credentials or private app data; it can’t be shown.');
         art.path = p; art.mime = mimeOf(p);
       } else throw new Error('Give path, url or screen.');
       db.artifacts.push(art);
@@ -76,7 +122,7 @@ const tools: Tool[] = [
         askQuestion(ctx.threadId, String(a.question || '').slice(0, 200), options),
         new Promise<string>((ok) => setTimeout(() => ok('(the user hasn’t answered yet — go ahead with your best option)'), 20 * 60_000)),
       ]);
-      return `O utilizador escolheu: ${answerText}`;
+      return `The user answered: ${answerText}`;
     },
   },
   {
@@ -109,6 +155,7 @@ const tools: Tool[] = [
       properties: {
         agent: { type: 'string', description: 'Agent name' },
         message: { type: 'string', description: 'Self-contained brief' },
+        done_when: { type: 'string', description: 'What counts as done (e.g. "tests pass and the PR is open"). They report Done: yes | partly | no against it.' },
         rework: { type: 'boolean', description: 'More work on something this agent already finished for this request' },
         wait: { type: 'boolean', description: 'Block until the answer (only for quick facts)' },
       },
@@ -121,7 +168,7 @@ const tools: Tool[] = [
       const brief = String(a.message || '').trim();
       if (!brief) throw new Error('The message is empty.');
       if (from.askPeers && !(await askUser(ctx.threadId, `Talk to ${target.name}`, brief))) return `${db.profile.name || 'The user'} declined letting you contact ${target.name}.`;
-      const { request } = createRequest(from, ctx.threadId, target, brief, { rework: a.rework === true });
+      const { request } = createRequest(from, ctx.threadId, target, brief, { rework: a.rework === true, doneWhen: typeof a.done_when === 'string' ? a.done_when : undefined });
       if (a.wait === true) {
         const done = await whenDone(request.id);
         if (!done) return `${target.name} is still working (${request.id}). Their answer will come back to you here automatically — end your turn.`;
@@ -183,7 +230,7 @@ ${done.result || '(no text)'}`;
             type: 'object',
             properties: {
               name: { type: 'string' }, role: { type: 'string' }, tagline: { type: 'string' }, shape: { type: 'string' }, color: { type: 'string' },
-              team: { type: 'string' }, engine: { type: 'string' }, model: { type: 'string' }, instructions: { type: 'string' },
+              team: { type: 'string' }, engine: { type: 'string' }, model: { type: 'string' }, folder: { type: 'string', description: 'Path of one of the user’s Clipy projects, when the agent is for that project' }, instructions: { type: 'string' },
             },
             required: ['name', 'role'],
           },
@@ -197,6 +244,7 @@ ${done.result || '(no text)'}`;
         shape: SHAPES.includes(x.shape) ? x.shape : SHAPES[(i % (SHAPES.length - 1)) + 1],
         color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : ['#7cf0c8', '#7db4ff', '#ff8a5c', '#c6e86b', '#ff8a94'][i % 5],
         team: x.team ? String(x.team) : undefined, engine: x.engine === 'codex' || x.engine === 'opencode' || x.engine === 'claude' ? x.engine : undefined,
+        folder: db.projects.find((p) => p.path === x.folder)?.path,
         model: x.model ? String(x.model) : undefined, instructions: x.instructions ? String(x.instructions) : undefined,
       }));
       const p: Proposal = {
@@ -233,6 +281,7 @@ ${done.result || '(no text)'}`;
     inputSchema: { type: 'object', properties: { thread: { type: 'string', description: 'Conversation id (t_…)' }, note: { type: 'string', description: 'One line: what to do differently, if anything' } }, required: ['thread'] },
     run(a) { return retryThread(String(a.thread || ''), String(a.note || '').slice(0, 400), 'Clipy'); },
   },
+  ...agentTools,
   ...manageTools,
   ...memoryTools,
 ];
@@ -261,7 +310,7 @@ export async function handleMcp(req: IncomingMessage, res: ServerResponse, brows
     const reply = (result: unknown) => ({ jsonrpc: '2.0', id: m.id, result });
     switch (m.method) {
       case 'initialize':
-        return reply({ protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: browserOnly ? 'clipy_browser' : 'clipy', version: '0.7.16' } });
+        return reply({ protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: browserOnly ? 'clipy_browser' : 'clipy', version: '0.10.0' } });
       case 'ping':
         return reply({});
       case 'tools/list':
@@ -272,14 +321,14 @@ export async function handleMcp(req: IncomingMessage, res: ServerResponse, brows
         return reply({ tools: tools.filter((t) => central || !t.centralOnly).map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
       case 'tools/call': {
         if (browserOnly) {
-          try { return reply(await browserToolCall(ctx.agentId, 'tools/call', m.params)); }
+          try { return reply(trimContent(await browserToolCall(ctx.agentId, 'tools/call', m.params))); }
           catch (error) { return reply({ content: [{ type: 'text', text: (error as Error).message }], isError: true }); }
         }
         const tool = tools.find((t) => t.name === m.params?.name && (central || !t.centralOnly));
         if (!tool) return { jsonrpc: '2.0', id: m.id, error: { code: -32602, message: 'unknown tool' } };
         try {
           const text = await tool.run(m.params?.arguments || {}, ctx);
-          return reply({ content: [{ type: 'text', text }] });
+          return reply({ content: [{ type: 'text', text: trimResult(text) }] });
         } catch (e) {
           return reply({ content: [{ type: 'text', text: (e as Error).message }], isError: true });
         }

@@ -65,6 +65,8 @@ interface BrowserSession {
   frame?: Viewport;
   requestedViewport?: Viewport;
   resizing?: Promise<void>;
+  /** o Clipy está a escrever uma sessão guardada: o agente espera */
+  signing?: boolean;
   idle?: NodeJS.Timeout;
 }
 const sessions = new Map<string, BrowserSession>();
@@ -142,6 +144,7 @@ export async function browserToolCall(agentId: string, method: 'tools/list' | 't
   const session = sessionFor(agentId);
   const action = method === 'tools/call';
   if (action && session.holder) throw new Error('The user has taken control of this browser. Wait until they return control.');
+  if (action && session.signing) throw new Error('Clipy is signing you in. Wait for clipy_sign_in to finish.');
   const invocation = (params || {}) as BrowserInvocation;
   const args = invocation.arguments;
   if (action && (args?.session != null || args?.all === true || (Array.isArray(args?.extraArgs) && args.extraArgs.some(
@@ -235,6 +238,23 @@ export function attachBrowser(agentId: string, viewer: WebSocket, localFiles = t
     }).catch(() => send({ type: 'notice', message: 'The browser did not accept that input.' }))
       .finally(() => { pendingInputs--; });
   }
+  /** Um comando pelo servidor do stream já ligado (~100 ms); se falhar, pelo programa (~400 ms a arrancar). */
+  async function daemon(action: Record<string, unknown>, fallback: string[]) {
+    if (streamPort) {
+      try {
+        const origin = `http://127.0.0.1:${streamPort}`;
+        const response = await fetch(origin + '/api/command', {
+          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(20_000),
+          headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify(action),
+        });
+        if (response.ok) {
+          const result = await response.json();
+          if (result.success) return result.data;
+        } else await response.body?.cancel();
+      } catch { /* cai para o programa */ }
+    }
+    return command(fallback);
+  }
   function releaseControl() {
     if (session.holder !== viewer || releasing) return;
     releasing = true;
@@ -282,16 +302,17 @@ export function attachBrowser(agentId: string, viewer: WebSocket, localFiles = t
     if (releasing || session.holder !== viewer || session.active) return;
     const tabId = typeof input.id === 'string' && /^t[1-9]\d{0,8}$/.test(input.id) ? input.id : null;
     let args: string[] | undefined;
+    let action: Record<string, unknown> | undefined;
     switch (input.type) {
       case 'navigate': {
         const url = displayBrowserUrl(input.url);
-        if (url && /^https?:/.test(url)) args = ['open', url];
+        if (url && /^https?:/.test(url)) { args = ['open', url]; action = { action: 'navigate', url }; }
         break;
       }
-      case 'back': case 'forward': case 'reload': args = [input.type]; break;
-      case 'new-tab': args = ['tab', 'new']; break;
-      case 'select-tab': if (tabId) args = ['tab', tabId]; break;
-      case 'close-tab': if (tabId) args = ['tab', 'close', tabId]; break;
+      case 'back': case 'forward': case 'reload': args = [input.type]; action = { action: input.type }; break;
+      case 'new-tab': args = ['tab', 'new']; action = { action: 'tab_new' }; break;
+      case 'select-tab': if (tabId) { args = ['tab', tabId]; action = { action: 'tab_switch', tabId }; } break;
+      case 'close-tab': if (tabId) { args = ['tab', 'close', tabId]; action = { action: 'tab_close', tabId }; } break;
       case 'downloads': {
         if (!localFiles) return;
         send({ type: 'downloads', path: browserDownloads(agentId) });
@@ -299,7 +320,9 @@ export function attachBrowser(agentId: string, viewer: WebSocket, localFiles = t
       }
       case 'copy': {
         // Only the user's selection. Exclude password inputs.
-        args = ['eval', '(() => { const e = document.activeElement; if (e?.type === "password") return ""; if (e && typeof e.value === "string" && e.selectionStart !== null) return e.value.slice(e.selectionStart, e.selectionEnd).slice(0, 4096); return String(window.getSelection()).slice(0, 4096); })()'];
+        const script = '(() => { const e = document.activeElement; if (e?.type === "password") return ""; if (e && typeof e.value === "string" && e.selectionStart !== null) return e.value.slice(e.selectionStart, e.selectionEnd).slice(0, 4096); return String(window.getSelection()).slice(0, 4096); })()';
+        args = ['eval', script];
+        action = { action: 'evaluate', script };
         break;
       }
       case 'upload': {
@@ -315,12 +338,13 @@ export function attachBrowser(agentId: string, viewer: WebSocket, localFiles = t
       if (pendingNavigation >= 8) return;
       pendingNavigation++;
       const operation = args;
+      const fast = action;
       navigation = navigation.then(async () => {
         await session.resizing;
         const current = findAgent(agentId);
         if (!current || current.web === false) return;
         try {
-          const result = await command(operation);
+          const result = fast ? await daemon(fast, operation) : await command(operation);
           if (input.type === 'copy') {
             if (typeof result.result === 'string') send({ type: 'clipboard', text: result.result.slice(0, 4096) });
           } else if (input.type === 'upload') {
@@ -357,7 +381,7 @@ export function attachBrowser(agentId: string, viewer: WebSocket, localFiles = t
   });
 
   async function refreshTabs() {
-    const { tabs } = await command(['tab', 'list']);
+    const { tabs } = await daemon({ action: 'tab_list' }, ['tab', 'list']);
     const update = { type: 'tabs', tabs: browserTabs(tabs) };
     for (const notify of session.viewers) notify(update);
   }
@@ -372,7 +396,7 @@ export function attachBrowser(agentId: string, viewer: WebSocket, localFiles = t
       if (!Number.isInteger(status.port) || status.port < 1024 || status.port > 65535) throw new Error('Invalid stream port');
       if (viewer.readyState !== WebSocket.OPEN) return;
       streamPort = status.port;
-      stream = new WebSocket(`ws://127.0.0.1:${streamPort}/?maxFps=12`, { maxPayload: MAX_FRAME, handshakeTimeout: 10_000 });
+      stream = new WebSocket(`ws://127.0.0.1:${streamPort}/?maxFps=${localFiles ? 30 : 12}`, { maxPayload: MAX_FRAME, handshakeTimeout: 10_000 });
       stream.on('message', (raw) => {
         if (findAgent(agentId)?.web === false || !findAgent(agentId)) { viewer.close(); return; }
         let msg;
@@ -400,4 +424,81 @@ export function attachBrowser(agentId: string, viewer: WebSocket, localFiles = t
       viewer.close();
     }
   })();
+}
+
+// ── Entrar com uma sessão guardada ───────────────────────────────────────
+/** O site tem de ser o que guardaste, ou um subdomínio dele. */
+export function sameSite(page: string, saved: string): boolean {
+  const p = URL.parse(page), s = URL.parse(saved);
+  if (!p || !s || p.protocol !== s.protocol) return false;
+  const base = s.hostname.replace(/^www\./, '');
+  return p.host === s.host || (!s.port && !p.port && (p.hostname === base || p.hostname.endsWith(`.${base}`)));
+}
+
+/** Marca os campos visíveis com uma chave desta vez: se a página mudar, a marca desaparece com ela. */
+const findFields = (mark: string) => `(() => {
+  const seen = (e) => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 4 && r.height > 4 && c.visibility !== 'hidden' && c.display !== 'none' && !e.disabled && !e.readOnly; };
+  const all = [...document.querySelectorAll('input')].filter(seen);
+  const text = all.filter((e) => ['text', 'email', 'tel', ''].includes((e.getAttribute('type') || '').toLowerCase()));
+  const pass = all.find((e) => e.type === 'password');
+  const code = all.find((e) => e.autocomplete === 'one-time-code' || /otp|totp|2fa|mfa|verification/i.test(e.name + ' ' + e.id));
+  const hint = (e) => /user|e-?mail|login|account|identifier/i.test([e.name, e.id, e.autocomplete, e.placeholder, e.type].join(' ')) && e !== code;
+  const user = text.find((e) => /username|email/.test(e.autocomplete)) || text.find(hint) || (pass && text.filter((e) => e !== code && pass.compareDocumentPosition(e) & 2).pop());
+  if (user) user.setAttribute('data-clipy-user', '${mark}');
+  if (pass) pass.setAttribute('data-clipy-pass', '${mark}');
+  return { url: location.href, user: !!user, pass: !!pass, code: !!code };
+})()`;
+const CLEAR = `(() => { for (const e of document.querySelectorAll('input[type=password], [data-clipy-pass]')) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, ''); e.dispatchEvent(new Event('input', { bubbles: true })); } return true; })()`;
+interface Fields { url: string; user: boolean; pass: boolean; code: boolean }
+
+export async function signIn(agentId: string, login: { name: string; url: string; username: string }, password: string): Promise<string> {
+  const agent = findAgent(agentId);
+  const browser = agent && agent.web !== false ? agentBrowser(agentId) : null;
+  if (!browser) throw new Error('Your browser is unavailable.');
+  const session = sessionFor(agentId);
+  if (session.holder) throw new Error('The user has taken control of this browser. Wait until they return control.');
+  if (session.signing || session.active) throw new Error('Wait for your other browser actions to finish first.');
+  session.signing = true;
+  const pause = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+  try {
+    // página acabada de abrir: nada do que o agente lá tenha posto antes fica para ver a palavra-passe
+    await browserCommand(browser, ['open', login.url]);
+    let status = await browserCommand(browser, ['stream', 'status']);
+    if (!status.enabled) status = await browserCommand(browser, ['stream', 'enable']).catch(() => browserCommand(browser, ['stream', 'status']));
+    const origin = `http://127.0.0.1:${status.port}`;
+    // pelo servidor local do browser e não pela linha de comandos, que outros programas podem ver
+    const act = async (action: Record<string, unknown>) => {
+      const r = await fetch(`${origin}/api/command`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000), headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify(action) });
+      const result = r.ok ? await r.json() : null;
+      if (!result?.success) throw new Error('the page did not accept it');
+      return result.data;
+    };
+    const mark = createHash('sha256').update(`${Math.random()}${Date.now()}`).digest('hex').slice(0, 16);
+    const look = async (): Promise<Fields | null> => { try { return (await act({ action: 'evaluate', script: findFields(mark) })).result; } catch { return null; } };
+    const until = async (ok: (f: Fields) => boolean, ms: number) => { const end = Date.now() + ms; let f = await look(); while (!(f && ok(f)) && Date.now() < end) { await pause(300); f = await look(); } return f; };
+    const wrongPlace = (f: Fields) => `The sign-in page for ${login.name} went to ${new URL(f.url).host}, which is not the address the user saved. Nothing was typed. Ask them to save that address in Apps → Sign-ins if it is right.`;
+
+    let f = await until((x) => x.user || x.pass, 10_000);
+    if (!f) return `The page for ${login.name} didn’t load.`;
+    if (!f.user && !f.pass) return `There is no sign-in form at ${displayBrowserUrl(f.url)}. You may already be signed in: check the page.`;
+    if (!sameSite(f.url, login.url)) return wrongPlace(f);
+    if (f.user && login.username) await act({ action: 'fill', selector: `[data-clipy-user="${mark}"]`, value: login.username });
+    if (!f.pass) {
+      await act({ action: 'press', key: 'Enter' });
+      f = await until((x) => x.pass, 10_000);
+      if (!f?.pass) return `Typed the user name for ${login.name}, but no password field appeared. Look at the page to see what it asks for.`;
+      if (!sameSite(f.url, login.url)) return wrongPlace(f);
+    }
+    const before = f.url;
+    try {
+      await act({ action: 'fill', selector: `[data-clipy-pass="${mark}"]`, value: password });
+      await act({ action: 'press', key: 'Enter' });
+      f = await until((x) => !x.pass || x.url !== before, 8000);
+    } finally { await act({ action: 'evaluate', script: CLEAR }).catch(() => undefined); }
+    if (f?.code) return `${login.name} accepted the password and now asks for a code. Ask the user to take control of your browser and type it.`;
+    if (f?.pass) return `Typed the user name and password for ${login.name}, but the form is still there. It may have refused them: look at the page for a message. Don’t try more than once; tell the user.`;
+    return `Signed in to ${login.name}. The page is now ${f ? displayBrowserUrl(f.url) : 'loading'}. Check it before going on.`;
+  } finally {
+    session.signing = false;
+  }
 }

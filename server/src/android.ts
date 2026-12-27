@@ -3,11 +3,12 @@
 // Se não houver emulador, cria um (descarrega as ferramentas e a imagem do sistema da Google,
 // só depois de o utilizador carregar em "Criar emulador").
 import { execFile, spawn } from 'node:child_process';
-import { cpSync, createWriteStream, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { closeSync, cpSync, createWriteStream, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { arch, homedir, platform, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { HOME } from './store.ts';
 
 const WIN = platform() === 'win32';
 const MAC = platform() === 'darwin';
@@ -92,6 +93,8 @@ export interface AndroidStatus {
   sdk: string | null; adb: boolean; emulator: boolean; cmdline: boolean;
   accel: { ok: boolean; text: string } | null;
   avds: { name: string; serial: string | null; booting: boolean }[];
+  /** o último arranque falhou: porquê */
+  startError?: string | null;
   devices: AndroidDevice[];
   images: string[];
   job: Job | null;
@@ -99,6 +102,8 @@ export interface AndroidStatus {
 let job: Job | null = null;
 let accel: AndroidStatus['accel'] = null;
 const starting = new Map<string, number>();
+/** porque é que o último arranque de um emulador falhou (o painel mostra) */
+let lastStartError: string | null = null;
 let cache: { at: number; value: AndroidStatus } | null = null;
 
 export async function status(force = false): Promise<AndroidStatus> {
@@ -124,7 +129,7 @@ export async function status(force = false): Promise<AndroidStatus> {
   const value: AndroidStatus = {
     sdk: t.sdk, adb: adbOk, emulator: !!t.emulator, cmdline: !!t.sdkmanager && !!t.avdmanager, accel,
     avds: names.map((name) => ({ name, serial: devices.find((d) => d.avd === name)?.serial || null, booting: starting.has(name) })),
-    devices, images: systemImages().map((i) => i.id), job,
+    devices, images: systemImages().map((i) => i.id), job, startError: lastStartError,
   };
   cache = { at: Date.now(), value };
   return value;
@@ -149,9 +154,28 @@ export async function startAvd(name: string): Promise<void> {
   if (starting.has(name)) return;
   const st = await status(true);
   if (st.avds.find((a) => a.name === name)?.serial) return;
-  const child = spawn(t.emulator, ['-avd', name, '-no-snapshot-save', '-no-boot-anim', '-no-audio', '-no-window', '-gpu', 'swiftshader_indirect'], { detached: true, stdio: 'ignore', windowsHide: true });
+  // o que o emulador escreve fica num registo: se parar durante o arranque, o painel mostra porquê
+  const logFile = join(HOME, 'logs', 'emulator.log');
+  mkdirSync(dirname(logFile), { recursive: true });
+  const fd = openSync(logFile, 'w');
+  const child = spawn(t.emulator, ['-avd', name, '-no-snapshot-save', '-no-boot-anim', '-no-audio', '-no-window', '-gpu', 'swiftshader_indirect'], { detached: true, stdio: ['ignore', fd, fd], windowsHide: true });
   child.unref();
+  closeSync(fd);
   starting.set(name, Date.now());
+  lastStartError = null;
+  // no Windows o emulator.exe lança o qemu e sai; confirma ao fim de 20 s que o qemu continua vivo
+  setTimeout(() => {
+    void status(true).then((st) => {
+      if (st.avds.find((a) => a.name === name)?.serial || !starting.has(name)) return;
+      const text = existsSync(logFile) ? readFileSync(logFile, 'utf8').replace(/\x1b\[[0-9;]*m/g, '') : '';
+      const err = text.split(/\r?\n/).filter((l) => /^(ERROR|FATAL|PANIC)|error:/i.test(l.trim())).pop();
+      if (err || /shutdown gracefully|exiting|removeAll/i.test(text)) {
+        starting.delete(name);
+        lastStartError = err?.replace(/^(ERROR|FATAL|PANIC)\s*\|\s*/, '').slice(0, 300) || 'The emulator stopped while starting. See logs/emulator.log in Clipy’s folder.';
+        cache = null;
+      }
+    }).catch(() => {});
+  }, 20_000).unref();
   cache = null;
 }
 export async function stopEmulator(serial: string): Promise<void> {
@@ -170,9 +194,24 @@ const need = async (serial: string) => {
 export async function firstDevice(): Promise<string | null> {
   return (await status()).devices.find((d) => d.state === 'device' && d.booted)?.serial || null;
 }
+/**
+ * O ecrã em PNG. Num emulador pede-se a imagem à consola do próprio emulador (~300 ms): o
+ * screencap dentro do Android comprime no CPU emulado e pode levar 20–30 s. Telemóveis reais
+ * usam o screencap, que lá é rápido.
+ */
+let shots = 0;
 export async function screen(serial: string): Promise<Buffer> {
-  await need(serial);
-  return adbRaw(serial, ['exec-out', 'screencap', '-p'], 8000);
+  const d = await need(serial);
+  if (d.emulator && !FAKE) {
+    const file = join(tmpdir(), `clipy-screen-${serial.replace(/[^\w-]/g, '')}-${process.pid}-${++shots}.png`);
+    try {
+      await adbRaw(serial, ['emu', 'screenrecord', 'screenshot', file], 8000);
+      const png = readFileSync(file);
+      rmSync(file, { force: true });
+      if (png.length > 8 && png.readUInt32BE(0) === 0x89504e47) return png;
+    } catch { /* volta ao screencap */ }
+  }
+  return adbRaw(serial, ['exec-out', 'screencap', '-p'], 30_000);
 }
 const KEYS: Record<string, number> = { home: 3, back: 4, recents: 187, power: 26, 'volume-up': 24, 'volume-down': 25, enter: 66, delete: 67, menu: 82 };
 export type PhoneInput =

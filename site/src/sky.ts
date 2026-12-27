@@ -22,7 +22,11 @@ export function mountSky(cv: HTMLCanvasElement, initial: Theme, still: boolean) 
     cv.width = Math.max(1, Math.round(W * d)); cv.height = Math.max(1, Math.round(H * d));
     ctx.setTransform(d, 0, 0, d, 0, 0);
   };
+  let last = 0;
   const frame = (ms: number) => {
+    // sparks drift slowly: 30 pictures a second are enough
+    if (!still && ms - last < 30) { raf = requestAnimationFrame(frame); return; }
+    last = ms;
     const t = ms / 1000;
     ctx.clearRect(0, 0, W, H);
     for (const s of stars) {

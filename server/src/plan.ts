@@ -34,6 +34,6 @@ export function classifyError(error: string): 'limit' | 'overloaded' | 'network'
   if (/usage limit|limit reached|rate.?limit|too many requests|\b429\b/i.test(error)) return 'limit';
   if (/overloaded|\b529\b|\b50[023]\b|internal server error|service unavailable/i.test(error)) return 'overloaded';
   if (/ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|network|fetch failed|timed? ?out/i.test(error)) return 'network';
-  if (/auth|log ?in|credit|quota|permission|not installed|ENOENT|selected model|model.*(not exist|not found|access)|invalid model/i.test(error)) return 'fatal';
+  if (/auth|log ?in|credit|quota|permission|disabled|not allowed|forbidden|\b40[13]\b|api key|billing|admin|not installed|ENOENT|selected model|model.*(not exist|not found|access)|invalid model/i.test(error)) return 'fatal';
   return 'other';
 }
