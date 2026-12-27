@@ -6,7 +6,7 @@ import type { Agent, ApprovalLevel, Effort, Item as ChatItem } from '../../../sh
 import { isLinkedWorkspace, pickFiles, pickFolder } from '../bridge.ts';
 import { useFacts } from '../agent/Revolver.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
-import { BackgroundBar, SendHow, waysFor, type How } from './Midturn.tsx';
+import { BackgroundBar, SendHow, WakeBar, waysFor, type How } from './Midturn.tsx';
 import { api, sendMessage, setUi, useStore } from '../store.ts';
 
 // ── menu flutuante: fecha ao clicar fora ou com Esc ──
@@ -273,6 +273,7 @@ export function Composer({ agent, threadId, running, queued, paused }: {
         </ul>
       </section>}
       <BackgroundBar agent={agent} threadId={threadId} running={running} />
+      <WakeBar agent={agent} threadId={threadId} />
       {running && !paused && text.trim() && <SendHow agent={agent} how={how} onPick={(h) => { setPicked(h); ta.current?.focus(); }} />}
       <div className={`composer ${listening ? 'listening' : ''}`}>
         {files.length > 0 && (

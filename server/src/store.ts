@@ -2,7 +2,7 @@ import { justDelivered } from '../../shared/conversationItems.ts';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { ActivityEntry, Agent, AgentRequest, Artifact, Channel, Item, PairedDevice, Profile, Project, Proposal, Routine, Settings, Team, Thread } from '../../shared/types.ts';
+import type { ActivityEntry, Agent, AgentRequest, Artifact, Channel, Item, PairedDevice, Profile, Project, ProjectServer, Proposal, Routine, Settings, Team, Thread, Wake } from '../../shared/types.ts';
 import { now, writeAtomic } from './util.ts';
 
 export const HOME = process.env.CLIPY_HOME || join(homedir(), '.clipy');
@@ -21,6 +21,10 @@ interface State {
   /** pedidos entre agentes (duráveis) */
   requests: AgentRequest[];
   projects: Project[];
+  servers: ProjectServer[];
+  wakes: Wake[];
+  /** memória já arrumada: assinatura por agente, e o último dia em `day` */
+  tidied: Record<string, string>;
   settings: Omit<Settings, 'keys'>;
 }
 
@@ -29,7 +33,7 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'keys'> = {
   theme: 'brasa', font: 'geist', fontSize: 14, toolSteps: 'collapsed', sendKey: 'enter', sounds: true, notifications: true, reduceMotion: false,
   // ponto de partida para o Claude Pro (o limite real não é público): afina nas definições
   weeklyTokenLimit: 5_000_000,
-  incidentsToClipy: true, midTurn: 'steer', compactIdle: true,
+  incidentsToClipy: true, midTurn: 'steer', compactIdle: true, tidyMemory: true,
   sharedMcpServers: [],
 };
 
@@ -39,7 +43,7 @@ const threadFile = (threadId: string) => join(HOME, 'threads', `${threadId}.json
 function empty(): State {
   return {
     profile: { name: '', onboarded: false, createdAt: now() },
-    teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [], channels: [], devices: [], requests: [], projects: [], settings: { ...DEFAULT_SETTINGS },
+    teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [], channels: [], devices: [], requests: [], projects: [], servers: [], wakes: [], tidied: {}, settings: { ...DEFAULT_SETTINGS },
   };
 }
 

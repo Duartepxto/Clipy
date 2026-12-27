@@ -8,7 +8,8 @@ import { AppCatalog } from './AppCatalog.tsx';
 import { Face } from '../ui/Face.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { Confirm, Empty, Field, Item, Panel, Pills, Row, Rows, Sec, Switch, Tiles, Toggle } from '../ui/kit.tsx';
-import { isDesktop, pickFolder, revealPath } from '../bridge.ts';
+import { isDesktop, isLinkedWorkspace, pickFolder, revealPath } from '../bridge.ts';
+import { LoginsList, SkillsList, ToolsList } from './Skills.tsx';
 import { api, closeFocus, openAgent, setThread, setUi, showArtifact, useStore } from '../store.ts';
 
 const patch = (a: Agent, p: Partial<Agent>) => api('PATCH', `/api/agents/${a.id}`, p);
@@ -258,24 +259,14 @@ export function AppsList({ agent }: { agent?: Agent }) {
     </Panel>
   );
 }
-function SkillsList({ agent }: { agent: Agent }) {
-  const [list, setList] = useState<{ name: string; description: string; where: string; path: string }[] | null>(null);
-  useEffect(() => { void api<typeof list>('GET', `/api/agents/${agent.id}/skills`).then(setList); }, [agent.id, agent.engine]);
-  return (
-    <Panel icon="code" kicker="" title="">
-      <div className="kp-list">
-        {list && !list.length && <Empty icon="code">A skill is a folder with a SKILL.md in ~/.claude/skills or in .claude/skills inside the agent’s folder.</Empty>}
-        {list?.map((s) => <Item key={s.path} icon={<Icon name="code" size={14} />} title={s.name} meta={s.description || 'no description'} right={s.where} />)}
-      </div>
-    </Panel>
-  );
-}
 export const AppsTabsPanel = ({ agent }: { agent: Agent }) => {
   const n = (agent.mcpServers || []).length;
   return (
     <Panel icon="sliders" kicker="Apps" title={n ? `${n} ${n === 1 ? 'app' : 'apps'} connected` : 'Only Clipy’s tools'} desc="Give the agent your email, calendar or any other tool." tabs={[
       { id: 'apps', label: 'Apps', render: () => <AppsList agent={agent} /> },
       { id: 'skills', label: 'Skills', render: () => <SkillsList agent={agent} /> },
+      { id: 'tools', label: 'Tools', render: () => <ToolsList agent={agent} /> },
+      ...(isLinkedWorkspace ? [] : [{ id: 'logins', label: 'Sign-ins', render: () => <LoginsList agent={agent} /> }]),
     ]} />
   );
 };
@@ -344,6 +335,7 @@ export const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 export function nextRunAt(r: Routine): number | null {
   if (!r.enabled) return null;
   const t = Date.now();
+  if (r.schedule.kind === 'hook') return null;
   if (r.schedule.kind === 'once') return r.lastRunAt ? null : r.schedule.at;
   if (r.schedule.kind === 'interval') return (r.lastRunAt || r.createdAt) + Math.max(5, r.schedule.minutes) * 60_000;
   const [h, m] = r.schedule.time.split(':').map(Number);
@@ -354,14 +346,22 @@ export function nextRunAt(r: Routine): number | null {
   }
   return null;
 }
+function HookUrl({ id }: { id: string }) {
+  const [urls, setUrls] = useState<string[]>([]);
+  const [copied, setCopied] = useState('');
+  useEffect(() => { void api<{ urls: string[] }>('GET', `/api/routines/${id}/hook`).then((r) => setUrls(r.urls)).catch(() => undefined); }, [id]);
+  return <>{urls.map((u) => (
+    <span key={u} className="hook-url"><code title={u}>{u}</code><button className="icon-btn" title={copied === u ? 'Copied' : 'Copy the address'} onClick={() => { void navigator.clipboard.writeText(u); setCopied(u); setTimeout(() => setCopied(''), 1500); }}><Icon name={copied === u ? 'check' : 'copy'} size={13} /></button></span>
+  ))}<span className="kp-note">Send a POST. The first address works on this computer; the others need phone access on and the same network or Tailscale.</span></>;
+}
 export function RoutinesPanel({ agent }: { agent: Agent }) {
   const routines = useStore((s) => s.routines.filter((r) => r.agentId === agent.id));
-  const [draft, setDraft] = useState<{ title: string; prompt: string; kind: 'daily' | 'interval' | 'once'; time: string; minutes: number; days: number[]; at: string } | null>(null);
+  const [draft, setDraft] = useState<{ title: string; prompt: string; kind: 'daily' | 'interval' | 'once' | 'hook'; time: string; minutes: number; days: number[]; at: string } | null>(null);
   const save = async () => {
     if (!draft?.prompt.trim()) return;
     await api('POST', '/api/routines', {
       agentId: agent.id, title: draft.title || draft.prompt.slice(0, 40), prompt: draft.prompt,
-      schedule: draft.kind === 'daily' ? { kind: 'daily', time: draft.time, days: draft.days } : draft.kind === 'once' ? { kind: 'once', at: new Date(draft.at).getTime() || Date.now() + 3_600_000 } : { kind: 'interval', minutes: draft.minutes },
+      schedule: draft.kind === 'daily' ? { kind: 'daily', time: draft.time, days: draft.days } : draft.kind === 'hook' ? { kind: 'hook' } : draft.kind === 'once' ? { kind: 'once', at: new Date(draft.at).getTime() || Date.now() + 3_600_000 } : { kind: 'interval', minutes: draft.minutes },
     });
     setDraft(null);
   };
@@ -374,7 +374,8 @@ export function RoutinesPanel({ agent }: { agent: Agent }) {
         <Sec label="New routine">
           <Field label="Name"><input value={draft.title} placeholder="Morning summary" onChange={(e) => setDraft({ ...draft, title: e.target.value })} /></Field>
           <Field label="What it does"><textarea rows={3} value={draft.prompt} placeholder={`What ${agent.name} should do…`} onChange={(e) => setDraft({ ...draft, prompt: e.target.value })} /></Field>
-          <Pills value={draft.kind} options={[{ id: 'daily', label: 'Every day' }, { id: 'interval', label: 'Every so often' }, { id: 'once', label: 'Once' }]} onChange={(kind) => setDraft({ ...draft, kind })} />
+          <Pills value={draft.kind} options={[{ id: 'daily', label: 'Every day' }, { id: 'interval', label: 'Every so often' }, { id: 'once', label: 'Once' }, ...(isLinkedWorkspace ? [] : [{ id: 'hook' as const, label: 'When called' }])]} onChange={(kind) => setDraft({ ...draft, kind })} />
+          {draft.kind === 'hook' && <p>You get a secret address. When another program calls it (GitHub, a form, a script), {agent.name} does this with what was sent.</p>}
           {draft.kind === 'once' && <Field label="When"><input type="datetime-local" value={draft.at} onChange={(e) => setDraft({ ...draft, at: e.target.value })} /></Field>}
           {draft.kind === 'interval' && <Field label="Every (minutes)"><input type="number" min={5} step={5} value={draft.minutes} onChange={(e) => setDraft({ ...draft, minutes: Number(e.target.value) })} /></Field>}
           {draft.kind === 'daily' && (
@@ -389,11 +390,11 @@ export function RoutinesPanel({ agent }: { agent: Agent }) {
       {!routines.length && !draft && <Empty icon="clock">For example: “every morning, summarise my email” or “every hour, check the site is up”.</Empty>}
       {!!routines.length && (
         <Rows>{routines.map((r) => {
-          const w = r.schedule.kind === 'once' ? `once · ${new Date(r.schedule.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
+          const w = r.schedule.kind === 'hook' ? 'when its address is called' : r.schedule.kind === 'once' ? `once · ${new Date(r.schedule.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
             : r.schedule.kind === 'daily' ? `${r.schedule.days && r.schedule.days.length < 7 ? r.schedule.days.map((d) => DAYS[d]).join(' ') : 'every day'} at ${r.schedule.time}` : `every ${r.schedule.minutes} min`;
           const next = nextRunAt(r);
           return (
-            <Row key={r.id} label={r.title} hint={`${w}${next ? ` · next ${new Date(next).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}${r.lastRunAt ? '' : ' · not run yet'}`}>
+            <Row key={r.id} label={r.title} hint={<>{`${w}${next ? ` · next ${new Date(next).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}${r.lastRunAt ? '' : ' · not run yet'}`}{r.schedule.kind === 'hook' && r.schedule.key && <HookUrl id={r.id} />}</>}>
               <button className="btn sm ghost" onClick={() => void api('POST', `/api/routines/${r.id}/run`)}>Run</button>
               <Switch on={r.enabled} onChange={(v) => void api('PATCH', `/api/routines/${r.id}`, { enabled: v })} label="On" />
               <button className="icon-btn" title="Delete" onClick={() => void api('DELETE', `/api/routines/${r.id}`)}><Icon name="trash" size={14} /></button>

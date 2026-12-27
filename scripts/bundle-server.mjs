@@ -1,6 +1,7 @@
 // Junta o servidor num só ficheiro JS para o Electron e copia a app.
 import { build } from 'esbuild';
-import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, realpathSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -15,10 +16,15 @@ await build({
   platform: 'node',
   format: 'esm',
   target: 'node22',
-  external: ['bufferutil', 'utf-8-validate'],
+  external: ['bufferutil', 'utf-8-validate', '@lydell/node-pty'],
   banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
   logLevel: 'warning',
 });
+
+// o terminal precisa de um módulo nativo: vai inteiro, só o deste sistema, e fora do asar
+const pty = createRequire(createRequire(import.meta.url).resolve('@lydell/node-pty')).resolve(`@lydell/node-pty-${process.platform}-${process.arch}`);
+rmSync(join(out, 'pty'), { recursive: true, force: true });
+cpSync(dirname(dirname(realpathSync(pty))), join(out, 'pty'), { recursive: true, filter: (f) => !/\.(?:pdb|map|md|ts)$/.test(f) });
 
 if (!process.argv.includes('--server-only')) {
   const app = join(root, 'app', 'dist');

@@ -1,7 +1,7 @@
 // Um Claude Code de mentira: fala o mesmo stream-json que o verdadeiro (formatos copiados da
 // versão 2.1.355), sem conta nem rede. A mensagem diz o que ele faz.
 import { createInterface } from 'node:readline';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 const args = process.argv.slice(2);
 if (process.env.FAKE_LOG) appendFileSync(process.env.FAKE_LOG, JSON.stringify(args) + '\n');
 if (args[0] === '--version') { console.log(`${process.env.FAKE_VERSION || '2.1.355'} (Claude Code)`); process.exit(0); }
@@ -48,6 +48,16 @@ async function turn(body) {
   if (/STEERTEST/.test(body)) { tool('w1', 'Bash', { command: 'sleep' }); await sleep(500); toolDone('w1', 'ok'); text(`heard: ${steered}`); result(); return; }
   if (/LOOPTEST/.test(body)) { for (let i = 0; i < 14 && busy; i++) { tool(`l${i}`, 'Bash', { command: 'npm test' }); toolDone(`l${i}`, `failed in ${i} ms`); await sleep(15); } if (busy) { text('gave up'); result(); } return; }
   if (/AUTHTEST/.test(body)) { result({ is_error: true, result: 'Failed to authenticate. Please run /login' }); return; }
+  // TOOL <nome> <json>: chama a sério uma ferramenta do Clipy, como o verdadeiro faria
+  const call = /TOOL (\w+) (\{.*\})/.exec(body);
+  if (call) {
+    const raw = args[args.indexOf('--mcp-config') + 1];
+    const { mcpServers } = JSON.parse(raw.startsWith('{') ? raw : readFileSync(raw, 'utf8'));
+    tool('c1', `mcp__clipy__${call[1]}`, JSON.parse(call[2]));
+    const r = await fetch(mcpServers.clipy.url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...mcpServers.clipy.headers }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: call[1], arguments: JSON.parse(call[2]) } }) });
+    const { result: got } = await r.json();
+    toolDone('c1', got.content[0].text); text(got.content[0].text); result(); return;
+  }
   text('ok'); result();
 }
 createInterface({ input: process.stdin }).on('line', (line) => {

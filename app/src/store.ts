@@ -3,7 +3,7 @@ import { upsertConversationItem } from '../../shared/conversationItems.ts';
 // Estado da app: espelho do servidor (via WebSocket) + estado de interface.
 import { useRef, useSyncExternalStore } from 'react';
 import type { CallInfo } from '../../shared/call-controller.ts';
-import type { Agent, Artifact, Channel, EngineInfo, Item, Live, Profile, Project, Proposal, Routine, ServerEvent, Settings, SystemKey, Team, Thread } from '../../shared/types.ts';
+import type { Snapshot, ProjectServer, SavedLogin, Wake, Agent, Artifact, Channel, EngineInfo, Item, Live, Profile, Project, Proposal, Routine, ServerEvent, Settings, SystemKey, Team, Thread } from '../../shared/types.ts';
 
 export type Panel = SystemKey;
 
@@ -50,11 +50,14 @@ export interface State {
   proposals: Proposal[];
   routines: Routine[];
   projects: Project[];
+  servers: ProjectServer[];
+  wakes: Wake[];
+  logins: SavedLogin[];
   channels: Channel[];
   settings: Settings;
   live: Record<string, Live>;
   engines: EngineInfo[];
-  host: { platform: string; home: string; version: string };
+  host: Snapshot['host'];
   items: Record<string, Item[]>;
   flows: Flow[];
   /** chamada de voz em curso (o motor está em call.ts) */
@@ -64,13 +67,13 @@ export interface State {
 
 const DEFAULT_CLIENT_SETTINGS: Settings = {
   aboutMe: '', defaultEngine: 'claude', defaultEffort: 'medium', parallelThreads: 4, autoRetry: true, archiveAfterDays: 0, launchAtLogin: false, phoneAccess: false, phoneScreen: false,
-  theme: 'brasa', font: 'geist', fontSize: 14, toolSteps: 'collapsed', sendKey: 'enter', sounds: true, notifications: true, reduceMotion: false, weeklyTokenLimit: 5_000_000, incidentsToClipy: true, midTurn: 'steer', compactIdle: true, sharedMcpServers: [], keys: {},
+  theme: 'brasa', font: 'geist', fontSize: 14, toolSteps: 'collapsed', sendKey: 'enter', sounds: true, notifications: true, reduceMotion: false, weeklyTokenLimit: 5_000_000, incidentsToClipy: true, midTurn: 'steer', compactIdle: true, tidyMemory: true, sharedMcpServers: [], keys: {},
 };
 
 let state: State = {
   connected: false, loaded: false,
   profile: { name: '', onboarded: false, createdAt: 0 },
-  teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [], projects: [], channels: [], settings: DEFAULT_CLIENT_SETTINGS, live: {}, engines: [],
+  teams: [], agents: [], threads: [], artifacts: [], proposals: [], routines: [], projects: [], servers: [], wakes: [], logins: [], channels: [], settings: DEFAULT_CLIENT_SETTINGS, live: {}, engines: [],
   host: { platform: '', home: '', version: '' },
   items: {}, flows: [], call: null,
   ui: { view: 'map', team: null, projects: false, project: null, colW: loadColW(), look: null, newChannel: false, channel: null, settingsTab: 'perfil', colHidden: false, focus: null, panel: null, chatOpen: false, thread: {}, stage: null, palette: false, inbox: false, settings: false, newAgent: null, recipient: null, seen: loadSeen() },
@@ -240,6 +243,10 @@ function onEvent(e: ServerEvent) {
     case 'routine:removed': setState((s) => ({ routines: s.routines.filter((r) => r.id !== e.id) })); break;
     case 'project': setState((s) => ({ projects: upsert(s.projects, e.project) })); break;
     case 'project:removed': setState((s) => ({ projects: s.projects.filter((p) => p.id !== e.id), ui: s.ui.project === e.id ? { ...s.ui, project: null } : s.ui })); break;
+    case 'server': setState((s) => ({ servers: upsert(s.servers, e.server) })); break;
+    case 'server:removed': setState((s) => ({ servers: s.servers.filter((x) => x.id !== e.id) })); break;
+    case 'wakes': setState(() => ({ wakes: e.wakes })); break;
+    case 'logins': setState(() => ({ logins: e.logins })); break;
     case 'profile': setState(() => ({ profile: e.profile })); break;
     case 'settings': setState(() => ({ settings: e.settings })); break;
     case 'channel': setState((s) => ({ channels: upsert(s.channels, e.channel) })); break;

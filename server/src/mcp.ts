@@ -12,6 +12,8 @@ import { requestPermission } from './babyseat.ts';
 import { createRequest, retryThread, whenDone } from './requests.ts';
 import { manageTools } from './manage.ts';
 import { describeOffer, findApps, offerById } from './app-library.ts';
+import { agentTools } from './agent-tools.ts';
+import { trimContent, trimResult } from './trim.ts';
 import { memoryTools } from './memory.ts';
 import { db, findAgent, save } from './store.ts';
 import { id, now } from './util.ts';
@@ -120,7 +122,7 @@ const tools: Tool[] = [
         askQuestion(ctx.threadId, String(a.question || '').slice(0, 200), options),
         new Promise<string>((ok) => setTimeout(() => ok('(the user hasn’t answered yet — go ahead with your best option)'), 20 * 60_000)),
       ]);
-      return `O utilizador escolheu: ${answerText}`;
+      return `The user answered: ${answerText}`;
     },
   },
   {
@@ -228,7 +230,7 @@ ${done.result || '(no text)'}`;
             type: 'object',
             properties: {
               name: { type: 'string' }, role: { type: 'string' }, tagline: { type: 'string' }, shape: { type: 'string' }, color: { type: 'string' },
-              team: { type: 'string' }, engine: { type: 'string' }, model: { type: 'string' }, instructions: { type: 'string' },
+              team: { type: 'string' }, engine: { type: 'string' }, model: { type: 'string' }, folder: { type: 'string', description: 'Path of one of the user’s Clipy projects, when the agent is for that project' }, instructions: { type: 'string' },
             },
             required: ['name', 'role'],
           },
@@ -242,6 +244,7 @@ ${done.result || '(no text)'}`;
         shape: SHAPES.includes(x.shape) ? x.shape : SHAPES[(i % (SHAPES.length - 1)) + 1],
         color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : ['#7cf0c8', '#7db4ff', '#ff8a5c', '#c6e86b', '#ff8a94'][i % 5],
         team: x.team ? String(x.team) : undefined, engine: x.engine === 'codex' || x.engine === 'opencode' || x.engine === 'claude' ? x.engine : undefined,
+        folder: db.projects.find((p) => p.path === x.folder)?.path,
         model: x.model ? String(x.model) : undefined, instructions: x.instructions ? String(x.instructions) : undefined,
       }));
       const p: Proposal = {
@@ -278,6 +281,7 @@ ${done.result || '(no text)'}`;
     inputSchema: { type: 'object', properties: { thread: { type: 'string', description: 'Conversation id (t_…)' }, note: { type: 'string', description: 'One line: what to do differently, if anything' } }, required: ['thread'] },
     run(a) { return retryThread(String(a.thread || ''), String(a.note || '').slice(0, 400), 'Clipy'); },
   },
+  ...agentTools,
   ...manageTools,
   ...memoryTools,
 ];
@@ -317,14 +321,14 @@ export async function handleMcp(req: IncomingMessage, res: ServerResponse, brows
         return reply({ tools: tools.filter((t) => central || !t.centralOnly).map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
       case 'tools/call': {
         if (browserOnly) {
-          try { return reply(await browserToolCall(ctx.agentId, 'tools/call', m.params)); }
+          try { return reply(trimContent(await browserToolCall(ctx.agentId, 'tools/call', m.params))); }
           catch (error) { return reply({ content: [{ type: 'text', text: (error as Error).message }], isError: true }); }
         }
         const tool = tools.find((t) => t.name === m.params?.name && (central || !t.centralOnly));
         if (!tool) return { jsonrpc: '2.0', id: m.id, error: { code: -32602, message: 'unknown tool' } };
         try {
           const text = await tool.run(m.params?.arguments || {}, ctx);
-          return reply({ content: [{ type: 'text', text }] });
+          return reply({ content: [{ type: 'text', text: trimResult(text) }] });
         } catch (e) {
           return reply({ content: [{ type: 'text', text: (e as Error).message }], isError: true });
         }

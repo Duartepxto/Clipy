@@ -8,6 +8,7 @@ import { now } from './util.ts';
 
 export function nextRun(r: Routine, from = now()): number | null {
   if (!r.enabled) return null;
+  if (r.schedule.kind === 'hook') return null; // só corre quando alguém chama o endereço
   if (r.schedule.kind === 'once') return r.lastRunAt ? null : r.schedule.at;
   if (r.schedule.kind === 'interval') {
     const step = Math.max(5, r.schedule.minutes) * 60_000;
@@ -45,7 +46,7 @@ export function settleQuiet(threadId: string) {
 export async function runDue(r: Routine): Promise<boolean> {
   const agent = findAgent(r.agentId);
   if (!agent) return false;
-  if (!r.quiet || !r.check || r.schedule.kind === 'once') { runRoutine(r); return true; }
+  if (!r.quiet || !r.check || r.schedule.kind === 'once' || r.schedule.kind === 'hook') { runRoutine(r); return true; }
   const { check, prompt } = r;
   const { news, seen } = await runCheck(r, agent);
   // enquanto verificava, a rotina pode ter sido apagada, desligada ou mudada
@@ -72,14 +73,14 @@ function forgetSeen(threadId: string) {
   if (r) { delete r.seen; save(); }
 }
 
-export function runRoutine(r: Routine): string | undefined {
+export function runRoutine(r: Routine, extra = ''): string | undefined {
   if (!findAgent(r.agentId)) return;
   rescheduled(r.id);
   r.lastRunAt = now();
   if (r.schedule.kind === 'once') r.enabled = false;
   save();
   bus.emit({ type: 'routine', routine: r });
-  return send(r.agentId, r.quiet ? r.prompt + QUIET_ASK : r.prompt, { origin: { kind: 'routine', routineId: r.id } }).id;
+  return send(r.agentId, r.prompt + extra + (r.quiet ? QUIET_ASK : ''), { origin: { kind: 'routine', routineId: r.id } }).id;
 }
 
 let timer: NodeJS.Timeout | null = null;

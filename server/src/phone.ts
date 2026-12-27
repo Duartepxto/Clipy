@@ -22,6 +22,7 @@ import { pendingItems, send } from './runtime.ts';
 import { db, findAgent, findThread, save } from './store.ts';
 import { HttpError } from './util.ts';
 import { phoneAgent, redactEvent } from './redact.ts';
+import { handleHook } from './hooks.ts';
 import { answerFromAlert, pushAll, vapidPublicKey } from './push.ts';
 import { hasTranscriptionKey, transcribe } from './voice.ts';
 
@@ -40,13 +41,13 @@ const ALLOWED: [string, RegExp][] = [
 ];
 
 /** O mesmo retrato que a app do computador recebe, sem definições, chaves nem engines. */
-export function phoneSnapshot(): Omit<Snapshot, 'settings' | 'engines' | 'routines' | 'projects'> & { theme: string } {
+export function phoneSnapshot(): Omit<Snapshot, 'settings' | 'engines' | 'routines' | 'projects' | 'servers' | 'wakes' | 'logins'> & { theme: string } {
   const { host, agents, ...rest } = snapshotData();
   const threads = rest.threads.map((t) => (t.worktree ? { ...t, worktree: { ...t.worktree, path: '', repo: '' } } : t));
   return { ...rest, threads, agents: agents.map(phoneAgent), theme: db.settings.theme, host: { ...host, home: '' } };
 }
 
-const SKIP_EVENTS = new Set<ServerEvent['type']>(['settings', 'engines', 'routine', 'routine:removed', 'project', 'project:removed']);
+const SKIP_EVENTS = new Set<ServerEvent['type']>(['settings', 'engines', 'routine', 'routine:removed', 'project', 'project:removed', 'server', 'server:removed', 'wakes', 'logins']);
 
 /** Placas que não chegam a um telemóvel (máquinas virtuais, contentores, Bluetooth, loopback). */
 const VIRTUAL = /virtual|vbox|vmware|vethernet|hyper-v|docker|wsl|bluetooth|loopback|pseudo|utun|awdl|llw|br-|veth/i;
@@ -91,6 +92,9 @@ function pairingUrls(): PhoneAccess['urls'] {
   else urls.push({ url: origin.origin, kind: 'private' });
   return urls;
 }
+
+/** Endereços por onde outro programa pode chamar um webhook (o túnel da Cloudflare pede sessão, por isso não serve). */
+export const hookBases = () => pairingUrls().filter((u) => u.kind !== 'cloudflare').map((u) => u.url);
 
 export function phoneAccess(): PhoneAccess {
   return { enabled: !!phone, port: PHONE_PORT, urls: pairingUrls(), devices: listDevices(), tunnelError };
@@ -166,6 +170,7 @@ function mobileListener(config: ReturnType<typeof phoneTunnelConfig> = null) {
       const kind = desktop ? 'desktop' : 'phone';
       const origin = config?.origin.origin || requestOrigin(req.headers.host);
       if (req.headers.origin && req.headers.origin !== origin) return json(res, { error: 'request refused' }, 403);
+      if (!config && url.pathname.startsWith('/hook/') && await handleHook(req, res, url.pathname)) return;
       let identity: Awaited<ReturnType<NonNullable<typeof checkAccess>>> = null;
       if (checkAccess) {
         if (req.headers.host !== config?.origin.host) return json(res, { error: 'invalid host' }, 421);

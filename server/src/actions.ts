@@ -1,6 +1,8 @@
 // Ações sobre a app (agentes, equipas, definições, rotinas) partilhadas pela
 // API (botões da app) e pelas ferramentas do Clipy (agente central), para que
 // as duas façam exatamente o mesmo e fiquem no mesmo registo.
+import { newHookKey } from './hooks.ts';
+import { closeTerminals } from './terminal.ts';
 import { mkdirSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import type { Agent, McpServer, Routine, Settings, Team } from '../../shared/types.ts';
@@ -63,7 +65,10 @@ export function deleteAgent(a: Agent, by?: string) {
   for (const c of db.channels) c.memberIds = c.memberIds.filter((m) => m !== a.id);
   for (const t of db.teams) if (t.chiefId === a.id) { t.chiefId = null; bus.emit({ type: 'team', team: t }); }
   db.routines = db.routines.filter((r) => r.agentId !== a.id);
+  db.wakes = db.wakes.filter((w) => w.agentId !== a.id);
+  closeTerminals(a.id);
   save();
+  bus.emit({ type: 'wakes', wakes: db.wakes });
   bus.emit({ type: 'agent:removed', id: a.id });
 }
 
@@ -119,6 +124,7 @@ export function deleteTeam(teamId: string) {
 // ── Rotinas ──
 export function cleanSchedule(s: any): Routine['schedule'] {
   if (s?.kind === 'interval') return { kind: 'interval', minutes: Math.max(5, Math.min(60 * 24 * 30, Number(s.minutes) || 60)) };
+  if (s?.kind === 'hook') return { kind: 'hook', key: /^[\w-]{24,64}$/.test(s.key) ? s.key : newHookKey() };
   if (s?.kind === 'once') {
     const at = Number(s.at);
     if (!Number.isFinite(at) || at < now() - 60_000) throw new HttpError(400, 'the time must be in the future');

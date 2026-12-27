@@ -51,3 +51,19 @@ export function BackgroundBar({ agent, threadId, running }: { agent: Agent; thre
     </div>
   );
 }
+
+/** Quando o agente marcou uma hora para voltar a esta conversa. */
+export function WakeBar({ agent, threadId }: { agent: Agent; threadId: string | null }) {
+  const all = useStore((s) => s.wakes);
+  const mine = all.filter((w) => w.threadId === threadId).sort((a, b) => a.at - b.at);
+  const next = mine[0];
+  if (!next) return null;
+  const d = new Date(next.at), today = d.toDateString() === new Date().toDateString();
+  return (
+    <div className="bg-bar wake" role="status">
+      <Icon name="clock" size={15} />
+      <span className="bg-text"><b title={next.note}>{agent.name} comes back {today ? 'at' : 'on'} {d.toLocaleString([], today ? { hour: '2-digit', minute: '2-digit' } : { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}: {next.note}</b>{mine.length > 1 && <em>+{mine.length - 1}</em>}</span>
+      <button className="btn sm ghost" onClick={() => void api('DELETE', `/api/wakes/${next.id}`)}>Cancel</button>
+    </div>
+  );
+}

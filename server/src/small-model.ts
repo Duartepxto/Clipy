@@ -20,7 +20,7 @@ function run(engine: 'claude' | 'codex', system: string, input: string, timeoutM
     let p;
     try {
       if (engine === 'claude') {
-        p = spawnCli('claude', ['-p', '--model', 'haiku', '--strict-mcp-config', '--tools', '', '--output-format', 'text', '--system-prompt', system], { cwd: tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] });
+        p = spawnCli('claude', ['-p', '--model', 'haiku', '--strict-mcp-config', '--setting-sources', 'project', '--tools', '', '--output-format', 'text', '--system-prompt', system], { cwd: tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] });
       } else {
         dir = mkdtempSync(join(tmpdir(), 'clipy-small-'));
         // sem gravar sessão, só leitura e pouco raciocínio: é um resumo, não trabalho

@@ -1,6 +1,6 @@
 // Clipy — processo principal do Electron.
 // Arranca o servidor local dentro da app e abre a janela do mapa.
-import { app, BrowserWindow, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, screen, session, shell, Tray } from 'electron';
+import { app, BrowserWindow, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, safeStorage, screen, session, shell, Tray } from 'electron';
 import { existsSync } from 'node:fs';
 import { linkedWorkspace, workspaceInvite } from './workspace.mjs';
 import { syncedWorkspace } from './sync-workspace.mjs';
@@ -86,7 +86,10 @@ async function startLocalServer(syncPaths) {
     if (!s || s.thumbnail.isEmpty()) throw new Error('The system didn’t allow capturing the screen.');
     return s.thumbnail.toJPEG(72);
   };
-  const opts = { appDir: existsSync(appDir) ? appDir : null, captureScreen, workspace: () => workspace.transport() };
+  // palavras-passe guardadas: cifradas pelo sistema com a tua conta do computador
+  const vault = safeStorage.isEncryptionAvailable() && !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text')
+    ? { encrypt: (text) => safeStorage.encryptString(text).toString('base64'), decrypt: (data) => safeStorage.decryptString(Buffer.from(data, 'base64')) } : null;
+  const opts = { vault, appDir: existsSync(appDir) ? appDir : null, captureScreen, workspace: () => workspace.transport() };
   try {
     return await startServer({ port: preferred, ...opts });
   } catch {

@@ -36,6 +36,7 @@
       "package.json"
     ],
     "asar": true,
+    "asarUnpack": ["dist/pty/**/*"],
     "protocols": [{ "name": "Clipy workspace invite", "schemes": ["clipy"] }],
     "win": {
       "target": [

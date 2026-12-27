@@ -2,7 +2,8 @@
 // Um agente está no projeto quando a pasta dele fica dentro da do projeto.
 import { useEffect, useMemo, useState } from 'react';
 import type { Agent, Project } from '../../../shared/types.ts';
-import { isDesktop, pickFolder, revealPath } from '../bridge.ts';
+import { isDesktop, isLinkedWorkspace, pickFolder, revealPath } from '../bridge.ts';
+import { Servers } from '../agent/Servers.tsx';
 import { Face } from '../ui/Face.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { api, closeFocus, openAgent, openProject, openProjects, sendMessage, setThread, setUi, useStore } from '../store.ts';
@@ -44,6 +45,14 @@ export function ProjectPage({ project }: { project: Project }) {
     return () => { off = true; clearInterval(t); };
   }, [project.id]);
 
+  /** O Clipy lê a pasta e propõe a equipa num cartão; nada é criado sem aceitares. */
+  const suggest = async () => {
+    try {
+      const r = await api<{ agentId: string; threadId: string }>('POST', `/api/projects/${project.id}/team`);
+      openAgent(r.agentId);
+      setThread(r.agentId, r.threadId);
+    } catch (e) { alert(e instanceof Error ? e.message : String(e)); }
+  };
   const assign = async (a: Agent) => {
     setAdding(false);
     if (!confirm(`Move ${a.name} to work in ${project.path}? ${a.name}'s next conversation starts fresh in that folder.`)) return;
@@ -104,6 +113,7 @@ export function ProjectPage({ project }: { project: Project }) {
             <>
               <button className="btn sm" onClick={() => setAdding(true)} disabled={!others.length}><Icon name="plus" size={13} />Add an agent</button>
               <button className="btn sm ghost" onClick={() => setUi({ newAgent: { teamId: null } })}>Create a new one</button>
+              {!isLinkedWorkspace && <button className="btn sm ghost" title="Clipy looks at the folder and proposes who should work on it" onClick={() => void suggest()}><Icon name="sparkle" size={13} />Suggest a team</button>}
             </>
           ) : (
             <div className="proj-pick">
@@ -117,6 +127,8 @@ export function ProjectPage({ project }: { project: Project }) {
       {mine.length > 0 && <ProjectAsk project={project} agents={mine} git={!!git} />}
 
       <Tasks project={project} />
+
+      {!isLinkedWorkspace && <section className="td-sec"><h2>Servers</h2><Servers cwd={project.path} /></section>}
 
       {work.length > 0 && (
         <section className="td-sec">

@@ -190,6 +190,8 @@ export interface ProposedAgent {
   shape: Shape;
   color: string;
   team?: string;
+  /** pasta de um projeto do Clipy onde vai trabalhar */
+  folder?: string;
   engine?: EngineId;
   model?: string;
   instructions?: string;
@@ -208,6 +210,27 @@ export interface Proposal {
 }
 
 /** Um projeto: uma pasta (ou repositório) e os agentes cuja pasta fica dentro dela. */
+/** Um programa de fundo de um projeto (servidor de desenvolvimento, watcher…) que o Clipy liga e vigia */
+export interface ProjectServer {
+  id: string;
+  name: string;
+  command: string;
+  cwd: string;
+  port?: number;
+  agentId?: string;
+  status: 'stopped' | 'starting' | 'running' | 'failed';
+  url?: string;
+  exitCode?: number;
+  startedAt?: number;
+  createdAt: number;
+}
+
+/** O agente marcou uma hora para voltar a esta conversa sozinho */
+export interface Wake { id: string; agentId: string; threadId: string; at: number; note: string; createdAt: number }
+
+/** Uma sessão guardada para os agentes entrarem num site (a palavra-passe nunca sai do servidor) */
+export interface SavedLogin { id: string; name: string; url: string; username: string; agents: string[]; createdAt: number; usedAt?: number }
+
 export interface Project {
   id: string;
   name: string;
@@ -224,7 +247,7 @@ export interface Routine {
   agentId: string;
   title: string;
   prompt: string;
-  schedule: { kind: 'daily'; time: string; days?: number[] } | { kind: 'interval'; minutes: number } | { kind: 'once'; at: number };
+  schedule: { kind: 'daily'; time: string; days?: number[] } | { kind: 'interval'; minutes: number } | { kind: 'once'; at: number } | { kind: 'hook'; key: string };
   enabled: boolean;
   /** só aparece em Hoje (e avisa) quando há algo a dizer */
   quiet?: boolean;
@@ -332,6 +355,8 @@ export interface Settings {
   midTurn: 'steer' | 'queue';
   /** resume conversas grandes quando ficam paradas, antes de a cache expirar */
   compactIdle: boolean;
+  /** de noite, junta notas repetidas na memória dos agentes */
+  tidyMemory: boolean;
   sharedMcpServers: McpServer[];
   // ligações: que chaves existem (o valor nunca sai do servidor)
   keys: Record<string, boolean>;
@@ -391,10 +416,13 @@ export interface Snapshot {
   routines: Routine[];
   projects: Project[];
   channels: Channel[];
+  servers: ProjectServer[];
+  wakes: Wake[];
+  logins: SavedLogin[];
   settings: Settings;
   live: Record<string, Live>;
   engines: EngineInfo[];
-  host: { platform: string; home: string; version: string };
+  host: { platform: string; home: string; version: string; /** há um cofre do sistema para guardar palavras-passe */ vault?: boolean };
 }
 
 /** Mensagens do servidor para a app (WebSocket) */
@@ -413,6 +441,11 @@ export type ServerEvent =
   | { type: 'routine:removed'; id: string }
   | { type: 'project'; project: Project }
   | { type: 'project:removed'; id: string }
+  | { type: 'server'; server: ProjectServer }
+  | { type: 'server:removed'; id: string }
+  | { type: 'wakes'; wakes: Wake[] }
+  | { type: 'logins'; logins: SavedLogin[] }
+  | { type: 'alert'; alert: { title: string; body: string; tag?: string; urgent?: boolean; url?: string } }
   | { type: 'profile'; profile: Profile }
   | { type: 'settings'; settings: Settings }
   | { type: 'channel'; channel: Channel }

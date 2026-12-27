@@ -11,7 +11,7 @@ import { detectEngines, openEngineTerminal } from './engines/index.ts';
 import { backupState, redactSecrets } from './redact.ts';
 import { isSecretName, isShareablePath, listDir, readText, safeJoin, sendFile } from './files.ts';
 import * as android from './android.ts';
-import { createDesktopInvite, createPairing, phoneAccess, phoneDir, startPhone, stopPhone } from './phone.ts';
+import { createDesktopInvite, createPairing, hookBases, phoneAccess, phoneDir, startPhone, stopPhone } from './phone.ts';
 import { removeDevice } from './devices.ts';
 import { rescheduled, runRoutine } from './routines.ts';
 import { createProject, deleteProject, projectGit, updateProject } from './projects.ts';
@@ -23,6 +23,12 @@ import { ensureCentral, newAgent, newTeam, seedStarter } from './seed.ts';
 import { readTeamNotes, writeTeamNotes } from './memory.ts';
 import { db, DEFAULT_SETTINGS, findAgent, findTeam, findThread, getItem, HOME, logActivity, readActivity, readItems, readKeys, save, writeKeys } from './store.ts';
 import { HttpError, id, now, writeAtomic } from './util.ts';
+import { canSaveLogins, listLogins, removeLogin, saveLogin } from './logins.ts';
+import { hookPath } from './hooks.ts';
+import { defineServer, findServer, removeServer, serverLog, startServerProcess, stopServer } from './servers.ts';
+import { importFolder, importGithub, listSkills, removeSkill, saveSkill } from './skills.ts';
+import { teamRequest } from './scout.ts';
+import { cancelWake } from './wakes.ts';
 import { transcribe } from './voice.ts';
 import { codexPlan } from './engines/codex.ts';
 import { usageReport } from './usage.ts';
@@ -35,16 +41,16 @@ export const VERSION = '0.9.0';
 
 export { publicSettings };
 
-export function snapshotData(): Omit<Snapshot, 'settings' | 'engines' | 'routines' | 'projects'> {
+export function snapshotData(): Omit<Snapshot, 'settings' | 'engines' | 'routines' | 'projects' | 'servers' | 'wakes' | 'logins'> {
   return {
     profile: db.profile, teams: db.teams, agents: db.agents, threads: db.threads.filter((t) => !t.archived),
     artifacts: db.artifacts, proposals: db.proposals, channels: db.channels, live: allLive(),
-    host: { platform: platform(), home: homedir(), version: VERSION },
+    host: { platform: platform(), home: homedir(), version: VERSION, vault: canSaveLogins() },
   };
 }
 
 export function appSnapshot(engines: Snapshot['engines']): Snapshot {
-  return { ...snapshotData(), routines: db.routines, projects: db.projects, settings: publicSettings(), engines };
+  return { ...snapshotData(), routines: db.routines, projects: db.projects, servers: db.servers, wakes: db.wakes, logins: listLogins(), settings: publicSettings(), engines };
 }
 
 export async function snapshot(): Promise<Snapshot> {
@@ -315,26 +321,40 @@ on('PUT', '/api/agents/:id/memory', async (req, res, [aid]) => {
 });
 
 // ── Skills que a engine encontra ──
-on('GET', '/api/agents/:id/skills', (_q, res, [aid]) => {
+on('GET', '/api/agents/:id/skills', (_q, res, [aid]) => json(res, listSkills(needAgent(aid))));
+on('POST', '/api/agents/:id/skills', async (req, res, [aid]) => {
   const a = needAgent(aid);
-  const dirs = a.engine === 'codex'
-    ? [join(a.cwd, '.agents', 'skills'), join(homedir(), '.agents', 'skills')]
-    : a.engine === 'opencode'
-    ? [join(homedir(), '.config', 'opencode', 'skills'), join(a.cwd, '.opencode', 'skills'), join(homedir(), '.claude', 'skills'), join(a.cwd, '.claude', 'skills')]
-    : [join(homedir(), '.claude', 'skills'), join(a.cwd, '.claude', 'skills')];
-  const out: { name: string; description: string; where: string; path: string }[] = [];
-  for (const d of dirs) {
-    if (!existsSync(d)) continue;
-    for (const e of readdirSync(d, { withFileTypes: true })) {
-      const f = join(d, e.name, 'SKILL.md');
-      if (!e.isDirectory() || !existsSync(f)) continue;
-      const head = readFileSync(f, 'utf8').slice(0, 4000);
-      const fm = /^---\s*\n([\s\S]*?)\n---/.exec(head)?.[1] || '';
-      const field = (k: string) => new RegExp(`^${k}:\\s*(.+)$`, 'm').exec(fm)?.[1]?.replace(/^["']|["']$/g, '').trim();
-      out.push({ name: field('name') || e.name, description: field('description') || '', where: d.startsWith(a.cwd) ? 'agent folder' : 'account', path: f });
-    }
-  }
-  json(res, out);
+  const b = await body(req);
+  if (typeof b.link === 'string') json(res, { name: await importGithub(a, b.link) });
+  else if (typeof b.path === 'string') json(res, { name: importFolder(a, b.path) });
+  else json(res, { path: saveSkill(a, b, 'You') });
+});
+on('DELETE', '/api/agents/:id/skills', async (req, res, [aid]) => { removeSkill(needAgent(aid), String((await body(req)).path || '')); json(res, { ok: true }); });
+
+// ── Servidores de projeto, temporizadores e sessões guardadas ──
+const needServer = (sid: string) => { const s = findServer(sid); if (!s) throw new HttpError(404, 'server not found'); return s; };
+on('POST', '/api/servers', async (req, res) => { const b = await body(req); json(res, defineServer({ ...b, cwd: String(b.cwd || '') })); });
+on('POST', '/api/servers/:id/start', async (_q, res, [sid]) => json(res, await startServerProcess(needServer(sid))));
+on('POST', '/api/servers/:id/stop', async (_q, res, [sid]) => { await stopServer(needServer(sid)); json(res, { ok: true }); });
+on('GET', '/api/servers/:id/log', (_q, res, [sid]) => { needServer(sid); json(res, { text: serverLog(sid, 600) }); });
+on('DELETE', '/api/servers/:id', async (_q, res, [sid]) => { await removeServer(needServer(sid)); json(res, { ok: true }); });
+on('DELETE', '/api/wakes/:id', (_q, res, [wid]) => json(res, { ok: cancelWake(wid) }));
+on('POST', '/api/logins', async (req, res) => json(res, saveLogin(await body(req))));
+on('DELETE', '/api/logins/:id', (_q, res, [lid]) => { removeLogin(lid); json(res, { ok: true }); });
+on('POST', '/api/projects/:id/team', (_q, res, [pid]) => {
+  const p = db.projects.find((x) => x.id === pid);
+  const central = db.agents.find((a) => a.central);
+  if (!p || !central) throw new HttpError(404, 'project not found');
+  const t = send(central.id, teamRequest(p), { from: 'Clipy' });
+  t.title = `A team for ${p.name}`;
+  save();
+  bus.emit({ type: 'thread', thread: t });
+  json(res, { agentId: central.id, threadId: t.id });
+});
+on('GET', '/api/routines/:id/hook', (req, res, [rid]) => {
+  const r = db.routines.find((x) => x.id === rid);
+  if (!r || r.schedule.kind !== 'hook') throw new HttpError(404, 'routine not found');
+  json(res, { urls: [`http://${req.headers.host}`, ...hookBases()].map((b) => b + hookPath(r)) });
 });
 
 // ── Uso e atividade (lidos das transcrições) ──
@@ -612,7 +632,8 @@ on('POST', '/api/proposals/:id', async (req, res, [pid]) => {
     const central = db.agents.find((a) => a.central);
     for (const pa of p.agents) {
       const team = pa.team ? teamByName.get(pa.team.toLowerCase()) || (() => { const t = newTeam(pa.team!, pa.color); teamByName.set(pa.team!.toLowerCase(), t); return t; })() : null;
-      const a = newAgent({ ...pa, tagline: pa.tagline || '', teamId: team?.id ?? null, engine: pa.engine || central?.engine }, central?.engine);
+      const folder = db.projects.find((x) => x.path === pa.folder)?.path;
+      const a = newAgent({ ...pa, ...(folder ? { cwd: folder } : {}), tagline: pa.tagline || '', teamId: team?.id ?? null, engine: pa.engine || central?.engine }, central?.engine);
       if (team && !team.chiefId) { team.chiefId = a.id; bus.emit({ type: 'team', team }); }
     }
   }

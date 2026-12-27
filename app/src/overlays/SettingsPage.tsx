@@ -46,7 +46,7 @@ function SobreTi() {
 
 // ── Rotinas: o trabalho agendado de todos os agentes ──
 const schedText = (r: Routine) => (r.schedule.kind === 'once' ? `once · ${new Date(r.schedule.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
-  : r.schedule.kind === 'daily' ? `${r.schedule.days && r.schedule.days.length < 7 ? r.schedule.days.map((d) => DAYS[d]).join(' ') : 'every day'} at ${r.schedule.time}` : `every ${r.schedule.minutes} min`);
+  : r.schedule.kind === 'hook' ? 'when its address is called' : r.schedule.kind === 'daily' ? `${r.schedule.days && r.schedule.days.length < 7 ? r.schedule.days.map((d) => DAYS[d]).join(' ') : 'every day'} at ${r.schedule.time}` : `every ${r.schedule.minutes} min`);
 export function Rotinas() {
   const routines = useStore((s) => s.routines);
   const agents = useStore((s) => s.agents);
@@ -367,6 +367,7 @@ function Agentes() {
         <Toggle label="Clipy handles failures" hint="When an agent’s work stops with an error, Clipy is told in its Incidents conversation and retries it or tells you what’s missing." on={s.incidentsToClipy} onChange={(v) => void patch({ incidentsToClipy: v })} />
         <Row label="Messages while they work" hint="Right away: the agent reads it at its next step. You can still choose each time."><Pills value={s.midTurn} options={[{ id: 'steer', label: 'Right away' }, { id: 'queue', label: 'Wait in line' }]} onChange={(v) => void patch({ midTurn: v })} /></Row>
         <Toggle label="Shorten long conversations" hint="When a big conversation goes quiet, its older part becomes a summary, so picking it up later costs much less. You keep reading it all." on={s.compactIdle} onChange={(v) => void patch({ compactIdle: v })} />
+        <Toggle label="Tidy memory at night" hint="Once a day, when nobody is working, repeated notes in an agent’s memory become one. The originals go to its archive." on={s.tidyMemory} onChange={(v) => void patch({ tidyMemory: v })} />
         <Row label="Archive idle conversations"><Pills value={String(s.archiveAfterDays)} options={[{ id: '0', label: 'Never' }, { id: '30', label: '30 d' }, { id: '90', label: '90 d' }, { id: '180', label: '180 d' }]} onChange={(v) => void patch({ archiveAfterDays: Number(v) })} /></Row>
         {isDesktop && !isLinkedWorkspace && <Toggle label="Open Clipy at login" on={s.launchAtLogin} onChange={(v) => { void patch({ launchAtLogin: v }); void desktop?.setLaunchAtLogin?.(v); }} />}
       </Rows>

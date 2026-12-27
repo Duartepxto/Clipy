@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Agent, ServerEvent, Settings } from '../../shared/types.ts';
+import type { Agent, Routine, ServerEvent, Settings } from '../../shared/types.ts';
 import { applyAgentPatch, patchSettings, pick, publicSettings } from './actions.ts';
 import { appSnapshot, handleApi } from './api.ts';
 import { cachedEngines, detectEngines } from './engines/index.ts';
@@ -43,19 +43,23 @@ const agentKeys: (keyof Agent)[] = ['name','role','tagline','shape','color','tea
 const settingsKeys: (keyof Settings)[] = [
   'aboutMe', 'defaultEngine', 'defaultEffort', 'parallelThreads', 'autoRetry', 'archiveAfterDays',
   'theme', 'font', 'fontSize', 'toolSteps', 'sendKey', 'sounds', 'notifications', 'reduceMotion',
-  'weeklyTokenLimit', 'incidentsToClipy', 'midTurn', 'compactIdle',
+  'weeklyTokenLimit', 'incidentsToClipy', 'midTurn', 'compactIdle', 'tidyMemory',
 ];
 const safeSettings = (settings: Settings): Settings => ({ ...settings, sharedMcpServers: [], phoneAccess: false, launchAtLogin: false });
 const rawCsp = "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'";
 
+/** O endereço secreto de um webhook só se vê no computador onde a rotina vive. */
+const withoutKey = (r: Routine): Routine => (r.schedule.kind === 'hook' ? { ...r, schedule: { kind: 'hook', key: '' } } : r);
+
 export function desktopSnapshot() {
   const snapshot = appSnapshot(cachedEngines());
-  return { ...snapshot, agents: snapshot.agents.map(remoteAgent), settings: safeSettings(snapshot.settings), host: { ...snapshot.host, home: '' } };
+  return { ...snapshot, agents: snapshot.agents.map(remoteAgent), routines: snapshot.routines.map(withoutKey), servers: [], wakes: [], logins: [], settings: safeSettings(snapshot.settings), host: { ...snapshot.host, home: '' } };
 }
 let scan: ReturnType<typeof detectEngines> | undefined;
 export function workspaceEngines() { return scan ??= detectEngines().finally(() => { scan = undefined; }); }
 export function desktopEvent(event: ServerEvent): ServerEvent | null {
-  if (event.type === 'snapshot' || event.type === 'phone') return null;
+  if (event.type === 'snapshot' || ['phone', 'server', 'server:removed', 'wakes', 'logins', 'alert'].includes(event.type)) return null;
+  if (event.type === 'routine') return { ...event, routine: withoutKey(event.routine) };
   if (event.type === 'agent') return { ...event, agent: remoteAgent(event.agent) };
   if (event.type === 'settings') return { ...event, settings: safeSettings(event.settings) };
   return event;

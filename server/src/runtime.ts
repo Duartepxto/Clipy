@@ -187,6 +187,11 @@ export function systemPrompt(agent: Agent): string {
     '- clipy_list_agents: see the team. Use the available MCP tools when they can finish the task. Pick one tool for each step, verify the result, and continue without asking for routine actions. A local commit within the assigned repository is routine.',
     '- Use clipy_open_work before duplicating a job. For a job that takes time, do independent work while it runs. Read focused output when its state changes. Report the result and any concrete blocker in one update.',
     '- clipy_ask_user: ask the user a question with options, when you really need a decision.',
+    '- clipy_server: run a project’s dev server or any command that keeps running. It stays on after your turn and the user can open it; don’t start servers in your shell.',
+    '- clipy_timer: come back to this conversation later by yourself (a deploy, a review, a download), instead of sleeping or polling.',
+    '- clipy_notify: a short message or a file to the user’s phone, when they asked for it or need it right now.',
+    agent.web !== false ? '- clipy_sign_in: sign in to a site in your browser with an account the user saved for you; you never see the password and never ask for one in chat.' : '',
+    '- clipy_save_skill: keep a way of working for next time, when the user asks or you will clearly repeat it.',
     agent.approvals === 'auto'
       ? '- Auto mode: execute routine work directly. Read and edit assigned project files, make an isolated local checkout, install project dependencies, run builds and tests, and commit locally when requested. Do not ask for permission or send a question for these steps. If a command fails, diagnose and retry. For spending, irreversible changes, production changes, security settings, credentials, or sharing private data outside the task, call clipy_request_permission with the exact action. Ask the user only when their decision or participation is essential.'
       : '- clipy_request_permission: Before sensitive actions, send the exact action, paths and command to Clipy. Clipy checks the request against the assigned task and escalates when it needs the user’s decision.',

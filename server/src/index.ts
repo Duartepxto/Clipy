@@ -12,6 +12,13 @@ import { attachBrowser, closeBrowserTools } from './browser.ts';
 import { handleMcp } from './mcp.ts';
 import { setPhoneDir, startPhone, stopPhone } from './phone.ts';
 import { startRoutines, stopRoutines } from './routines.ts';
+import { handleHook } from './hooks.ts';
+import { setVault, type Vault } from './logins.ts';
+import { tidyIfDue } from './memory-tidy.ts';
+import { resetServers, stopAllServers } from './servers.ts';
+import { attachTerminal, closeTerminals } from './terminal.ts';
+import { sweepResults } from './trim.ts';
+import { startWakes, stopWakes } from './wakes.ts';
 import { startPush } from './push.ts';
 import { checkStalls, setMcpBase, shutdown, sweepArchive, workspaceIdle } from './runtime.ts';
 import { ensureCentral } from './seed.ts';
@@ -33,7 +40,7 @@ export function onWorkspaceTurnEnded(listener: () => void) {
   return bus.on((event) => { if (event.type === 'item' && event.item.kind === 'turn') listener(); });
 }
 
-export interface StartOptions { port?: number; appDir?: string | null; host?: string; phoneDir?: string | null; captureScreen?: Capturer; workspace?: () => WorkspaceTransport | null }
+export interface StartOptions { port?: number; appDir?: string | null; host?: string; phoneDir?: string | null; captureScreen?: Capturer; vault?: Vault | null; workspace?: () => WorkspaceTransport | null }
 
 const ALLOWED_ORIGIN = /^(https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?|file:\/\/|null)$/;
 
@@ -42,6 +49,9 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
   if (o.host && o.host !== host && o.host !== 'localhost') throw new Error('Clipy administration requires loopback.');
   const appDir = o.appDir && existsSync(o.appDir) ? o.appDir : null;
   if (o.captureScreen) setCapturer(o.captureScreen);
+  if (o.vault !== undefined) setVault(o.vault);
+  resetServers();
+  sweepResults();
   if (db.profile.onboarded) ensureCentral();
   // agentes de versões antigas ganham a pasta memory/ e o MEMORY.md
   ensureAllMemory();
@@ -51,6 +61,8 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
   memorySweep.unref();
   const stallTimer = setInterval(() => checkStalls(), 60_000);
   stallTimer.unref();
+  const tidyTimer = setInterval(() => void tidyIfDue(), 10 * 60_000);
+  tidyTimer.unref();
 
   const linked = workspaceRelay(o.workspace ?? (() => null));
   const localHost = (authority: string | undefined) => /^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(authority || '');
@@ -61,6 +73,7 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
     const origin = req.headers.origin;
     if (origin && !ALLOWED_ORIGIN.test(origin)) { res.writeHead(403).end(); return; }
     try {
+      if (await handleHook(req, res, url.pathname)) return;
       if (url.pathname.startsWith('/linked/')) return void (await linked.request(req, res, url));
       if (url.pathname === '/mcp' || url.pathname === '/mcp/browser') return void (await handleMcp(req, res, url.pathname.endsWith('/browser')));
       if (url.pathname.startsWith('/api/')) {
@@ -82,6 +95,7 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
 
   const wss = new WebSocketServer({ noServer: true });
   const browserWss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
+  const terminalWss = new WebSocketServer({ noServer: true, maxPayload: 512 * 1024 });
   server.on('upgrade', (req, socket, head) => {
     const origin = req.headers.origin;
     if (req.url?.startsWith('/linked/')) {
@@ -94,6 +108,13 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
       const allowed = localHost(req.headers.host) && (origin === `http://${req.headers.host}` || origin === 'http://127.0.0.1:5277');
       if (!allowed) { socket.destroy(); return; }
       browserWss.handleUpgrade(req, socket, head, (ws) => attachBrowser(browser[1], ws));
+      return;
+    }
+    const terminal = /^\/ws\/terminal\/([\w-]+)$/.exec(req.url || '');
+    if (terminal) {
+      const allowed = localHost(req.headers.host) && (origin === `http://${req.headers.host}` || origin === 'http://127.0.0.1:5277');
+      if (!allowed) { socket.destroy(); return; }
+      terminalWss.handleUpgrade(req, socket, head, (ws) => attachTerminal(terminal[1], ws));
       return;
     }
     if (!localHost(req.headers.host) || req.url !== '/ws' || (origin && !ALLOWED_ORIGIN.test(origin))) { socket.destroy(); return; }
@@ -125,6 +146,7 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
   // depois de fechar o Clipy: fila, pedidos entre agentes e aprovações voltam a estar certos
   recoverAfterRestart();
   startRoutines();
+  startWakes();
   startPush();
   setPhoneDir(o.phoneDir ?? process.env.CLIPY_PHONE_DIR ?? (appDir ? join(appDir, '..', 'phone') : null));
   if (db.settings.phoneAccess) startPhone().catch((e) => console.error('phone:', (e as Error).message));
@@ -132,7 +154,7 @@ export async function startServer(o: StartOptions = {}): Promise<{ url: string; 
   const sweep = setInterval(sweepArchive, 3_600_000);
   return {
     url, server,
-    close: () => { clearInterval(sweep); stopRoutines(); void stopPhone(); shutdown(); closeBrowserTools(); save(true); for (const client of browserWss.clients) client.terminate(); browserWss.close(); wss.close(); linked.close(); server.close(); },
+    close: () => { clearInterval(sweep); clearInterval(tidyTimer); stopRoutines(); stopWakes(); void stopPhone(); shutdown(); stopAllServers(); closeTerminals(); for (const client of terminalWss.clients) client.terminate(); terminalWss.close(); closeBrowserTools(); save(true); for (const client of browserWss.clients) client.terminate(); browserWss.close(); wss.close(); linked.close(); server.close(); },
   };
 }
 
