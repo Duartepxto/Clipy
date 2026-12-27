@@ -46,6 +46,8 @@ async function turn(body) {
     text('main says done'); result(); return;
   }
   if (/STEERTEST/.test(body)) { tool('w1', 'Bash', { command: 'sleep' }); await sleep(500); toolDone('w1', 'ok'); text(`heard: ${steered}`); result(); return; }
+  const long = /LONGTEST (\d+)/.exec(body);
+  if (long) { const end = Date.now() + long[1] * 1000; for (let i = 0; busy && Date.now() < end; i++) { tool(`g${i}`, 'Bash', { command: `npm run step-${i}` }); await sleep(Math.min(3000, end - Date.now())); toolDone(`g${i}`, `ok ${i}`); } if (busy) { text('**Done.** The shop page is live and the 14 tests pass.\n\nMore detail below.'); result(); } return; }
   if (/LOOPTEST/.test(body)) { for (let i = 0; i < 14 && busy; i++) { tool(`l${i}`, 'Bash', { command: 'npm test' }); toolDone(`l${i}`, `failed in ${i} ms`); await sleep(15); } if (busy) { text('gave up'); result(); } return; }
   if (/AUTHTEST/.test(body)) { result({ is_error: true, result: 'Failed to authenticate. Please run /login' }); return; }
   // TOOL <nome> <json>: chama a sério uma ferramenta do Clipy, como o verdadeiro faria

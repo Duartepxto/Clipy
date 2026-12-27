@@ -460,6 +460,7 @@ function onEngine(run: Run, e: EngineEvent) {
       break;
     }
     case 'permission': {
+      e = { ...e, title: e.title.replace(/^Ran /, 'Run ') }; // ainda não correu: está a pedir
       const agent = findAgent(run.agentId);
       const verdict = agent ? guard({ tool: e.kind || e.tool, input: e.input, command: e.kind === 'command' && !e.input?.command ? e.detail : undefined, cwd: workDir(findThread(tid), agent) }) : { do: 'allow' as const };
       if (verdict.do === 'never') {
@@ -766,7 +767,7 @@ function removeHeld(run: Run) {
   if (index >= 0) held.splice(index, 1);
   run.held = false;
   run.running = false;
-  if (getLive(run.agentId).label === 'na fila') getLive(run.agentId).label = null;
+  if (getLive(run.agentId).label === 'waiting its turn') getLive(run.agentId).label = null;
 }
 
 function startQueued(run: Run): boolean {
@@ -777,7 +778,7 @@ function startQueued(run: Run): boolean {
       run.held = true;
       run.running = true;
       held.push(run);
-      getLive(run.agentId).label = 'na fila';
+      getLive(run.agentId).label = 'waiting its turn';
       refreshLive(run.agentId);
     }
     return true;

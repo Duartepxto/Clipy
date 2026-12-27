@@ -23,6 +23,7 @@ import { db, findAgent, findThread, save } from './store.ts';
 import { HttpError } from './util.ts';
 import { phoneAgent, redactEvent } from './redact.ts';
 import { handleHook } from './hooks.ts';
+import { attachLive, closeLive, dropNative } from './phone-live.ts';
 import { answerFromAlert, pushAll, vapidPublicKey } from './push.ts';
 import { hasTranscriptionKey, transcribe } from './voice.ts';
 
@@ -224,6 +225,11 @@ function mobileListener(config: ReturnType<typeof phoneTunnelConfig> = null) {
           const t = send(b.agentId, text, { threadId: typeof b.threadId === 'string' ? b.threadId : null, files: [], voice: b.voice === true, interrupt: desktop && b.interrupt === true, queue: b.queue === true });
           return json(res, { threadId: t.id });
         }
+        // a app Android deixa este pedido aberto, mesmo fechada: estado da equipa e avisos
+        if (!desktop && url.pathname === '/p/live') {
+          if (req.method === 'GET') { attachLive(device.id, res, Number(url.searchParams.get('since')) || 0); return; }
+          if (req.method === 'POST') { dropNative(device.id); return json(res, { on: false }); }
+        }
         // avisos com a app fechada: este telemóvel liga/desliga a sua subscrição de push
         if (!desktop && url.pathname === '/p/push') {
           const rec = db.devices.find((d) => d.id === device.id);
@@ -362,7 +368,8 @@ export function startPhone(): Promise<void> {
       const failed = () => {
         if (connector !== child) return;
         connector = null;
-        closeListener(remotePhone);
+        closeLive();
+  closeListener(remotePhone);
         remotePhone = null;
         tunnelError = 'Cloudflare connector stopped. Check the configuration and turn phone access off and on.';
       };

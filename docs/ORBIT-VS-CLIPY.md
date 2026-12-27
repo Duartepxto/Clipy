@@ -8,6 +8,11 @@ memória e os pedidos entre agentes com mais detalhe.
 servidor verdadeiro do Clipy e o Claude Code verdadeiro (2.1.168 e 2.1.355), ligados a um servidor local
 que faz de modelo. O Orbit foi lido, não foi posto a correr. Falta repetir tudo com um modelo real.
 
+> **Estado a 27 dez 2026, ao fim do dia.** O resto deste texto descreve a 0.9.0, antes das mudanças. Os pontos A e B da
+> secção 4 estão feitos, e da C também o terminal, os logins guardados, os webhooks e as skills. Ficaram de fora, por
+> escolha: várias contas, app nativa de iPhone, mais motores, máquinas virtuais, computadores partilhados e pagamentos.
+> Continua por testar com um modelo real: as provas foram feitas com o Claude Code verdadeiro ligado a um servidor que faz de modelo.
+
 ## Resposta curta
 
 A arquitetura é a mesma: as duas apps lançam o `claude` do computador, dão-lhe ferramentas próprias por MCP

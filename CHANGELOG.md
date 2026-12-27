@@ -1,5 +1,34 @@
 # Changelog
 
+## Next
+
+**Long jobs**
+- What each turn costs is counted right. Before, long conversations were counted several times over in Usage and in daily limits.
+- Work that keeps running in the background stays open: Clipy shows it, never cuts it short, and a teammate who asked for it gets the real result, not “I’ll tell you when it’s done”.
+- Claude’s questions arrive as a card with the options. Before, the answer never reached the agent.
+- Write while an agent works: tell it now, ask on the side without disturbing it, or leave it for when it’s done.
+- Auto mode has a brake. Commands that wipe a disk are always refused; paying, publishing and giving access ask you first. An agent that repeats the same step with the same result is told to try another way, then stopped.
+- Lighter starts, huge outputs trimmed (the full text is kept for three days), and long conversations summed up while that is still cheap.
+- Clipy tells you when the Claude session has expired or Claude Code is too old.
+
+**Tools**
+- Project servers: an agent starts `npm run dev`, reads its log and opens it in the browser. You see and stop them in the project page and next to the terminal.
+- A real terminal in each agent’s folder.
+- Timers: an agent can come back later to check on something, and you see when.
+- Agents can send a message to your phone.
+- Routines that run when another app calls a web address.
+- Skills you write, import from a folder or from GitHub, and tools you turn off per agent.
+- Saved sign-ins: the agent asks, Clipy types the password in the agent’s browser, and the agent never sees it.
+- **Suggest a team** reads a project folder and proposes who should work on it.
+- Memory is tidied at night, with Undo.
+
+**Phone**
+- The Android app has its own alerts, with the app closed and without Cloudflare: when someone needs you, or has finished and what they did. **Allow** asks you to unlock the phone first; **Deny** works right away.
+- On the lock screen, an animated Clipy shows how many agents are working, who they are and for how long.
+- On the home screen, whoever is working circles Clipy. Tap one to open the conversation.
+- An agent’s face travels from the list to the conversation, the list slides when the order changes, and answered requests show your decision before they leave.
+- The back gesture always goes back inside Clipy before leaving the app.
+
 ## 0.9.0
 
 - **Work** shows what needs you, who is working, what comes next and what is done. **Week** shows your routines day by day. Both open from the title bar, next to Map and Projects.

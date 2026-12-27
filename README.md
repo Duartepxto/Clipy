@@ -90,11 +90,20 @@ the agent’s place while the agent watches from the corner; the chat stays wher
 
 <p align="center"><img src="docs/media/tools.gif" alt="Max’s tools: files, changes and commands taking the agent’s place" width="780"></p>
 
+### Long jobs, several at once
+
+A command that keeps running stays on screen until it ends, and its result reaches whoever asked
+for it. Write while an agent works: tell it now, ask on the side, or leave it for later. Agents
+start your project’s dev server and read its log, set themselves a timer to check back, and run
+when another app calls a web address. Each one has a real terminal in its folder, skills you write
+or import, and saved sign-ins it can use without seeing the password.
+
 ### You approve what matters
 
 You see every step. Before touching files or running commands, the agent asks: allow, deny or
 always allow (revocable). Each agent has its own level — asks first, edits alone or full auto —
-and when it needs a decision, it asks you with options.
+and when it needs a decision, it asks you with options. Even in full auto there is a brake: wiping a
+disk is always refused, and paying, publishing or giving access asks you first.
 
 <p align="center"><img src="docs/media/chat.gif" alt="Max asks before publishing the page; once allowed, it runs the command and replies" width="780"></p>
 
@@ -144,6 +153,10 @@ Home Screen. Teams, channels, conversations and approvals work over Wi-Fi, Tails
 anytime. The app has a
 floating glass bar, and takes the theme you chose on the computer. In **Shown** you see everything your agents wanted to show you (files, images, pages)
 and, if you allow it, **your computer’s screen live**, to follow what they’re doing.
+
+On Android, turn on **Alerts and lock screen** in the phone app’s settings: an animated Clipy on your
+lock screen shows how many agents are working and who they are, and you hear when someone needs you
+or finishes, with the app closed.
 
 ### The same Clipy on another computer
 

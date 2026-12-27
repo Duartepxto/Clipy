@@ -2,6 +2,7 @@ import { conversationItems, upsertConversationItem } from '../../shared/conversa
 // Estado da app do telemóvel: chave do aparelho, ligação em tempo real ao computador e
 // as conversas. Mesma forma de pensar da app do computador, mas só o que um telemóvel precisa.
 import { useRef, useSyncExternalStore } from 'react';
+import { travel } from './motion.ts';
 import type { Agent, Artifact, Channel, Item, Live, Profile, Proposal, ServerEvent, Snapshot, Team, Thread } from '../../shared/types.ts';
 
 type PhoneSnap = Omit<Snapshot, 'settings' | 'engines' | 'routines'> & { theme?: string };
@@ -223,14 +224,18 @@ export function threadOf(s: State, agentId: string): string | null {
 export const channelOf = (s: State, key: string) => s.channels.find((c) => c.id === key) || null;
 export const keyThread = (s: State, key: string) => channelOf(s, key)?.threadId || threadOf(s, key);
 
+const TABS = ['nav', 'shown', 'approvals', 'settings'];
 export function open(view: View) {
-  set((s) => {
+  const from = state.view;
+  if (from.kind === view.kind && view.kind !== 'chat') return;
+  const go = () => set((s) => {
     const seen = { ...s.seen };
     if (view.kind === 'chat') seen[view.key] = Date.now();
     if (view.kind === 'shown') seen.shown = Date.now();
     write(SEEN_KEY, JSON.stringify(seen));
     return { view, seen };
   });
+  travel(TABS.includes(from.kind) && TABS.includes(view.kind) ? 'tab' : 'in', view.kind === 'chat' ? view.key : null, go);
   if (view.kind === 'chat') { const t = keyThread(state, view.key); if (t) void loadItems(t, true); }
 }
 export function back() {
@@ -238,9 +243,9 @@ export function back() {
   if (v.kind === 'chat') {
     const seen = { ...state.seen, [v.key]: Date.now() };
     write(SEEN_KEY, JSON.stringify(seen));
-    set({ seen, view: { kind: 'nav' } });
-  } else if (v.kind === 'screen') set({ view: { kind: 'shown' } });
-  else set({ view: { kind: 'nav' } });
+    travel('out', v.key, () => set({ seen, view: { kind: 'nav' } }));
+  } else if (v.kind === 'screen') travel('out', null, () => set({ view: { kind: 'shown' } }));
+  else if (v.kind !== 'nav') travel('tab', null, () => set({ view: { kind: 'nav' } }));
 }
 /** Voltar: usa o histórico do telemóvel quando há uma entrada nossa, para o botão físico se comportar. */
 export function goBack() { if (history.state?.clipy) history.back(); else back(); }

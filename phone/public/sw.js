@@ -1,5 +1,5 @@
 // Guarda a casca da app para abrir depressa; os dados vêm sempre do computador.
-const CACHE = 'clipy-phone-2';
+const CACHE = 'clipy-phone-3';
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './manifest.webmanifest']))); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
@@ -23,6 +23,8 @@ self.addEventListener('notificationclick', (e) => {
   if (reply && (e.action === 'allow' || e.action === 'deny')) { e.waitUntil(answer(reply, e.action, title, e.notification.tag)); return; }
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
     const c = cs[0];
+    // com a app já aberta, leva-a à conversa de quem avisou
+    if (c) c.postMessage({ open: e.notification.data?.url || '' });
     return c ? c.focus() : self.clients.openWindow(e.notification.data?.url || './');
   }));
 });

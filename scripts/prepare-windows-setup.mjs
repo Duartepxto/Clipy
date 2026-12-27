@@ -17,7 +17,7 @@ try {
   if (createHash('sha512').update(bytes).digest('base64') !== integrity) throw new Error('agent-browser package integrity check failed');
   const archive = join(work, 'agent-browser.tgz');
   writeFileSync(archive, bytes);
-  const extract = (name) => execFileSync('tar.exe', ['-xOzf', archive, 'package/' + name], { maxBuffer: 32 * 1024 * 1024 });
+  const extract = (name) => execFileSync(join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), ['-xOzf', archive, 'package/' + name], { maxBuffer: 32 * 1024 * 1024 });
   mkdirSync(output, { recursive: true });
   writeFileSync(join(output, 'agent-browser.exe'), extract('bin/agent-browser.exe'));
   writeFileSync(join(output, 'agent-browser-NOTICE.txt'), Buffer.concat([

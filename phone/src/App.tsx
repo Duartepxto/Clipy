@@ -9,6 +9,8 @@ import { ScreenLive, Shown } from './Shown.tsx';
 import { TabBar } from './Tabs.tsx';
 import { Lens } from './Lens.tsx';
 import { Splash } from './Splash.tsx';
+import { AlertsInvite, askNative, LockPreview, nativeAlerts, useNative } from './Native.tsx';
+import { useFlip } from './motion.ts';
 import { BackBtn, Icon, STATE_TEXT, stateOf } from './ui.tsx';
 import {
   agentOf, back, call, forget, getState, lastOf, open, pendingOf, setTeam, unreadOf, useStore,
@@ -62,6 +64,8 @@ function Home() {
     const rank = (a: Agent) => (stateOf(s, a.id) === 'ask' ? 0 : ['work', 'talk'].includes(stateOf(s, a.id)) ? 1 : a.central ? 2 : 3);
     return [...list].sort((a, b) => rank(a) - rank(b));
   }, [s.agents, s.team, s.live, q]);
+  const rows = useFlip<HTMLElement>(agents.map((a) => a.id).join());
+  const busy = s.agents.filter((a) => ['work', 'talk', 'ask'].includes(stateOf(s, a.id)) && !a.central).slice(0, 5);
   const chans = s.channels.filter((c) => (s.team === 'home' ? true : c.memberIds.length > 0 && c.memberIds.every((m) => agentOf(s, m)?.teamId === s.team)));
   const roleOf = (a: Agent) => (a.central ? 'Central' : s.teams.find((t) => t.id === a.teamId)?.chiefId === a.id ? 'Chief' : s.teams.find((t) => t.id === a.teamId)?.name || a.role);
 
@@ -73,9 +77,17 @@ function Home() {
         </header>
 
         <section className="h-hero">
-          <HeroClip />
+          <div className="h-stage">
+            <HeroClip />
+            {/* quem está a trabalhar anda à volta do Clipy; tocar abre a conversa */}
+            {busy.map((a, i) => (
+              <button key={a.id} className={`orb ${stateOf(s, a.id) === 'ask' ? 'ask' : ''}`} style={{ animationDelay: `${-18 * (i / busy.length)}s`, ['--c' as string]: a.color, ['--n' as string]: 100 * (i / busy.length) }} aria-label={`${a.name}, ${STATE_TEXT[stateOf(s, a.id)]}`} onClick={() => open({ kind: 'chat', key: a.id })}>
+                <Face shape={a.shape} color={a.color} size={44} state={stateOf(s, a.id)} />
+              </button>
+            ))}
+          </div>
           <span className="h-kick">{greeting(s.profile.name)}</span>
-          <h1 className="h-title">{asking.length ? `${asking.length === 1 ? 'Someone needs' : `${asking.length} need`} you` : working.length ? `${working.length === 1 ? 'One agent' : `${working.length} agents`} working` : 'All quiet'}</h1>
+          <h1 className="h-title" key={`${asking.length}-${working.length}`}>{asking.length ? `${asking.length === 1 ? 'Someone needs' : `${asking.length} need`} you` : working.length ? `${working.length === 1 ? 'One agent' : `${working.length} agents`} working` : 'All quiet'}</h1>
           <span className={`h-pc ${s.status}`}><i />{s.status === 'online' ? `Connected to ${s.computer ? `${s.computer}’s PC` : 'your computer'}` : 'Connecting to your computer…'}</span>
         </section>
 
@@ -93,6 +105,8 @@ function Home() {
           </button>
         )}
 
+        <AlertsInvite />
+
         {s.teams.length > 0 && (
           <div className="h-chips">
             <button className={s.team === 'home' ? 'on' : ''} onClick={() => setTeam('home')}>All</button>
@@ -100,20 +114,20 @@ function Home() {
           </div>
         )}
 
-        <section className="h-card">
+        <section className="h-card" ref={rows}>
           <div className="h-card-h"><b>{team ? team.name : 'Agents'}</b><span>{plural(agents.length, 'agent', 'agents')}</span></div>
           {agents.map((a, ai) => {
             const u = unreadOf(s, a.id);
             const st = stateOf(s, a.id);
-            const busy = st === 'work' || st === 'talk';
+            const active = st === 'work' || st === 'talk';
             return (
-              <button key={a.id} className="h-row" style={{ animationDelay: `${ai * 25}ms` }} onClick={() => open({ kind: 'chat', key: a.id })}>
-                <span className="h-face" style={{ background: `${a.color}1f` }}><Face shape={a.shape} color={a.color} size={40} state={st} chief={s.teams.find((t) => t.id === a.teamId)?.chiefId === a.id} /></span>
+              <button key={a.id} data-flip={a.id} className="h-row" style={{ animationDelay: `${ai * 25}ms` }} onClick={() => open({ kind: 'chat', key: a.id })}>
+                <span className="h-face" data-face={a.id} style={{ background: `${a.color}1f` }}><Face shape={a.shape} color={a.color} size={40} state={st} chief={s.teams.find((t) => t.id === a.teamId)?.chiefId === a.id} /></span>
                 <span className="h-row-t">
                   <b>{a.name}<em style={{ color: a.color }}>{roleOf(a)}</em></b>
-                  <span className={busy ? 'live' : st === 'ask' ? 'ask' : ''}>{st === 'ask' ? 'needs you' : busy ? s.live[a.id]?.label || STATE_TEXT[st] : lastOf(s, a.id)}</span>
+                  <span className={active ? 'live' : st === 'ask' ? 'ask' : ''}>{st === 'ask' ? 'needs you' : active ? s.live[a.id]?.label || STATE_TEXT[st] : lastOf(s, a.id)}</span>
                 </span>
-                {u > 0 ? <Badge n={u} className={st === 'ask' ? '' : 'soft'} /> : busy ? <i className="h-dot" style={{ background: a.color }} /> : null}
+                {u > 0 ? <Badge n={u} className={st === 'ask' ? '' : 'soft'} /> : active ? <i className="h-dot" style={{ background: a.color }} /> : null}
               </button>
             );
           })}
@@ -142,19 +156,33 @@ function Home() {
 function Approvals() {
   const s = useStore((x) => x);
   const list = pendingOf(s);
+  // o pedido respondido fica um instante a mostrar o que decidiste e só depois sai
+  const [gone, setGone] = useState<ReturnType<typeof pendingOf>>([]);
+  const was = useRef(list);
+  const ids = list.map((p) => p.item.id).join();
+  useEffect(() => {
+    const left = was.current.filter((p) => !list.some((x) => x.item.id === p.item.id));
+    was.current = list;
+    if (!left.length) return;
+    setGone((g) => [...g, ...left]);
+    setTimeout(() => setGone((g) => g.filter((x) => !left.includes(x))), 1150);
+  }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
+  const all = [...list, ...gone.filter((g) => !list.some((p) => p.item.id === g.item.id))].sort((a, b) => b.item.ts - a.item.ts);
   return (
     <div className="screen tabpage">
       <header className="bar"><BackBtn /><b>Approvals</b></header>
       <div className="scroll pad">
-        {!list.length && <div className="calm"><img src="./logo-mark.svg" alt="" height={92} /><b>All caught up</b><span>When an agent needs your permission or an answer, it shows up here and in the bar below.</span></div>}
-        {list.map((p) => {
+        {!all.length && <div className="calm"><img src="./logo-mark.svg" alt="" height={92} /><b>All caught up</b><span>When an agent needs your permission or an answer, it shows up here and in the bar below.</span></div>}
+        {all.map((p) => {
+          const left = !list.includes(p);
+          const now = s.items[p.threadId]?.find((x) => x.id === p.item.id);
           const a = agentOf(s, p.agentId);
           if (!a) return null;
           const where = s.threads.find((t) => t.id === p.threadId)?.title || '';
           return (
-            <div key={p.item.id} className="card appr-card">
+            <div key={p.item.id} className={`card appr-card ${left ? 'leaving' : ''}`}>
               <div className="appr-who"><Face shape={a.shape} color={a.color} size={34} state="ask" /><b>{a.name}</b><span>{where}</span></div>
-              {p.item.kind === 'approval' ? <ApprovalCard threadId={p.threadId} item={p.item} bare /> : <QuestionCard threadId={p.threadId} item={p.item} bare />}
+              {left ? <div className={`done ${now && 'status' in now && now.status === 'denied' ? 'denied' : 'allowed'}`}>{now && 'status' in now && now.status === 'denied' ? '✕ Denied' : '✓ Answered'}</div> : p.item.kind === 'approval' ? <ApprovalCard threadId={p.threadId} item={p.item} bare /> : <QuestionCard threadId={p.threadId} item={p.item} bare />}
               <button className="link" onClick={() => open({ kind: 'chat', key: a.id })}>Open conversation</button>
             </div>
           );
@@ -178,7 +206,7 @@ function Settings() {
         <div className="sect nopad">This phone</div>
         <p className="note">Clipy talks to your computer over this connection. Agents keep working even with your phone locked; open the app to see what they did and approve.</p>
         <Alerts />
-        <p className="note">To keep it on your home screen: in the browser menu choose <b>Add to Home screen</b> (on iPhone: Share → Add to Home Screen).</p>
+        {!nativeAlerts && <p className="note">To keep it on your home screen: in the browser menu choose <b>Add to Home screen</b> (on iPhone: Share → Add to Home Screen).</p>}
         {!sure
           ? <button className="btn danger" onClick={() => setSure(true)}>Forget this computer</button>
           : <div className="confirm"><p>You’ll have to pair again with a new code.</p><div><button className="btn" onClick={() => setSure(false)}>Cancel</button><button className="btn danger" onClick={forget}>Forget</button></div></div>}
@@ -190,6 +218,30 @@ function Settings() {
 
 /** Avisos com a app fechada (Web Push): precisa de ligação segura e, no iPhone, da app no ecrã principal. */
 function Alerts() {
+  return nativeAlerts ? <NativeAlerts /> : <WebAlerts />;
+}
+
+/** Na app Android: um serviço do telemóvel fica ligado ao computador e mostra quem está a trabalhar. */
+function NativeAlerts() {
+  const now = useNative();
+  const go = askNative;
+  const toggle = () => {
+    if (now?.alerts) void call('POST', '/p/live', {}).catch(() => undefined);
+    go(now?.alerts ? 'on=0' : 'on=1');
+  };
+  return (
+    <div className="card alerts">
+      <LockPreview on={!!now?.alerts} />
+      <div className="alerts-row">
+        <div><b>Alerts and lock screen</b><span>See who is working on your lock screen, and hear when an agent needs you or finishes. Allowing something asks you to unlock first.</span></div>
+        <button className={`switch ${now?.alerts ? 'on' : ''}`} role="switch" aria-checked={!!now?.alerts} aria-label="Alerts and lock screen" onClick={toggle}><i /></button>
+      </div>
+      {now?.alerts && !now.battery && <div className="alerts-tip"><span>Android may delay alerts to save battery.</span><button className="btn sm" onClick={() => go('battery=1')}>Keep them on time</button></div>}
+    </div>
+  );
+}
+
+function WebAlerts() {
   const [on, setOn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
@@ -222,7 +274,7 @@ function Alerts() {
         <div><b>Alerts with the app closed</b><span>When an agent needs you, finishes your task, or a routine has news. {ios ? 'Tap one to open Clipy and answer.' : 'Short requests can be allowed or denied right on the alert, so anyone who can touch your alerts can answer them.'}</span></div>
         {can && !(ios && !installed) && <button className={`switch ${on ? 'on' : ''}`} role="switch" aria-checked={!!on} aria-label="Alerts with the app closed" disabled={busy || on === null} onClick={() => void toggle()}><i /></button>}
       </div>
-      {!can && shell && <p className="note dim">The Android app can’t receive alerts while fully closed yet. For that, open Clipy’s secure link in Chrome and choose Add to Home screen.</p>}
+      {!can && shell && <p className="note dim">This version of the app can’t show alerts. <a className="link" href="/clipy.apk">Get the new one</a> and open it once.</p>}
       {!can && !shell && <p className="note dim">Needs the secure link: on your computer, Settings → Linked devices → private tunnel, then open Clipy on the phone from that link.</p>}
       {can && ios && !installed && <p className="note dim">On iPhone, add Clipy to the Home Screen first (Share → Add to Home Screen), then open it from there.</p>}
       {msg && <p className="note warn">{msg}</p>}

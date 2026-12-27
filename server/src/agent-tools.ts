@@ -10,6 +10,7 @@ import { guard } from './guard.ts';
 import { loginsFor, markUsed, unlock } from './logins.ts';
 import type { Tool } from './mcp.ts';
 import { inProject } from './projects.ts';
+import { look } from './phone-live.ts';
 import { pushAll } from './push.ts';
 import { addItem, askUser } from './runtime.ts';
 import { defineServer, describeServer, findServer, serverLog, startServerProcess, stopServer } from './servers.ts';
@@ -127,7 +128,7 @@ export const agentTools: Tool[] = [
       }
       pings.set(agent.id, [...recent, now()]);
       const phones = db.devices.filter((d) => d.kind !== 'desktop').length;
-      const alert = { title: agent.name, body: text, tag: `note-${id('')}`, urgent: true, url: `./#a=${agent.id}` };
+      const alert = { title: agent.name, body: text, tag: `note-${id('')}`, urgent: true, ...look(agent.id) };
       bus.emit({ type: 'alert', alert });
       const n = await pushAll(alert);
       logActivity({ kind: 'push', agentId: agent.id, text: `${agent.name} sent to your phone: ${text.slice(0, 120)}` });

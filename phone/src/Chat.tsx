@@ -1,3 +1,4 @@
+import { tap } from './motion.ts';
 import { useOpenArtifact } from './Shown.tsx';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
@@ -46,7 +47,7 @@ type Question = Extract<Item, { kind: 'question' }>;
 export function ApprovalCard({ threadId, item, bare }: { threadId: string; item: Approval; bare?: boolean }) {
   const [busy, setBusy] = useState(false);
   const lines = item.detail ? detailLines(item.detail) : [];
-  const act = async (d: 'allow' | 'deny' | 'always') => { setBusy(true); try { await decide(threadId, item.id, d); } finally { setBusy(false); } };
+  const act = async (d: 'allow' | 'deny' | 'always') => { setBusy(true); tap(d === 'deny' ? 8 : 16); try { await decide(threadId, item.id, d); } finally { setBusy(false); } };
   const tone = (l: string) => (l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : '');
   return (
     <div className={bare ? 'inner' : `card appr ${item.status === 'allowed' ? 'confirm-pulse' : ''}`}>
@@ -225,6 +226,7 @@ export function Chat({ cid }: { cid: string }) {
   const send = async () => {
     const t = draft.trim();
     if (!t) return;
+    tap(8);
     setDraft(''); setErr(null); stick.current = true;
     if (ta.current) ta.current.style.height = 'auto';
     try {
@@ -233,6 +235,7 @@ export function Chat({ cid }: { cid: string }) {
       setHow('now');
     } catch (e) { setErr((e as Error).message); setDraft(t); }
   };
+  const [opened] = useState(Date.now);
   const status = ch ? ch.memberIds.map((m) => agentOf(s, m)?.name).filter(Boolean).join(' · ') : dm ? (s.live[dm.id]?.label || (dm.tagline && stateOf(s, dm.id) === 'idle' ? dm.tagline : STATE_TEXT[stateOf(s, dm.id)])) : '';
   const typingName = typingIds.length ? `${typingIds.map((i) => agentOf(s, i)?.name).filter(Boolean).slice(0, 2).join(' and ')} typing…` : null;
   if (!ch && !dm) return <div className="screen"><header className="bar"><BackBtn /><b>Conversation</b></header><p className="empty">This conversation no longer exists.</p></div>;
@@ -241,7 +244,7 @@ export function Chat({ cid }: { cid: string }) {
     <div className="screen chat">
       <header className="bar chat-h">
         <BackBtn />
-        {dm && <span className="h-face"><Face shape={dm.shape} color={dm.color} size={42} state={stateOf(s, dm.id)} chief={s.teams.find((t) => t.id === dm.teamId)?.chiefId === dm.id} /></span>}
+        {dm && <span className="h-face" data-face={dm.id}><Face shape={dm.shape} color={dm.color} size={42} state={stateOf(s, dm.id)} chief={s.teams.find((t) => t.id === dm.teamId)?.chiefId === dm.id} /></span>}
         {ch && <span className="hash">#</span>}
         <div className="h-t">
           <b>{ch ? ch.name : dm!.name}</b>
@@ -277,7 +280,7 @@ export function Chat({ cid }: { cid: string }) {
           const color = r.who === 'you' ? 'var(--c-text-soft)' : a?.color;
           const mine = r.who === 'you';
           return (
-            <div key={r.id} className={`msg ${head && i > 0 ? 'gap' : ''} ${mine ? 'mine' : ''}`}>
+            <div key={r.id} className={`msg ${r.ts > opened ? 'fresh' : ''} ${head && i > 0 ? 'gap' : ''} ${mine ? 'mine' : ''}`}>
               <div className="m-av">{head && !mine && a && <Face shape={a.shape} color={a.color} size={38} state={stateOf(s, a.id)} paused={r.k !== 'dots'} />}</div>
               <div className="m-b">
                 {head && !mine && <div className="m-h"><b style={{ color }}>{name(r.who)}</b><span>{fmtTime(r.ts)}</span></div>}

@@ -6,8 +6,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Item, Live, ServerEvent } from '../../shared/types.ts';
 import { bus } from './bus.ts';
+import { alertNative, look, startLive, type Alert } from './phone-live.ts';
 import { decideApproval } from './runtime.ts';
-import { HOME, db, findAgent, findThread, logActivity, save } from './store.ts';
+import { HOME, db, findAgent, findThread, logActivity, readItems, save } from './store.ts';
 import { writeAtomic } from './util.ts';
 
 export interface PushSub { endpoint: string; keys: { p256dh: string; auth: string } }
@@ -59,10 +60,11 @@ export function encrypt(sub: PushSub, payload: Buffer, salt = randomBytes(16), e
 }
 
 /** Entrega um aviso a todos os telemóveis com avisos ligados. Subscrições mortas saem. */
-export async function pushAll(msg: { title: string; body: string; tag?: string; url?: string; urgent?: boolean }, extra?: (deviceId: string) => object) {
+export async function pushAll(msg: Alert, extra?: (deviceId: string) => object) {
+  const native = alertNative(msg, extra);
   const subs = db.devices.filter((d) => d.push && d.kind !== 'desktop');
-  if (!subs.length) return 0;
-  let sent = 0;
+  let sent = native;
+  if (!subs.length) return sent;
   await Promise.all(subs.map(async (d) => {
     const sub = d.push!;
     try {
@@ -98,14 +100,16 @@ export function answerFromAlert(key: unknown, decision: unknown): { done: boolea
   if (!r || (decision !== 'allow' && decision !== 'deny') || (decision === 'allow' && !r.allow)) return null;
   replies.delete(key as string);
   // o telemóvel foi removido, ou desligou os avisos: a chave deixa de valer
-  if (r.exp < Date.now() || !db.devices.some((d) => d.id === r.deviceId && d.push)) return null;
+  if (r.exp < Date.now() || !db.devices.some((d) => d.id === r.deviceId && (d.push || d.native))) return null;
   return { done: decideApproval(r.threadId, r.itemId, decision, ' from an alert') };
 }
 
 /** O texto do aviso. Só se pode dizer "Allow" quando o pedido cabe inteiro: não se aprova o que não se vê. */
 export function askText(item: { title: string; detail: string }): { body: string; whole: boolean } {
   const title = item.title.trim(), detail = item.detail.trim();
-  const text = detail && detail !== title ? `${title}\n${detail}` : title;
+  // "Run `npm test`" com o comando por baixo é o mesmo duas vezes: fica só o comando inteiro
+  const twice = detail.startsWith(/^Run `(.*?)[`…]*$/s.exec(title)?.[1] || '\0');
+  const text = twice ? `Run: ${detail}` : detail && detail !== title ? `${title}\n${detail}` : title;
   const whole = text.length <= 220 && text.split('\n').length <= 5;
   return { whole, body: whole ? text : `${title.slice(0, 160)}\nOpen Clipy to read all of it.` };
 }
@@ -117,9 +121,9 @@ function onAsk(threadId: string, item: Item) {
   const a = findAgent(findThread(threadId)?.agentId || '');
   if (!a) return;
   const tag = `ask-${item.id}`;
-  if (item.kind === 'question') return void pushAll({ title: `${a.name} has a question`, body: item.title.slice(0, 220), tag, urgent: true });
+  if (item.kind === 'question') return void pushAll({ title: `${a.name} has a question`, body: item.title.slice(0, 220), tag, urgent: true, ...look(a.id) });
   const { body, whole } = askText(item);
-  void pushAll({ title: `${a.name} needs you`, body, tag, urgent: true }, (deviceId) => ({ reply: replyKey(threadId, item.id, deviceId, whole), allow: whole }));
+  void pushAll({ title: `${a.name} needs you`, body, tag, urgent: true, ...look(a.id) }, (deviceId) => ({ reply: replyKey(threadId, item.id, deviceId, whole), allow: whole }));
 }
 
 // ── Quando avisar ────────────────────────────────────────────────────────
@@ -131,10 +135,17 @@ function onLive(agentId: string, l: Live) {
   if (prev === l.state) return;
   const a = findAgent(agentId);
   if (!a) return;
-  if (l.state === 'stalled') void pushAll({ title: a.name, body: 'Stopped with an error.', tag: `err-${a.id}` });
+  if (l.state === 'stalled') void pushAll({ title: a.name, body: 'Stopped with an error.', tag: `err-${a.id}`, ...look(a.id) });
 }
 
 /** Fim de um turno: avisa se foste tu a pedir (ou uma rotina com novidades). */
+/** O fim de uma resposta em texto corrido, para caber num aviso. */
+export function plain(md: string): string {
+  const parts = md.replace(/```[\s\S]*?(```|$)/g, ' ').split(/\n\s*\n/).map((p) => p.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/^[#>\s*-]+/gm, '').replace(/[*_`|]/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const text = parts[0] || '';
+  return text.length > 180 ? `${text.slice(0, 177).replace(/\s+\S*$/, '')}…` : text;
+}
+
 function onTurn(threadId: string) {
   setTimeout(() => {
     const t = findThread(threadId);
@@ -142,14 +153,18 @@ function onTurn(threadId: string) {
     if (!t || !a || t.archived) return;
     if (t.origin?.kind === 'agent') return; // trabalho entre agentes: quem pediu é que responde
     const r = t.origin?.kind === 'routine' ? db.routines.find((x) => x.id === (t.origin as { routineId: string }).routineId) : null;
-    void pushAll({ title: a.name, body: r ? `${r.title}: ready to read` : `Done: ${t.title}`, tag: `done-${t.id}` });
+    // o aviso conta o que ficou feito: a última frase do agente, e só sem ela o título da conversa
+    const said = readItems(threadId).findLast((x) => x.kind === 'text');
+    const last = said?.kind === 'text' ? plain(said.text) : '';
+    void pushAll({ title: `${a.name} finished`, body: r ? `${r.title}: ready to read` : last || t.title, tag: `done-${t.id}`, ...look(a.id) });
   }, 2500);
 }
 
 export function startPush() {
+  startLive();
   bus.on((e: ServerEvent) => {
     if (e.type === 'live') onLive(e.agentId, e.live);
-    else if (e.type === 'item' && e.item.kind === 'turn') onTurn(e.threadId);
+    else if (e.type === 'item' && e.item.kind === 'turn') { if (!e.item.side) onTurn(e.threadId); }
     else if (e.type === 'item') onAsk(e.threadId, e.item);
   });
 }

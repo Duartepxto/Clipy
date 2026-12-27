@@ -10,7 +10,7 @@ android {
         applicationId = "app.clipy.phone"
         minSdk = 26
         targetSdk = 36
-        versionCode = 18
+        versionCode = 19
         versionName = "0.9.0"
         testInstrumentationRunner = "app.clipy.phone.BridgeIsolationTest"
     }

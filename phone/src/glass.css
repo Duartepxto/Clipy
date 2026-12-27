@@ -106,3 +106,63 @@
 :is(.tabbar button:active span, .h-actions button:active span, .chat-h .back:active, .chat-h .icon-btn:active, .send:active, .call-btn:active, .bar .back:active) { scale: .9; }
 :is(.btn:active, .h-chips button:active, .tile:active, .h-need:active) { scale: .97; }
 @media (prefers-reduced-motion: reduce) { .tabbar, .threads { animation: none; } }
+
+/* quem trabalha anda à volta do Clipy: por trás fica pequeno e escuro, à frente cresce */
+.h-stage { position: relative; width: 100%; }
+.orb { position: absolute; left: 0; top: 0; width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-items: center; border: 0;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--c) 26%, #14110d), #0e0c0a 75%); box-shadow: inset 0 1px 0 rgba(255, 250, 238, .2), 0 10px 22px -8px #000, 0 0 22px -8px var(--c);
+  offset-path: ellipse(118px 40px at 50% 58%); offset-rotate: 0deg; offset-anchor: 50% 50%; animation: orbit 18s linear infinite, depth 18s ease-in-out infinite; }
+@keyframes orbit { to { offset-distance: 100%; } }
+/* a elipse começa à direita e desce: a um quarto da volta está à frente, a três quartos atrás */
+@keyframes depth { 0%, 50%, 100% { scale: .84; filter: brightness(.86); } 25% { scale: 1.06; filter: none; z-index: 2; } 75% { scale: .6; filter: brightness(.5); z-index: -1; } }
+.orb.ask::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--c-amber); animation: orb-ask 1.6s ease-out infinite; }
+@keyframes orb-ask { from { opacity: .9; } to { opacity: 0; transform: scale(1.35); } }
+.h-title { animation: title-in .5s cubic-bezier(.2,.9,.25,1) both; }
+@keyframes title-in { from { opacity: 0; transform: translateY(12px); filter: blur(6px); } }
+
+/* de um ecrã para o outro: a conversa entra da direita e a cara do agente viaja da lista até ao topo */
+[data-travel] :is(.home, .screen.tabpage, .screen, .tabbar) { animation: none; }
+::view-transition-group(*) { animation-duration: .38s; animation-timing-function: cubic-bezier(.2,.9,.25,1); }
+::view-transition-image-pair(root) { isolation: isolate; }
+::view-transition-old(root), ::view-transition-new(root) { mix-blend-mode: normal; animation-duration: .34s; animation-timing-function: cubic-bezier(.2,.9,.25,1); animation-fill-mode: both; }
+[data-travel="in"]::view-transition-old(root) { animation-name: go-under; }
+[data-travel="in"]::view-transition-new(root) { animation-name: come-over; }
+[data-travel="out"]::view-transition-old(root) { animation-name: go-over; z-index: 1; }
+[data-travel="out"]::view-transition-new(root) { animation-name: come-under; }
+[data-travel="tab"]::view-transition-old(root) { animation: fade-off .16s both; }
+[data-travel="tab"]::view-transition-new(root) { animation: tab-up .3s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes come-over { from { transform: translateX(34%); opacity: 0; } }
+@keyframes go-under { to { transform: translateX(-12%); opacity: 0; } }
+@keyframes go-over { to { transform: translateX(34%); opacity: 0; } }
+@keyframes come-under { from { transform: translateX(-12%); opacity: 0; } }
+@keyframes fade-off { to { opacity: 0; } }
+@keyframes tab-up { from { opacity: 0; transform: translateY(8px); } }
+
+/* mensagens novas: a tua salta da caixa, a do agente assenta */
+.msg { animation: none; }
+.msg.fresh { animation: msg-in .42s cubic-bezier(.2,.9,.25,1) both; }
+.msg.fresh.mine { transform-origin: 100% 100%; animation: msg-send .46s cubic-bezier(.25,1.35,.45,1) both; }
+@keyframes msg-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes msg-send { from { opacity: 0; transform: translateY(38px) scale(.82); } }
+
+/* pedido respondido: mostra a decisão e sai */
+.appr-card { overflow: hidden; interpolate-size: allow-keywords; }
+.appr-card.leaving { animation: appr-out .5s .62s cubic-bezier(.5,0,.2,1) forwards; pointer-events: none; }
+.appr-card.leaving .link { visibility: hidden; }
+.appr-card.leaving .done { animation: msg-in .3s both; }
+@keyframes appr-out { 40% { opacity: 0; transform: translateX(30%); } to { opacity: 0; transform: translateX(30%); height: 0; padding-block: 0; margin-bottom: 0; } }
+
+/* o ecrã bloqueado em ponto pequeno */
+.lock { position: relative; display: grid; justify-items: center; gap: 12px; padding: 18px 14px 14px; border-radius: 22px; overflow: hidden; background: radial-gradient(70% 90% at 50% 0, rgba(255, 176, 77, .2), transparent), #0a0908; box-shadow: inset 0 0 0 1px rgba(255, 246, 228, .07); }
+.lock-time { font: 600 34px/1 var(--f-display); letter-spacing: -.03em; color: rgba(255, 250, 238, .82); font-variant-numeric: tabular-nums; }
+.lock-note { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 20px; background: rgba(255, 246, 228, .1); opacity: .4; transform: translateY(8px) scale(.97); transition: opacity .45s, transform .5s cubic-bezier(.25,1.3,.45,1); }
+.lock.on .lock-note { opacity: 1; transform: none; }
+.lock-tile { flex: none; width: 46px; height: 46px; border-radius: 14px; background: #12100d; display: grid; place-items: center; overflow: hidden; }
+.lock .lock-t { flex: 1; min-width: 0; display: grid; gap: 1px; text-align: left; }
+.lock .lock-t b { font-size: 14.5px; color: var(--c-text); } .lock .lock-t em { font: 400 13px var(--f-sans); color: var(--c-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lock-crew { display: flex; gap: 5px; } .lock-crew i { width: 7px; height: 7px; border-radius: 50%; animation: bg-breathe 1.8s ease-in-out infinite; }
+.alerts-tip { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--c-text-2); } .alerts-tip span { flex: 1; } .alerts-tip .btn { flex: none; }
+.invite { padding: 14px; margin-bottom: 14px; display: grid; gap: 8px; } .invite > b { font-size: 16px; margin-top: 6px; } .invite > p { font-size: 13.5px; line-height: 1.45; color: var(--c-text-2); }
+.invite-a { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; } .btn.primary { background: var(--c-amber); color: #1c1203; font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) { .orb, .orb.ask::after, .h-title, .msg.fresh, .msg.fresh.mine, .lock-crew i { animation: none; } .orb { offset-distance: calc(var(--n, 0) * 1%); } .appr-card.leaving { animation-duration: .01s; } }

@@ -1,6 +1,6 @@
 // Servidores de projeto: o Clipy liga-os, guarda o que escrevem e sabe em que endereço ficaram.
 // Assim continuam ligados entre turnos, não se abrem duas vezes, e tu vês e páras cada um.
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { execFile, execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
 import { connect } from 'node:net';
 import { isAbsolute, resolve } from 'node:path';
@@ -119,9 +119,11 @@ export async function stopServer(s: ProjectServer): Promise<void> {
   const run = running.get(s.id);
   if (!run) return;
   run.asked = true;
-  const gone = new Promise<void>((ok) => { run.proc.once('exit', () => ok()); setTimeout(ok, 5000).unref(); });
-  killTree(run.proc);
-  await gone;
+  const gone = new Promise<void>((ok) => { run.proc.once('exit', () => ok()); });
+  // sem bloquear: com o computador carregado o taskkill demora segundos e o Clipy parava com ele
+  if (process.platform === 'win32' && run.proc.pid && run.proc.exitCode === null) await new Promise<void>((ok) => { execFile('taskkill', ['/pid', String(run.proc.pid), '/t', '/f'], { windowsHide: true, timeout: 15_000 }, (e) => { if (e) run.proc.kill(); ok(); }); });
+  else killTree(run.proc);
+  await Promise.race([gone, new Promise<void>((ok) => { setTimeout(ok, 5000).unref(); })]);
 }
 
 export async function removeServer(s: ProjectServer): Promise<void> {
